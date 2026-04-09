@@ -1,0 +1,191 @@
+import React, { useState, useEffect } from 'react';
+import api from '../../api/client';
+import { useToast } from '../../context/ToastContext';
+import { ConfirmModal } from '../../components/Modals';
+
+export default function AdminTemplates() {
+  const [templates, setTemplates] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState({ id: null, category: 'Dinamika Atmosfer', text: '' });
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
+  const { showToast } = useToast();
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const data = await api.getAllTemplates();
+      setTemplates(data);
+    } catch (err) {
+      showToast('Gagal memuat data templates', 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleEdit = (tmpl) => {
+    setFormData({ id: tmpl.id, category: tmpl.category, text: tmpl.text });
+    setIsEditing(true);
+  };
+
+  const handleDelete = async (id) => {
+    setConfirmModal({ isOpen: true, id });
+  };
+
+  const executeDelete = async () => {
+    const id = confirmModal.id;
+    setConfirmModal({ isOpen: false, id: null });
+    try {
+      await api.deleteTemplate(id);
+      showToast('Template berhasil dihapus', 'success');
+      loadData();
+    } catch (err) {
+      showToast('Gagal menghapus template', 'error');
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      if (isEditing) {
+        await api.updateTemplate(formData.id, { category: formData.category, text: formData.text });
+        showToast('Template diperbarui!', 'success');
+      } else {
+        await api.createTemplate({ category: formData.category, text: formData.text });
+        showToast('Template ditambahkan!', 'success');
+      }
+      setIsEditing(false);
+      setFormData({ id: null, category: 'Dinamika Atmosfer', text: '' });
+      loadData();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan template', 'error');
+    }
+  };
+
+  // Group by category
+  const groupedTmpls = templates.reduce((acc, curr) => {
+    const cat = curr.category || 'Uncategorized';
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(curr);
+    return acc;
+  }, {});
+
+  // Dynamic categories: standard ones first, then any others from DB
+  const standardCats = ['Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini'];
+  const dbCats = Object.keys(groupedTmpls).filter(c => !standardCats.includes(c));
+  const categories = [...standardCats, ...dbCats];
+
+  return (
+    <div className="space-y-6 animate-fade-in-up">
+      <div className="flex flex-col md:flex-row gap-6">
+        {/* Form Modal/Card */}
+        <div className="w-full md:w-1/3">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sticky top-24">
+            <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
+              <i className="fas fa-file-alt text-blue-500"></i>
+              {isEditing ? 'Edit Template' : 'Tambah Template Baru'}
+            </h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Kategori</label>
+                <select 
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
+                  value={formData.category}
+                  onChange={(e) => setFormData({...formData, category: e.target.value})}
+                >
+                  <option value="Dinamika Atmosfer">Dinamika Atmosfer</option>
+                  <option value="Himbauan">Himbauan (Dampak)</option>
+                  <option value="Peringatan Dini">Peringatan Dini</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Paragraf Template</label>
+                <textarea 
+                   required
+                   rows="6"
+                   value={formData.text}
+                   onChange={e => setFormData({ ...formData, text: e.target.value })}
+                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none resize-y"
+                   placeholder="Masukkan teks narasi BMKG standar di sini..."
+                ></textarea>
+              </div>
+              
+              <div className="pt-2 flex gap-2">
+                <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[10px] py-3 rounded-xl shadow-md transition-all active:scale-95">
+                  <i className="fas fa-save mr-1"></i> Simpan
+                </button>
+                {isEditing && (
+                  <button 
+                    type="button" 
+                    onClick={() => { setIsEditing(false); setFormData({ id: null, category: 'Dinamika Atmosfer', text: '' }); }}
+                    className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
+                  >
+                    Batal
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {/* List View Component */}
+        <div className="w-full md:w-2/3 space-y-6">
+          {isLoading ? (
+             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center text-slate-400">
+               <i className="fas fa-circle-notch fa-spin text-2xl text-blue-500 mb-3" /><br/>
+               Memuat Templates...
+             </div>
+          ) : (
+            categories.map(cat => (
+              <div key={cat} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+                <div className="bg-slate-50 px-6 py-3 border-b border-slate-100 flex items-center gap-2">
+                  <div className="w-6 h-6 rounded bg-indigo-100 text-indigo-600 flex justify-center items-center">
+                    <i className="fas fa-tag text-xs" />
+                  </div>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">{cat}</h3>
+                  <span className="ml-auto text-[10px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-full text-slate-400">
+                    {groupedTmpls[cat] ? groupedTmpls[cat].length : 0} ITEMS
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-50">
+                  {(!groupedTmpls[cat] || groupedTmpls[cat].length === 0) ? (
+                    <div className="p-6 text-center text-xs text-slate-400 italic">Belum ada template.</div>
+                  ) : (
+                    groupedTmpls[cat].map(tmpl => (
+                      <div key={tmpl.id} className="p-5 hover:bg-slate-50/50 transition-colors flex gap-4">
+                        <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
+                          {tmpl.text}
+                        </div>
+                        <div className="flex flex-col gap-2 shrink-0">
+                          <button onClick={() => handleEdit(tmpl)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 shadow-sm transition-all focus:outline-none">
+                            <i className="fas fa-edit"></i>
+                          </button>
+                          <button onClick={() => handleDelete(tmpl.id)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-500 hover:border-red-200 shadow-sm transition-all focus:outline-none">
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <ConfirmModal 
+        isOpen={confirmModal.isOpen}
+        title="Hapus Template"
+        message="Yakin ingin menghapus template ini? Tindakan ini tidak bisa dibatalkan."
+        onConfirm={executeDelete}
+        onCancel={() => setConfirmModal({ isOpen: false, id: null })}
+      />
+    </div>
+  );
+}

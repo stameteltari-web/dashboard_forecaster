@@ -1,0 +1,305 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
+    overflow-x: hidden;
+}
+
+@keyframes fade-in-up {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-in-up {
+    animation: fade-in-up 0.5s ease-out forwards;
+}
+
+::-webkit-scrollbar {
+    display: none;
+}
+
+[contenteditable="true"] {
+    display: block;
+    width: 100%;
+    word-wrap: break-word;
+}
+
+/* Hilangkan efek border biru bawaan browser saat diklik */
+[contenteditable="true"]:focus {
+    outline: none;
+}
+
+.preview-doc-wrapper {
+    position: relative;
+    width: 850px;
+    background: white;
+    color: black;
+    font-family: Arial, sans-serif;
+    padding: 50px;
+    margin: auto;
+    height: auto !important;
+    /* Biar mengkerut mengikuti isi */
+    min-height: unset !important;
+}
+
+/* Sesuaikan font tabel agar pas dengan lebar baru */
+.table-technical {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table-technical th,
+.table-technical td {
+    border: 1px solid black;
+    padding: 8px;
+    text-align: center;
+    font-size: 15px;
+}
+
+.table-technical th {
+    background-color: #f8fafc;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.table-technical td {
+    font-size: 15px !important;
+    /* Naikkan sedikit font-nya karena area sudah luas */
+    padding: 8px 10px !important;
+}
+
+/* Pastikan teks di preview punya ruang napas */
+#prev_dinamika_list p,
+#prev_himbauan_list p {
+    line-height: 1.6 !important;
+    /* Biar gak dempet atas bawah */
+    margin-bottom: 8px !important;
+    display: block;
+}
+
+/* Pastikan area render bisa tumbuh tak terbatas */
+#doc_render_area {
+    width: 850px !important;
+    height: auto !important;
+    min-height: unset !important;
+    max-height: none !important;
+    /* Hapus batas tinggi */
+    overflow: visible !important;
+    /* Jangan sembunyikan konten yang lewat batas */
+    display: block !important;
+}
+
+/* Modal body harus bisa scroll horizontal kalau layar Master lebih kecil dari 1000px */
+#modal_preview .flex-1 {
+    overflow-x: auto !important;
+    /* Biar Master bisa geser kalau lebar banget */
+    display: block !important;
+    padding: 20px;
+}
+
+/* Pastikan pembungkus modal Master tidak membatasi lebar */
+#modal_preview .bg-slate-200 {
+    max-width: 95vw !important;
+    /* Modal boleh lebar hampir seukuran layar */
+    width: fit-content !important;
+}
+
+/* Hindari kata yang menyatu saat kena tag Bold */
+#doc_render_area b {
+    margin: 0 1px;
+}
+
+.watermark {
+    position: absolute;
+    top: 50%;
+    /* Geser sedikit ke atas agar pas di tengah tabel */
+    left: 50%;
+    /* Jangan pakai translate -50% jika html2canvas bermasalah, gunakan margin negatif atau biarkan rotate saja */
+    transform: translateX(-50%) translateY(-50%) rotate(-45deg);
+    font-size: 60px;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 50;
+    padding: 10px 30px;
+    border-radius: 20px;
+    border: 10px solid;
+    /* Warna nanti diatur via JS */
+    text-align: center;
+}
+
+input:disabled,
+select:disabled,
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.status-badge {
+    @apply px-2.5 py-1 rounded-full text-[8px] font-black uppercase tracking-tighter border;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    display: block;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+
+/* Tambahkan warna oranye untuk On Process */
+.status-onprocess {
+    @apply bg-orange-50 text-orange-600 border-orange-200;
+}
+
+.status-error {
+    @apply bg-red-50 text-red-600 border-red-200;
+}
+
+@keyframes bounce-subtle {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+.animate-bounce-subtle {
+    animation: bounce-subtle 2s infinite ease-in-out;
+}
+
+/* Animasi masuk dari samping kanan */
+.toast-slide-in {
+    animation: toast-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(100%) scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+.toast-progress {
+    animation: toast-progress-bar 4s linear border-box;
+    width: 0%;
+}
+
+@keyframes toast-progress-bar {
+    from { width: 100%; }
+    to { width: 0%; }
+}
+
+/* Animasi keluar (pudar) */
+.toast-fade-out {
+    animation: toast-out 0.5s ease forwards;
+}
+
+@keyframes toast-out {
+    from {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+}
+
+@keyframes drop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-50px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-drop-in {
+    animation: drop-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes slideFade {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-row {
+    animation: slideFade 0.4s ease forwards;
+}
+
+.animate-smooth-expand {
+    transition: max-width 0.6s cubic-bezier(0.25, 1, 0.5, 1), transform 0.4s ease;
+    will-change: max-width, transform;
+    transform: translate3d(0, 0, 0);
+}
+
+.step-content-fade {
+    animation: step-fade 0.4s ease-out forwards;
+}
+
+@keyframes step-fade {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Tambahkan ini pada container tabel Master agar transisinya anteng */
+#table_body_wrapper {
+    min-height: 400px;
+    /* Jaga agar tinggi dashboard konsisten saat loading */
+    overflow-y: visible;
+}
+
+#mini_switcher {
+    transition: left 0.1s ease-out, top 0.1s ease-out;
+    /* Sisanya tetep sama */
+}
+
+#switcher_progress {
+    /* Kita gunakan transition width agar pergerakannya linear */
+    transition: width 10s linear;
+}
+
+/* Hilangkan transisi saat reset agar langsung penuh lagi */
+.no-transition {
+    transition: none !important;
+}

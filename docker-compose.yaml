@@ -1,0 +1,155 @@
+version: '4.49'
+
+services:
+# --- DATABASE (MySQL) ---
+  mysql:
+    container_name: evolution_mysql
+    image: mysql:8.0
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpassword
+      - MYSQL_DATABASE=evolution
+    ports:
+      - "3307:3306"
+    networks:
+      - default_network
+    volumes:
+      - ./mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- REDIS ---
+  redis:
+    container_name: evolution_redis
+    image: redis:latest
+    restart: always
+    command: redis-server --port 6379 --appendonly yes
+    networks:
+      - default_network
+    volumes:
+      - redis_data:/data
+
+  # --- EVOLUTION API ---
+  api:
+    container_name: evolution_api
+    image: evoapicloud/evolution-api:latest
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_ENABLED=true
+      - DATABASE_PROVIDER=mysql
+      - DATABASE_CONNECTION_URI=mysql://root:rootpassword@mysql:3306/evolution?connect_timeout=300
+      - DATABASE_CONNECTION_CLIENT_NAME=evolution_exchange
+      - AUTHENTICATION_API_KEY=eltari97372
+      - SERVER_URL=http://localhost:8080
+      - CACHE_REDIS_ENABLED=true
+      - CACHE_REDIS_URI=redis://redis:6379/1
+      - CACHE_REDIS_PREFIX_KEY=evolution
+      - DATABASE_SAVE_DATA_INSTANCE=true
+      - DATABASE_SAVE_DATA_NEW_MESSAGE=true
+      - DATABASE_SAVE_MESSAGE_UPDATE=true
+      - DATABASE_SAVE_DATA_CONTACTS=true
+      - DATABASE_SAVE_DATA_CHATS=true
+    networks:
+      - default_network
+    volumes:
+      - evolution_instances:/evolution/instances
+
+  n8n:
+    image: n8nio/n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=humas.projecteltari.online
+      - VUE_APP_URL_BASE_API=https://humas.projecteltari.online/
+      - N8N_TRUST_PROXY=true
+      - TZ=Asia/Makassar
+      - WEBHOOK_URL=https://humas.projecteltari.online/
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=projecteltari97372
+      - N8N_BASIC_AUTH_PASSWORD=Projecteltari17
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - default_network
+
+  # --- PORTAL DB (Postgres) ---
+  portal_db:
+    container_name: portal_db
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      - POSTGRES_USER=portal_user
+      - POSTGRES_PASSWORD=portal_password
+      - POSTGRES_DB=portal_forecaster
+    networks:
+      - default_network
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal_user -d portal_forecaster"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- PORTAL BACKEND ---
+  portal_backend:
+    container_name: portal_backend
+    build:
+      context: ./server
+    restart: always
+    depends_on:
+      portal_db:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://portal_user:portal_password@portal_db:5432/portal_forecaster
+      - PORT=8000
+      - JWT_SECRET=portal_forecaster_super_secret_key_2026
+      # Other variables should be filled in .env or here
+      - N8N_WEBHOOK_URL=https://humas.projecteltari.online/webhook/sosmed-create
+      - CLOUDCONVERT_API_KEY=YOUR_KEY
+      - GAS_WEBAPP_URL=YOUR_GAS_URL
+    networks:
+      - default_network
+    volumes:
+      - ./server/uploads:/app/uploads
+
+  # --- PORTAL FRONTEND (Nginx) ---
+  portal_frontend:
+    container_name: portal_frontend
+    build:
+      context: ./client
+    restart: always
+    depends_on:
+      - portal_backend
+    ports:
+      - "3001:80"
+    networks:
+      - default_network
+
+volumes:
+  n8n_data:
+    driver: local
+  evolution_instances:
+    driver: local
+  redis_data:
+    driver: local
+  mysql_data:
+    driver: local
+  postgres_data:
+    driver: local
+
+networks:
+  default_network:
+    driver: bridge
