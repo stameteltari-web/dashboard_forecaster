@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 
-export default function RichTextEditor({ value, onChange, placeholder, disabled, className }) {
+export default function RichTextEditor({ value, onChange, onSplit, placeholder, disabled, className }) {
   const { autoFormatRules } = useApp();
   const editorRef = useRef(null);
   const isInternalChange = useRef(false);
@@ -30,6 +30,34 @@ export default function RichTextEditor({ value, onChange, placeholder, disabled,
   }, [handleInput]);
 
   const handleKeyDown = useCallback((e) => {
+    // Handle Enter mapping to point split
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (onSplit) {
+        // Selection/Range API to split text
+        const selection = window.getSelection();
+        if (!selection.rangeCount) return;
+        
+        const range = selection.getRangeAt(0);
+        const postCursorRange = range.cloneRange();
+        postCursorRange.selectNodeContents(editorRef.current);
+        postCursorRange.setStart(range.endContainer, range.endOffset);
+        
+        const contentsAfterCursor = postCursorRange.cloneContents();
+        const div = document.createElement('div');
+        div.appendChild(contentsAfterCursor);
+        const htmlAfter = div.innerHTML;
+
+        // Delete text after cursor from current node
+        postCursorRange.deleteContents();
+        handleInput();
+
+        // Pass the "tail" to the parent to create a new point
+        onSplit(htmlAfter);
+      }
+      return;
+    }
+
     if ((e.ctrlKey || e.metaKey)) {
       if (e.key === 'b' || e.key === 'B') {
         e.preventDefault();
@@ -42,7 +70,7 @@ export default function RichTextEditor({ value, onChange, placeholder, disabled,
         execCommand('underline');
       }
     }
-  }, [execCommand]);
+  }, [execCommand, onSplit, handleInput]);
 
   const applyAutoFormat = useCallback((e) => {
     e.preventDefault();

@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const pool = require('../db');
+const { getTableForType } = require('../utils/tableHelper');
 
 // POST /api/qc/approve - replaces GAS quickQCPass(tglId)
 router.post('/approve', async (req, res) => {
@@ -7,7 +8,7 @@ router.post('/approve', async (req, res) => {
     const { tglId, type } = req.body;
     if (!tglId) return res.status(400).json({ error: 'tglId required' });
 
-    const table = (type === 'mingguan') ? 'database_prospek' : 'database_harian';
+    const table = getTableForType(type || 'harian');
     const result = await pool.query(
       `UPDATE ${table} SET status_qc = 'QC PASS' WHERE tgl_id = $1 RETURNING id`,
       [tglId]
@@ -28,7 +29,7 @@ router.post('/approve', async (req, res) => {
 router.post('/update', async (req, res) => {
   try {
     const { tglId, status, type } = req.body;
-    const table = (type === 'mingguan') ? 'database_prospek' : 'database_harian';
+    const table = getTableForType(type || 'harian');
 
     const result = await pool.query(
       `UPDATE ${table} SET status_qc = $1 WHERE tgl_id = $2 RETURNING id`,

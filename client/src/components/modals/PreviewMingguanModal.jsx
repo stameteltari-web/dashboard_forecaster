@@ -9,7 +9,7 @@ export default function PreviewMingguanModal({
   date, 
   forecaster, 
   weatherData, 
-  pantauanPoints, 
+  pantauanData, 
   peringatanPoints,
   statusQC = 'NEED QC'
 }) {
@@ -20,13 +20,66 @@ export default function PreviewMingguanModal({
     ? `${formatDateID(labels.p1.start)} - ${formatDateID(labels.p2.end)}` 
     : '--';
 
-  // Format narrative points
-  const pantauanArr = pantauanPoints.map(p => {
-    return <div dangerouslySetInnerHTML={{ __html: `&#8226; ${p.html}` }} />;
-  });
-  
-  const peringatanArr = peringatanPoints.map(p => {
-    return <div dangerouslySetInnerHTML={{ __html: `&#8226; ${p.html}` }} />;
+  const formatPantauan = () => {
+    if (!pantauanData) return [];
+    const d = pantauanData;
+    
+    const items = [];
+    
+    // 1. Musim (a)
+    if (d.musim) items.push({ html: d.musim });
+
+    // 2. Regional Atmospheric Dynamic (b)
+    if (d.regional) items.push({ html: d.regional });
+
+    // 3. Significant Weather (g)
+    if (d.sigWeather && d.sigWeather.length > 0) {
+      const gHtml = d.sigWeather.map(pt => `&#8226; ${pt}`).join('<br/>');
+      items.push({ html: gHtml });
+    }
+
+    // 4. Kelembaban (c)
+    if (d.kelembaban) items.push({ html: d.kelembaban });
+
+    // 5. Suhu Muka laut (d)
+    const smlText = `Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`;
+    items.push({ html: smlText });
+
+    // 6. Tekanan udara (e)
+    const tekaText = `Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`;
+    items.push({ html: tekaText });
+
+    // 7. General Condition (f)
+    const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
+      ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
+      : '-';
+    
+    let genPotensi = '';
+    if (d.general.potensiOn) {
+      const pRange = (d.general.potensiA && d.general.potensiA !== '-')
+        ? (d.general.potensiB && d.general.potensiB !== '-' ? `${d.general.potensiA} – ${d.general.potensiB}` : d.general.potensiA)
+        : '';
+      
+      const ex = [];
+      if (d.general.petir) ex.push('petir');
+      if (d.general.angin) ex.push('angin kencang');
+      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
+
+      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${d.general.lokasi}${ekstra}`;
+    }
+
+    const genText = `Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`;
+    items.push({ html: genText });
+
+    return items.map((item, idx) => (
+      <div key={idx} className="mb-2">
+        <b>{idx + 1}.</b> <span dangerouslySetInnerHTML={{ __html: item.html }} />
+      </div>
+    ));
+  };
+
+  const peringatanArr = peringatanPoints.map((p, idx) => {
+    return <div key={idx} dangerouslySetInnerHTML={{ __html: `&#8226; ${p.html}` }} />;
   });
 
   const now = new Date();
@@ -40,19 +93,16 @@ export default function PreviewMingguanModal({
       periodLabel={periodLabel}
       forecasterName={forecaster}
       timestampLabel={tsLabel}
-      dinamikaAtm={pantauanArr}
-      himbauanWaspada={peringatanArr} // Reusing the same props on the generic modal to show Peringatan Dini
+      dinamikaAtm={formatPantauan()}
+      himbauanWaspada={peringatanArr}
       statusQC={statusQC}
     >
-      {/* Override internal titles if needed, but the generic PreviewModal says "Himbauan Waspada" for the second block. 
-          We'll keep it standard for now as it matches the monolith's standard layout. */}
-      
-      <table className="w-full text-[10px] border-collapse border border-slate-800 text-center mb-6">
+      <table className="w-full text-[10px] border-collapse text-center mb-6" style={{ border: '1px solid #1e293b' }}>
         <thead>
-          <tr className="bg-slate-200">
-            <th className="border border-slate-800 p-2 w-1/5">WILAYAH</th>
-            <th className="border border-slate-800 p-2 w-2/5">PERIODE 1<br/>{labels.p1.label}</th>
-            <th className="border border-slate-800 p-2 w-2/5">PERIODE 2<br/>{labels.p2.label}</th>
+          <tr style={{ backgroundColor: '#e2e8f0' }}>
+            <th className="p-2 w-1/5" style={{ border: '1px solid #1e293b' }}>WILAYAH</th>
+            <th className="p-2 w-2/5" style={{ border: '1px solid #1e293b' }}>PERIODE 1<br/>{labels.p1.label}</th>
+            <th className="p-2 w-2/5" style={{ border: '1px solid #1e293b' }}>PERIODE 2<br/>{labels.p2.label}</th>
           </tr>
         </thead>
         <tbody>
@@ -60,13 +110,13 @@ export default function PreviewMingguanModal({
             const d = weatherData[group.id] || { p1: {}, p2: {} };
             return (
               <tr key={group.id}>
-                <td className="border border-slate-800 p-2 font-bold bg-slate-50 text-left">
+                <td className="p-2 font-bold text-left" style={{ border: '1px solid #1e293b', backgroundColor: '#f8fafc' }}>
                   {group.label}
                 </td>
-                <td className="border border-slate-800 p-2 align-middle text-center leading-relaxed">
+                <td className="p-2 align-middle text-center leading-relaxed whitespace-pre-line" style={{ border: '1px solid #1e293b' }}>
                   <PeriodPreview data={d.p1} />
                 </td>
-                <td className="border border-slate-800 p-2 align-middle text-center leading-relaxed">
+                <td className="p-2 align-middle text-center leading-relaxed whitespace-pre-line" style={{ border: '1px solid #1e293b' }}>
                   <PeriodPreview data={d.p2} />
                 </td>
               </tr>
@@ -85,23 +135,25 @@ function PeriodPreview({ data }) {
     ? (data.genB && data.genB !== '-' ? `${data.genA} - ${data.genB}` : data.genA)
     : '-';
     
-  let hujan = '';
+  let hujanText = '';
   if (data.rainOn) {
-      hujan = (data.rainA && data.rainA !== '-') 
+      const hujanRange = (data.rainA && data.rainA !== '-') 
         ? (data.rainB && data.rainB !== '-' ? `${data.rainA} - ${data.rainB}` : data.rainA)
         : '';
+      
+      const ex = [];
+      if (data.petir) ex.push('petir');
+      if (data.angin) ex.push('angin kencang');
+      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
+      
+      if (hujanRange) {
+        hujanText = `\nBerpotensi Hujan ${hujanRange}${ekstra}`;
+      }
   }
 
-  const ex = [];
-  if (data.petir) ex.push('Petir');
-  if (data.angin) ex.push('Angin Kencang');
-  const ekstra = ex.length > 0 ? ex.join(' & ') : '';
-
   return (
-    <div className="space-y-1">
-      <div><b>Umum:</b> {cuaca}</div>
-      {hujan && <div><b>Potensi:</b> {hujan}</div>}
-      {ekstra && <div className="text-red-600 font-bold italic">Waspada: {ekstra}</div>}
-    </div>
+    <span className="text-[9px]">
+      Umumnya {cuaca}.{hujanText}
+    </span>
   );
 }

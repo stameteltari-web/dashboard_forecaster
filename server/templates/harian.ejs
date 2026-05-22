@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @page { size: A4; margin: 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: Arial, Helvetica, sans-serif; 
+      font-size: 11pt; 
+      color: #000; 
+      line-height: 1.4;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page { 
+      width: 210mm; 
+      min-height: 297mm; 
+      position: relative;
+      background: white;
+    }
+    .content-area {
+      padding: 0 18mm 10mm 18mm;
+    }
+
+    .kop-header-img {
+      width: 100%;
+      display: block;
+      margin-bottom: 0;
+    }
+    
+    .kop-black-line {
+      height: 4px;
+      background: #000;
+      margin-bottom: 14px;
+      margin-left: 0;
+      margin-right: 0;
+      width: 100%;
+    }
+
+    .content-area {
+      padding: 0 18mm 10mm 18mm;
+    }
+
+    /* ==================== TITLE ==================== */
+    .doc-title {
+      text-align: center;
+      margin-bottom: 8px;
+      font-size: 11pt;
+    }
+    .doc-title p {
+      font-weight: bold;
+    }
+
+    /* ==================== TABLE ==================== */
+    table.main-table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      margin: 6px 0; 
+      font-size: 10pt;
+    }
+    table.main-table th, 
+    table.main-table td { 
+      border: 1px solid #000; 
+      padding: 5px 6px; 
+      text-align: center; 
+      vertical-align: middle;
+    }
+    table.main-table th { 
+      background: #f0f0f0; 
+      font-weight: bold; 
+      font-size: 10pt;
+    }
+    table.main-table td.ket-col { 
+      text-align: center; 
+      width: 22%;
+      font-size: 10pt;
+    }
+    table.main-table td.ket-col .ket-bold {
+      font-weight: bold;
+    }
+    table.main-table td.ket-col .ket-normal {
+      font-weight: normal;
+    }
+    table.main-table td.data-col {
+      width: 26%;
+      font-size: 10pt;
+      line-height: 1.3;
+    }
+
+    /* ==================== CATATAN ==================== */
+    .catatan {
+      font-size: 10pt;
+      font-style: italic;
+      margin: 6px 0 2px 0;
+    }
+
+    /* ==================== NARRATIVE SECTIONS ==================== */
+    .narrative-section {
+      margin-top: 2px;
+    }
+    .narrative-section ul { 
+      padding-left: 22px; 
+      margin: 2px 0 4px 0; 
+    }
+    .narrative-section ul li { 
+      margin-bottom: 2px; 
+      line-height: 1.4; 
+      font-size: 11pt;
+      text-align: justify;
+    }
+
+    /* ==================== CONTACT ==================== */
+    .contact-info {
+      font-size: 10pt;
+      font-style: italic;
+      margin-top: 6px;
+      text-align: justify;
+    }
+
+    /* ==================== FOOTER / TTD ==================== */
+    .footer-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .footer-ttd {
+      margin-top: 10px;
+      display: table;
+      width: 100%;
+      font-size: 11pt;
+    }
+    .ttd-left, .ttd-right {
+      display: table-cell;
+      width: 50%;
+      vertical-align: top;
+      text-align: center;
+      padding-top: 4px;
+    }
+    .ttd-img-area {
+      height: 0.6in;
+      position: relative;
+      margin: 2px auto;
+      width: 150px;
+    }
+    .ttd-img-area img.ttd-img {
+      height: 0.6in;
+      object-fit: contain;
+      position: absolute;
+      left: 55%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1;
+    }
+    img.cap-img {
+      height: 1.24in;
+      object-fit: contain;
+      position: absolute;
+      left: 1%; /* 75% di kiri ttd, 25% overlap */
+      bottom: 30px;
+      opacity: 0.9;
+      z-index: 2;
+    }
+    .ttd-name {
+      font-weight: bold;
+      text-decoration: underline;
+      font-size: 11pt;
+    }
+    .ttd-nip {
+      font-size: 10pt;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- ======= KOP SURAT (FULL IMAGE) ======= -->
+    <% if (KOP_SURAT_URL) { %>
+      <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat" />
+    <% } %>
+    <div class="kop-black-line"></div>
+
+    <div class="content-area">
+
+    <!-- ======= TITLE ======= -->
+    <div class="doc-title">
+      <p>PERINGATAN DINI CUACA WILAYAH NUSA TENGGARA TIMUR</p>
+      <p>TANGGAL <%= PERIODE_UPPER %></p>
+    </div>
+
+    <!-- ======= TABLE ======= -->
+    <table class="main-table">
+      <thead>
+        <tr>
+          <th>Keterangan</th>
+          <th><%= HARI_1 %></th>
+          <th><%= HARI_2 %></th>
+          <th><%= HARI_3 %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="ket-col">
+            <span class="ket-bold">WASPADA</span><br>
+            <span class="ket-normal">(Hujan Sedang – Lebat)</span>
+          </td>
+          <td class="data-col"><%= WASPADA_HARI_1 %></td>
+          <td class="data-col"><%= WASPADA_HARI_2 %></td>
+          <td class="data-col"><%= WASPADA_HARI_3 %></td>
+        </tr>
+        <tr>
+          <td class="ket-col">
+            <span class="ket-bold">SIAGA</span><br>
+            <span class="ket-normal">(Hujan Lebat – Sangat Lebat)</span>
+          </td>
+          <td class="data-col"><%= SIAGA_HARI_1 %></td>
+          <td class="data-col"><%= SIAGA_HARI_2 %></td>
+          <td class="data-col"><%= SIAGA_HARI_3 %></td>
+        </tr>
+        <tr>
+          <td class="ket-col">
+            <span class="ket-bold">AWAS</span><br>
+            <span class="ket-normal">(Hujan Sangat Lebat – Ektrem)</span>
+          </td>
+          <td class="data-col"><%= AWAS_HARI_1 %></td>
+          <td class="data-col"><%= AWAS_HARI_2 %></td>
+          <td class="data-col"><%= AWAS_HARI_3 %></td>
+        </tr>
+        <tr>
+          <td class="ket-col">
+            <span class="ket-bold">Peringatan Dini</span><br>
+            <span class="ket-bold">Angin Kencang</span>
+          </td>
+          <td class="data-col"><%= ANGIN_HARI_1 %></td>
+          <td class="data-col"><%= ANGIN_HARI_2 %></td>
+          <td class="data-col"><%= ANGIN_HARI_3 %></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ======= CATATAN ======= -->
+    <p class="catatan">Catatan: Peringatan Dini ini berlaku mulai pukul 08.00 WITA - pukul 08.00 WITA hari berikutnya</p>
+
+    <!-- ======= DINAMIKA ATMOSFER ======= -->
+    <div class="narrative-section">
+      <ul>
+        <% DINAMIKA_LINES.forEach(function(line) { %>
+          <li><%- line %></li>
+        <% }); %>
+      </ul>
+    </div>
+
+    <!-- ======= HIMBAUAN ======= -->
+    <% if (HIMBAUAN_LINES && HIMBAUAN_LINES.length > 0 && HIMBAUAN_LINES[0] !== '-') { %>
+    <div class="narrative-section">
+      <ul>
+        <% HIMBAUAN_LINES.forEach(function(line) { %>
+          <li><%- line %></li>
+        <% }); %>
+      </ul>
+    </div>
+    <% } %>
+
+    <!-- ======= CONTACT ======= -->
+    <p class="contact-info">
+      Hubungi kami (24 jam) di (0380)881613 dan WhatsApp 0811-3940-4264 dan/atau unduh aplikasi INFO BMKG di appstore dan playstore.
+    </p>
+
+    <!-- ======= FOOTER TTD ======= -->
+    <div class="footer-wrapper">
+      <% if (CAP_URL) { %>
+        <img class="cap-img" src="<%= CAP_URL %>" alt="CAP" />
+      <% } %>
+      <div class="footer-ttd">
+        <!-- Kepala Stasiun (LEFT) -->
+        <div class="ttd-left">
+          <p>&nbsp;</p>
+          <p>Kepala Stasiun Meteorologi</p>
+          <div class="ttd-img-area">
+            <% if (KEPALA_TTD_URL) { %>
+              <img class="ttd-img" src="<%= KEPALA_TTD_URL %>" alt="TTD Kepala" />
+            <% } %>
+          </div>
+          <p class="ttd-name"><%= KEPALA_NAMA %></p>
+          <p class="ttd-nip">NIP. <%= KEPALA_NIP %></p>
+        </div>
+
+      <!-- Forecaster On Duty (RIGHT) -->
+      <div class="ttd-right">
+        <p>Kupang, <%= TANGGAL_BUAT %></p>
+        <p>Forecaster On Duty</p>
+        <div class="ttd-img-area">
+          <% if (TTD_URL) { %>
+            <img class="ttd-img" src="<%= TTD_URL %>" alt="TTD" />
+          <% } %>
+        </div>
+        <p class="ttd-name"><%= FORECASTER %></p>
+        <p class="ttd-nip">NIP. <%= NIP_FORECASTER %></p>
+      </div>
+      </div> <!-- end footer-ttd -->
+    </div> <!-- end footer-wrapper -->
+    </div> <!-- end content-area -->
+  </div>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
@@ -14,6 +14,7 @@ export function useDashboard() {
   const [sosmedModal, setSosmedModal] = useState({ open: false, row: null });
   const [previewHarian, setPreviewHarian] = useState({ open: false, data: null });
   const [previewMingguan, setPreviewMingguan] = useState({ open: false, data: null });
+  const [previewBandara, setPreviewBandara] = useState({ open: false, data: null });
 
   const refreshData = async () => {
     setLoading(true);
@@ -31,6 +32,30 @@ export function useDashboard() {
   useEffect(() => {
     refreshData();
   }, []);
+
+  // Compute a stable boolean — only changes when pending state actually changes
+  const hasPending = useMemo(() => data.some(row =>
+    row.statusSosmed === 'On Process' ||
+    row.statusSosmed === 'Sending' ||
+    row.status_sosmed === 'On Process' ||
+    row.status_sosmed === 'Sending'
+  ), [data]);
+
+  // Background Auto-Sync: poll only while items are in transit
+  useEffect(() => {
+    if (!hasPending) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.getDashboardData();
+        setData(res);
+      } catch (e) {
+        console.error('Auto-sync poll error:', e);
+      }
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [hasPending]);
 
   const executeApproveQC = async () => {
     const row = confirmModal.row;
@@ -52,7 +77,7 @@ export function useDashboard() {
     try {
       showToast('Sedang membuat PDF...', 'info');
       const res = await api.generatePDF(row.tglId, row.type);
-      
+
       if (res.status === 'success' && res.url) {
         showToast('PDF Berhasil! Sedang mengonversi ke Image...', 'info');
         try {
@@ -75,6 +100,46 @@ export function useDashboard() {
     }
   };
 
+  const handlePrintPuppeteer = async (row) => {
+    setLoading(true);
+    try {
+      showToast('Memulai pembuatan PDF via Puppeteer...', 'info');
+      const res = await api.generatePDFPuppeteer(row.tglId, row.type);
+      
+      if (res.status === 'queued' && res.jobId) {
+        showToast('Job PDF masuk antrean (' + res.jobId + '). Mohon tunggu...', 'info');
+        
+        // Polling logic
+        const pollInterval = setInterval(async () => {
+          try {
+            const pollRes = await api.pollJobStatus(res.jobId);
+            if (pollRes.status === 'completed') {
+              clearInterval(pollInterval);
+              setLoading(false);
+              showToast('PDF (Puppeteer) Berhasil Dibuat!', 'success');
+              window.open(pollRes.result.url, '_blank');
+            } else if (pollRes.status === 'failed' || pollRes.status === 'error') {
+              clearInterval(pollInterval);
+              setLoading(false);
+              showToast('Gagal generate PDF (Puppeteer): ' + (pollRes.error || pollRes.message), 'error');
+            }
+            // If running or queued, keep polling
+          } catch (pollErr) {
+            clearInterval(pollInterval);
+            setLoading(false);
+            showToast('Error polling job status: ' + pollErr.message, 'error');
+          }
+        }, 2000);
+      } else {
+        showToast('Gagal memproses ke Puppeteer: ' + (res.message || 'Error unknown'), 'error');
+        setLoading(false);
+      }
+    } catch (e) {
+      showToast('Error: ' + e.message, 'error');
+      setLoading(false);
+    }
+  };
+
   const handlePreview = async (row) => {
     setLoading(true);
     try {
@@ -83,6 +148,12 @@ export function useDashboard() {
         if (res && res.exists) {
           const parsed = parseRecalledDailyData(res.data);
           setPreviewHarian({ open: true, data: { ...parsed, statusQC: row.statusQC } });
+        }
+      } else if (row.type === 'bandara') {
+        const res = await api.recallBandara(row.tglId);
+        if (res && res.exists) {
+          // data format from recallBandara matches frontend requirements structure
+          setPreviewBandara({ open: true, data: { ...res.data, statusQC: row.statusQC } });
         }
       } else {
         const res = await api.recallWeekly(row.tglId);
@@ -100,28 +171,71 @@ export function useDashboard() {
 
   const handleDownload = async (type, date) => {
     setLoading(true);
+    console.log(`[Download] Starting capture for ${type} (${date})`);
+    
     try {
-      await new Promise(r => setTimeout(r, 600));
+      await new Promise(r => setTimeout(r, 1000));
+      
       const element = document.getElementById('doc_render_area');
-      if (!element) throw new Error('Preview area not found!');
+      if (!element) {
+        showToast('Capture failed: Render element not found', 'error');
+        return;
+      }
 
       const canvas = await html2canvas(element, {
         scale: 2,
         useCORS: true,
+        allowTaint: false,
         backgroundColor: '#ffffff',
-        logging: false
+        logging: true,
+        onclone: (clonedDoc) => {
+          const clonedArea = clonedDoc.getElementById('doc_render_area');
+          if (clonedArea) clonedArea.style.transform = 'none';
+        }
       });
 
-      const prefix = type === 'harian' ? 'Peringatan_Harian' : 'Prospek_Mingguan';
-      const link = document.createElement('a');
-      link.download = `${prefix}_${date || 'Draft'}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      if (!canvas || canvas.width === 0) throw new Error('Empty Canvas');
 
-      setPreviewHarian(prev => ({ ...prev, open: false }));
-      setPreviewMingguan(prev => ({ ...prev, open: false }));
+      // Use toDataURL but force octet-stream to trigger a "real" file download in stubborn browsers
+      const dataUrl = canvas.toDataURL('image/png');
+      let prefix = 'Peringatan';
+      if (type === 'mingguan') prefix = 'Prospek';
+      else if (type === 'bandara') prefix = 'Bandara';
+      
+      const safeDate = (date || 'File').replace(/[^\w-]/g, '_');
+      const fileName = `${prefix}_${safeDate}.png`;
+
+      console.log(`[Download] Triggering download: ${fileName}`);
+
+      // Create a blob from the dataURL to use URL.createObjectURL (more stable than huge dataURIs)
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      
+      // Use a hidden iframe or octet-stream trick if needed, but standard link is usually best
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', fileName);
+      link.style.display = 'none';
+      
+      document.body.appendChild(link);
+      link.click();
+      
+      showToast(`Download started: ${fileName}`, 'success');
+
+      // Close modals after download
+      setPreviewHarian({ open: false, data: null });
+      setPreviewMingguan({ open: false, data: null });
+      setPreviewBandara({ open: false, data: null });
+
+      setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }, 5000); // Generous cleanup
+
     } catch (err) {
-      showToast('Gagal download: ' + err.message, 'error');
+      console.error('[Download] Capture system error:', err);
+      showToast('Download Error: ' + err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -168,6 +282,24 @@ export function useDashboard() {
     }
   };
 
+  const handleNavBandara = (row) => {
+    if (row && row.tglId) {
+      navigate('/bandara', { state: { tglId: row.tglId, forecaster: row.forecaster, autoStart: true } });
+    } else {
+      // For Bandara, default to tomorrow's date based on WITA (Makassar)
+      const now = new Date();
+      const tomorrow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Makassar' }));
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+      const dd = String(tomorrow.getDate()).padStart(2, '0');
+      
+      const tomorrowStr = `${yyyy}-${mm}-${dd}`;
+      navigate('/bandara', { state: { tglId: tomorrowStr, autoStart: true } });
+    }
+  };
+
   return {
     data,
     loading,
@@ -180,12 +312,16 @@ export function useDashboard() {
     setPreviewHarian,
     previewMingguan,
     setPreviewMingguan,
+    previewBandara,
+    setPreviewBandara,
     executeApproveQC,
     handlePrintDoc,
     handlePreview,
     handleDownload,
     handleSendWhatsapp,
     handleNavHarian,
-    handleNavMingguan
+    handleNavMingguan,
+    handleNavBandara,
+    handlePrintPuppeteer
   };
 }

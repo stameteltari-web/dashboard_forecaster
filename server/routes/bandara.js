@@ -1,0 +1,84 @@
+const router = require('express').Router();
+const pool = require('../db');
+
+// POST /api/bandara/save
+router.post('/save', async (req, res) => {
+  try {
+    const p = req.body;
+    // Map the payload object to database_bandara
+    const query = `
+      INSERT INTO database_bandara (
+        tgl_id, forecaster, peringatan, raw_json, status_qc, status_sosmed, nip
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7
+      )
+      ON CONFLICT (tgl_id) DO UPDATE SET
+        forecaster = EXCLUDED.forecaster,
+        peringatan = EXCLUDED.peringatan,
+        raw_json = EXCLUDED.raw_json,
+        status_qc = EXCLUDED.status_qc,
+        status_sosmed = EXCLUDED.status_sosmed,
+        nip = EXCLUDED.nip,
+        updated_at = NOW()
+    `;
+
+    const values = [
+      p.tglId, // Note: frontend sends tglId
+      p.forecaster,
+      p.peringatan || '',
+      JSON.stringify(p.raw_json || {}),
+      p.statusQC || 'NEED QC',
+      p.statusSosmed || 'Belum Terkirim',
+      p.nip || ''
+    ];
+
+    await pool.query(query, values);
+    res.json({ message: 'Sukses Simpan Data Bandara' });
+  } catch (err) {
+    console.error('Error saving bandara data:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/bandara/recall?tglId=YYYY-MM-DD
+router.get('/recall', async (req, res) => {
+  try {
+    const { tglId } = req.query;
+    if (!tglId) return res.status(400).json({ exists: false });
+
+    const { rows } = await pool.query(
+      `SELECT
+        to_char(tgl_id, 'YYYY-MM-DD') as tgl_id,
+        forecaster, peringatan, raw_json, status_qc, status_sosmed, nip,
+        resume_url, previews_json, pdf_file_path
+      FROM database_bandara WHERE tgl_id = $1`,
+      [tglId]
+    );
+
+    if (rows.length === 0) return res.json({ exists: false });
+
+    const r = rows[0];
+    
+    // We send back an object matching the payload format for Bandara
+    res.json({
+      exists: true,
+      data: {
+        tglId: r.tgl_id,
+        forecaster: r.forecaster,
+        peringatan: r.peringatan,
+        raw_json: r.raw_json || {},
+        statusQC: r.status_qc,
+        statusSosmed: r.status_sosmed,
+        nip: r.nip,
+        resumeUrl: r.resume_url,
+        previewsJson: r.previews_json,
+        pdfFilePath: r.pdf_file_path
+      }
+    });
+  } catch (err) {
+    console.error('Error recalling bandara data:', err);
+    res.status(500).json({ exists: false, error: err.message });
+  }
+});
+
+module.exports = router;

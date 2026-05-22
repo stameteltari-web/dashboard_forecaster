@@ -1,18 +1,80 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+@theme {
+  --font-sans: "Roboto", sans-serif;
+}
 
 * {
     box-sizing: border-box;
 }
 
+:root {
+    --base-font-size: 15px;
+}
+
+html {
+    font-size: var(--base-font-size);
+}
+
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Roboto', sans-serif;
     -ms-overflow-style: none;
     /* IE and Edge */
     scrollbar-width: none;
     /* Firefox */
     overflow-x: hidden;
+    /* font-size inherits from html */
+    @apply transition-colors duration-300;
 }
+
+html.dark body {
+    background-color: #0f172a; /* slate-900 */
+    color: #f1f5f9; /* slate-100 */
+}
+
+/* Global Dark Mode Overrides for standard classes */
+html.dark .bg-slate-50 { background-color: #0f172a !important; }
+html.dark .bg-white { background-color: #1e293b !important; border-color: #334155 !important; }
+html.dark .text-slate-800 { color: #f8fafc !important; }
+html.dark .text-slate-700 { color: #f1f5f9 !important; }
+html.dark .text-slate-600 { color: #cbd5e1 !important; }
+html.dark .text-slate-500 { color: #94a3b8 !important; }
+html.dark .border-slate-100, 
+html.dark .border-slate-200 { border-color: #334155 !important; }
+html.dark .bg-slate-100 { background-color: #334155 !important; }
+html.dark input, 
+html.dark select, 
+html.dark textarea { 
+    background-color: #334155 !important; 
+    border-color: #475569 !important; 
+    color: white !important;
+}
+
+.animate-spin-slow {
+    animation: spin 3s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Scrollbar Hide Utility */
+@layer utilities {
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+    }
+    .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+}
+
+.admin-scaled-xs { font-size: 0.75rem; }
+.admin-scaled-sm { font-size: 0.875rem; }
+.admin-scaled-base { font-size: 1rem; }
+.admin-scaled-lg { font-size: 1.125rem; }
+.admin-scaled-xl { font-size: 1.25rem; }
 
 @keyframes fade-in-up {
     from {
@@ -69,7 +131,7 @@ body {
     border: 1px solid black;
     padding: 8px;
     text-align: center;
-    font-size: 15px;
+    font-size: 1rem;
 }
 
 .table-technical th {
@@ -79,7 +141,7 @@ body {
 }
 
 .table-technical td {
-    font-size: 15px !important;
+    font-size: 1rem !important;
     /* Naikkan sedikit font-nya karena area sudah luas */
     padding: 8px 10px !important;
 }
@@ -132,7 +194,7 @@ body {
     left: 50%;
     /* Jangan pakai translate -50% jika html2canvas bermasalah, gunakan margin negatif atau biarkan rotate saja */
     transform: translateX(-50%) translateY(-50%) rotate(-45deg);
-    font-size: 60px;
+    font-size: 4rem;
     font-weight: 900;
     text-transform: uppercase;
     white-space: nowrap;
@@ -153,7 +215,13 @@ button:disabled {
 }
 
 .status-badge {
-    @apply px-2.5 py-1 rounded-full text-[8px] font-black uppercase tracking-tighter border;
+    padding: 0.625rem 0.25rem;
+    border-radius: 9999px;
+    font-size: 0.5rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.05em;
+    border: 1px solid #e2e8f0;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -168,11 +236,15 @@ button:disabled {
 
 /* Tambahkan warna oranye untuk On Process */
 .status-onprocess {
-    @apply bg-orange-50 text-orange-600 border-orange-200;
+    background-color: #fffaf0;
+    color: #dd6b20;
+    border-color: #feebc8;
 }
 
 .status-error {
-    @apply bg-red-50 text-red-600 border-red-200;
+    background-color: #fff5f5;
+    color: #e53e3e;
+    border-color: #feb2b2;
 }
 
 @keyframes bounce-subtle {
@@ -214,8 +286,13 @@ button:disabled {
 }
 
 @keyframes toast-progress-bar {
-    from { width: 100%; }
-    to { width: 0%; }
+    from {
+        width: 100%;
+    }
+
+    to {
+        width: 0%;
+    }
 }
 
 /* Animasi keluar (pudar) */
@@ -278,8 +355,15 @@ button:disabled {
 }
 
 @keyframes step-fade {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Tambahkan ini pada container tabel Master agar transisinya anteng */
@@ -302,4 +386,14 @@ button:disabled {
 /* Hilangkan transisi saat reset agar langsung penuh lagi */
 .no-transition {
     transition: none !important;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.animate-marquee {
+  display: flex;
+  animation: marquee 35s linear infinite;
 }

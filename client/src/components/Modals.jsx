@@ -6,7 +6,7 @@ export const ModalWrapper = ({ isOpen, onClose, children, overlayClass, zIndex =
   if (!isOpen) return null;
 
   return createPortal(
-    <div 
+    <div
       onClick={onClose}
       className={`fixed inset-0 flex items-center justify-center p-4 ${zIndex} ${overlayClass || 'bg-slate-900/70'}`}
     >
@@ -27,7 +27,7 @@ export const StatusModal = ({ isOpen, title, message, onClose, onRedirect, showR
         </div>
         <h3 className="text-xl font-black mb-2 text-slate-800 tracking-tight">{title}</h3>
         <p className="text-slate-500 text-sm mb-8 leading-relaxed font-medium">{message}</p>
-        
+
         {showRedirect && (
           <div className="flex flex-col gap-2">
             <button
@@ -75,61 +75,66 @@ export const PreviewModal = ({ isOpen, onClose, onDownload, periodLabel, forecas
             </button>
           </div>
         </div>
-        
-        <div className="flex-1 overflow-y-auto p-12 bg-slate-500/50 flex justify-center custom-scrollbar">
+
+        <div className="flex-1 overflow-y-auto p-12 flex justify-center custom-scrollbar" style={{ backgroundColor: 'rgba(100, 116, 139, 0.5)' }}>
+          <div
+            id="doc_render_area"
+            className="mx-auto w-[800px] h-auto min-h-[1050px] relative flex flex-col"
+            style={{ 
+              backgroundColor: '#ffffff', 
+              color: '#000000',
+              padding: '3rem',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' 
+            }}
+          >
             <div
-              id="doc_render_area"
-              className="bg-white p-12 shadow-2xl mx-auto w-[800px] h-auto min-h-[1050px] relative flex flex-col"
-              style={{ backgroundColor: '#ffffff', color: '#000000' }}
+              className="watermark"
+              style={{
+                color: statusQC === 'QC PASS' ? 'rgba(22, 163, 74, 0.12)' : 'rgba(220, 38, 38, 0.12)'
+              }}
             >
-              <div 
-                className="watermark" 
-                style={{ 
-                  color: statusQC === 'QC PASS' ? 'rgba(22, 163, 74, 0.12)' : 'rgba(220, 38, 38, 0.12)' 
-                }}
-              >
-                {statusQC}
-              </div>
-              <h4 className="text-center font-bold underline text-[12px] mb-6 uppercase" style={{ color: '#000000' }}>
-                PERINGATAN DINI CUACA WILAYAH NUSA TENGGARA TIMUR
-                <br />
-                <span>{periodLabel || '--'}</span>
-              </h4>
-              
-              <div id="prev_table_area" style={{ backgroundColor: '#ffffff' }}>
-                {children}
-              </div>
-              
-              <div className="mt-8 text-[11px] space-y-4 text-left">
-                <div>
-                  <p className="font-bold underline italic uppercase" style={{ color: '#1e3a8a' }}>
-                    Dinamika Atmosfer:
-                  </p>
-                  <div className="pl-2" style={{ color: '#000000' }}>
-                    {dinamikaAtm && dinamikaAtm.map((item, idx) => (
-                        <div key={idx} className="mb-1">{item}</div>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="font-bold underline italic uppercase" style={{ color: '#1e3a8a' }}>
-                    Himbauan Waspada:
-                  </p>
-                  <div className="pl-2" style={{ color: '#000000' }}>
-                    {himbauanWaspada && himbauanWaspada.map((item, idx) => (
-                        <div key={idx} className="mb-1">{item}</div>
-                    ))}
-                  </div>
+              {statusQC}
+            </div>
+            <h4 className="text-center font-bold underline text-[12px] mb-6 uppercase" style={{ color: '#000000' }}>
+              PERINGATAN DINI CUACA WILAYAH NUSA TENGGARA TIMUR
+              <br />
+              <span>{periodLabel || '--'}</span>
+            </h4>
+ 
+            <div id="prev_table_area" style={{ backgroundColor: '#ffffff' }}>
+              {children}
+            </div>
+ 
+            <div className="mt-8 text-[11px] space-y-4 text-left">
+              <div>
+                <p className="font-bold underline italic uppercase" style={{ color: '#1e3a8a' }}>
+                  Dinamika Atmosfer:
+                </p>
+                <div className="pl-2" style={{ color: '#000000' }}>
+                  {dinamikaAtm && dinamikaAtm.map((item, idx) => (
+                    <div key={idx} className="mb-1">{item}</div>
+                  ))}
                 </div>
               </div>
-              
-              <div className="mt-12 border-t pt-4 flex justify-between items-end text-[10px] italic" style={{ color: '#4b5563', borderColor: '#e5e7eb' }}>
-                <div>
-                  FORECASTER: <span className="font-bold">{forecasterName || '--'}</span>
+              <div>
+                <p className="font-bold underline italic uppercase" style={{ color: '#1e3a8a' }}>
+                  Himbauan Waspada:
+                </p>
+                <div className="pl-2" style={{ color: '#000000' }}>
+                  {himbauanWaspada && himbauanWaspada.map((item, idx) => (
+                    <div key={idx} className="mb-1">{item}</div>
+                  ))}
                 </div>
-                <div>{timestampLabel || '--'}</div>
               </div>
             </div>
+ 
+            <div className="mt-12 pt-4 flex justify-between items-end text-[10px] italic" style={{ color: '#4b5563', borderTop: '1px solid #e5e7eb' }}>
+              <div>
+                FORECASTER: <span className="font-bold">{forecasterName || '--'}</span>
+              </div>
+              <div>{timestampLabel || '--'}</div>
+            </div>
+          </div>
         </div>
       </div>
     </ModalWrapper>
@@ -152,16 +157,16 @@ export const LoadingModal = ({ isOpen }) => {
 export const InitialLoader = ({ isLoading }) => {
   return (
     <div className={`fixed inset-0 z-[20000] bg-white flex flex-col items-center justify-center transition-opacity duration-500 ${!isLoading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-        <div className="relative">
-            <div className="w-20 h-20 border-4 border-slate-100 border-t-indigo-600 rounded-full animate-spin"></div>
-            {/* Shortened logo path for brevity in loading as requested, or keep the massive SVG here if desired. Using a placeholder or the small SVG for now */}
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 160 199" className="absolute inset-0 m-auto w-10 h-10 animate-pulse">
-                <path fill="#0000CD" d="M78.62.023c-.047.046-.892.125-1.877.172-.986.062-2.472.14-3.285.172-.814.047-1.909.156-2.425.234s-1.783.25-2.816.391-2.08.313-2.346.391c-.25.079-.892.188-1.408.25-.516.048-1.001.157-1.095.22-.078.062-.407.156-.704.203"></path>
-            </svg>
-        </div>
-        <p className="mt-4 text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 animate-pulse">
-          Initializing Portal...
-        </p>
+      <div className="relative">
+        <div className="w-20 h-20 border-4 border-slate-100 border-t-indigo-600 rounded-full animate-spin"></div>
+        {/* Shortened logo path for brevity in loading as requested, or keep the massive SVG here if desired. Using a placeholder or the small SVG for now */}
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 160 199" className="absolute inset-0 m-auto w-10 h-10 animate-pulse">
+          <path fill="#0000CD" d="M78.62.023c-.047.046-.892.125-1.877.172-.986.062-2.472.14-3.285.172-.814.047-1.909.156-2.425.234s-1.783.25-2.816.391-2.08.313-2.346.391c-.25.079-.892.188-1.408.25-.516.048-1.001.157-1.095.22-.078.062-.407.156-.704.203"></path>
+        </svg>
+      </div>
+      <p className="mt-4 text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 animate-pulse">
+        Initializing Portal...
+      </p>
     </div>
   );
 }
@@ -204,14 +209,14 @@ export const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, conf
       <div className="bg-white rounded-[32px] max-w-sm w-full p-8 text-center shadow-2xl animate-drop-in border-t-8 border-slate-100 relative overflow-hidden">
         {/* Decorative background element */}
         <div className={`absolute top-0 right-0 w-32 h-32 bg-${accentColor}-50 rounded-bl-[100px] -z-10 opacity-50`} />
-        
+
         <div className={`w-20 h-20 bg-${accentColor}-50 text-${accentColor}-500 rounded-3xl flex items-center justify-center text-3xl mx-auto mb-6 shadow-inner border border-${accentColor}-100/50`}>
           <i className={`fas ${icon}`}></i>
         </div>
-        
+
         <h3 className="text-xl font-black mb-2 text-slate-800 tracking-tight uppercase">{title}</h3>
         <p className="text-slate-500 text-xs mb-8 leading-relaxed font-bold px-4">{message}</p>
-        
+
         <div className="flex flex-col gap-3">
           <button
             onClick={onConfirm}

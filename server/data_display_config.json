@@ -1,0 +1,25 @@
+{
+  "theme": "glass-light",
+  "background_url": "",
+  "layout_mode": "split-screen",
+  "widgets": [
+    {
+      "id": "w1",
+      "type": "clock",
+      "position": "top-right",
+      "active": true
+    },
+    {
+      "id": "w2",
+      "type": "ticker_dinamika",
+      "speed": "normal",
+      "active": true
+    },
+    {
+      "id": "w3",
+      "type": "carousel_harian",
+      "position": "main",
+      "active": true
+    }
+  ]
+}

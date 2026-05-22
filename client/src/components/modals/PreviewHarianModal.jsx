@@ -46,26 +46,26 @@ export default function PreviewHarianModal({
       himbauanWaspada={himbauanArr}
       statusQC={statusQC}
     >
-      <table className="w-full text-[10px] border-collapse border text-center mb-6" style={{ borderColor: '#000000', borderStyle: 'solid', borderWidth: '1px' }}>
+      <table className="w-full text-[10px] border-collapse text-center mb-6" style={{ border: '1px solid #000000' }}>
         <thead>
           <tr style={{ backgroundColor: '#e2e8f0' }}>
-            <th className="border p-2 w-[15%]" style={{ borderColor: '#000000' }}>KATEGORI PERINGATAN</th>
-            <th className="border p-2 w-[28.33%]" style={{ borderColor: '#000000' }}>HARI 1<br/>{dates[0] ? formatDateID(dates[0]) : '-'}</th>
-            <th className="border p-2 w-[28.33%]" style={{ borderColor: '#000000' }}>HARI 2<br/>{dates[1] ? formatDateID(dates[1]) : '-'}</th>
-            <th className="border p-2 w-[28.33%]" style={{ borderColor: '#000000' }}>HARI 3<br/>{dates[2] ? formatDateID(dates[2]) : '-'}</th>
+            <th className="p-2 w-[15%]" style={{ border: '1px solid #000000' }}>KATEGORI PERINGATAN</th>
+            <th className="p-2 w-[28.33%]" style={{ border: '1px solid #000000' }}>HARI 1<br/>{dates[0] ? formatDateID(dates[0]) : '-'}</th>
+            <th className="p-2 w-[28.33%]" style={{ border: '1px solid #000000' }}>HARI 2<br/>{dates[1] ? formatDateID(dates[1]) : '-'}</th>
+            <th className="p-2 w-[28.33%]" style={{ border: '1px solid #000000' }}>HARI 3<br/>{dates[2] ? formatDateID(dates[2]) : '-'}</th>
           </tr>
         </thead>
         <tbody>
           {warningCats.map(cat => (
             <tr key={cat.id}>
-              <td className="border p-2 font-bold" style={{ backgroundColor: '#f8fafc', borderColor: '#000000' }}>
+              <td className="p-2 font-bold" style={{ backgroundColor: '#f8fafc', border: '1px solid #000000' }}>
                 {cat.label}
               </td>
               {[1, 2, 3].map(day => {
                 const checked = checkboxState[`h${day}_${cat.id}`] || [];
                 const kabText = formatAggregatedWilayah(checked);
                 return (
-                  <td key={day} className="border p-2 text-[9px] text-center align-middle leading-relaxed whitespace-pre-wrap" style={{ borderColor: '#000000' }}>
+                  <td key={day} className="p-2 text-[9px] text-center align-middle leading-relaxed whitespace-pre-wrap" style={{ border: '1px solid #000000' }}>
                     {kabText || '-'}
                   </td>
                 );

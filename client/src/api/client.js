@@ -42,10 +42,17 @@ const api = {
   // Daily
   saveDailyData: (payload) => postJSON(`${API_BASE}/daily/save`, payload),
   recallDaily: (tglId) => fetchWithError(`${API_BASE}/daily/recall?tglId=${tglId}`),
+  getHarian: (tglId) => fetchWithError(`${API_BASE}/daily/recall?tglId=${tglId}`),
 
   // Weekly
   saveWeeklyData: (payload) => postJSON(`${API_BASE}/weekly/save`, payload),
   recallWeekly: (tglId) => fetchWithError(`${API_BASE}/weekly/recall?tglId=${tglId}`),
+  getMingguan: (tglId) => fetchWithError(`${API_BASE}/weekly/recall?tglId=${tglId}`),
+
+  // Bandara
+  saveBandaraData: (payload) => postJSON(`${API_BASE}/bandara/save`, payload),
+  recallBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
+  getBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
 
   // Dashboard
   getDashboardData: () => fetchWithError(`${API_BASE}/dashboard`),
@@ -80,12 +87,21 @@ const api = {
   updateAutoFormat: (id, payload) => fetchWithError(`${API_BASE}/auto-format/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   deleteAutoFormat: (id) => fetchWithError(`${API_BASE}/auto-format/${id}`, { method: 'DELETE' }),
 
-  // PDF
+  // PDF (GAS - existing)
   generatePDF: (tglId, type = 'harian') => {
     const ep = type === 'mingguan' ? `${API_BASE}/pdf/generate-mingguan` : `${API_BASE}/pdf/generate`;
     return postJSON(ep, { tglId });
   },
   convertPdfToPng: (tglId, type = 'harian') => postJSON(`${API_BASE}/pdf/convert-png`, { tglId, type }),
+
+  // PDF (Puppeteer - new, for comparison)
+  generatePDFPuppeteer: (tglId, type = 'harian') => {
+    const ep = type === 'mingguan' 
+      ? `${API_BASE}/pdf/generate-mingguan-puppeteer` 
+      : `${API_BASE}/pdf/generate-puppeteer`;
+    return postJSON(ep, { tglId });
+  },
+  pollJobStatus: (jobId) => fetchWithError(`${API_BASE}/pdf/job/${jobId}`),
 
   // Sosmed
   sendToN8N: (tglId, type = 'harian') => postJSON(`${API_BASE}/sosmed/send`, { tglId, type }),
@@ -99,9 +115,27 @@ const api = {
   // Assets
   getAssets: () => fetchWithError(`${API_BASE}/assets`),
   saveAssets: (payload) => postJSON(`${API_BASE}/assets`, payload),
+  analyzeAI: (index) => postJSON(`${API_BASE}/ai/analyze`, { index }),
 
   // History
   deleteHistory: (tglId, type) => fetchWithError(`${API_BASE}/dashboard/${type}/${tglId}`, { method: 'DELETE' }),
+
+  // Ticker
+  getTicker: () => fetchWithError(`${API_BASE}/ticker`),
+  getTickerAdmin: () => fetchWithError(`${API_BASE}/ticker/admin`),
+  createTicker: (payload) => postJSON(`${API_BASE}/ticker`, payload),
+  toggleTicker: (id) => fetchWithError(`${API_BASE}/ticker/${id}/toggle`, { method: 'PATCH' }),
+  deleteTicker: (id) => fetchWithError(`${API_BASE}/ticker/${id}`, { method: 'DELETE' }),
+  
+  // Quick Links
+  getQuickLinks: () => fetchWithError(`${API_BASE}/quicklinks`),
+  createQuickLink: (payload) => postJSON(`${API_BASE}/quicklinks`, payload),
+  updateQuickLink: (id, payload) => fetchWithError(`${API_BASE}/quicklinks/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  deleteQuickLink: (id) => fetchWithError(`${API_BASE}/quicklinks/${id}`, { method: 'DELETE' }),
+
+  // Display Settings
+  getDisplaySettings: () => fetchWithError(`${API_BASE}/display/settings`),
+  saveDisplaySettings: (config) => postJSON(`${API_BASE}/display/settings`, config),
 };
 
 export default api;

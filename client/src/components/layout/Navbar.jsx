@@ -1,46 +1,208 @@
-import { useLocation, useNavigate } from 'react-router-dom';
-import { NAV_ITEMS } from '../../utils/constants';
-
-// BMKG Logo SVG inline with FULL EXACT paths from Index.html
-function BMKGLogo({ className }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 160 199" className={className}>
-      <path fill="#fff" d="M160 80.235c0 44.193-35.833 80-80 80-44.174 0-80-35.814-80-80s35.833-80 80-80c44.174 0 80 35.813 80 80"></path>
-      <path fill="#0000CD" d="M78.62.023c-.047.046-.892.125-1.877.172-.986.062-2.472.14-3.285.172-.814.047-1.909.156-2.425.234s-1.783.25-2.816.391-2.08.313-2.346.391c-.25.079-.892.188-1.408.25-.516.048-1.001.157-1.095.22-.078.062-.407.156-.704.203-.5.063-1.064.188-3.395.767-.437.11-.86.25-.922.328-.063.063-.235.11-.392.11-.297 0-1.814.438-2.19.625-.14.079-.516.188-.828.235-.313.063-.61.172-.657.25s-.188.141-.329.141c-.125 0-.454.094-.72.203-.281.126-.782.313-1.126.423-.735.219-1.548.547-2.159.876-.25.125-.5.219-.578.219-.157 0-1.643.657-4.537 2.018-.297.14-.579.281-.626.328-.046.047-.61.344-1.25.673-2.3 1.142-5.945 3.332-5.945 3.566 0 .157 85.253.204 85.832.047.313-.078.266-.156-.454-.625-.422-.298-.844-.532-.923-.532-.078 0-.14-.063-.14-.125 0-.063-.188-.204-.423-.298-.485-.203-1.642-.86-1.767-1-.047-.048-.783-.439-1.643-.861s-1.595-.798-1.642-.845c-.094-.094-1.095-.579-2.19-1.064-.391-.172-1.189-.531-1.768-.797-.594-.266-1.173-.485-1.298-.485-.126 0-.219-.063-.219-.141s-.235-.203-.501-.25c-.282-.063-.579-.172-.673-.235-.078-.063-.829-.344-1.642-.626-.814-.266-1.627-.547-1.799-.625-.375-.157-2.8-.939-3.441-1.111a95 95 0 0 1-1.408-.375 73 73 0 0 0-5.475-1.268A74 74 0 0 0 91.212.93C90.446.82 89.492.68 89.1.6c-.39-.094-1.72-.187-2.972-.25-1.251-.047-2.471-.11-2.737-.14-.876-.126-4.693-.267-4.771-.188M23.088 23.972c-.642.61-2.55 2.659-2.957 3.144-.203.266-.594.72-.86 1.017-.266.313-.735.86-1.033 1.251-.297.375-.625.75-.703.845-.25.266-.908 1.095-1.22 1.517-1.268 1.752-1.83 2.581-1.83 2.675 0 .157 31.864.157 31.942 0 .062-.14 2.143-1.423 3.019-1.846.344-.156.657-.344.704-.39.047-.063.453-.236.907-.392.438-.156.813-.344.813-.407 0-.078.11-.125.25-.125.142 0 .47-.094.736-.219.47-.203 1.189-.438 2.456-.844.297-.094.829-.22 1.173-.266.344-.063.767-.157.939-.235 1.126-.485 6.32-.845 9.135-.626 2.221.172 4.52.485 4.787.642.094.062.5.156.923.219.422.047.876.156 1.016.234.141.063.673.25 1.19.407.516.14 1 .328 1.094.407a.66.66 0 0 0 .36.125c.25 0 1.22.422 2.925 1.283.689.36 1.408.72 1.596.813.203.094.36.219.36.282 0 .078.093.125.219.125.125 0 .328.094.438.187.11.11.422.329.704.47.453.266 2.283.281 32.02.281h31.552l-.673-.985c-.375-.532-.719-1.001-.782-1.017-.078-.031-.125-.156-.125-.266a.45.45 0 0 0-.203-.344c-.125-.063-.344-.329-.517-.595a7 7 0 0 0-.688-.876 23 23 0 0 1-.782-.907 27 27 0 0 0-1.298-1.58 34 34 0 0 1-.782-.938c-.235-.297-1.08-1.205-1.862-2.003l-1.423-1.439H23.478zM8.931 43.51c-.172.36-.344.688-.391.735-.078.078-.422.782-.83 1.72-.14.298-.484 1.08-.781 1.721-.298.642-.595 1.346-.657 1.565s-.188.484-.282.594c-.344.422.078.375.657-.094.344-.282.704-.5.782-.5.094 0 .172-.079.172-.157 0-.094.094-.156.22-.156.124 0 .328-.094.437-.204.376-.344 3.895-1.986 4.27-1.986.142 0 .36-.063.517-.157.297-.156 1.252-.39 3.082-.704 1.61-.297 4.958-.297 6.648 0 1.173.204 1.705.329 3.676.845.266.063.61.203.782.297.172.078.595.282.939.422.704.282.72.282 2.033 1.017 1.064.595 2.644 1.658 3.098 2.096.297.282.312.282.531.016.11-.172.204-.391.204-.516s.094-.407.219-.626c.234-.47.375-.782.891-2.065.204-.469.391-.891.438-.938.063-.047.235-.36.407-.704s.407-.72.5-.83c.11-.109.204-.312.204-.437s.078-.22.156-.22c.094 0 .157-.077.157-.171s.188-.407.407-.704l.406-.532H9.243zM91.165 43.181c.954 1.47 1.533 2.456 1.533 2.597 0 .094.047.188.125.219.063.015.22.297.36.594s.438.907.657 1.346c.22.453.438 1.032.5 1.298.063.266.157.485.235.485.079 0 .157.188.188.422.063.485.313.626.61.313.5-.47 2.628-1.971 3.348-2.346 1.376-.704 2.909-1.361 3.191-1.361a.76.76 0 0 0 .422-.141c.767-.735 8.619-.735 9.949 0 .156.078.375.14.516.14.47 0 3.582 1.502 4.114 1.987.11.11.297.204.423.204.109 0 .234.046.266.125.031.062.359.36.75.657s.876.704 1.095.891l.391.36h34.618l-.141-.516c-.078-.282-.313-.876-.532-1.33-.219-.438-.391-.844-.391-.891 0-.11-1.157-2.597-1.767-3.755-.251-.516-.548-1.095-.642-1.282l-.172-.36H90.946zM123.624 56.243c-.047.078.094.47.297.907.204.422.36.939.376 1.126 0 .188.062.376.14.423.063.047.219.61.329 1.267.109.641.25 1.173.297 1.173s.313-.203.595-.438c.86-.735 1.204-.97 1.392-.97.109 0 .219-.047.25-.125.063-.156 1.94-1.048 2.628-1.267.297-.078.798-.235 1.095-.344.297-.094 1.486-.22 2.628-.25 1.627-.079 2.315-.032 3.207.172 1.455.36 2.628.782 3.692 1.36 1.204.673 1.611.97 3.05 2.206l.485.438h6.836c3.754 0 6.867-.062 6.914-.14.047-.063.016-.33-.063-.58-.078-.25-.25-.875-.391-1.392s-.328-1.22-.422-1.564a30 30 0 0 0-.407-1.376l-.25-.736h-16.3c-8.979 0-16.347.047-16.378.11M146.071 64.846c.626 1.283.767 1.658.97 2.55l.172.704h5.945c4.849 0 5.928-.031 5.897-.203-.016-.11-.109-.642-.203-1.174-.079-.531-.204-1.204-.251-1.486l-.078-.5h-6.257c-3.426 0-6.226.047-6.195.11"></path>
-      <path fill="gray" d="M.01 79.114c-.016.078-.016.656.03 1.282l.079 1.142h159.713l.109-1.017c.063-.563.079-1.142.032-1.298-.079-.25-4.021-.266-79.998-.266-52.387 0-79.919.047-79.966.157"></path>
-      <path fill="#228B22" d="M1.165 93.028c.063.328.172 1.016.25 1.517s.204.986.266 1.048c.079.078 9.527.125 21.024.11l20.868-.047-1.611-1.612-1.612-1.595H1.056zM2.448 98.847c-.094.14.219 1.627.516 2.518.078.219.266.845.422 1.408.141.563.345 1.111.423 1.205.11.156 5.162.203 24.277.203h24.137l2.534 2.503h50.12c27.578 0 50.229-.047 50.37-.094s.25-.203.25-.313c0-.125.188-.782.422-1.47.235-.688.376-1.283.345-1.33-.047-.047-23.731-.094-52.638-.109l-52.545-.047-2.252-2.315-2.253-2.3H24.551c-13.046 0-22.056.063-22.103.14M5.999 109.766q-.188.07-.047.328c.078.141.344.798.61 1.439.61 1.502 1.736 3.911 1.908 4.067.047.047.22.407.391.814.157.422.345.751.423.751.062 0 .11.109.11.234 0 .204 3.19.235 27.765.235 15.268 0 27.766-.063 27.766-.125 0-.063-.422-.532-.938-1.048-.517-.517-.939-1.017-.939-1.127 0-.172 8.447-.203 44.379-.234l44.378-.047.282-.548c.454-.907.907-2.002.907-2.174 0-.094.063-.172.141-.172s.188-.188.235-.407c.094-.328.563-1.455.829-1.971.062-.141-147.887-.156-148.2-.015M68.523 120.684c0 .047 1.126 1.205 2.503 2.581 1.377 1.377 2.503 2.566 2.503 2.66 0 .109-9.511.156-29.33.156-20.211 0-29.33.047-29.33.156 0 .188.531.97 1.063 1.565.188.203.344.469.344.579 0 .093.047.203.125.234.063.016.36.36.657.751.297.375.657.813.782.954.986 1.095 1.22 1.361 1.502 1.737.657.844 2.19 2.549 3.238 3.597l1.064 1.064H83.93l-2.143-2.159c-4.255-4.254-5.6-5.662-5.6-5.819 0-.109 10.762-.156 33.71-.156 18.537 0 33.711-.047 33.711-.125 0-.063.156-.282.359-.501.204-.219.626-.829.955-1.345.328-.532.704-1.095.86-1.252.141-.172.673-.969 1.189-1.783.5-.813 1.079-1.705 1.282-1.971s.36-.594.36-.735c0-.25-2.878-.266-40.045-.266-22.025 0-40.046.031-40.046.078M84.792 137.172c0 .125 1.392 1.58 6.976 7.258 1.58 1.611 2.879 3.035 2.879 3.16 0 .203-3.489.235-28.47.266l-28.47.047 1.282.782c1.987 1.189 7.18 3.864 9.042 4.646.219.094.61.266.86.375 1.017.438 1.612.673 2.738 1.08.641.234 1.439.516 1.768.641.312.125.72.219.891.219s.313.062.313.141.25.187.563.25c.313.047.688.156.83.219.484.235 1.86.641 2.174.641.187 0 .36.063.406.141s.36.188.673.235c.328.062.813.172 1.064.25.266.078 1.032.25 1.72.391.689.141 1.486.329 1.768.422a10 10 0 0 0 1.36.235c.47.047.861.157.861.219 0 .078.329.141.751.141.407 0 1.048.078 1.44.172.39.094 1.376.235 2.19.313.813.094 2.048.219 2.737.297 1.69.188 11.857.188 13.609 0 3.41-.36 4.411-.469 5.225-.61.485-.094 1.095-.188 1.345-.235.75-.125 2.722-.516 3.91-.782.61-.141 1.377-.297 1.721-.344.345-.063.704-.156.783-.219.093-.063.453-.172.813-.235.375-.062.704-.172.766-.25.047-.078.235-.141.423-.141.187 0 .625-.109.97-.219l.61-.219-2.566-2.612c-1.423-1.439-3.27-3.316-4.098-4.145-.845-.845-1.533-1.643-1.533-1.784 0-.219 1.33-.25 13.922-.281 9.37-.031 13.969-.094 14.047-.204.063-.093.501-.406.97-.703.469-.298.892-.595.907-.657.032-.079.157-.126.282-.126s.266-.109.313-.234c.062-.125.156-.235.25-.235.125 0 2.362-1.595 2.628-1.877.047-.047.532-.422 1.095-.86a24 24 0 0 0 1.095-.861c.047-.047.61-.547 1.251-1.095.642-.547 1.205-1.048 1.221-1.126a.26.26 0 0 1 .203-.125c.078 0 .641-.501 1.251-1.095.626-.61 1.189-1.095 1.252-1.095.078 0 .141-.078.141-.157 0-.109-8.635-.156-25.576-.156-14.063 0-25.576.063-25.576.141"></path>
-      <path fill="#000" d="M124.37 168.151a13.9 13.9 0 0 0-6.445 2.66c-4.067 3.097-6.116 9.057-5.178 15.157.876 5.804 4.005 9.824 8.964 11.514 2.018.688 3.457.907 5.897.891 4.02-.015 8.369-1.408 11.388-3.645l1.048-.782v-11.888h-12.827v5.005l3.41.032 3.395.047.093 3.676-.876.563c-4.145 2.644-8.979 2.55-11.81-.25-.485-.47-1.064-1.189-1.298-1.58-1.831-3.176-1.987-8.932-.329-12.264.986-2.003 2.972-3.536 5.194-4.005 1.329-.266 3.989-.109 5.068.313 1.486.579 3.16 2.346 3.488 3.66.063.235.188.423.297.423.094 0 1.424-.219 2.957-.501 3.113-.563 2.956-.453 2.456-1.908-.548-1.627-1.283-2.785-2.503-4.005-1.768-1.752-3.598-2.612-6.539-3.05-1.627-.25-4.395-.282-5.85-.063M19.907 197.873l8.807-.047c9.558-.063 9.558-.063 11.466-.986 2.925-1.423 4.85-5.334 4.286-8.682-.438-2.596-2.111-4.614-4.63-5.6l-.72-.297.798-.5c1.08-.704 1.987-1.752 2.581-2.988.454-.954.485-1.126.485-2.894 0-1.815-.015-1.909-.516-2.941-.672-1.361-2.002-2.722-3.3-3.379-1.862-.954-2.253-.985-11.154-1.064l-8.103-.078zm15.095-24.247c.845.235 1.58.814 1.956 1.549.594 1.158.297 3.175-.563 3.942-.172.156-.657.438-1.08.626-.75.344-.985.359-5.115.406l-4.348.063v-6.758h4.27c2.581 0 4.505.063 4.88.172m-1.877 11.545c2.44.156 3.16.359 4.005 1.095.86.719 1.236 1.564 1.236 2.8 0 1.58-.626 2.675-1.956 3.347-.797.423-2.784.579-7.148.595h-3.41v-7.978h2.628c1.439.016 3.535.078 4.645.141M49.472 197.857h5.631l.032-22.604 5.678 22.604h5.788l5.788-22.917.047 11.451.031 11.466h5.475v-29.408H73.5c-3.41 0-4.459.046-4.521.187-.032.11-1.22 4.584-2.628 9.933-1.408 5.366-2.597 9.683-2.66 9.621-.047-.063-1.235-4.427-2.628-9.714-1.407-5.288-2.58-9.699-2.628-9.824-.062-.157-.954-.203-4.52-.203h-4.443zM83.886 197.857h5.945v-8.838l2.424-2.425c1.94-1.94 2.456-2.377 2.581-2.19.079.125 1.893 3.207 4.02 6.836l3.864 6.617h3.801c2.097 0 3.802-.047 3.802-.125-.016-.063-2.613-4.083-5.773-8.948l-5.756-8.838 3.613-3.739c1.987-2.049 4.49-4.646 5.538-5.741l1.94-2.017h-7.994l-11.982 13.046-.047-6.523-.031-6.523h-5.945z"></path>
-    </svg>
-  );
-}
+import React, { useState, useEffect } from 'react';
+import { Zap, Bell, Settings, LogOut, Shield, User, ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { useApp } from '@/context/AppContext';
+import Ticker from './Ticker';
 
 export default function Navbar() {
-  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { setLoading } = useApp();
+
+  const [baseSize, setBaseSize] = useState(() => {
+    return parseInt(localStorage.getItem('global_font_size') || '15');
+  });
+
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    return localStorage.getItem('theme') === 'dark';
+  });
+  
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--base-font-size', `${baseSize}px`);
+    localStorage.setItem('global_font_size', baseSize.toString());
+  }, [baseSize]);
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  }, [isDarkMode]);
+
+  const changeSize = (delta) => {
+    setBaseSize(prev => Math.min(Math.max(prev + delta, 12), 20));
+  };
 
   return (
-    <nav className="bg-[#002d5e] text-white p-4 shadow-md sticky top-0 z-[100]">
-      <div className="container mx-auto flex justify-between items-center px-4">
-        <div className="flex items-center gap-4">
-          <BMKGLogo className="h-10 w-auto" />
-          <div>
-            <h1 id="nav_title" className="font-bold text-base leading-none uppercase tracking-wider">
-              Portal Input Data
-            </h1>
-            <p className="text-[10px] text-blue-200 uppercase tracking-tighter">
-              Stasiun Meteorologi Kelas II El Tari Kupang
-            </p>
+    <>
+      <Ticker />
+
+      <nav className="bg-[#002d5e] text-white p-4 shadow-lg sticky top-0 z-[100] border-b border-white/10">
+        <div className="container mx-auto flex justify-between items-center px-4">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-blue-900 shadow-inner group overflow-hidden shrink-0">
+               <Zap size={24} className="group-hover:scale-110 transition-transform text-amber-500 fill-amber-500" />
+            </div>
+            <div>
+              <h1 className="font-black text-lg leading-none uppercase tracking-tighter">Portal Forecaster v2.0</h1>
+              <p className="text-[10px] text-blue-200 uppercase font-bold tracking-widest mt-0.5 opacity-80">BMKG El Tari - Digital Observatory</p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-3 relative">
+            <div className="flex items-center gap-2">
+              <button className="p-2.5 hover:bg-white/10 rounded-xl transition-all relative text-blue-100 bg-white/5 border border-white/5">
+                <Bell size={20} />
+              </button>
+              <button 
+                onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+                className={`p-2.5 rounded-xl transition-all border ${
+                  isSettingsOpen ? 'bg-white text-[#002d5e] border-white' : 'text-blue-100 border-white/5 bg-white/5 hover:bg-white/10'
+                }`}
+                title="Pengaturan Sistem"
+              >
+                <Settings size={20} className={isSettingsOpen ? 'animate-spin-slow' : 'hover:rotate-45 transition-transform'} />
+              </button>
+            </div>
+
+            <div className="relative">
+              <button 
+                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                className="flex items-center gap-3 bg-white/5 p-1.5 pr-4 rounded-2xl border border-white/10 ml-2 hover:bg-white/10 transition-all active:scale-95"
+              >
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-black text-sm shadow-lg text-white">
+                  {user?.name?.[0] || user?.username?.[0] || 'U'}
+                </div>
+                <div className="text-left hidden lg:block">
+                  <p className="text-[10px] font-black leading-none uppercase text-white truncate max-w-[100px]">{user?.name || user?.username || 'Petugas Jaga'}</p>
+                  <p className="text-[8px] text-blue-300 font-bold uppercase tracking-tighter mt-1">{user?.role?.toUpperCase() || 'FORECASTER'}</p>
+                </div>
+                <ChevronDown size={14} className={`text-blue-200 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Profile Dropdown */}
+              {isProfileOpen && (
+                <>
+                  <div className="fixed inset-0 z-40 outline-none" onClick={() => setIsProfileOpen(false)}></div>
+                  <div className="absolute top-16 right-0 w-56 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 py-3 z-50 animate-drop-in origin-top-right text-slate-900">
+                    <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-700 lg:hidden">
+                       <p className="text-[10px] font-black uppercase text-slate-800 dark:text-slate-100">{user?.name || user?.username}</p>
+                       <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">{user?.role}</p>
+                    </div>
+
+                    <div className="px-2 space-y-1">
+                      {user ? (
+                        <>
+                          {user.role === 'admin' && (
+                            <Link 
+                              to="/admin/users" 
+                              onClick={() => setIsProfileOpen(false)}
+                              className="flex items-center gap-3 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/40 rounded-xl transition-all group"
+                            >
+                              <Shield size={16} className="text-blue-500 group-hover:scale-110 transition-transform" /> Control Panel
+                            </Link>
+                          )}
+
+                          <div className="h-px bg-slate-100 dark:bg-slate-700 my-2 mx-2"></div>
+
+                          <button 
+                            onClick={() => {
+                              setIsProfileOpen(false);
+                              setLoading(true);
+                              logout().finally(() => setLoading(false));
+                            }}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.2em] text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all group"
+                          >
+                            <LogOut size={16} className="group-hover:translate-x-1 transition-transform" /> Logout
+                          </button>
+                        </>
+                      ) : (
+                        <Link 
+                          to="/login" 
+                          onClick={() => setIsProfileOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-[#002d5e] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 rounded-xl transition-all group"
+                        >
+                          <Shield size={16} className="text-blue-500 group-hover:scale-110 transition-transform" /> Login Admin
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Settings Dropdown */}
+            {isSettingsOpen && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40 outline-none" 
+                  onClick={() => setIsSettingsOpen(false)}
+                ></div>
+                <div className="absolute top-16 right-0 w-64 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 z-50 animate-fade-in origin-top-right text-slate-900">
+                  <h3 className="text-[0.625rem] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-4">Display Settings</h3>
+                  
+                  {/* Font Size Control */}
+                  <div className="mb-6">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Ukuran Font</span>
+                      <span className="text-[0.625rem] font-black text-blue-600 bg-blue-50 dark:bg-blue-900/40 px-2 py-0.5 rounded-full">{baseSize}px</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => changeSize(-1)}
+                        className="flex-1 h-9 bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white rounded-lg transition-all border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600"
+                      >
+                        <i className="fas fa-minus text-xs"></i>
+                      </button>
+                      <button 
+                        onClick={() => setBaseSize(15)}
+                        className="flex-1 h-9 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-[10px] font-black tracking-tighter uppercase text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600"
+                      >
+                        Reset
+                      </button>
+                      <button 
+                        onClick={() => changeSize(1)}
+                        className="flex-1 h-9 bg-slate-100 dark:bg-slate-700 hover:bg-blue-600 hover:text-white rounded-lg transition-all border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600"
+                      >
+                        <i className="fas fa-plus text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Dark Mode Toggle */}
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 text-xs">
+                        <i className={`fas ${isDarkMode ? 'fa-moon' : 'fa-sun'}`}></i>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Dark View</p>
+                        <p className="text-[9px] text-slate-400 uppercase font-black tracking-tight">{isDarkMode ? 'Aktif' : 'Nonaktif'}</p>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => setIsDarkMode(!isDarkMode)}
+                      className={`w-12 h-6 rounded-full transition-all relative ${
+                        isDarkMode ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    >
+                      <div className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow-md transition-all ${
+                        isDarkMode ? 'left-7' : 'left-1'
+                      }`}></div>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={() => navigate('/')}
-            className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg flex items-center"
-          >
-            <i className="fas fa-chart-line mr-2"></i> MONITORING
-          </button>
-        </div>
-      </div>
-    </nav>
+      </nav>
+    </>
   );
 }

@@ -2,6 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const fs = require('fs');
+const { getTableForType } = require('../utils/tableHelper');
 const path = require('path');
 
 // GET /api/dashboard - replaces GAS getDashboardData()
@@ -41,8 +42,24 @@ router.get('/', async (req, res) => {
       ORDER BY tgl_id DESC
     `);
 
-    // 3. Gabung dan urutkan
-    combinedData = [...harianRows, ...prospekRows].sort(
+    // 3. Ambil Data Bandara
+    const { rows: bandaraRows } = await pool.query(`
+      SELECT
+        to_char(tgl_id, 'YYYY-MM-DD') as "tglId",
+        forecaster,
+        status_qc as "statusQC",
+        status_sosmed as "statusSosmed",
+        previews_json as "previewsJson",
+        resume_url as "resumeUrl",
+        'Database_Bandara' as "sheetSource",
+        'bandara' as type
+      FROM database_bandara
+      WHERE tgl_id IS NOT NULL
+      ORDER BY tgl_id DESC
+    `);
+
+    // 4. Gabung dan urutkan
+    combinedData = [...harianRows, ...prospekRows, ...bandaraRows].sort(
       (a, b) => new Date(b.tglId) - new Date(a.tglId)
     );
 
@@ -57,11 +74,13 @@ router.get('/', async (req, res) => {
 router.delete('/:type/:tglId', requireAuth, async (req, res) => {
   try {
     const { type, tglId } = req.params;
-    const table = type === 'mingguan' ? 'database_prospek' : 'database_harian';
+    const table = getTableForType(type);
     
     // Try to delete associated files first
     try {
-      const pdfFileName = type === 'mingguan' ? `PROSPEK_MINGGUAN_${tglId}.pdf` : `PERINGATAN_DINI_${tglId}.pdf`;
+      let pdfFileName = `PERINGATAN_DINI_${tglId}.pdf`;
+      if (type === 'mingguan') pdfFileName = `PROSPEK_MINGGUAN_${tglId}.pdf`;
+      else if (type === 'bandara') pdfFileName = `BANDARA_${tglId}.pdf`;
       const pdfPath = path.join(__dirname, '..', 'uploads', 'pdfs', pdfFileName);
       if (fs.existsSync(pdfPath)) {
         fs.unlinkSync(pdfPath);

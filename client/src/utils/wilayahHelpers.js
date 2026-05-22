@@ -211,7 +211,7 @@ export function parseRecalledWeeklyData(data) {
 
   let parsedJson = null;
   try {
-    const jsonStr = data[19]; // raw_json
+    const jsonStr = data[20]; // raw_json
     if (jsonStr) parsedJson = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
   } catch (e) {
     console.warn('Failed to parse raw_json (weekly)', e);
@@ -233,8 +233,32 @@ export function parseRecalledWeeklyData(data) {
     weatherData,
     pantauanPoints,
     peringatanPoints,
-    statusQC: data[17] || 'NEED QC',
-    statusSosmed: data[18] || 'Belum Terkirim',
-    nip: data[20] || ''
+    pantauanData: parsedJson?.pantauanData || null,
+    statusQC: data[18] || 'NEED QC',
+    statusSosmed: data[19] || 'Belum Terkirim',
+    nip: data[21] || ''
   };
 }
+
+export const initPantauanData = {
+  musim: '',
+  regional: '',
+  kelembaban: '',
+  suhuLaut: { min: '', max: '', anomaliMin: '', anomaliMax: '' },
+  tekanan: { 
+    indoMin: '', indoMax: '', 
+    asiaMin: '', asiaMax: '', 
+    ausMin: '', ausMax: '' 
+  },
+  general: { 
+    cuacaA: '-', cuacaB: '-', 
+    potensiA: '-', potensiB: '-', 
+    potensiOn: false,
+    petir: false,
+    angin: false,
+    lokasi: '', 
+    suhuMin: '', suhuMax: '', 
+    lembapMin: '', lembapMax: '' 
+  },
+  sigWeather: []
+};

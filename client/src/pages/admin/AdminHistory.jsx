@@ -30,6 +30,26 @@ export default function AdminHistory() {
     setConfirmModal({ isOpen: true, row });
   };
 
+  const handleUpdateQC = async (row, newStatus) => {
+    try {
+      await api.updateQCStatus(row.tglId, newStatus, row.type);
+      showToast(`QC status ${row.tglId} diperbarui!`, 'success');
+      await loadData();
+    } catch (e) {
+      showToast('Gagal update QC: ' + e.message, 'error');
+    }
+  };
+
+  const handleUpdateSosmed = async (row, newStatus) => {
+    try {
+      await api.updateSosmedStatus(row.tglId, newStatus, row.type);
+      showToast(`Sosmed status ${row.tglId} diperbarui!`, 'success');
+      await loadData();
+    } catch (e) {
+      showToast('Gagal update Sosmed: ' + e.message, 'error');
+    }
+  };
+
   const executeDelete = async () => {
     const row = confirmModal.row;
     setConfirmModal({ isOpen: false, row: null });
@@ -106,17 +126,35 @@ export default function AdminHistory() {
                       </span>
                     </td>
                     <td className="py-3 px-5 text-center">
-                       <span className={`text-[9px] font-bold px-2 py-1 rounded border ${
-                         row.statusQC === 'QC PASS' 
-                           ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                           : 'bg-amber-50 text-amber-600 border-amber-100'
-                       }`}>
-                         {row.statusQC}
-                       </span>
+                       <select 
+                          value={row.statusQC} 
+                          onChange={(e) => handleUpdateQC(row, e.target.value)}
+                          className={`text-[9px] font-bold px-2 py-1 rounded border outline-hidden cursor-pointer transition-all ${
+                            row.statusQC === 'QC PASS' 
+                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                              : 'bg-amber-50 text-amber-600 border-amber-100'
+                          }`}
+                       >
+                          <option value="NEED QC">NEED QC</option>
+                          <option value="WAITING">WAITING</option>
+                          <option value="QC PASS">QC PASS</option>
+                          <option value="REVISI">REVISI</option>
+                       </select>
                     </td>
-                    <td className="py-3 px-5 text-center text-[9px] font-bold text-slate-400">
-                        {row.statusSosmed}
-                     </td>
+                    <td className="py-3 px-5 text-center">
+                       <select 
+                          value={row.statusSosmed} 
+                          onChange={(e) => handleUpdateSosmed(row, e.target.value)}
+                          className="text-[9px] font-bold px-2 py-1 rounded border border-slate-200 bg-white text-slate-500 outline-hidden cursor-pointer hover:border-blue-300 transition-all"
+                       >
+                          <option value="Belum Terkirim">Belum Terkirim</option>
+                          <option value="On Process">On Process</option>
+                          <option value="Ready for QC">Ready for QC</option>
+                          <option value="Sending">Sending</option>
+                          <option value="Terkirim">Terkirim</option>
+                          <option value="ERROR">ERROR</option>
+                       </select>
+                    </td>
                     <td className="py-3 px-5 text-center">
                        <button 
                          onClick={() => handleDeleteRequest(row)}

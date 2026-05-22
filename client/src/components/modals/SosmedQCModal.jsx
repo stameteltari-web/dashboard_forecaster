@@ -6,7 +6,7 @@ import { ModalWrapper } from '../Modals';
 export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh }) {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState('confirm'); // 'confirm', 'processing', or 'review'
+  const [step, setStep] = useState('confirm'); // 'confirm', 'processing', 'review', or 'finalizing'
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'carousel'
   const [activeSlide, setActiveSlide] = useState(0);
   const [previews, setPreviews] = useState([]);
@@ -27,32 +27,41 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
     }
   };
 
-  // Poll for completion when in processing state
+  // Poll for completion when in processing or finalizing state
   useEffect(() => {
     let interval;
-    if (step === 'processing' && isOpen && targetRow) {
+    if ((step === 'processing' || step === 'finalizing') && isOpen && targetRow) {
       interval = setInterval(async () => {
         try {
-          // We need a way to check current row status. We'll use the send endpoint again or a dedicated check?
-          // For now, we'll refresh the dashboard data via onRefresh and check the targetRow properties if updated
-          // Actually, let's add a direct check from DB
-          const currentData = await api.getHarian(targetRow.tglId); // This works for harian, need logic for mingguan
+          // Check current row status from DB
           let status = '';
           let previewsJson = '';
           let resumeUrlVal = '';
 
           if (targetRow.type === 'harian') {
-             const d = await api.getHarian(targetRow.tglId);
-             status = d.status_sosmed;
-             previewsJson = d.previews_json;
-             resumeUrlVal = d.resume_url;
+             const res = await api.getHarian(targetRow.tglId);
+             if (res.exists && res.data) {
+                status = res.data[18]; // status_sosmed
+                previewsJson = res.data[22]; // previews_json
+                resumeUrlVal = res.data[21]; // resume_url
+             }
+          } else if (targetRow.type === 'bandara') {
+             const res = await api.getBandara(targetRow.tglId);
+             if (res.exists && res.data) {
+                status = res.data.statusSosmed || res.data.status_sosmed;
+                previewsJson = res.data.previewsJson || res.data.previews_json;
+                resumeUrlVal = res.data.resumeUrl || res.data.resume_url;
+             }
           } else {
-             // For mingguan we might need another helper or check row
-             // Simple fallback: let onRefresh do its job and we rely on props? 
-             // Props won't update unless DashboardPage's state updates.
+             const res = await api.getMingguan(targetRow.tglId);
+             if (res.exists && res.data) {
+                status = res.data[19]; // status_sosmed (weekly offset +1)
+                previewsJson = res.data[23]; // previews_json
+                resumeUrlVal = res.data[22]; // resume_url
+             }
           }
 
-          if (status === 'Ready for QC' && previewsJson) {
+          if (step === 'processing' && status === 'Ready for QC' && previewsJson) {
              const { mandatory, defaults } = await fetchConfig();
              const p = typeof previewsJson === 'string' ? JSON.parse(previewsJson) : previewsJson;
              setPreviews(p || []);
@@ -61,13 +70,18 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
              setSelectedIndices(initial);
              setStep('review');
              clearInterval(interval);
-          } else if (status === 'ERROR') {
-             showToast('Pemrosesan gagal di n8n.', 'error');
+          } else if (step === 'finalizing' && status === 'Terkirim') {
+             showToast('Pengiriman Sosmed Berhasil!', 'success');
+             onRefresh();
+             onClose();
+             clearInterval(interval);
+          } else if (status === 'ERROR' || status === 'Gagal') {
+             showToast('Pemrosesan gagal.', 'error');
              setStep('confirm');
              clearInterval(interval);
           }
         } catch (e) { console.error('Polling error', e); }
-      }, 3000);
+      }, 5000);
     }
     return () => clearInterval(interval);
   }, [step, isOpen, targetRow]);
@@ -84,13 +98,26 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
       // Fallback: If status is Ready for QC but data is missing, fetch fresh data
       if (status === 'Ready for QC' && !previewsJson) {
          try {
-            const fresh = targetRow.type === 'harian' 
-               ? await api.getHarian(targetRow.tglId) 
-               : await api.getMingguan(targetRow.tglId);
-               
-            status = fresh.status_sosmed || fresh.statusSosmed;
-            previewsJson = fresh.previews_json || fresh.previewsJson;
-            resumeUrl = fresh.resume_url || fresh.resumeUrl;
+            let fresh = null;
+            if (targetRow.type === 'harian') fresh = await api.getHarian(targetRow.tglId);
+            else if (targetRow.type === 'bandara') fresh = await api.getBandara(targetRow.tglId);
+            else fresh = await api.getMingguan(targetRow.tglId);
+                
+            if (fresh.exists && fresh.data) {
+               if (targetRow.type === 'bandara') {
+                 status = fresh.data.statusSosmed || fresh.data.status_sosmed;
+                 previewsJson = fresh.data.previewsJson || fresh.data.previews_json;
+                 resumeUrl = fresh.data.resumeUrl || fresh.data.resume_url;
+               } else if (targetRow.type === 'mingguan') {
+                 status = fresh.data[19];
+                 previewsJson = fresh.data[23];
+                 resumeUrl = fresh.data[22];
+               } else {
+                 status = fresh.data[18];
+                 previewsJson = fresh.data[22];
+                 resumeUrl = fresh.data[21];
+               }
+            }
          } catch (e) {
             console.error('Failed to fetch fresh data for modal', e);
          }
@@ -99,7 +126,9 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
       console.log('[SosmedModal] Effective Status:', status);
       console.log('[SosmedModal] Effective Previews:', previewsJson ? 'Found' : 'Missing');
 
-      if ((status === 'Ready for QC' || status === 'Terkirim') && previewsJson) {
+      if (previewsJson) {
+        // If we already have previews (even if status is still 'Sending' or 'On Process'),
+        // we can jump to the review step or at least allow it.
         setStep('assembling');
         setLoading(true);
         const { mandatory, defaults } = await fetchConfig();
@@ -113,7 +142,7 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
         setTimeout(() => {
            setStep('review');
            setLoading(false);
-        }, 2500);
+        }, 1500);
       } else if (status === 'On Process' || status === 'Sending') {
          setStep('processing');
       } else {
@@ -135,7 +164,10 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
       const response = await api.sendToN8N(targetRow.tglId, targetRow.type);
       
       if (response && response.status === 'success') {
-         if (response.previews && response.previews.length > 0) {
+         if (response.isAsync) {
+            showToast('Proses dimulai di background. Menyiapkan pratinjau...', 'info');
+            // We stay in 'processing' step, polling will handle the transition to 'review'
+         } else if (response.previews && response.previews.length > 0) {
             setStep('assembling');
             const { mandatory, defaults } = await fetchConfig();
             setPreviews(response.previews);
@@ -167,6 +199,20 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
     }
   };
 
+  const handleReset = async () => {
+    setLoading(true);
+    try {
+      await api.updateSosmedStatus(targetRow.tglId, 'Belum Terkirim', targetRow.type);
+      showToast('Status berhasil di-reset.', 'info');
+      setStep('confirm');
+      onRefresh();
+    } catch (err) {
+      showToast('Gagal reset status: ' + err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const toggleSelection = (index) => {
     // Check if mandatory (even if hidden, we keep them in payload)
     if (config.mandatory.includes(index)) return;
@@ -195,10 +241,11 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
     }
 
     setLoading(true);
+    setStep('finalizing');
     try {
       const selectedUrls = previews.filter((_, i) => selectedIndices.has(i));
       
-      await api.resumeSosmed({
+      const res = await api.resumeSosmed({
         resumeUrl,
         selectedIndices: Array.from(selectedIndices),
         selectedUrls,
@@ -206,13 +253,17 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
         type: targetRow.type
       });
 
-      showToast('Pengiriman Sosmed Selesai!', 'success');
-      await api.finalizeSosmed(targetRow.tglId, 'Terkirim', targetRow.type);
-      onRefresh();
-      onClose();
+      // If the response already says 'Terkirim', we finish immediately
+      if (res.data === 'Terkirim' || res.data?.status === 'Terkirim') {
+         showToast('Pengiriman Sosmed Berhasil!', 'success');
+         onRefresh();
+         onClose();
+      } else {
+         showToast('Sinyal resume terkirim. Menunggu konfirmasi akhir...', 'info');
+      }
     } catch (err) {
-      showToast('Gagal menyelesaikan pengiriman: ' + err.message, 'error');
-    } finally {
+      showToast('Gagal mengirim resume: ' + err.message, 'error');
+      setStep('review');
       setLoading(false);
     }
   };
@@ -257,29 +308,48 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
         </div>
         
         <div className="p-8 pt-4">
-          {step === 'processing' || step === 'assembling' ? (
+          {step === 'processing' || step === 'assembling' || step === 'finalizing' ? (
             <div key="processing" className="py-12 flex flex-col items-center text-center animate-pulse step-content-fade">
                <div className="w-24 h-24 rounded-[2rem] bg-indigo-50 flex items-center justify-center mb-8 relative">
                   <i className="fas fa-circle-notch fa-spin text-4xl text-indigo-600" />
                   <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs shadow-lg">
-                     <i className={step === 'processing' ? 'fas fa-microchip' : 'fas fa-layer-group'} />
+                     <i className={step === 'processing' ? 'fas fa-microchip' : step === 'finalizing' ? 'fas fa-paper-plane' : 'fas fa-layer-group'} />
                   </div>
                </div>
                <h3 className="text-lg font-black text-slate-800 uppercase tracking-widest leading-none mb-3">
-                  {step === 'processing' ? 'Mohon Tunggu' : 'Mempersiapkan'}
+                  {step === 'processing' ? 'Mohon Tunggu' : step === 'finalizing' ? 'Sedang Mengirim' : 'Mempersiapkan'}
                </h3>
                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest max-w-[200px] mb-8 leading-relaxed">
                   {step === 'processing' 
                     ? 'n8n sedang mengolah infografis dan narasi untuk Anda...' 
+                    : step === 'finalizing'
+                    ? 'Menunggu n8n mendistribusikan konten ke media sosial...'
                     : 'Menyusun pratinjau media untuk pengecekan kualitas...'}
                </p>
                {step === 'processing' && (
+                  <div className="flex flex-col gap-3 w-full max-w-xs">
+                    <button 
+                       onClick={onClose}
+                       className="w-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-widest px-8 py-4 rounded-2xl transition-all shadow-sm"
+                    >
+                       Sembunyikan & Lanjutkan Kerja
+                    </button>
+                    <button 
+                       onClick={handleReset}
+                       disabled={loading}
+                       className="w-full bg-red-50 hover:bg-red-100 text-red-500 font-black uppercase text-[10px] tracking-widest px-8 py-4 rounded-2xl transition-all border border-red-100"
+                    >
+                       {loading ? <i className="fas fa-circle-notch fa-spin" /> : 'Batal & Reset Status'}
+                    </button>
+                  </div>
+               )}
+               {step === 'finalizing' && (
                   <button 
-                     onClick={onClose}
-                     className="bg-slate-100 hover:bg-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-widest px-8 py-4 rounded-2xl transition-all shadow-sm"
-                  >
-                     Sembunyikan & Lanjutkan Kerja
-                  </button>
+                      onClick={onClose}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-widest px-8 py-4 rounded-2xl transition-all shadow-sm"
+                   >
+                      Sembunyikan & Lanjutkan Kerja
+                   </button>
                )}
             </div>
           ) : step === 'confirm' ? (

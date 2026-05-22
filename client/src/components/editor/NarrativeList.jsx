@@ -15,6 +15,18 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
     onChange(points.map(p => p.id === id ? { ...p, html } : p));
   };
 
+  const splitPoint = (id, htmlAfter) => {
+    const currentIndex = points.findIndex(p => p.id === id);
+    const newPoint = { 
+      id: `pt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, 
+      html: htmlAfter 
+    };
+    
+    const nextPoints = [...points];
+    nextPoints.splice(currentIndex + 1, 0, newPoint);
+    onChange(nextPoints);
+  };
+
   const colors = {
     blue: { dot: 'bg-blue-500', btn: 'text-blue-600', template: 'bg-blue-600' },
     amber: { dot: 'bg-amber-500', btn: 'text-amber-600', template: 'bg-amber-500' },
@@ -40,6 +52,7 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
               <RichTextEditor
                 value={pt.html}
                 onChange={(html) => updatePoint(pt.id, html)}
+                onSplit={(htmlAfter) => splitPoint(pt.id, htmlAfter)}
                 disabled={disabled}
                 placeholder="Ketik narasi..."
               />

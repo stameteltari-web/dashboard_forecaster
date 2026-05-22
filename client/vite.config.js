@@ -14,11 +14,13 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8005',
         changeOrigin: true,
+        proxyTimeout: 300000, // 5 minutes
+        timeout: 300000,      // 5 minutes
       },
       '/uploads': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8005',
         changeOrigin: true,
       }
     }

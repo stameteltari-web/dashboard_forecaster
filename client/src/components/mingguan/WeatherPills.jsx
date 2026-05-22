@@ -20,33 +20,37 @@ export default function WeatherPills({ selectedA, selectedB, onChange, isRain = 
 
   // Determine which pills are visually "selected" (to highlight a range if B is specified)
   const isPillSelected = (val) => {
-    if (!selectedA || selectedA === '-') return false;
-    if (selectedB === '-' || !selectedB) return val === selectedA;
+    return (val === selectedA || val === selectedB);
+  };
 
-    // Both A and B are selected -> highlight the range
-    const weightA = options.find(o => o.value === selectedA)?.weight || 0;
-    const weightB = options.find(o => o.value === selectedB)?.weight || 0;
-    const currentWeight = options.find(o => o.value === val)?.weight || 0;
-
-    return currentWeight >= weightA && currentWeight <= weightB;
+  const getSelectionText = () => {
+    if (!selectedA || selectedA === '-') return 'Belum dipilih';
+    if (selectedB === '-' || !selectedB) return selectedA;
+    return `${selectedA} - ${selectedB}`;
   };
 
   return (
-    <div className="flex flex-wrap gap-1.5 p-3 bg-slate-50 border border-slate-100 rounded-xl">
-      {options.map(opt => {
-        const selected = isPillSelected(opt.value);
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            disabled={disabled}
-            onClick={() => handlePillClick(opt.value)}
-            className={`px-3 py-1.5 rounded-full text-[10px] font-black tracking-tight border transition-all duration-200 ${getPillColor(opt.value, selected)} disabled:opacity-50 disabled:cursor-not-allowed`}
-          >
-            {opt.value}
-          </button>
-        );
-      })}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5 p-3 bg-slate-50 border border-slate-100 rounded-xl">
+        {options.map(opt => {
+          const selected = isPillSelected(opt.value);
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={disabled}
+              onClick={() => handlePillClick(opt.value)}
+              className={`px-3 py-1.5 rounded-full text-[10px] font-black tracking-tight border transition-all duration-200 ${getPillColor(opt.value, selected)} disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              {opt.value}
+            </button>
+          );
+        })}
+      </div>
+      <div className="px-3 py-1 bg-white border border-slate-100 rounded-lg inline-block">
+        <span className="text-[9px] font-bold text-slate-400 mr-2 uppercase tracking-widest">Selected:</span>
+        <span className={`text-[10px] font-black ${isRain ? 'text-emerald-600' : 'text-blue-600'}`}>{getSelectionText()}</span>
+      </div>
     </div>
   );
 }

@@ -5,8 +5,8 @@
  * Will create the database tables and seed data.
  * Make sure DATABASE_URL in .env is correct first.
  */
-require('./server/node_modules/dotenv').config();
-const { Pool } = require('./server/node_modules/pg');
+require('dotenv').config();
+const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
 
@@ -20,13 +20,19 @@ async function setup() {
     const client = await pool.connect();
     console.log('✅ Connected successfully!\n');
 
-    // Run migration
-    console.log('📦 Running migration...');
-    const migrationSQL = fs.readFileSync(
-      path.join(__dirname, 'migrations', '001_initial_schema.sql'), 'utf8'
-    );
-    await client.query(migrationSQL);
-    console.log('✅ Migration completed!\n');
+    // Run all migrations
+    console.log('📦 Running migrations...');
+    const migrationDir = path.join(__dirname, 'migrations');
+    const migrationFiles = fs.readdirSync(migrationDir)
+      .filter(f => f.endsWith('.sql'))
+      .sort();
+
+    for (const file of migrationFiles) {
+      console.log(`   📄 Running ${file}...`);
+      const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
+      await client.query(sql);
+    }
+    console.log('✅ All migrations completed!\n');
 
     // Run seed
     console.log('🌱 Seeding data...');

@@ -68,6 +68,9 @@ CREATE TABLE IF NOT EXISTS database_prospek (
     raw_json JSONB,
     status_qc VARCHAR(50) DEFAULT 'NEED QC',
     status_sosmed VARCHAR(50) DEFAULT 'Belum Terkirim',
+    resume_url TEXT,
+    previews_json TEXT,
+    pdf_file_path TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

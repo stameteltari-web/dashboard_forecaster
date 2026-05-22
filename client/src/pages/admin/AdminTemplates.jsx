@@ -7,7 +7,7 @@ export default function AdminTemplates() {
   const [templates, setTemplates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({ id: null, category: 'Dinamika Atmosfer', text: '' });
+  const [formData, setFormData] = useState({ id: null, category: 'Musim', text: '' });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const { showToast } = useToast();
 
@@ -59,7 +59,7 @@ export default function AdminTemplates() {
         showToast('Template ditambahkan!', 'success');
       }
       setIsEditing(false);
-      setFormData({ id: null, category: 'Dinamika Atmosfer', text: '' });
+      setFormData({ id: null, category: 'Musim', text: '' });
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan template', 'error');
@@ -75,7 +75,7 @@ export default function AdminTemplates() {
   }, {});
 
   // Dynamic categories: standard ones first, then any others from DB
-  const standardCats = ['Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini'];
+  const standardCats = ['Musim', 'Regional Dynamic', 'Kelembaban', 'Significant Weather', 'Himbauan', 'Peringatan Dini'];
   const dbCats = Object.keys(groupedTmpls).filter(c => !standardCats.includes(c));
   const categories = [...standardCats, ...dbCats];
 
@@ -97,7 +97,10 @@ export default function AdminTemplates() {
                   value={formData.category}
                   onChange={(e) => setFormData({...formData, category: e.target.value})}
                 >
-                  <option value="Dinamika Atmosfer">Dinamika Atmosfer</option>
+                  <option value="Musim">Musim</option>
+                  <option value="Regional Dynamic">Regional Atmospheric Dynamic</option>
+                  <option value="Kelembaban">Kelembaban</option>
+                  <option value="Significant Weather">Significant Weather</option>
                   <option value="Himbauan">Himbauan (Dampak)</option>
                   <option value="Peringatan Dini">Peringatan Dini</option>
                 </select>
@@ -122,7 +125,7 @@ export default function AdminTemplates() {
                 {isEditing && (
                   <button 
                     type="button" 
-                    onClick={() => { setIsEditing(false); setFormData({ id: null, category: 'Dinamika Atmosfer', text: '' }); }}
+                    onClick={() => { setIsEditing(false); setFormData({ id: null, category: 'Musim', text: '' }); }}
                     className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
                   >
                     Batal

@@ -37,7 +37,7 @@ export const NAV_ITEMS = [
   { path: '/', label: 'Dashboard Monitoring', icon: 'fa-chart-line', active: true },
   { path: '/harian', label: 'Peringatan Dini Harian', icon: 'fa-cloud-bolt', active: true },
   { path: '/mingguan', label: 'Prospek Cuaca Mingguan', icon: 'fa-calendar-week', active: true },
-  { path: '/bandara', label: 'Prakiraan Cuaca Bandara', icon: 'fa-plane', active: false },
-  { path: '/aerodrome', label: 'Aerodrome Warning', icon: 'fa-tower-broadcast', active: false },
-  { path: '/flight-doc', label: 'Flight Document', icon: 'fa-file-alt', active: false },
+  { path: '/bandara', label: 'Prakiraan Cuaca Bandara', icon: 'fa-plane', active: true },
+  { path: '/aerodrome', label: 'Aerodrome Warning', icon: 'fa-tower-broadcast', active: true },
+  { path: '/flight-doc', label: 'Flight Document', icon: 'fa-file-alt', active: true },
 ];

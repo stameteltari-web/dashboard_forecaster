@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { FileText } from 'lucide-react';
 
 export default function SOPCard() {
   const { sop, forecasters } = useApp();
@@ -7,7 +8,6 @@ export default function SOPCard() {
   const [selectedForecaster, setSelectedForecaster] = useState('');
   const [checklist, setChecklist] = useState({});
 
-  // Auto-determine shift based on current WITA time
   useEffect(() => {
     if (!sop || !sop.content) return;
     
@@ -24,7 +24,6 @@ export default function SOPCard() {
     
     setActiveShift(currentShift);
     
-    // Load local storage checklist if exists
     try {
       const saved = localStorage.getItem('forecaster_checklist');
       if (saved) {
@@ -49,26 +48,21 @@ export default function SOPCard() {
   };
 
   const activePoints = activeShift && sop?.content ? (sop.content[activeShift] || []) : [];
+  const completedCount = activePoints.filter((_, i) => checklist[`${activeShift}_${i}`]).length;
+  const progressPercent = activePoints.length > 0 ? Math.round((completedCount / activePoints.length) * 100) : 0;
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm h-full flex flex-col">
-      <div className="flex justify-between items-start border-b border-slate-100 pb-3 mb-4">
-        <div>
-          <h3 className="text-[10px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-            <i className="fas fa-clipboard-check text-blue-500"></i> Standar Operasional Prosedur
-          </h3>
-          <p className="text-[9px] text-slate-400 mt-0.5">Checklist tugas sesuai shift jaga</p>
-        </div>
-        <div className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
-          activeShift === 'pagi' 
-            ? 'bg-amber-50 text-amber-600 border-amber-200' 
-            : 'bg-indigo-50 text-indigo-600 border-indigo-200'
-        }`}>
-          SHIFT {activeShift}
-        </div>
+    <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[400px]">
+      <div className={`p-6 border-b border-slate-100 flex items-center justify-between ${activeShift === 'pagi' ? 'bg-amber-50/40' : 'bg-blue-50/40'}`}>
+         <h3 className={`text-[11px] font-black uppercase tracking-widest flex items-center gap-2 ${activeShift === 'pagi' ? 'text-amber-800' : 'text-blue-800'}`}>
+           <FileText size={16} className={activeShift === 'pagi' ? 'text-amber-600' : 'text-blue-600'} /> Checklist {activeShift}
+         </h3>
+         <div className={`text-[10px] font-black bg-white px-3 py-1 rounded-lg border ${activeShift === 'pagi' ? 'text-amber-700 border-amber-100' : 'text-blue-700 border-blue-100'}`}>
+            {progressPercent}% SELESAI
+         </div>
       </div>
-
-      <div className="mb-4">
+      
+      <div className="px-6 pt-4">
         <select 
           value={selectedForecaster}
           onChange={(e) => setSelectedForecaster(e.target.value)}
@@ -81,46 +75,37 @@ export default function SOPCard() {
         </select>
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2">
-        {(!sop || activePoints.length === 0) ? (
-          <div className="h-full flex items-center justify-center text-[10px] text-slate-400 italic">
-            Titik SOP belum dikonfigurasi.
-          </div>
-        ) : (
-          activePoints.map((point, idx) => {
-            const key = `${activeShift}_${idx}`;
-            const isChecked = !!checklist[key];
-            return (
-              <label 
-                key={idx} 
-                className={`flex items-start gap-3 p-2.5 rounded-xl border cursor-pointer transition select-none ${
-                  isChecked 
-                    ? 'bg-blue-50/50 border-blue-200' 
-                    : 'bg-white border-slate-100 hover:border-slate-300'
-                }`}
-              >
-                <input 
-                  type="checkbox" 
-                  checked={isChecked}
-                  onChange={() => handleToggleCheck(idx)}
-                  className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                />
-                <span className={`text-[10px] leading-relaxed transition ${
-                  isChecked ? 'text-slate-500 line-through' : 'text-slate-700 font-medium'
-                }`}>
-                  {point}
-                </span>
-              </label>
-            );
-          })
-        )}
+      <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+         {(!sop || activePoints.length === 0) ? (
+            <div className="h-full flex items-center justify-center text-[10px] text-slate-400 italic font-bold">
+              Titik SOP belum dikonfigurasi.
+            </div>
+         ) : (
+            activePoints.map((point, idx) => {
+              const isChecked = !!checklist[`${activeShift}_${idx}`];
+              return (
+                <label 
+                  key={idx} 
+                  className="flex items-center gap-4 p-3 hover:bg-slate-50 rounded-2xl transition-all cursor-pointer group border border-transparent hover:border-slate-100"
+                >
+                  <input 
+                    type="checkbox" 
+                    checked={isChecked}
+                    onChange={() => handleToggleCheck(idx)}
+                    className="w-5 h-5 rounded-lg border-slate-300 text-blue-600 focus:ring-blue-500 transition-all cursor-pointer" 
+                  />
+                  <span className={`text-[11px] font-black uppercase tracking-tight transition-all ${isChecked ? 'text-slate-400 line-through' : 'text-slate-700'}`}>
+                    {point}
+                  </span>
+                </label>
+              );
+            })
+         )}
       </div>
       
-      {activePoints.length > 0 && (
-        <div className="mt-4 pt-3 border-t border-slate-100 text-[9px] text-slate-400 text-center font-medium">
-          Progress: {activePoints.filter((_, i) => checklist[`${activeShift}_${i}`]).length} / {activePoints.length} Selesai
-        </div>
-      )}
+      <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-center italic text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+        Pastikan SOP Selesai sebelum shift berakhir
+      </div>
     </div>
   );
 }

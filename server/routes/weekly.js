@@ -5,7 +5,7 @@ const pool = require('../db');
 router.post('/save', async (req, res) => {
   try {
     const p = req.body;
-    // Payload format: [tgl, fc, pantauan, ...14 flat data..., peringatan, rawJSON, statusQC]
+    // The frontend sends an object, let's map it to the database columns
     const query = `
       INSERT INTO database_prospek (
         tgl_id, forecaster, pantauan,
@@ -13,14 +13,14 @@ router.post('/save', async (req, res) => {
         sabu_p1, sabu_p2, flores_p1, flores_p2,
         adsole_p1, adsole_p2, alpan_p1, alpan_p2,
         sumba_p1, sumba_p2,
-        peringatan, raw_json, status_qc
+        peringatan, raw_json, status_qc, status_sosmed, nip
       ) VALUES (
         $1, $2, $3,
         $4, $5, $6, $7,
         $8, $9, $10, $11,
         $12, $13, $14, $15,
         $16, $17,
-        $18, $19, $20
+        $18, $19, $20, $21, $22
       )
       ON CONFLICT (tgl_id) DO UPDATE SET
         forecaster = EXCLUDED.forecaster,
@@ -34,21 +34,27 @@ router.post('/save', async (req, res) => {
         sumba_p1 = EXCLUDED.sumba_p1, sumba_p2 = EXCLUDED.sumba_p2,
         peringatan = EXCLUDED.peringatan,
         raw_json = EXCLUDED.raw_json,
-        status_qc = EXCLUDED.status_qc
+        status_qc = EXCLUDED.status_qc,
+        status_sosmed = EXCLUDED.status_sosmed,
+        nip = EXCLUDED.nip
     `;
 
-    // p is an array: [tgl, fc, pantauan, t_p1, t_p2, r_p1, r_p2, s_p1, s_p2, f_p1, f_p2, a_p1, a_p2, al_p1, al_p2, su_p1, su_p2, warning, rawJSON, statusQC]
+    // Map payload object to values array
     const values = [
-      p[0], p[1], p[2],
-      p[3], p[4], p[5], p[6],
-      p[7], p[8], p[9], p[10],
-      p[11], p[12], p[13], p[14],
-      p[15], p[16],
-      p[17], p[18], p[19] || 'NEED QC'
+      p.ID_Tanggal, p.Forecaster, p.Dinamika_Atmosfer,
+      p.P1_PTimor, p.P2_PTimor, p.P1_PRote, p.P2_PRote,
+      p.P1_PSabu, p.P2_PSabu, p.P1_PFlores, p.P2_PFlores,
+      p.P1_PAdsole, p.P2_PAdsole, p.P1_PAlpan, p.P2_PAlpan,
+      p.P1_PSumba, p.P2_PSumba,
+      p.Himbauan, 
+      JSON.stringify(p.RawJSON || {}),
+      p.StatusQC || 'NEED QC',
+      p.StatusKirimSosmed || 'Belum Terkirim',
+      p.NIP || ''
     ];
 
     await pool.query(query, values);
-    res.json({ message: 'Sukses' });
+    res.json({ message: 'Sukses Simpan Data Mingguan' });
   } catch (err) {
     console.error('Error saving weekly data:', err);
     res.status(500).json({ error: err.message });
@@ -69,7 +75,8 @@ router.get('/recall', async (req, res) => {
         sabu_p1, sabu_p2, flores_p1, flores_p2,
         adsole_p1, adsole_p2, alpan_p1, alpan_p2,
         sumba_p1, sumba_p2,
-        peringatan, raw_json, status_qc, status_sosmed
+        peringatan, raw_json, status_qc, status_sosmed, nip,
+        resume_url, previews_json, pdf_file_path
       FROM database_prospek WHERE tgl_id = $1`,
       [tglId]
     );
@@ -77,15 +84,22 @@ router.get('/recall', async (req, res) => {
     if (rows.length === 0) return res.json({ exists: false });
 
     const r = rows[0];
+    
+    // Align indices with parseRecalledWeeklyData in client/src/utils/wilayahHelpers.js
+    // and SosmedQCModal.jsx:
     const data = [
-      r.tgl_id, r.forecaster, r.pantauan,
-      r.timor_p1, r.timor_p2, r.rote_p1, r.rote_p2,
-      r.sabu_p1, r.sabu_p2, r.flores_p1, r.flores_p2,
-      r.adsole_p1, r.adsole_p2, r.alpan_p1, r.alpan_p2,
-      r.sumba_p1, r.sumba_p2,
-      r.peringatan,
-      r.raw_json ? JSON.stringify(r.raw_json) : '{}',
-      r.status_qc, r.status_sosmed
+      r.tgl_id, r.forecaster, r.pantauan, r.peringatan, // 0-3
+      r.timor_p1, r.timor_p2, r.rote_p1, r.rote_p2,     // 4-7
+      r.sabu_p1, r.sabu_p2, r.flores_p1, r.flores_p2,   // 8-11
+      r.adsole_p1, r.adsole_p2, r.alpan_p1, r.alpan_p2, // 12-15
+      r.sumba_p1, r.sumba_p2, // indices 16, 17
+      r.status_qc,      // index 18
+      r.status_sosmed,  // index 19
+      r.raw_json ? JSON.stringify(r.raw_json) : '{}', // index 20
+      r.nip,            // index 21
+      r.resume_url,     // index 22
+      r.previews_json,  // index 23
+      r.pdf_file_path   // index 24
     ];
 
     res.json({ exists: true, data });
@@ -96,3 +110,4 @@ router.get('/recall', async (req, res) => {
 });
 
 module.exports = router;
+

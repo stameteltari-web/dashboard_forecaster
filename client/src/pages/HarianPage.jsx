@@ -3,11 +3,14 @@ import html2canvas from 'html2canvas';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import api from '../api/client';
+import ProductFormLayout from '../components/shared/ProductFormLayout';
+import { useAutoSave } from '../hooks/useAutoSave';
 
 import DayTabs from '../components/harian/DayTabs';
 import WarningCategoryGrid from '../components/harian/WarningCategoryGrid';
 import NarrativeList from '../components/editor/NarrativeList';
 import TemplatePickerModal from '../components/modals/TemplatePickerModal';
+import BulkInputModal from '../components/modals/BulkInputModal';
 import RecallModal from '../components/modals/RecallModal';
 import PreviewHarianModal from '../components/modals/PreviewHarianModal';
 import { StatusModal } from '../components/Modals';
@@ -59,6 +62,27 @@ export default function HarianPage() {
 
   // Status modal
   const [statusModal, setStatusModal] = useState({ open: false, title: '', message: '', showRedirect: false });
+
+  // Auto-save (silent save without modal)
+  const handleAutoSave = useCallback(async () => {
+    if (!date || !forecaster) return;
+    const fc = forecasters.find(f => f.name === forecaster);
+    const nip = fc?.nip || '';
+    const payload = buildDailySavePayload({ date, forecaster, nip, checkboxState, dinamikaPoints, himbauanPoints });
+    await api.saveDailyData(payload);
+    setIsDirty(false);
+  }, [date, forecaster, forecasters, checkboxState, dinamikaPoints, himbauanPoints]);
+
+  const autoSave = useAutoSave({
+    onSave: handleAutoSave,
+    isDirty,
+    isLocked,
+    interval: 30000,
+    storageKey: 'autosave-harian',
+  });
+
+  // Bulk input modal
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   // View mode for category cards (full-width or grid 2x2)
   const [viewMode, setViewMode] = useState('full');
@@ -275,70 +299,72 @@ export default function HarianPage() {
   const handleDinamikaChange = (pts) => { setDinamikaPoints(pts); setIsDirty(true); };
   const handleHimbauanChange = (pts) => { setHimbauanPoints(pts); setIsDirty(true); };
 
+  const handleApplyBulk = (bulkDataByDay) => {
+    setCheckboxStateRaw(prev => {
+      const newState = { ...prev };
+      
+      Object.entries(bulkDataByDay).forEach(([day, bulkData]) => {
+        // Overwrite: First clear all categories for this day
+        ['waspada', 'siaga', 'awas', 'angin'].forEach(catId => {
+          newState[`h${day}_${catId}`] = [];
+        });
+
+        // Apply new data
+        Object.entries(bulkData).forEach(([catId, kabs]) => {
+          const key = `h${day}_${catId}`;
+          newState[key] = [...new Set(kabs)];
+
+          // Exclusivity logic still applies for rain categories within the day
+          if (['waspada', 'siaga', 'awas'].includes(catId)) {
+            ['waspada', 'siaga', 'awas'].forEach(rc => {
+              if (rc !== catId) {
+                const otherKey = `h${day}_${rc}`;
+                newState[otherKey] = (newState[otherKey] || []).filter(k => !kabs.includes(k));
+              }
+            });
+          }
+        });
+      });
+      
+      return newState;
+    });
+    setIsDirty(true);
+  };
+
   // ========== RENDER ==========
 
   return (
     <>
-      <main className="container mx-auto mt-8 px-4 animate-fade-in-up">
-        {/* Form Header */}
-        <div className="bg-white p-5 rounded-2xl border shadow-sm mb-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">
-              Tanggal Peringatan
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full border-2 border-slate-100 p-2.5 rounded-xl focus:border-blue-600 outline-none font-bold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1">
-              Forecaster On Duty
-            </label>
-            <select
-              value={forecaster}
-              onChange={(e) => setForecaster(e.target.value)}
-              className="w-full border-2 border-slate-100 p-2.5 rounded-xl outline-none text-sm font-bold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-            >
-              <option value="" disabled>Pilih Nama...</option>
-              {forecasters.map((f) => (
-                <option key={f.name} value={f.name}>{f.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-2">
+      <ProductFormLayout
+        dateLabel="Tanggal Peringatan"
+        date={date}
+        onDateChange={setDate}
+        forecaster={forecaster}
+        onForecasterChange={setForecaster}
+        onStartWork={handleStartWork}
+        isLocked={isLocked}
+        autoSave={autoSave}
+        onPreview={() => setPreviewOpen(true)}
+        onSave={handleSave}
+      >
+          {/* Day Tabs */}
+          <div className="mb-6 flex items-center gap-3">
             <button
               type="button"
-              onClick={handleStartWork}
-              className="w-full bg-blue-600 text-white font-black py-2.5 rounded-xl uppercase text-[10px] shadow-md hover:bg-blue-700 transition active:scale-[0.98]"
+              onClick={() => setBulkModalOpen(true)}
+              className="w-12 h-12 rounded-2xl bg-white border-2 border-slate-100 flex items-center justify-center text-slate-200 hover:text-blue-500 hover:border-blue-100 hover:bg-blue-50 transition-all opacity-20 hover:opacity-100 shadow-sm active:scale-95"
+              title="Bulk Input (Hidden)"
             >
-              <i className="fas fa-play mr-2" />
-              {isLocked ? 'Mulai Kerja' : 'Ganti Data'}
+              <i className="fas fa-keyboard text-lg" />
             </button>
-            <div className={`p-1.5 rounded-xl text-[9px] font-bold border flex items-center justify-center gap-2 uppercase tracking-tighter transition-colors ${isLocked
-              ? 'bg-slate-100 text-slate-400 border-slate-200'
-              : 'bg-emerald-50 text-emerald-600 border-emerald-200'
-              }`}>
-              <i className={`fas fa-${isLocked ? 'lock' : 'unlock'}`} />
-              {isLocked ? 'Form Terkunci' : 'Form Terbuka'}
+            <div className="flex-1">
+              <DayTabs
+                activeDay={activeDay}
+                onDayChange={setActiveDay}
+                date={date}
+                checkboxState={checkboxState}
+              />
             </div>
-          </div>
-        </div>
-
-        {/* Form Body */}
-        <div className={`transition-all duration-300 ${isLocked ? 'opacity-40 pointer-events-none' : ''}`}>
-          {/* Day Tabs */}
-          <div className="mb-6">
-            <DayTabs
-              activeDay={activeDay}
-              onDayChange={setActiveDay}
-              date={date}
-              checkboxState={checkboxState}
-            />
           </div>
 
           {/* Layout Toggle */}
@@ -427,30 +453,7 @@ export default function HarianPage() {
               />
             </div>
           </div>
-
-          {/* Action Buttons */}
-          <div className="flex gap-4 justify-end pb-10">
-            <button
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-              className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg transition transform hover:scale-105 active:scale-95 text-sm disabled:opacity-50"
-              disabled={isLocked}
-            >
-              <i className="fas fa-eye mr-2" />
-              PREVIEW & DOWNLOAD
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              className="bg-emerald-600 text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg transition transform hover:scale-105 active:scale-95 text-sm disabled:opacity-50"
-              disabled={isLocked}
-            >
-              <i className="fas fa-save mr-2" />
-              SIMPAN
-            </button>
-          </div>
-        </div>
-      </main>
+      </ProductFormLayout>
 
       {/* Template Picker Modal */}
       <TemplatePickerModal
@@ -466,6 +469,14 @@ export default function HarianPage() {
         onEdit={handleRecallEdit}
         onDashboard={handleRecallDashboard}
         onDismiss={handleRecallDismiss}
+      />
+
+      {/* Bulk Input Modal */}
+      <BulkInputModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        activeDay={activeDay}
+        onApply={handleApplyBulk}
       />
 
       {/* Status Modal */}
