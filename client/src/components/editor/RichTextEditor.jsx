@@ -1,5 +1,6 @@
 import React, { useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 
 export default function RichTextEditor({ value, onChange, onSplit, placeholder, disabled, className }) {
   const { autoFormatRules } = useApp();
@@ -10,7 +11,7 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
   useEffect(() => {
     if (editorRef.current && !isInternalChange.current) {
       if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value || '';
+          editorRef.current.innerHTML = sanitizeHtml(value || '');
       }
     }
     isInternalChange.current = false;
@@ -19,7 +20,7 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
   const handleInput = useCallback(() => {
     if (editorRef.current && onChange) {
       isInternalChange.current = true;
-      onChange(editorRef.current.innerHTML);
+      onChange(sanitizeHtml(editorRef.current.innerHTML));
     }
   }, [onChange]);
 
@@ -53,7 +54,7 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
         handleInput();
 
         // Pass the "tail" to the parent to create a new point
-        onSplit(htmlAfter);
+        onSplit(sanitizeHtml(htmlAfter));
       }
       return;
     }
@@ -105,7 +106,7 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
         html = html.replace(new RegExp(`\\b(${rule.word})\\b`, 'gi'), `<${tag}>$1</${tag}>`);
       });
       const span = document.createElement('span');
-      span.innerHTML = html;
+      span.innerHTML = sanitizeHtml(html);
       textNode.parentNode.replaceChild(span, textNode);
     });
 

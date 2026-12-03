@@ -37,7 +37,7 @@ export default function ClockWidget() {
         <div className="text-4xl font-black text-slate-800 tracking-tighter mb-1 font-mono">
           {utcHours}<span className="text-blue-500 animate-pulse">:</span>{utcMinutes}<span className="text-blue-500 animate-pulse">:</span>{utcSeconds}
         </div>
-        <div className="text-[9px] font-bold text-slate-500">
+        <div className="text-[10px] font-bold text-slate-500">
           {dateStr}
         </div>
       </div>
@@ -50,7 +50,7 @@ export default function ClockWidget() {
         <div className="text-4xl font-black text-slate-800 tracking-tighter mb-1 font-mono">
           {witaHours}<span className="text-emerald-500 animate-pulse">:</span>{witaMinutes}<span className="text-emerald-500 animate-pulse">:</span>{witaSeconds}
         </div>
-        <div className="text-[9px] font-bold text-slate-500">
+        <div className="text-[10px] font-bold text-slate-500">
           {dateStr}
         </div>
       </div>

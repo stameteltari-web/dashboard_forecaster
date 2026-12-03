@@ -1,64 +1,99 @@
-import React, { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
-import Navbar from '@/components/layout/Navbar'
-import FAB from '@/components/layout/FAB'
-import ErrorBoundary from '@/components/shared/ErrorBoundary'
+import React, { lazy, Suspense } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import MainShell from '@/components/layout/MainShell';
+import ErrorBoundary from '@/components/shared/ErrorBoundary';
+import GlobalLoginModal from '@/components/modals/GlobalLoginModal';
+import { useAuth } from '@/context/AuthContext';
 
 // Lazy loaded pages
-const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
-const HarianPage = lazy(() => import('@/pages/HarianPage'))
-const MingguanPage = lazy(() => import('@/pages/MingguanPage'))
-const BandaraPage = lazy(() => import('@/pages/BandaraPage'))
-const AerodromePage = lazy(() => import('@/pages/AerodromePage'))
-const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'))
-const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
+const HarianPage = lazy(() => import('@/pages/HarianPage'));
+const MingguanPage = lazy(() => import('@/pages/MingguanPage'));
+const BandaraPage = lazy(() => import('@/pages/BandaraPage'));
+const AerodromePage = lazy(() => import('@/pages/AerodromePage'));
+const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
+const UnderConstructionPage = lazy(() => import('@/pages/UnderConstructionPage'));
+const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const ForecasterLoginPage = lazy(() => import('@/pages/ForecasterLoginPage'));
+const ForecasterProfilePage = lazy(() => import('@/pages/ForecasterProfilePage'));
+const JadwalDinasPage = lazy(() => import('@/pages/JadwalDinasPage'));
 
 // Admin Pages
-const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'))
-const AdminForecasters = lazy(() => import('@/pages/admin/AdminForecasters'))
-const AdminSOP = lazy(() => import('@/pages/admin/AdminSOP'))
-const AdminTemplates = lazy(() => import('@/pages/admin/AdminTemplates'))
-const AdminAssets = lazy(() => import('@/pages/admin/AdminAssets'))
-const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'))
-const AdminWebhooks = lazy(() => import('@/pages/admin/AdminWebhooks'))
-const AdminAutoFormat = lazy(() => import('@/pages/admin/AdminAutoFormat'))
-const AdminSosmed = lazy(() => import('@/pages/admin/AdminSosmed'))
-const AdminHistory = lazy(() => import('@/pages/admin/AdminHistory'))
-const AdminTicker = lazy(() => import('@/pages/admin/AdminTicker'))
-const AdminQuickLinks = lazy(() => import('@/pages/admin/AdminQuickLinks'))
-const AdminDisplay = lazy(() => import('@/pages/admin/AdminDisplay'))
+const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
+const AdminForecasters = lazy(() => import('@/pages/admin/AdminForecasters'));
+const AdminSOP = lazy(() => import('@/pages/admin/AdminSOP'));
+const AdminSchedules = lazy(() => import('@/pages/admin/AdminSchedules'));
+const AdminTemplates = lazy(() => import('@/pages/admin/AdminTemplates'));
+const AdminAssets = lazy(() => import('@/pages/admin/AdminAssets'));
+const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'));
+const AdminWebhooks = lazy(() => import('@/pages/admin/AdminWebhooks'));
+const AdminAutoFormat = lazy(() => import('@/pages/admin/AdminAutoFormat'));
+const AdminSosmed = lazy(() => import('@/pages/admin/AdminSosmed'));
+const AdminHistory = lazy(() => import('@/pages/admin/AdminHistory'));
+const AdminTicker = lazy(() => import('@/pages/admin/AdminTicker'));
+const AdminQuickLinks = lazy(() => import('@/pages/admin/AdminQuickLinks'));
+const AdminDisplay = lazy(() => import('@/pages/admin/AdminDisplay'));
+const AdminDashboardProducts = lazy(() => import('@/pages/admin/AdminDashboardProducts'));
+const AdminInfographics = lazy(() => import('@/pages/admin/AdminInfographics'));
 
 const LoadingFallback = () => (
-  <div className="flex items-center justify-center min-h-screen bg-slate-50">
+  <div className="flex items-center justify-center min-h-screen bg-[#F3F5F8]">
     <div className="flex flex-col items-center gap-4">
-      <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-      <p className="text-slate-500 font-medium animate-pulse">Memuat halaman...</p>
+      <div className="w-12 h-12 border-4 border-[#1A499A] border-t-[#FAC016] rounded-full animate-spin" />
+      <p className="text-[#182168] font-semibold animate-pulse text-sm">Memuat halaman...</p>
     </div>
   </div>
 );
 
+function ProtectedRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <LoadingFallback />;
+  if (!isAuthenticated) return <Navigate to="/forecaster-login" replace />;
+  return children;
+}
+
 export default function App() {
   return (
-    <div className="bg-slate-50 text-slate-800 font-sans min-h-screen pb-10">
+    <div className="bg-[#F3F5F8] text-slate-800 font-sans min-h-screen">
+      <GlobalLoginModal />
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
-            <Route path="/" element={<><Navbar /><DashboardPage /><FAB /></>} />
-            <Route path="/harian" element={<><Navbar /><HarianPage /><FAB /></>} />
-            <Route path="/mingguan" element={<><Navbar /><MingguanPage /><FAB /></>} />
-            <Route path="/bandara" element={<><Navbar /><BandaraPage /><FAB /></>} />
-            <Route path="/aerodrome" element={<><Navbar /><AerodromePage /><FAB /></>} />
-            <Route path="/flight-doc" element={<><Navbar /><FlightDocPage /><FAB /></>} />
-            
-            {/* Auth Route */}
+            <Route path="/" element={<MainShell><DashboardPage /></MainShell>} />
+            <Route path="/harian" element={<ProtectedRoute><MainShell><HarianPage /></MainShell></ProtectedRoute>} />
+            <Route path="/mingguan" element={<ProtectedRoute><MainShell><MingguanPage /></MainShell></ProtectedRoute>} />
+            <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />
+            <Route path="/aerodrome" element={<ProtectedRoute><MainShell><AerodromePage /></MainShell></ProtectedRoute>} />
+            <Route path="/flight-doc" element={<ProtectedRoute><MainShell><FlightDocPage /></MainShell></ProtectedRoute>} />
+            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><UnderConstructionPage title="NOWCASTING" subtitle="Modul Peringatan Dini Cuaca Ekstrem Jangka Pendek" iconClass="fas fa-bolt" /></MainShell></ProtectedRoute>} />
+            <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
+            <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
+            <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />
+            <Route path="/taf-validator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Taf Validator" subtitle="Validasi Format & Sandi Terminal Aerodrome Forecast (TAF)" iconClass="fas fa-check-square" /></MainShell></ProtectedRoute>} />
+            <Route path="/taf-verification" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Taf Verification" subtitle="Verifikasi Akurasi Prakiraan TAF terhadap METAR" iconClass="fas fa-chart-bar" /></MainShell></ProtectedRoute>} />
+            <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakicu Verifikator" subtitle="Verifikasi Akurasi Prakiraan Cuaca" iconClass="fas fa-shield-alt" /></MainShell></ProtectedRoute>} />
+            <Route path="/acs" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ACS" subtitle="Aviation Climatological Summary" iconClass="fas fa-file-excel" /></MainShell></ProtectedRoute>} />
+            <Route path="/met-report" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Met Report Doc Generate" subtitle="Generator Dokumen Laporan Meteorologi" iconClass="fas fa-file-code" /></MainShell></ProtectedRoute>} />
+            <Route path="/me45-get" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ME45 GET" subtitle="Pengambilan & Pengolahan Data Form ME45" iconClass="fas fa-database" /></MainShell></ProtectedRoute>} />
+            <Route path="/metar-auto-log" element={<ProtectedRoute><MainShell><UnderConstructionPage title="METAR AUTO LOG" subtitle="Pencatatan & Monitoring Otomatis Sandi METAR" iconClass="fas fa-scroll" /></MainShell></ProtectedRoute>} />
+
+            {/* Auth Routes */}
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forecaster-login" element={<ForecasterLoginPage />} />
+
+            {/* Forecaster Profile & Jadwal Dinas */}
+            <Route path="/profile" element={<ProtectedRoute><MainShell><ForecasterProfilePage /></MainShell></ProtectedRoute>} />
+            <Route path="/jadwal-dinas" element={<ProtectedRoute><MainShell><JadwalDinasPage /></MainShell></ProtectedRoute>} />
 
             {/* Protected Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/admin/users" replace />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="forecasters" element={<AdminForecasters />} />
               <Route path="sop" element={<AdminSOP />} />
+              <Route path="schedules" element={<AdminSchedules />} />
               <Route path="templates" element={<AdminTemplates />} />
+              <Route path="infographics" element={<AdminInfographics />} />
               <Route path="webhooks" element={<AdminWebhooks />} />
               <Route path="assets" element={<AdminAssets />} />
               <Route path="auto-format" element={<AdminAutoFormat />} />
@@ -67,10 +102,11 @@ export default function App() {
               <Route path="ticker" element={<AdminTicker />} />
               <Route path="quick-links" element={<AdminQuickLinks />} />
               <Route path="display" element={<AdminDisplay />} />
+              <Route path="dashboard-products" element={<AdminDashboardProducts />} />
             </Route>
           </Routes>
         </Suspense>
       </ErrorBoundary>
     </div>
-  )
+  );
 }

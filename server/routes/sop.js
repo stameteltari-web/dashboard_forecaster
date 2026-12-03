@@ -1,14 +1,64 @@
 const router = require('express').Router();
+const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const { getWitaNow, isTimeInShiftWindow, addDays } = require('../utils/scheduleHelpers');
 
-// GET /api/sop - replaces GAS getDynamicSOP()
+// GET /api/sop - returns account-scoped SOP from published schedule if available, else fallback to config_sop
 router.get('/', async (req, res) => {
   try {
-    // Determine current shift based on WITA (GMT+8)
-    const now = new Date();
-    const witaHour = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Makassar' })).getHours();
+    const wita = getWitaNow();
 
+    // Optional auth: if user is logged in, check their published schedule for today's shift
+    const token = req.cookies?.token;
+    if (token && process.env.JWT_SECRET) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const yesterdayStr = addDays(wita.dateStr, -1);
+        const { rows: entries } = await pool.query(
+          `SELECT TO_CHAR(se.duty_date, 'YYYY-MM-DD') AS duty_date, se.shift_code,
+                  sc.name AS shift_name, sc.start_time, sc.end_time, sc.color_hex, sc.text_color_hex
+           FROM schedule_entries se
+           JOIN monthly_schedules ms ON ms.id = se.schedule_id
+           JOIN shift_codes sc ON sc.code = se.shift_code
+           WHERE se.user_id = $1
+             AND ms.status IN ('PUBLISHED', 'ARCHIVED')
+             AND se.duty_date IN ($2, $3)
+           ORDER BY se.duty_date DESC`,
+          [decoded.id, wita.dateStr, yesterdayStr]
+        );
+
+        let activeEntry = entries.find((e) => e.duty_date === wita.dateStr) || null;
+        if (wita.timeMinutes < 7 * 60 + 30) {
+          const yEntry = entries.find((e) => e.duty_date === yesterdayStr);
+          if (yEntry && isTimeInShiftWindow(yEntry.start_time, yEntry.end_time, wita.timeMinutes)) {
+            activeEntry = yEntry;
+          }
+        }
+
+        if (activeEntry) {
+          const { rows: sopRows } = await pool.query(
+            'SELECT task FROM shift_code_sops WHERE shift_code = $1 ORDER BY sort_order ASC, id ASC',
+            [activeEntry.shift_code]
+          );
+          if (sopRows.length > 0) {
+            return res.json({
+              shift: activeEntry.shift_code,
+              shiftName: activeEntry.shift_name,
+              colorHex: activeEntry.color_hex,
+              textColorHex: activeEntry.text_color_hex,
+              source: 'schedule',
+              tasks: sopRows.map((r) => r.task),
+            });
+          }
+        }
+      } catch {
+        // Ignore invalid/expired token for optional personalization and fall back
+      }
+    }
+
+    // Fallback: Determine current shift based on WITA (GMT+8)
+    const witaHour = wita.hour;
     let currentShift = 'Malam';
     if (witaHour >= 7 && witaHour < 13) currentShift = 'Pagi';
     else if (witaHour >= 13 && witaHour < 19) currentShift = 'Siang';
@@ -20,6 +70,7 @@ router.get('/', async (req, res) => {
 
     res.json({
       shift: currentShift,
+      source: 'config_sop',
       tasks: rows.map(r => r.task)
     });
   } catch (err) {

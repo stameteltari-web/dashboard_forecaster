@@ -1,13 +1,37 @@
 const API_BASE = '/api';
 
+function getCookie(name) {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith(`${name}=`))
+    ?.split('=')[1];
+}
+
+function withSecurityHeaders(options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrfToken = getCookie('csrfToken');
+    if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
+  }
+  return { ...options, headers, credentials: 'same-origin' };
+}
+
 /**
  * Wrapper that throws on non-2xx responses
  */
 async function fetchWithError(url, options = {}) {
-  const res = await fetch(url, options);
+  const res = await fetch(url, withSecurityHeaders(options));
   if (!res.ok) {
+    const is401 = res.status === 401;
+    if (is401 && !url.includes('/auth/login') && !url.includes('/auth/me')) {
+      window.dispatchEvent(new Event('unauthorized'));
+    }
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
+    const err = new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
+    err.status = res.status;
+    err.isUnauthorized = is401;
+    throw err;
   }
   return res.json();
 }
@@ -23,6 +47,7 @@ function postJSON(url, payload) {
 const api = {
   // Auth
   login: (username, password) => postJSON(`${API_BASE}/auth/login`, { username, password }),
+  getForecasterAccounts: () => fetchWithError(`${API_BASE}/auth/forecasters`),
   checkAuth: () => fetchWithError(`${API_BASE}/auth/me`),
   logout: () => fetchWithError(`${API_BASE}/auth/logout`, { method: 'POST' }),
 
@@ -34,9 +59,8 @@ const api = {
 
   // Forecasters
   getForecasters: () => fetchWithError(`${API_BASE}/forecasters`),
-  createForecaster: (payload) => postJSON(`${API_BASE}/forecasters`, payload),
   updateForecaster: (id, payload) => fetchWithError(`${API_BASE}/forecasters/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
-  batchForecasters: (forecasters) => postJSON(`${API_BASE}/forecasters/batch`, { forecasters }),
+  uploadForecasterTtd: (id, formData) => fetchWithError(`${API_BASE}/forecasters/${id}/ttd`, { method: 'POST', body: formData }),
   deleteForecaster: (id) => fetchWithError(`${API_BASE}/forecasters/${id}`, { method: 'DELETE' }),
 
   // Daily
@@ -101,6 +125,8 @@ const api = {
       : `${API_BASE}/pdf/generate-puppeteer`;
     return postJSON(ep, { tglId });
   },
+  previewHarianPuppeteer: (payload) => postJSON(`${API_BASE}/pdf/preview-harian-puppeteer`, payload),
+  previewMingguanPuppeteer: (payload) => postJSON(`${API_BASE}/pdf/preview-mingguan-puppeteer`, payload),
   pollJobStatus: (jobId) => fetchWithError(`${API_BASE}/pdf/job/${jobId}`),
 
   // Sosmed
@@ -123,6 +149,7 @@ const api = {
   // Ticker
   getTicker: () => fetchWithError(`${API_BASE}/ticker`),
   getTickerAdmin: () => fetchWithError(`${API_BASE}/ticker/admin`),
+  getPersonalTicker: () => fetchWithError(`${API_BASE}/ticker/personal`),
   createTicker: (payload) => postJSON(`${API_BASE}/ticker`, payload),
   toggleTicker: (id) => fetchWithError(`${API_BASE}/ticker/${id}/toggle`, { method: 'PATCH' }),
   deleteTicker: (id) => fetchWithError(`${API_BASE}/ticker/${id}`, { method: 'DELETE' }),
@@ -136,6 +163,57 @@ const api = {
   // Display Settings
   getDisplaySettings: () => fetchWithError(`${API_BASE}/display/settings`),
   saveDisplaySettings: (config) => postJSON(`${API_BASE}/display/settings`, config),
+
+  // Dashboard Products Visibility
+  getDashboardProducts: () => fetchWithError(`${API_BASE}/dashboard-products`),
+  saveDashboardProducts: (config) => postJSON(`${API_BASE}/dashboard-products`, config),
+
+  // Logbook
+  getLogbook: () => fetchWithError(`${API_BASE}/logbook`),
+  createLogbook: (note) => postJSON(`${API_BASE}/logbook`, { note }),
+
+  // Profile
+  getProfile: () => fetchWithError(`${API_BASE}/profile`),
+  updateProfile: (payload) => fetchWithError(`${API_BASE}/profile`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  uploadAvatar: (formData) => fetchWithError(`${API_BASE}/profile/avatar`, { method: 'POST', body: formData }),
+  uploadProfileTtd: (formData) => fetchWithError(`${API_BASE}/profile/ttd`, { method: 'POST', body: formData }),
+
+  // Jadwal Dinas & Master Shift
+  getShiftCodes: () => fetchWithError(`${API_BASE}/schedules/shift-codes`),
+  updateShiftCodeSops: (code, tasks) => fetchWithError(`${API_BASE}/schedules/shift-codes/${encodeURIComponent(code)}/sops`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tasks }) }),
+  getMonthlySchedule: (month, year) => fetchWithError(`${API_BASE}/schedules/monthly?month=${month}&year=${year}`),
+  createMonthlySchedule: (month, year) => postJSON(`${API_BASE}/schedules/monthly`, { month, year }),
+  updateScheduleCell: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/cell`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  updateScheduleRange: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/range`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  updateScheduleUserDivision: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/user-division`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  updateScheduleDivisions: (scheduleId, divisions) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/divisions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ divisions }) }),
+  deleteMonthlySchedule: (scheduleId) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}`, { method: 'DELETE' }),
+  updateScheduleMetadata: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/metadata`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  publishMonthlySchedule: (scheduleId) => postJSON(`${API_BASE}/schedules/monthly/${scheduleId}/publish`, {}),
+  archiveMonthlySchedule: (scheduleId) => postJSON(`${API_BASE}/schedules/monthly/${scheduleId}/archive`, {}),
+  applyTeamDefaults: (scheduleId, overwrite = true) => postJSON(`${API_BASE}/schedules/monthly/${scheduleId}/apply-team-defaults`, { overwrite }),
+  updateTeamLeaders: (payload) => fetchWithError(`${API_BASE}/schedules/team-leaders`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  getScheduleArchives: () => fetchWithError(`${API_BASE}/schedules/archives`),
+  getSchedulePdfUrl: (scheduleId) => `${API_BASE}/schedules/monthly/${scheduleId}/pdf`,
+  getMySchedule: (month, year) => fetchWithError(`${API_BASE}/schedules/my?month=${month}&year=${year}`),
+  getMyTodaySop: () => fetchWithError(`${API_BASE}/schedules/my/today-sop`),
+
+  // Tukar Dinas (Shift Swaps)
+  getShiftSwaps: () => fetchWithError(`${API_BASE}/shift-swaps`),
+  getShiftSwapLogs: (id) => fetchWithError(`${API_BASE}/shift-swaps/${id}/logs`),
+  createShiftSwap: (payload) => postJSON(`${API_BASE}/shift-swaps`, payload),
+  respondShiftSwapPeer: (id, action) => postJSON(`${API_BASE}/shift-swaps/${id}/peer-respond`, { action }),
+  respondShiftSwapAdmin: (id, action, admin_note = '') => postJSON(`${API_BASE}/shift-swaps/${id}/admin-respond`, { action, admin_note }),
+  cancelShiftSwap: (id) => postJSON(`${API_BASE}/shift-swaps/${id}/cancel`, {}),
+
+  // Infografis EJS Templates
+  getInfographicForms: () => fetchWithError(`${API_BASE}/infographics/forms`),
+  getInfographicSlides: (formId) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/slides`),
+  createInfographicSlide: (formId, payload) => postJSON(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/slides`, payload),
+  updateInfographicSlide: (id, payload) => fetchWithError(`${API_BASE}/infographics/slides/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  deleteInfographicSlide: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}`, { method: 'DELETE' }),
+  reorderInfographicSlides: (formId, orderedIds) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/reorder`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderedIds }) }),
+  previewInfographicEjs: (payload) => postJSON(`${API_BASE}/infographics/preview`, payload),
 };
 
 export default api;

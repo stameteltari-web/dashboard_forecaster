@@ -45,8 +45,10 @@ export function ToastProvider({ children }) {
     try {
       const audio = new Audio(toastAudioUrls[type] || toastAudioUrls.info);
       audio.volume = 0.4;
-      audio.play().catch(() => {});
-    } catch (e) {}
+      audio.play().catch(() => undefined);
+    } catch (_e) {
+      return;
+    }
 
     setToasts(prev => [...prev, { id, message, type }]);
     setTimeout(() => {

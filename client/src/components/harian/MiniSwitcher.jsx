@@ -14,7 +14,7 @@ export default function MiniSwitcher({ isOpen, position, message, onSwitch, onCa
         {/* Arrow */}
         <div className="absolute -bottom-2 left-5 w-4 h-4 bg-white border-r border-b border-slate-200 transform rotate-45" />
 
-        <p className="text-[11px] font-bold text-slate-700 mb-3 leading-relaxed">
+        <p className="text-[15px] font-bold text-slate-700 mb-3 leading-relaxed">
           {message}
         </p>
 

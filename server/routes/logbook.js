@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 
-// GET /api/logbook - get logs from the last 12 hours
+// GET /api/logbook - get logs from the last 24 hours
 router.get('/', async (req, res) => {
   try {
     const { rows } = await pool.query(`
@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
         note, 
         to_char(created_at AT TIME ZONE 'Asia/Makassar', 'HH24:MI "WITA"') as time
       FROM dashboard_logbook
-      WHERE created_at >= NOW() - INTERVAL '12 hours'
+      WHERE created_at >= NOW() - INTERVAL '24 hours'
       ORDER BY created_at ASC
     `);
     res.json(rows);

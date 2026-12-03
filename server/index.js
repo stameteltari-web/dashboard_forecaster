@@ -7,6 +7,12 @@ const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const cookieParser = require('cookie-parser');
 const pool = require('./db');
+const { csrfProtection } = require('./middleware/csrfProtection');
+
+if (!process.env.JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET must be configured.');
+  process.exit(1);
+}
 
 // Catch uncaught exceptions to prevent silent crashes
 process.on('uncaughtException', (err) => {
@@ -44,10 +50,22 @@ const aiLimiter = rateLimit({
 
 // Middleware
 app.use(helmet());
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3001,http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+}));
+app.use('/api/pdf', express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
+app.use(csrfProtection);
 
 // Serve uploaded files
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -76,6 +94,7 @@ app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/qc', require('./routes/qc'));
 app.use('/api/sop', require('./routes/sop'));
 app.use('/api/templates', require('./routes/templates'));
+app.use('/api/infographics', require('./routes/infographics'));
 app.use('/api/pdf', require('./routes/pdf'));
 app.use('/api/sosmed', require('./routes/sosmed'));
 app.use('/api/assets', require('./routes/assets'));
@@ -87,6 +106,10 @@ app.use('/api/logbook', require('./routes/logbook'));
 app.use('/api/quicklinks', require('./routes/quicklinks'));
 app.use('/api/ticker', require('./routes/ticker'));
 app.use('/api/display', require('./routes/display'));
+app.use('/api/dashboard-products', require('./routes/dashboardProducts'));
+app.use('/api/profile', require('./routes/profile'));
+app.use('/api/schedules', require('./routes/schedules'));
+app.use('/api/shift-swaps', require('./routes/shiftSwaps'));
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -101,7 +124,10 @@ app.get('*', (req, res) => {
 // Error handler
 app.use((err, req, res, next) => {
   console.error('Server Error:', err);
-  res.status(500).json({ error: err.message || 'Internal Server Error' });
+  res.status(500).json({
+    status: 'error',
+    error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : (err.message || 'Internal Server Error')
+  });
 });
 
 app.listen(PORT, () => {

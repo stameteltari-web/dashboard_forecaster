@@ -384,7 +384,7 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
             </div>
           ) : (
             <div key="review" className="space-y-6 step-content-fade">
-               <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">
+               <p className="text-[15px] text-slate-400 font-bold uppercase tracking-widest">
                  Mandatory: <span className="text-slate-600">{config.mandatory.join(', ')} (Hidden)</span>
                </p>
 
@@ -397,7 +397,7 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
                             <i className="fas fa-check text-[10px]" />
                          </div>
                          <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/80 to-transparent p-3">
-                            <span className="text-[9px] font-black text-white uppercase tracking-widest">SLIDE {i}</span>
+                            <span className="text-[10px] font-black text-white uppercase tracking-widest">SLIDE {i}</span>
                          </div>
                       </div>
                     ))}
@@ -432,7 +432,7 @@ export default function SosmedQCModal({ isOpen, onClose, targetRow, onRefresh })
                   <button onClick={() => { setStep('confirm'); }} disabled={loading} className="bg-slate-100 hover:bg-slate-200 text-slate-400 font-black uppercase text-[10px] tracking-widest px-8 py-4 rounded-2xl transition">
                     Batal
                   </button>
-                  <button onClick={handleFinalize} disabled={loading || Array.from(selectedIndices).filter(idx => !config.mandatory.includes(idx)).length === 0} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-emerald-500/20 transition-all active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50">
+                  <button onClick={handleFinalize} disabled={loading || Array.from(selectedIndices).filter(idx => !config.mandatory.includes(idx)).length === 0} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase text-[15px] tracking-widest py-4 rounded-2xl shadow-xl shadow-emerald-500/20 transition-all active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50">
                     {loading ? <i className="fas fa-circle-notch fa-spin" /> : <i className="fas fa-check-circle" />}
                     {loading ? 'Processing...' : `Kirim Sekarang (${selectedIndices.size} Gambar)`}
                   </button>

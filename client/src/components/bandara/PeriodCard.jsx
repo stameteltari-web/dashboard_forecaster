@@ -3,28 +3,28 @@ import WeatherPills from '../mingguan/WeatherPills';
 
 const COLOR_MAP = {
   emerald: {
-    bar: 'bg-emerald-500',
-    text: 'text-emerald-600',
-    light: 'bg-emerald-50',
-    border: 'border-emerald-100',
+    bar: 'bg-[#60A945]',
+    text: 'text-[#60A945]',
+    light: 'bg-[#8DC341]/10',
+    border: 'border-[#60A945]/30',
   },
   amber: {
-    bar: 'bg-amber-500',
-    text: 'text-amber-600',
-    light: 'bg-amber-50',
-    border: 'border-amber-100',
+    bar: 'bg-[#FAC016]',
+    text: 'text-[#7F4924]',
+    light: 'bg-[#FAC016]/15',
+    border: 'border-[#FAC016]/50',
   },
   indigo: {
-    bar: 'bg-indigo-600',
-    text: 'text-indigo-600',
-    light: 'bg-indigo-50',
-    border: 'border-indigo-100',
+    bar: 'bg-[#1A499A]',
+    text: 'text-[#1A499A]',
+    light: 'bg-[#4D99D3]/10',
+    border: 'border-[#4D99D3]/40',
   },
   purple: {
-    bar: 'bg-purple-600',
-    text: 'text-purple-600',
-    light: 'bg-purple-50',
-    border: 'border-purple-100',
+    bar: 'bg-[#182168]',
+    text: 'text-[#182168]',
+    light: 'bg-[#182168]/5',
+    border: 'border-[#182168]/25',
   },
 };
 
@@ -56,7 +56,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
         {/* Row 1: Suhu + Visibility */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-[9px] font-black text-slate-400 uppercase mb-1 ml-1">Suhu (°C)</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Suhu (°C)</label>
             <div className="flex gap-2">
               <input type="number" placeholder="Min" value={data.suhu_min} disabled={disabled}
                 onChange={e => set('suhu_min', e.target.value)} className={inputCls} />
@@ -65,7 +65,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
             </div>
           </div>
           <div>
-            <label className="block text-[9px] font-black text-slate-400 uppercase mb-1 ml-1">Visibility</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Visibility</label>
             <div className="flex gap-1">
               <input type="number" placeholder="Val" value={data.vis_val} disabled={disabled}
                 onChange={e => set('vis_val', e.target.value)} className={`${inputCls} flex-1`} />
@@ -95,7 +95,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
         {/* Row 3: Angin + Arah */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-[9px] font-black text-slate-400 uppercase mb-1 ml-1">Angin (Kt)</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Angin (Kt)</label>
             <div className="flex gap-2">
               <input type="number" placeholder="Min" value={data.angin_min} disabled={disabled}
                 onChange={e => set('angin_min', e.target.value)} className={inputCls} />
@@ -104,7 +104,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
             </div>
           </div>
           <div>
-            <label className="block text-[9px] font-black text-slate-400 uppercase mb-1 ml-1">Arah (°)</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Arah (°)</label>
             <div className="flex gap-2">
               <input type="number" placeholder="Min" value={data.arah_min} disabled={disabled}
                 onChange={e => set('arah_min', e.target.value)} className={inputCls} />
@@ -116,7 +116,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
 
         {/* Row 4: Awan */}
         <div>
-          <label className="block text-[9px] font-black text-slate-400 uppercase mb-1 ml-1">Kondisi Awan</label>
+          <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Kondisi Awan</label>
           <input type="text" placeholder="Contoh: SCT 1500ft, BKN 2000ft" value={data.awan} disabled={disabled}
             onChange={e => set('awan', e.target.value)} className={inputCls} />
         </div>
@@ -146,7 +146,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
               <label className={`flex-1 flex items-center justify-center gap-2 py-2.5 bg-white border rounded-xl cursor-pointer transition-all ${data.petir ? 'border-amber-400 bg-amber-50 shadow-sm' : 'border-slate-100 hover:bg-slate-50'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
                 <input type="checkbox" checked={data.petir} disabled={disabled}
                   onChange={e => set('petir', e.target.checked)} className="w-3.5 h-3.5 rounded accent-amber-500" />
-                <span className={`text-[9px] font-bold uppercase tracking-wider ${data.petir ? 'text-amber-700' : 'text-slate-500'}`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${data.petir ? 'text-amber-700' : 'text-slate-500'}`}>
                   <i className="fas fa-bolt mr-1 text-amber-500"></i> Petir
                 </span>
               </label>
@@ -154,7 +154,7 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
               <label className={`flex-1 flex items-center justify-center gap-2 py-2.5 bg-white border rounded-xl cursor-pointer transition-all ${data.angin ? 'border-indigo-400 bg-indigo-50 shadow-sm' : 'border-slate-100 hover:bg-slate-50'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
                 <input type="checkbox" checked={data.angin} disabled={disabled}
                   onChange={e => set('angin', e.target.checked)} className="w-3.5 h-3.5 rounded accent-indigo-500" />
-                <span className={`text-[9px] font-bold uppercase tracking-wider ${data.angin ? 'text-indigo-700' : 'text-slate-500'}`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${data.angin ? 'text-indigo-700' : 'text-slate-500'}`}>
                   <i className="fas fa-wind mr-1 text-indigo-500"></i> Angin K.
                 </span>
               </label>

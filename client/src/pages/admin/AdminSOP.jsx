@@ -4,6 +4,12 @@ import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
 
 export default function AdminSOP() {
+  const [activeTab, setActiveTab] = useState('shift_code'); // 'shift_code' | 'general'
+  const [shiftCodes, setShiftCodes] = useState([]);
+  const [selectedCode, setSelectedCode] = useState('FP');
+  const [newCodeTask, setNewCodeTask] = useState('');
+  const [savingCodeSop, setSavingCodeSop] = useState(false);
+
   const [sops, setSops] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -14,8 +20,9 @@ export default function AdminSOP() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await api.getAllSOPs();
+      const [data, codes] = await Promise.all([api.getAllSOPs(), api.getShiftCodes()]);
       setSops(data);
+      setShiftCodes(codes || []);
     } catch (err) {
       showToast('Gagal memuat data SOP', 'error');
     } finally {
@@ -26,6 +33,39 @@ export default function AdminSOP() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const activeShiftCodeObj = shiftCodes.find((c) => c.code === selectedCode) || null;
+
+  const handleSaveShiftCodeTasks = async (nextTasks) => {
+    if (!activeShiftCodeObj) return;
+    setSavingCodeSop(true);
+    try {
+      const updated = await api.updateShiftCodeSops(activeShiftCodeObj.code, nextTasks);
+      setShiftCodes((prev) => prev.map((c) => (c.code === updated.code ? updated : c)));
+      showToast(`SOP untuk shift ${activeShiftCodeObj.code} disimpan`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan SOP shift', 'error');
+    } finally {
+      setSavingCodeSop(false);
+    }
+  };
+
+  const handleAddCodeTask = async (e) => {
+    e.preventDefault();
+    const trimmed = newCodeTask.trim();
+    if (!trimmed || !activeShiftCodeObj) return;
+    const nextTasks = [...(activeShiftCodeObj.sop_items || []).map((i) => i.task), trimmed];
+    setNewCodeTask('');
+    await handleSaveShiftCodeTasks(nextTasks);
+  };
+
+  const handleDeleteCodeTask = async (idx) => {
+    if (!activeShiftCodeObj) return;
+    const nextTasks = (activeShiftCodeObj.sop_items || [])
+      .filter((_, i) => i !== idx)
+      .map((i) => i.task);
+    await handleSaveShiftCodeTasks(nextTasks);
+  };
 
   const handleEdit = (sop) => {
     setFormData({ id: sop.id, shift: sop.shift, task: sop.task });
@@ -75,6 +115,130 @@ export default function AdminSOP() {
 
   return (
     <div className="space-y-6 animate-fade-in-up">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('shift_code')}
+          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+            activeTab === 'shift_code'
+              ? 'bg-[#182168] text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          SOP per Kode Shift (Jadwal)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('general')}
+          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+            activeTab === 'general'
+              ? 'bg-[#182168] text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          SOP Umum (Fallback Pagi/Siang/Malam)
+        </button>
+      </div>
+
+      {activeTab === 'shift_code' ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h2 className="text-xs font-black uppercase tracking-widest text-slate-700">
+              Pilih Kode Shift
+            </h2>
+            <div className="grid grid-cols-3 gap-2 max-h-[420px] overflow-y-auto pr-1">
+              {shiftCodes.filter((c) => !c.is_protected_leave && c.code !== 'L').map((sc) => (
+                <button
+                  key={sc.code}
+                  type="button"
+                  onClick={() => setSelectedCode(sc.code)}
+                  style={{
+                    backgroundColor: selectedCode === sc.code ? '#182168' : sc.color_hex,
+                    color: selectedCode === sc.code ? '#ffffff' : sc.text_color_hex,
+                  }}
+                  className={`px-2 py-2 rounded-xl border text-xs font-black transition-all ${
+                    selectedCode === sc.code ? 'ring-2 ring-[#FAC016] border-[#182168]' : 'border-slate-300'
+                  }`}
+                  title={sc.name}
+                >
+                  {sc.code}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            {activeShiftCodeObj ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <span
+                      style={{
+                        backgroundColor: activeShiftCodeObj.color_hex,
+                        color: activeShiftCodeObj.text_color_hex,
+                      }}
+                      className="inline-block px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-black mr-2"
+                    >
+                      {activeShiftCodeObj.code}
+                    </span>
+                    <span className="text-sm font-black text-[#182168]">
+                      {activeShiftCodeObj.name}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-slate-500">
+                    {activeShiftCodeObj.start_time ? `${activeShiftCodeObj.start_time.slice(0, 5)} - ${activeShiftCodeObj.end_time.slice(0, 5)} WITA` : '0 Jam'}
+                  </span>
+                </div>
+
+                <form onSubmit={handleAddCodeTask} className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newCodeTask}
+                    onChange={(e) => setNewCodeTask(e.target.value)}
+                    placeholder={`Tambah tugas SOP untuk shift ${activeShiftCodeObj.code}...`}
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingCodeSop}
+                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
+                  >
+                    Tambah
+                  </button>
+                </form>
+
+                <ul className="divide-y divide-slate-100">
+                  {(activeShiftCodeObj.sop_items || []).length === 0 ? (
+                    <li className="py-8 text-center text-xs text-slate-400 italic">
+                      Belum ada SOP spesifik untuk kode shift {activeShiftCodeObj.code}.
+                    </li>
+                  ) : (
+                    (activeShiftCodeObj.sop_items || []).map((item, idx) => (
+                      <li key={item.id || idx} className="py-3 flex items-center gap-3">
+                        <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-700 text-[10px] font-black flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <span className="flex-1 text-sm font-medium text-slate-700">{item.task}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCodeTask(idx)}
+                          disabled={savingCodeSop}
+                          className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100"
+                        >
+                          <i className="fas fa-trash"></i>
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </>
+            ) : (
+              <div className="py-12 text-center text-xs text-slate-400">Pilih kode shift di sebelah kiri.</div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-col md:flex-row gap-6">
         {/* Form Modal/Card */}
         <div className="w-full md:w-1/3">
@@ -167,6 +331,7 @@ export default function AdminSOP() {
           )}
         </div>
       </div>
+      )}
 
       <ConfirmModal 
         isOpen={confirmModal.isOpen}

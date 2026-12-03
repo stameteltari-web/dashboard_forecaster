@@ -6,8 +6,10 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "lint": "node --check index.js",
     "db:migrate": "node migrate.js",
-    "db:setup": "node setup-db.js"
+    "db:setup": "node setup-db.js",
+    "smoke:security": "node scripts/security-smoke-test.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

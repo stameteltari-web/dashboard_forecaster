@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jadwal Dinas Operasional - <%= monthName %> <%= schedule.year %></title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 7.5pt;
+      color: #0f172a;
+      background: #fff;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .header h1 {
+      font-size: 11pt;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .header h2 {
+      font-size: 9.5pt;
+      font-weight: 700;
+      margin-top: 2px;
+      text-transform: uppercase;
+    }
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.matrix th, table.matrix td {
+      border: 1px solid #334155;
+      padding: 2px 1px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 6.8pt;
+      line-height: 1.15;
+    }
+    table.matrix th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+    table.matrix th.weekend {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    table.matrix td.name-col, table.matrix th.name-col {
+      text-align: left;
+      padding-left: 4px;
+      padding-right: 4px;
+      width: 145px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 700;
+    }
+    table.matrix th.no-col, table.matrix td.no-col {
+      width: 20px;
+      font-weight: 700;
+    }
+    table.matrix th.sum-col, table.matrix td.sum-col {
+      width: 34px;
+      font-weight: 700;
+      background: #f8fafc;
+    }
+    table.matrix tr.div-row td {
+      background: #e2e8f0;
+      font-weight: 800;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-size: 7pt;
+      padding: 2.5px 4px;
+    }
+    table.matrix tr.div-row.forecast td {
+      background: #f97316;
+      color: #ffffff;
+    }
+    .bottom-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-top: 8px;
+      gap: 14px;
+    }
+    .legend-box {
+      width: 56%;
+      border: 1px solid #94a3b8;
+      padding: 5px 7px;
+      font-size: 6.4pt;
+      line-height: 1.3;
+    }
+    .legend-title {
+      font-weight: 800;
+      text-decoration: underline;
+      margin-bottom: 3px;
+      font-size: 7pt;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 10px;
+      row-gap: 1px;
+    }
+    .legend-item {
+      display: flex;
+      gap: 4px;
+    }
+    .legend-code {
+      font-weight: 800;
+      min-width: 34px;
+    }
+    .signatures {
+      width: 42%;
+      display: flex;
+      justify-content: space-between;
+      text-align: center;
+      font-size: 7.5pt;
+      padding-top: 6px;
+    }
+    .sig-block {
+      width: 48%;
+    }
+    .sig-space {
+      height: 44px;
+    }
+    .sig-name {
+      font-weight: 800;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>JADWAL DINAS OPERASIONAL STASIUN METEOROLOGI EL TARI KUPANG</h1>
+    <h2>BULAN : <%= monthName %> <%= schedule.year %></h2>
+  </div>
+
+  <table class="matrix">
+    <thead>
+      <tr>
+        <th rowspan="2" class="no-col">No.</th>
+        <th rowspan="2" class="name-col">NAMA</th>
+        <th colspan="<%= daysInMonth %>"><%= monthName %></th>
+        <th rowspan="2" class="sum-col">Jlh hari dinas</th>
+        <th rowspan="2" class="sum-col">Jlh jam dinas</th>
+      </tr>
+      <tr>
+        <% dayHeaders.forEach(function(dh) { %>
+          <th class="<%= dh.isWeekend ? 'weekend' : '' %>"><%= dh.day %></th>
+        <% }); %>
+      </tr>
+    </thead>
+    <tbody>
+      <% let seqNo = 1; %>
+      <% groups.forEach(function(group) { %>
+        <% if (group.label) { %>
+          <tr class="div-row <%= group.key === 'FORECAST' ? 'forecast' : '' %>">
+            <td colspan="<%= daysInMonth + 4 %>"><%= group.label %></td>
+          </tr>
+        <% } %>
+        <% group.rows.forEach(function(row) { %>
+          <tr>
+            <td class="no-col"><%= group.key === 'MANAJEMEN' ? '' : (seqNo++) %></td>
+            <td class="name-col"><%= row.display_name %></td>
+            <% dayHeaders.forEach(function(dh) {
+                 const code = row.cells[dh.dateStr] || '';
+                 const sc = shiftCodeMap[code];
+                 const bg = sc ? sc.color_hex : '#ffffff';
+                 const fg = sc ? sc.text_color_hex : '#0f172a';
+            %>
+              <td style="background:<%= bg %>; color:<%= fg %>; font-weight:700;"><%= code %></td>
+            <% }); %>
+            <td class="sum-col"><%= row.total_days %></td>
+            <td class="sum-col"><%= row.total_hours %></td>
+          </tr>
+        <% }); %>
+      <% }); %>
+    </tbody>
+  </table>
+
+  <div class="bottom-section">
+    <div class="legend-box">
+      <div class="legend-title">KETERANGAN :</div>
+      <div class="legend-grid">
+        <% shiftCodes.forEach(function(sc) { %>
+          <div class="legend-item">
+            <span class="legend-code"><%= sc.code %></span>
+            <span>: <%= sc.start_time && sc.end_time ? (sc.start_time.slice(0,5) + ' - ' + sc.end_time.slice(0,5) + ' WITA ') : '' %>(<%= sc.name %>)</span>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+
+    <div class="signatures">
+      <div class="sig-block">
+        <div>Mengetahui,</div>
+        <div style="font-weight:700;">Kepala Stasiun Meteorologi</div>
+        <div style="font-weight:700;">El Tari Kupang</div>
+        <div class="sig-space"></div>
+        <div class="sig-name"><%= schedule.head_name || "NENOT'EK" %></div>
+        <% if (schedule.head_nip) { %>
+          <div>NIP. <%= schedule.head_nip %></div>
+        <% } %>
+      </div>
+      <div class="sig-block">
+        <div>Kupang, <%= schedule.sign_date || '' %></div>
+        <div style="font-weight:700;">Korbid Obs+Info</div>
+        <div class="sig-space" style="height: 54px;"></div>
+        <div class="sig-name"><%= schedule.korbid_name || 'HELNY Y. MEGA MILLA, S.Tr' %></div>
+        <% if (schedule.korbid_nip) { %>
+          <div>NIP. <%= schedule.korbid_nip %></div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

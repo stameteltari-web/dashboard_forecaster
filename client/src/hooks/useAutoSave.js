@@ -38,7 +38,7 @@ export function useAutoSave({
 
   const setEnabled = useCallback((val) => {
     setEnabledRaw(val);
-    try { localStorage.setItem(`${storageKey}_enabled`, String(val)); } catch {}
+    try { localStorage.setItem(`${storageKey}_enabled`, String(val)); } catch (_e) { return; }
   }, [storageKey]);
 
   // Main auto-save effect

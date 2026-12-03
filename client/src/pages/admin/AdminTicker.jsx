@@ -92,7 +92,7 @@ export default function AdminTicker() {
                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-bold focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all focus:outline-none resize-none placeholder:italic"
                    placeholder="Tulis pesan informasi di sini..."
                 ></textarea>
-                <p className="mt-2 text-[9px] text-slate-400 font-medium italic">* Pesan akan muncul secara bergantian di ticker atas.</p>
+                <p className="mt-2 text-[10px] text-slate-400 font-medium italic">* Pesan akan muncul secara bergantian di ticker atas.</p>
               </div>
 
               <button 
@@ -112,7 +112,7 @@ export default function AdminTicker() {
           <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden min-h-[400px]">
             <div className="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-500">Daftar Pesan Aktif</h3>
-              <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 uppercase">{messages.length} Pesan</span>
+              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 uppercase">{messages.length} Pesan</span>
             </div>
             
             <div className="divide-y divide-slate-100">
@@ -135,10 +135,10 @@ export default function AdminTicker() {
                        {msg.content}
                      </p>
                      <div className="flex items-center gap-3">
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
                           {new Date(msg.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </span>
-                        <span className={`text-[8px] font-black px-2 py-0.5 rounded uppercase tracking-widest ${msg.is_active ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-slate-200 text-slate-500'}`}>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-widest ${msg.is_active ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-slate-200 text-slate-500'}`}>
                           {msg.is_active ? 'Active' : 'Hidden'}
                         </span>
                      </div>

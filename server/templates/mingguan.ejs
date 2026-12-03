@@ -3,192 +3,337 @@
 <head>
   <meta charset="UTF-8">
   <style>
-    @page { size: A4; margin: 0; }
+    @page { size: A4; margin: 15mm 0 12mm 0; }
+    @page :first { margin-top: 0; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { 
-      font-family: 'Times New Roman', Times, serif; 
-      font-size: 11px; 
-      color: #000; 
-      line-height: 1.5;
+    .pdf-page-break {
+      page-break-before: always;
+      break-before: page;
+      height: 0;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12pt;
+      color: #000;
+      line-height: 1.35;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .container { padding: 35px 45px; }
-    
-    /* Header */
-    .header { text-align: center; margin-bottom: 16px; }
-    .header h1 { 
-      font-size: 13px; 
-      text-decoration: underline; 
-      text-transform: uppercase; 
-      font-weight: bold;
-      line-height: 1.8;
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      position: relative;
+      background: #fff;
     }
-    .header .sub { font-size: 11px; margin-top: 4px; }
-    
-    /* Tables */
-    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
-    table th, table td { 
-      border: 1px solid #000; 
-      padding: 5px 6px; 
-      text-align: center; 
-      font-size: 9.5px; 
+    .content-area {
+      padding: 0 18mm 10mm 18mm;
+    }
+    .kop-header-img {
+      width: 100%;
+      display: block;
+      margin-bottom: 10px;
+    }
+    .qc-watermark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 72pt;
+      font-weight: 900;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .qc-watermark.need-qc {
+      color: rgba(220, 38, 38, 0.14);
+    }
+    .qc-watermark.qc-pass {
+      color: rgba(22, 163, 74, 0.14);
+    }
+
+    /* ==================== TITLE ==================== */
+    .doc-title {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      line-height: 1.35;
+    }
+
+    /* ==================== SECTION HEADINGS ==================== */
+    .section-first {
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      text-align: center;
+      margin-top: 8px;
+      margin-bottom: 3px;
+    }
+    .section-heading {
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-top: 8px;
+      margin-bottom: 3px;
+    }
+    .section-intro {
+      font-size: 12pt;
+      margin-bottom: 3px;
+      text-align: justify;
+    }
+    ul.bullet-list,
+    ol.numbered-list {
+      padding-left: 18px;
+      margin: 2px 0 6px 0;
+    }
+    ul.bullet-list li,
+    ol.numbered-list li {
+      font-size: 12pt;
+      line-height: 1.35;
+      margin-bottom: 2px;
+      text-align: justify;
+    }
+
+    /* ==================== TABLE ==================== */
+    table.prospek-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4px 0 8px 0;
+      font-size: 12pt;
+    }
+    table.prospek-table th,
+    table.prospek-table td {
+      border: 1px solid #000;
+      padding: 4px 6px;
       vertical-align: middle;
     }
-    table th { 
-      background: #e8e8e8; 
-      font-weight: bold; 
-      text-transform: uppercase; 
-      font-size: 9px;
+    table.prospek-table th {
+      background: #f0f0f0;
+      font-weight: bold;
+      text-align: center;
+      font-size: 12pt;
     }
-    .wilayah-col { 
-      text-align: left; 
-      font-weight: bold; 
-      font-style: italic;
-      font-size: 9px;
+    table.prospek-table td.wilayah-col {
+      width: 20%;
+      text-align: left;
+      font-weight: bold;
     }
-    .data-col {
-      font-size: 9px;
+    table.prospek-table td.data-col {
+      width: 40%;
+      text-align: left;
       line-height: 1.3;
+      white-space: pre-line;
     }
-    
-    /* Narrative Sections */
-    .section-title { 
-      font-weight: bold; 
-      text-decoration: underline; 
-      font-style: italic; 
-      text-transform: uppercase; 
-      color: #1a237e; 
-      margin-top: 14px; 
-      margin-bottom: 5px; 
-      font-size: 10.5px;
+
+    /* ==================== PERINGATAN & CATATAN ==================== */
+    .peringatan-text {
+      font-size: 12pt;
+      margin-bottom: 6px;
+      text-align: justify;
     }
-    .narrative-content { 
-      font-size: 10px;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      margin-left: 8px;
+    .closing-note {
+      font-size: 12pt;
+      margin-top: 4px;
+      text-align: justify;
+      line-height: 1.35;
     }
-    .narrative-list { 
-      padding-left: 16px; 
-      margin: 3px 0; 
+
+    /* ==================== FOOTER TTD ==================== */
+    .footer-wrapper {
+      position: relative;
+      width: 100%;
+      margin-top: 10px;
+      page-break-inside: avoid;
     }
-    .narrative-list li { 
-      margin-bottom: 2px; 
-      line-height: 1.4; 
-      font-size: 10px;
+    .footer-ttd {
+      display: table;
+      width: 100%;
+      font-size: 12pt;
     }
-    
-    /* Footer */
-    .footer { 
-      margin-top: 25px; 
-      border-top: 1px solid #ccc; 
-      padding-top: 10px; 
+    .ttd-left, .ttd-right {
+      display: table-cell;
+      width: 50%;
+      vertical-align: top;
+      text-align: center;
     }
-    .footer-inner {
-      display: flex;
-      justify-content: flex-end;
+    .ttd-img-area {
+      height: 0.55in;
+      position: relative;
+      margin: 2px auto;
+      width: 150px;
     }
-    .ttd-section { 
-      text-align: center; 
-      font-size: 10px;
+    .ttd-img-area img.ttd-img {
+      height: 0.55in;
+      object-fit: contain;
+      position: absolute;
+      left: 55%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1;
     }
-    .ttd-section img { 
-      height: 50px; 
-      margin: 4px 0;
+    img.cap-img {
+      height: 1.15in;
+      object-fit: contain;
+      position: absolute;
+      left: 2%;
+      bottom: 24px;
+      opacity: 0.9;
+      z-index: 2;
     }
-    .ttd-placeholder {
-      height: 50px;
-      margin: 4px 0;
+    .ttd-name {
+      font-weight: bold;
+      text-decoration: underline;
+      font-size: 12pt;
     }
-    .ttd-name { font-weight: bold; text-decoration: underline; }
+    .ttd-nip {
+      font-size: 12pt;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1>
-        PROSPEK CUACA MINGGUAN WILAYAH NUSA TENGGARA TIMUR<br>
-        <%= PERIODE %>
-      </h1>
-    </div>
+  <div class="page">
+    <% if (typeof WATERMARK_TEXT !== 'undefined' && WATERMARK_TEXT) { %>
+      <div class="qc-watermark <%= WATERMARK_TEXT === 'QC PASS' ? 'qc-pass' : 'need-qc' %>"><%= WATERMARK_TEXT %></div>
+    <% } %>
+    <!-- ======= KOP SURAT (FULL IMAGE) ======= -->
+    <% if (typeof KOP_SURAT_URL !== 'undefined' && KOP_SURAT_URL) { %>
+      <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat" />
+    <% } %>
 
-    <!-- Weather Table -->
-    <table>
-      <thead>
-        <tr>
-          <th rowspan="2" style="width:18%">Wilayah</th>
-          <th colspan="2">Prakiraan Cuaca</th>
-        </tr>
-        <tr>
-          <th style="width:41%">Periode I<br><%= PERIODE1 %></th>
-          <th style="width:41%">Periode II<br><%= PERIODE2 %></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td class="wilayah-col">Pulau Timor</td>
-          <td class="data-col"><%= PTIMOR1 %></td>
-          <td class="data-col"><%= PTIMOR2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Rote</td>
-          <td class="data-col"><%= PROTE1 %></td>
-          <td class="data-col"><%= PROTE2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Sabu</td>
-          <td class="data-col"><%= PSABU1 %></td>
-          <td class="data-col"><%= PSABU2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Flores</td>
-          <td class="data-col"><%= PFLORES1 %></td>
-          <td class="data-col"><%= PFLORES2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Adonara, Solor, Lembata</td>
-          <td class="data-col"><%= PADSOLE1 %></td>
-          <td class="data-col"><%= PADSOLE2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Alor, Pantar</td>
-          <td class="data-col"><%= PALPAN1 %></td>
-          <td class="data-col"><%= PALPAN2 %></td>
-        </tr>
-        <tr>
-          <td class="wilayah-col">Pulau Sumba</td>
-          <td class="data-col"><%= PSUMBA1 %></td>
-          <td class="data-col"><%= PSUMBA2 %></td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="content-area">
+      <!-- ======= TITLE ======= -->
+      <div class="doc-title">
+        PROSPEK CUACA SATU MINGGU KEDEPAN UNTUK WILAYAH NTT<br>
+        TANGGAL <%= (PERIODE || '').toUpperCase() %>
+      </div>
 
-    <!-- Dinamika Atmosfer -->
-    <p class="section-title">Dinamika Atmosfer:</p>
-    <div class="narrative-content"><%- DINAMIKAATMOSFER %></div>
+      <!-- ======= HASIL PANTAUAN ======= -->
+      <div class="section-first">HASIL PANTAUAN SEBAGAI DASAR PERTIMBANGAN</div>
+      <p class="section-intro">
+        Kondisi dinamika atmosfer yang terpantau pada tanggal <%= PERIODE %> adalah sebagai berikut:
+      </p>
+      <ol class="numbered-list">
+        <% DINAMIKA_LINES.forEach(function(line) { %>
+          <li><%- line %></li>
+        <% }); %>
+      </ol>
 
-    <!-- Peringatan Dini -->
-    <p class="section-title">Peringatan Dini Wilayah NTT:</p>
-    <ul class="narrative-list">
-      <% PERINGATAN_LINES.forEach(function(line) { %>
-        <li><%- line %></li>
-      <% }); %>
-    </ul>
+      <!-- ======= PROSPEK CUACA TABLE ======= -->
+      <% if (typeof IS_PREVIEW === 'undefined' || !IS_PREVIEW) { %>
+        <div class="pdf-page-break"></div>
+      <% } %>
+      <div class="section-heading">PROSPEK CUACA</div>
+      <table class="prospek-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="width: 24%;">Wilayah</th>
+            <th colspan="2">Tanggal</th>
+          </tr>
+          <tr>
+            <th style="width: 38%;"><%= PERIODE1 %></th>
+            <th style="width: 38%;"><%= PERIODE2 %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="wilayah-col">Pulau Timor</td>
+            <td class="data-col"><%= PTIMOR1 %></td>
+            <td class="data-col"><%= PTIMOR2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Rote</td>
+            <td class="data-col"><%= PROTE1 %></td>
+            <td class="data-col"><%= PROTE2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Sabu</td>
+            <td class="data-col"><%= PSABU1 %></td>
+            <td class="data-col"><%= PSABU2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Sumba</td>
+            <td class="data-col"><%= PSUMBA1 %></td>
+            <td class="data-col"><%= PSUMBA2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Flores</td>
+            <td class="data-col"><%= PFLORES1 %></td>
+            <td class="data-col"><%= PFLORES2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Adonara, Pulau Solor, dan Pulau Lembata</td>
+            <td class="data-col"><%= PADSOLE1 %></td>
+            <td class="data-col"><%= PADSOLE2 %></td>
+          </tr>
+          <tr>
+            <td class="wilayah-col">Pulau Alor dan Pulau Pantar</td>
+            <td class="data-col"><%= PALPAN1 %></td>
+            <td class="data-col"><%= PALPAN2 %></td>
+          </tr>
+        </tbody>
+      </table>
 
-    <!-- Footer -->
-    <div class="footer">
-      <div class="footer-inner">
-        <div class="ttd-section">
-          <p>Kupang, <%= HARI_1 %></p>
-          <p>Forecaster,</p>
-          <% if (TTD_URL) { %>
-            <img src="<%= TTD_URL %>" alt="TTD" />
-          <% } else { %>
-            <div class="ttd-placeholder"></div>
-          <% } %>
-          <p class="ttd-name"><%= FORECASTER %></p>
-          <p>NIP. <%= NIPFORECASTER %></p>
+      <!-- ======= PERINGATAN DINI ======= -->
+      <% if (typeof IS_PREVIEW === 'undefined' || !IS_PREVIEW) { %>
+        <div class="pdf-page-break"></div>
+      <% } %>
+      <div class="section-heading">PERINGATAN DINI</div>
+      <div class="peringatan-text">
+        <% PERINGATAN_LINES.forEach(function(line) { %>
+          <p><%- line %></p>
+        <% }); %>
+      </div>
+
+      <!-- ======= CATATAN DAN KETERANGAN ======= -->
+      <div class="section-heading">CATATAN DAN KETERANGAN</div>
+      <ul class="bullet-list">
+        <li>Hujan ringan dengan intensitas; 1,0 – 5,0 mm/jam atau 0.5 – 20 mm/hari</li>
+        <li>Hujan sedang dengan intensitas; 5,0 – 10,0 mm/jam atau 20 – 50 mm/hari</li>
+        <li>Hujan lebat dengan intensitas; 10 – 20 mm/jam atau 50 – 100 mm/hari</li>
+        <li>Hujan sangat lebat dengan intensitas; &gt; 20 mm/jam atau 100 – 150 mm/hari</li>
+        <li>Hujan ekstrem dengan intensitas; &gt; 50 mm/jam atau &gt; 150 mm/hari</li>
+      </ul>
+      <p class="closing-note">
+        Untuk keperluan “perencanaan” dalam kegiatan operasional, agar dapat kembali menghubungi Stasiun Meteorologi El Tari Kupang sebagai antisipasi perubahan atau pembaruan dari prakiraan mingguan yang dikeluarkan tanggal <%= HARI_1 %>.
+      </p>
+
+      <!-- ======= FOOTER TTD ======= -->
+      <div class="footer-wrapper">
+        <% if (typeof CAP_URL !== 'undefined' && CAP_URL) { %>
+          <img class="cap-img" src="<%= CAP_URL %>" alt="CAP" />
+        <% } %>
+        <div class="footer-ttd">
+          <!-- Kepala Stasiun (LEFT) -->
+          <div class="ttd-left">
+            <p>&nbsp;</p>
+            <p>Kepala Stasiun Meteorologi</p>
+            <div class="ttd-img-area">
+              <% if (typeof KEPALA_TTD_URL !== 'undefined' && KEPALA_TTD_URL) { %>
+                <img class="ttd-img" src="<%= KEPALA_TTD_URL %>" alt="TTD Kepala" />
+              <% } %>
+            </div>
+            <p class="ttd-name"><%= KEPALA_NAMA %></p>
+            <p class="ttd-nip">NIP. <%= KEPALA_NIP %></p>
+          </div>
+
+          <!-- Forecaster On Duty (RIGHT) -->
+          <div class="ttd-right">
+            <p>Kupang, <%= HARI_1 %></p>
+            <p>Forecaster on Duty</p>
+            <div class="ttd-img-area">
+              <% if (typeof TTD_URL !== 'undefined' && TTD_URL) { %>
+                <img class="ttd-img" src="<%= TTD_URL %>" alt="TTD" />
+              <% } %>
+            </div>
+            <p class="ttd-name"><%= FORECASTER %></p>
+            <p class="ttd-nip">NIP. <%= NIPFORECASTER %></p>
+          </div>
         </div>
       </div>
     </div>

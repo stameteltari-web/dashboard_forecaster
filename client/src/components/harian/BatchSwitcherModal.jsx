@@ -44,7 +44,7 @@ export default function BatchSwitcherModal({
 
             <button
               onClick={onClose}
-              className="w-full bg-white hover:bg-slate-50 text-slate-400 font-bold py-3 px-4 rounded-2xl transition-all text-[11px] uppercase tracking-widest mt-2"
+              className="w-full bg-white hover:bg-slate-50 text-slate-400 font-bold py-3 px-4 rounded-2xl transition-all text-[15px] uppercase tracking-widest mt-2"
             >
               Batal
             </button>

@@ -1,11 +1,17 @@
 import React from 'react';
 import { getThreeDayDates, countDaySelections, formatDateID } from '../../utils/wilayahHelpers';
 
-export default function DayTabs({ activeDay, onDayChange, date, checkboxState }) {
+export default function DayTabs({ activeDay, onDayChange, date, checkboxState, vertical = false }) {
   const dates = date ? getThreeDayDates(date) : [null, null, null];
 
   return (
-    <div className="flex rounded-2xl bg-slate-100 p-1.5 gap-1">
+    <div
+      className={
+        vertical
+          ? 'flex flex-col gap-1.5 bg-white/95 backdrop-blur-md p-2 rounded-2xl border border-slate-200 shadow-xl'
+          : 'flex rounded-xl bg-slate-100 border border-slate-200/80 p-1 gap-1.5 shadow-xs'
+      }
+    >
       {[1, 2, 3].map((day) => {
         const isActive = activeDay === day;
         const { rainCount, windCount } = countDaySelections(checkboxState, day);
@@ -18,32 +24,36 @@ export default function DayTabs({ activeDay, onDayChange, date, checkboxState })
             type="button"
             onClick={() => onDayChange(day)}
             className={`
-              flex-1 py-3 px-4 rounded-xl text-center transition-all duration-200 relative
+              transition-all duration-200 relative rounded-lg
+              ${vertical ? 'px-3 py-2 text-left min-w-[128px]' : 'flex-1 py-1.5 px-3 flex items-center justify-center gap-2.5'}
               ${isActive
-                ? 'bg-white shadow-md text-slate-800'
-                : 'text-slate-400 hover:text-slate-600 hover:bg-white/50'
+                ? 'bg-[#182168] shadow-sm text-white'
+                : 'text-slate-600 hover:text-[#182168] hover:bg-white/80'
               }
             `}
           >
-            <div className="text-[11px] font-black uppercase tracking-wider">
-              Hari {day}
+            <div className={vertical ? 'flex items-center justify-between gap-2' : 'flex items-center gap-2'}>
+              <span className="text-xs font-black uppercase tracking-wide">
+                Hari {day}
+              </span>
+              {dateLabel && (
+                <span className={`text-[10px] font-semibold ${isActive ? 'text-[#7CC4FA]' : 'text-slate-400'}`}>
+                  {dateLabel}
+                </span>
+              )}
             </div>
-            {dateLabel && (
-              <div className={`text-[9px] mt-0.5 ${isActive ? 'text-slate-500' : 'text-slate-400'}`}>
-                {dateLabel}
-              </div>
-            )}
+
             {hasData && (
-              <div className="flex items-center justify-center gap-1.5 mt-1.5">
+              <div className={`flex items-center gap-1 ${vertical ? 'mt-1' : ''}`}>
                 {rainCount > 0 && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-blue-100 text-blue-600 rounded-full text-[8px] font-bold">
-                    <i className="fas fa-cloud-rain text-[7px]" />
+                  <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-[#FAC016] text-[#182168]' : 'bg-[#4D99D3]/15 text-[#1A499A]'}`}>
+                    <i className="fas fa-cloud-rain text-[9px]" />
                     {rainCount}
                   </span>
                 )}
                 {windCount > 0 && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-indigo-100 text-indigo-600 rounded-full text-[8px] font-bold">
-                    <i className="fas fa-wind text-[7px]" />
+                  <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-[#4D99D3] text-white' : 'bg-[#182168]/10 text-[#182168]'}`}>
+                    <i className="fas fa-wind text-[9px]" />
                     {windCount}
                   </span>
                 )}

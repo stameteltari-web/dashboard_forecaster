@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const requireRole = require('../middleware/requireRole');
 
 // GET /api/quicklinks
 router.get('/', async (req, res) => {
@@ -13,13 +14,9 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/quicklinks - Only admin
-router.post('/', requireAuth, async (req, res) => {
+// POST /api/quicklinks (admin/superadmin only)
+router.post('/', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Only admins can add quick links' });
-    }
-    
     const { label, url, icon, color } = req.body;
     if (!label || !url) return res.status(400).json({ error: 'Label and URL are required' });
     
@@ -35,10 +32,9 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
-// DELETE /api/quicklinks/:id
-router.delete('/:id', requireAuth, async (req, res) => {
+// DELETE /api/quicklinks/:id (admin/superadmin only)
+router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Unauthorized' });
     const { id } = req.params;
     await pool.query('DELETE FROM dashboard_quick_links WHERE id = $1', [id]);
     res.json({ message: 'Deleted' });
@@ -47,10 +43,9 @@ router.delete('/:id', requireAuth, async (req, res) => {
   }
 });
 
-// PUT /api/quicklinks/:id
-router.put('/:id', requireAuth, async (req, res) => {
+// PUT /api/quicklinks/:id (admin/superadmin only)
+router.put('/:id', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Unauthorized' });
     const { id } = req.params;
     const { label, url, icon, color } = req.body;
     

@@ -1,10 +1,20 @@
 const router = require('express').Router();
 const pool = require('../db');
+const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
+const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/weekly/save - replaces GAS saveWeeklyFlat(payload)
-router.post('/save', async (req, res) => {
+router.post('/save', requireAuth, async (req, res) => {
   try {
-    const p = req.body;
+    const p = sanitizeFields(req.body, [
+      'Dinamika_Atmosfer', 'Himbauan',
+      'P1_PTimor', 'P2_PTimor', 'P1_PRote', 'P2_PRote',
+      'P1_PSabu', 'P2_PSabu', 'P1_PFlores', 'P2_PFlores',
+      'P1_PAdsole', 'P2_PAdsole', 'P1_PAlpan', 'P2_PAlpan',
+      'P1_PSumba', 'P2_PSumba'
+    ]);
+    requireDate(p.ID_Tanggal, 'ID_Tanggal');
     // The frontend sends an object, let's map it to the database columns
     const query = `
       INSERT INTO database_prospek (
@@ -48,16 +58,17 @@ router.post('/save', async (req, res) => {
       p.P1_PSumba, p.P2_PSumba,
       p.Himbauan, 
       JSON.stringify(p.RawJSON || {}),
-      p.StatusQC || 'NEED QC',
-      p.StatusKirimSosmed || 'Belum Terkirim',
+      normalizeStatus(p.StatusQC, STATUS_QC, 'NEED QC', 'StatusQC'),
+      normalizeStatus(p.StatusKirimSosmed, STATUS_SOSMED, 'Belum Terkirim', 'StatusKirimSosmed'),
       p.NIP || ''
     ];
 
     await pool.query(query, values);
-    res.json({ message: 'Sukses Simpan Data Mingguan' });
+    await auditLog(req, 'weekly.save', { tglId: p.ID_Tanggal });
+    res.json({ status: 'success', message: 'Sukses Simpan Data Mingguan' });
   } catch (err) {
     console.error('Error saving weekly data:', err);
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 
@@ -110,4 +121,3 @@ router.get('/recall', async (req, res) => {
 });
 
 module.exports = router;
-

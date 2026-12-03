@@ -67,7 +67,7 @@ export default function AdminHistory() {
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl text-[11px] text-blue-700 font-medium flex items-start gap-3 shadow-sm mb-6">
+      <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl text-[15px] text-blue-700 font-medium flex items-start gap-3 shadow-sm mb-6">
         <i className="fas fa-exclamation-triangle text-lg mt-0.5" />
         <p className="leading-relaxed">
           <b>Panel Penghapusan History</b>. Hati-hati! Menghapus data dari panel ini akan menghapus record secara permanen dari database. 
@@ -90,7 +90,7 @@ export default function AdminHistory() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-slate-100 text-slate-500 uppercase font-black text-[9px] tracking-widest">
+            <thead className="bg-slate-100 text-slate-500 uppercase font-black text-[10px] tracking-widest">
               <tr>
                 <th className="py-3 px-5">Tgl Peringatan</th>
                 <th className="py-3 px-5">Pembuat</th>
@@ -110,14 +110,14 @@ export default function AdminHistory() {
               ) : (
                 data.map((row, i) => (
                   <tr key={`${i}-${row.tglId}`} className="hover:bg-red-50/30 transition">
-                    <td className="py-3 px-5 font-bold text-[11px] text-slate-700">
+                    <td className="py-3 px-5 font-bold text-[15px] text-slate-700">
                       {row.tglId}
                     </td>
                     <td className="py-3 px-5 text-[10px] font-medium text-slate-600">
                       {row.forecaster}
                     </td>
                     <td className="py-3 px-5 text-center">
-                      <span className={`text-[8px] font-black tracking-widest px-2 py-1 rounded border ${
+                      <span className={`text-[10px] font-black tracking-widest px-2 py-1 rounded border ${
                         row.type === 'harian' 
                           ? 'bg-blue-50 text-blue-600 border-blue-200' 
                           : 'bg-indigo-50 text-indigo-600 border-indigo-200'
@@ -129,7 +129,7 @@ export default function AdminHistory() {
                        <select 
                           value={row.statusQC} 
                           onChange={(e) => handleUpdateQC(row, e.target.value)}
-                          className={`text-[9px] font-bold px-2 py-1 rounded border outline-hidden cursor-pointer transition-all ${
+                          className={`text-[10px] font-bold px-2 py-1 rounded border outline-hidden cursor-pointer transition-all ${
                             row.statusQC === 'QC PASS' 
                               ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
                               : 'bg-amber-50 text-amber-600 border-amber-100'
@@ -145,7 +145,7 @@ export default function AdminHistory() {
                        <select 
                           value={row.statusSosmed} 
                           onChange={(e) => handleUpdateSosmed(row, e.target.value)}
-                          className="text-[9px] font-bold px-2 py-1 rounded border border-slate-200 bg-white text-slate-500 outline-hidden cursor-pointer hover:border-blue-300 transition-all"
+                          className="text-[10px] font-bold px-2 py-1 rounded border border-slate-200 bg-white text-slate-500 outline-hidden cursor-pointer hover:border-blue-300 transition-all"
                        >
                           <option value="Belum Terkirim">Belum Terkirim</option>
                           <option value="On Process">On Process</option>
@@ -158,7 +158,7 @@ export default function AdminHistory() {
                     <td className="py-3 px-5 text-center">
                        <button 
                          onClick={() => handleDeleteRequest(row)}
-                         className="bg-white text-red-500 hover:bg-red-500 hover:text-white border border-red-100 rounded-lg px-3 py-1.5 text-[9px] font-black uppercase tracking-tighter transition-all flex items-center justify-center gap-1.5 mx-auto shadow-sm active:scale-95"
+                         className="bg-white text-red-500 hover:bg-red-500 hover:text-white border border-red-100 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all flex items-center justify-center gap-1.5 mx-auto shadow-sm active:scale-95"
                        >
                          <i className="fas fa-trash-alt" /> Hapus Permanen
                        </button>

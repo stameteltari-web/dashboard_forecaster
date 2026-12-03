@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const requireRole = require('../middleware/requireRole');
+const auditLog = require('../utils/auditLog');
 const fs = require('fs');
 const { getTableForType } = require('../utils/tableHelper');
 const path = require('path');
@@ -71,7 +73,7 @@ router.get('/', async (req, res) => {
 });
 
 // DELETE /api/dashboard/:type/:tglId
-router.delete('/:type/:tglId', requireAuth, async (req, res) => {
+router.delete('/:type/:tglId', requireAuth, requireRole('superadmin'), async (req, res) => {
   try {
     const { type, tglId } = req.params;
     const table = getTableForType(type);
@@ -105,6 +107,7 @@ router.delete('/:type/:tglId', requireAuth, async (req, res) => {
     }
 
     await pool.query(`DELETE FROM ${table} WHERE tgl_id = $1`, [tglId]);
+    await auditLog(req, 'history.delete', { type, tglId });
     
     res.json({ message: `History ${type} tanggal ${tglId} berhasil dihapus.` });
   } catch (err) {

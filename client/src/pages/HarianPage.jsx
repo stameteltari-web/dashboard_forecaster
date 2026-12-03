@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import html2canvas from 'html2canvas';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
@@ -25,6 +26,7 @@ export default function HarianPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
+  const { isAuthenticated } = useAuth();
 
   // Form header state
   const [date, setDate] = useState('');
@@ -65,13 +67,17 @@ export default function HarianPage() {
 
   // Auto-save (silent save without modal)
   const handleAutoSave = useCallback(async () => {
-    if (!date || !forecaster) return;
+    if (!isAuthenticated || !date || !forecaster) return;
     const fc = forecasters.find(f => f.name === forecaster);
     const nip = fc?.nip || '';
     const payload = buildDailySavePayload({ date, forecaster, nip, checkboxState, dinamikaPoints, himbauanPoints });
-    await api.saveDailyData(payload);
-    setIsDirty(false);
-  }, [date, forecaster, forecasters, checkboxState, dinamikaPoints, himbauanPoints]);
+    try {
+      await api.saveDailyData(payload);
+      setIsDirty(false);
+    } catch (_err) {
+      // Silent in autosave
+    }
+  }, [isAuthenticated, date, forecaster, forecasters, checkboxState, dinamikaPoints, himbauanPoints]);
 
   const autoSave = useAutoSave({
     onSave: handleAutoSave,
@@ -84,8 +90,8 @@ export default function HarianPage() {
   // Bulk input modal
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
-  // View mode for category cards (full-width or grid 2x2)
-  const [viewMode, setViewMode] = useState('full');
+  // View mode for category cards (default 4x1 row)
+  const [viewMode, setViewMode] = useState('row');
 
   // ========== AUTO START LOGIC ==========
   React.useEffect(() => {
@@ -190,6 +196,10 @@ export default function HarianPage() {
   };
 
   const handleSave = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
     if (!date || !forecaster) {
       setStatusModal({
         open: true,
@@ -224,6 +234,7 @@ export default function HarianPage() {
         showRedirect: true
       });
     } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
       console.error('Save error:', err);
       setStatusModal({
         open: true,
@@ -237,6 +248,10 @@ export default function HarianPage() {
   };
 
   const handleDownload = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
     // 1. Silent Save first
     const fc = forecasters.find(f => f.name === forecaster);
     const nip = fc?.nip || '';
@@ -275,6 +290,7 @@ export default function HarianPage() {
       });
 
     } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
       console.error('Download error:', err);
       setStatusModal({ open: true, title: 'Error', message: 'Gagal download: ' + err.message, showRedirect: false });
     } finally {
@@ -346,16 +362,18 @@ export default function HarianPage() {
         autoSave={autoSave}
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
+        fullWidth
+        compact
       >
-          {/* Day Tabs */}
-          <div className="mb-6 flex items-center gap-3">
+          {/* Day Tabs (Sticky below header on scroll) */}
+          <div className="sticky top-2 z-30 mb-3 flex items-center gap-2 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
             <button
               type="button"
               onClick={() => setBulkModalOpen(true)}
-              className="w-12 h-12 rounded-2xl bg-white border-2 border-slate-100 flex items-center justify-center text-slate-200 hover:text-blue-500 hover:border-blue-100 hover:bg-blue-50 transition-all opacity-20 hover:opacity-100 shadow-sm active:scale-95"
+              className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-300 hover:text-blue-500 hover:border-blue-200 hover:bg-blue-50 transition-all opacity-40 hover:opacity-100 shadow-xs active:scale-95 shrink-0"
               title="Bulk Input (Hidden)"
             >
-              <i className="fas fa-keyboard text-lg" />
+              <i className="fas fa-keyboard text-sm" />
             </button>
             <div className="flex-1">
               <DayTabs
@@ -368,7 +386,7 @@ export default function HarianPage() {
           </div>
 
           {/* Layout Toggle */}
-          <div className="flex justify-between items-center mb-4">
+          <div className="flex justify-between items-center mb-3">
             <h3 className="text-[10px] font-black tracking-widest text-slate-400 uppercase flex items-center gap-2">
               <i className="fas fa-layer-group" /> Pilihan Kategori Peringatan
             </h3>
@@ -376,7 +394,7 @@ export default function HarianPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('full')}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'full'
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'full'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -386,7 +404,7 @@ export default function HarianPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'grid'
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'grid'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -396,7 +414,7 @@ export default function HarianPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('row')}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'row'
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'row'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -449,7 +467,7 @@ export default function HarianPage() {
                 onChange={handleHimbauanChange}
                 disabled={isLocked}
                 accentColor="amber"
-                onOpenTemplate={() => setTemplateModal({ open: true, category: 'Himbauan', target: 'Himbauan' })}
+                onOpenTemplate={() => setTemplateModal({ open: true, category: 'Peringatan Dini', target: 'Himbauan' })}
               />
             </div>
           </div>

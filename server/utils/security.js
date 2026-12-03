@@ -2,7 +2,7 @@ const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'br', 'p', 'ul', 'o
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_QC = new Set(['NEED QC', 'QC PASS', 'REJECTED', 'REVISION']);
 const STATUS_SOSMED = new Set(['Belum Terkirim', 'On Process', 'Ready for QC', 'Sending', 'Terkirim', 'ERROR']);
-const ROLES = new Set(['admin', 'superadmin']);
+const ROLES = new Set(['admin', 'superadmin', 'forecaster', 'observer', 'teknisi']);
 
 function sanitizeHtml(value) {
   if (typeof value !== 'string') return value;
@@ -43,6 +43,14 @@ function normalizeRole(role) {
   return role;
 }
 
+function normalizeRoles(rolesInput, fallbackRole) {
+  let list = Array.isArray(rolesInput) ? rolesInput : (fallbackRole ? [fallbackRole] : ['forecaster']);
+  list = [...new Set(list.map((r) => String(r || '').trim()).filter(Boolean))];
+  if (list.length === 0) list = [normalizeRole(fallbackRole)];
+  list.forEach((r) => normalizeRole(r));
+  return list;
+}
+
 function normalizeStatus(value, allowed, fallback, name) {
   const status = value || fallback;
   if (!allowed.has(status)) {
@@ -67,6 +75,7 @@ module.exports = {
   sanitizeFields,
   requireDate,
   normalizeRole,
+  normalizeRoles,
   normalizeStatus,
   STATUS_QC,
   STATUS_SOSMED,

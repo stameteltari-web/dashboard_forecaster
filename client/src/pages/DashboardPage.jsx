@@ -1,22 +1,22 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  CloudRain, 
-  Globe, 
-  Clock, 
-  Settings, 
-  Bell, 
+import React, { useState, useEffect } from 'react';
+import {
+  CloudRain,
+  Globe,
+  Bell,
   Zap,
-  MessageSquare,
-  Send,
-  PlusCircle,
   LayoutDashboard,
-  Wind
+  Wind,
+  LogIn,
+  Lock,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useDashboard } from '@/hooks/useDashboard';
-import { useApp } from '@/context/AppContext';
-import clientApi from '@/api/client';
+import { useAuth } from '@/context/AuthContext';
+import api from '@/api/client';
+import { ALL_PRODUCTS } from '@/components/layout/navConfig';
 
-import SOPCard from '@/components/dashboard/SOPCard';
+import LogbookSopCard from '@/components/dashboard/LogbookSopCard';
+import ForecasterPerformanceCard from '@/components/dashboard/ForecasterPerformanceCard';
 import SosmedQCModal from '@/components/modals/SosmedQCModal';
 import { ConfirmModal } from '@/components/Modals';
 import PreviewHarianModal from '@/components/modals/PreviewHarianModal';
@@ -25,50 +25,67 @@ import PreviewBandaraModal from '@/components/modals/PreviewBandaraModal';
 import ProductionTile from '@/components/dashboard/ProductionTile';
 import ArsipTable from '@/components/dashboard/ArsipTable';
 import AtmosferCarousel from '@/components/dashboard/AtmosferCarousel';
+import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
+
+/* ── Login Required Card (shown to guests) ── */
+function LoginRequiredCard({ title, icon: Icon, description }) {
+  const navigate = useNavigate();
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center text-center space-y-3 relative overflow-hidden">
+      <SupergraphicPattern position="bottom-right" size="xs" variant="light" opacity={0.04} />
+      <div className="relative z-10 flex flex-col items-center gap-3">
+        <div className="w-14 h-14 rounded-2xl bg-[#182168]/5 border border-[#4D99D3]/20 flex items-center justify-center">
+          <Lock size={22} className="text-[#1A499A]" />
+        </div>
+        <div>
+          <h3 className="text-sm font-black text-[#182168] uppercase tracking-wider">{title}</h3>
+          <p className="text-[10px] text-slate-400 mt-1 font-medium">{description}</p>
+        </div>
+        <button
+          onClick={() => navigate('/forecaster-login')}
+          className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#1A499A] to-[#182168] text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:shadow-lg transition-all active:scale-95"
+        >
+          <LogIn size={13} /> Login untuk Akses
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
-  const { user } = useApp();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const {
     data, loading, refreshData, confirmModal, setConfirmModal, sosmedModal, setSosmedModal,
     previewHarian, setPreviewHarian, previewMingguan, setPreviewMingguan, previewBandara, setPreviewBandara,
     executeApproveQC, handlePrintDoc, handlePreview, handleDownload, handleSendWhatsapp,
-    handleNavHarian, handleNavMingguan, handleNavBandara, handlePrintPuppeteer
+    handleNavHarian, handleNavMingguan, handleNavBandara, handlePrintPuppeteer,
   } = useDashboard();
 
-  // Atoms Sync State
-  const [activeAtmosIndex, setActiveAtmosIndex] = React.useState(0);
-  const [isAtmosAnalyzing, setIsAtmosAnalyzing] = React.useState(false);
-  const [atmosConfig, setAtmosConfig] = React.useState([]);
-
-  // Logbook State
+  // Logbook State (24 Jam Terakhir)
   const [logNotes, setLogNotes] = useState([]);
   const [newLog, setNewLog] = useState('');
 
   // Quick Links State
   const [quickLinks, setQuickLinks] = useState([]);
+  const [myTodayShift, setMyTodayShift] = useState(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setMyTodayShift(null);
+      return;
+    }
+    api.getMyTodaySop()
+      .then((res) => setMyTodayShift(res))
+      .catch(() => setMyTodayShift(null));
+  }, [isAuthenticated]);
+
+  // Dashboard Products Visibility Config
+  const [visibleProductIds, setVisibleProductIds] = useState(['harian', 'mingguan', 'bandara', 'flight']);
 
   // Time State
   const [time, setTime] = useState(new Date());
-  
-  // Horizontal Scroll Ref
-  const scrollRef = useRef(null);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) {
-      const onWheel = (e) => {
-        if (e.deltaY === 0) return;
-        e.preventDefault();
-        el.scrollTo({
-          left: el.scrollLeft + e.deltaY,
-          behavior: 'auto'
-        });
-      };
-      el.addEventListener('wheel', onWheel);
-      return () => el.removeEventListener('wheel', onWheel);
-    }
-  }, []);
-  
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -79,55 +96,75 @@ export default function DashboardPage() {
     return d.toLocaleTimeString('en-GB', { hour12: false });
   };
 
-  const formatDate = (date) => {
-    return date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
-  };
-
   // Status computation logic
   const now = new Date();
-  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  const dayOfWeekStr = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Makassar', weekday: 'short' }).format(now);
+  const todayStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const dayOfWeekStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Makassar',
+    weekday: 'short',
+  }).format(now);
   const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const currentDayOfWeek = dayMap[dayOfWeekStr];
 
   const tomorrow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Makassar' }));
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow);
+  const tomorrowStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(tomorrow);
 
-  const harianToday = data.find(d => d.type === 'harian' && d.tglId === todayStr);
+  const harianToday = data.find((d) => d.type === 'harian' && d.tglId === todayStr);
   const getHarianStatus = () => {
     if (!harianToday) return { code: 'A', text: 'Produk harian belum dibuat' };
-    if (harianToday.statusQC === 'QC PASS' && harianToday.statusSosmed === 'Terkirim') return { code: 'C', text: 'Selesai!' };
+    if (harianToday.statusQC === 'QC PASS' && harianToday.statusSosmed === 'Terkirim') {
+      return { code: 'C', text: 'Selesai!' };
+    }
     return { code: 'B', text: 'In Progress' };
   };
 
-  const mingguanToday = data.find(d => d.type === 'mingguan' && d.tglId === todayStr);
+  const mingguanToday = data.find((d) => d.type === 'mingguan' && d.tglId === todayStr);
   const getMingguanStatus = () => {
-    if (currentDayOfWeek !== 2 && currentDayOfWeek !== 5) return { code: 'A', text: 'Jadwal: Tue/Fri', disabled: true };
+    if (currentDayOfWeek !== 2 && currentDayOfWeek !== 5) {
+      return { code: 'A', text: 'Jadwal: Tue/Fri', disabled: true };
+    }
     if (!mingguanToday) return { code: 'B', text: 'Belum dibuat', disabled: false };
-    if (mingguanToday.statusQC === 'QC PASS' && mingguanToday.statusSosmed === 'Terkirim') return { code: 'D', text: 'Prospek OK!' };
+    if (mingguanToday.statusQC === 'QC PASS' && mingguanToday.statusSosmed === 'Terkirim') {
+      return { code: 'D', text: 'Prospek OK!' };
+    }
     return { code: 'B', text: 'In Progress', disabled: false };
   };
 
-  const bandaraTomorrow = data.find(d => d.type === 'bandara' && d.tglId === tomorrowStr);
+  const bandaraTomorrow = data.find((d) => d.type === 'bandara' && d.tglId === tomorrowStr);
   const getBandaraStatus = () => {
     if (!bandaraTomorrow) return { code: 'A', text: 'Produk belum dibuat' };
-    if (bandaraTomorrow.statusQC === 'QC PASS' && bandaraTomorrow.statusSosmed === 'Terkirim') return { code: 'C', text: 'Selesai!' };
+    if (bandaraTomorrow.statusQC === 'QC PASS' && bandaraTomorrow.statusSosmed === 'Terkirim') {
+      return { code: 'C', text: 'Selesai!' };
+    }
     return { code: 'B', text: 'In Progress' };
   };
 
-  // Fetch Logbook and Quick Links on Mount
   useEffect(() => {
     const fetchAuxiliaryData = async () => {
       try {
-        const [logsRes, linksRes] = await Promise.all([
-           fetch('/api/logbook'),
-           fetch('/api/quicklinks')
+        const [logsRes, linksRes, dashProdRes] = await Promise.all([
+          api.getLogbook(),
+          api.getQuickLinks(),
+          api.getDashboardProducts().catch(() => null),
         ]);
-        if (logsRes.ok) setLogNotes(await logsRes.json());
-        if (linksRes.ok) setQuickLinks(await linksRes.json());
-      } catch(err) {
-        console.error("Failed fetching aux data", err);
+        setLogNotes(logsRes);
+        setQuickLinks(linksRes);
+        if (dashProdRes?.data?.visibleIds) {
+          setVisibleProductIds(dashProdRes.data.visibleIds);
+        }
+      } catch (err) {
+        console.error('Failed fetching aux data', err);
       }
     };
     fetchAuxiliaryData();
@@ -136,156 +173,110 @@ export default function DashboardPage() {
   }, []);
 
   const sendLog = async (e) => {
-     e.preventDefault();
-     if(!newLog.trim()) return;
-     try {
-       const res = await fetch('/api/logbook', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ note: newLog })
-       });
-       if(res.ok) {
-         const added = await res.json();
-         setLogNotes([...logNotes, added]);
-         setNewLog('');
-       }
-     } catch(err) {
-       console.error(err);
-     }
+    e.preventDefault();
+    if (!newLog.trim()) return;
+    try {
+      const added = await api.createLogbook(newLog);
+      setLogNotes([...logNotes, added]);
+      setNewLog('');
+    } catch (err) {
+      console.error(err);
+    }
   };
 
+  const operationalTiles = {
+    harian: {
+      id: 'harian',
+      title: 'Peringatan Dini Harian',
+      subtitle: 'DAILY',
+      type: 'harian',
+      status: getHarianStatus(),
+      todayData: harianToday,
+      onNav: handleNavHarian,
+      accentColor: 'emerald',
+      visible: visibleProductIds.includes('harian'),
+    },
+    mingguan: {
+      id: 'mingguan',
+      title: 'Prospek Mingguan',
+      subtitle: 'SEL / JUM',
+      type: 'mingguan',
+      status: getMingguanStatus(),
+      todayData: mingguanToday,
+      onNav: handleNavMingguan,
+      accentColor: 'blue',
+      visible:
+        visibleProductIds.includes('mingguan') &&
+        (currentDayOfWeek === 2 || currentDayOfWeek === 5 || Boolean(mingguanToday)),
+    },
+    bandara: {
+      id: 'bandara',
+      title: 'Peringatan Bandara',
+      subtitle: 'BESOK (H+1)',
+      type: 'bandara',
+      status: getBandaraStatus(),
+      todayData: bandaraTomorrow,
+      onNav: handleNavBandara,
+      accentColor: 'sky',
+      visible: visibleProductIds.includes('bandara'),
+    },
+  };
+
+  const placeholderTiles = ALL_PRODUCTS
+    .filter((p) => !['harian', 'mingguan', 'bandara'].includes(p.id) && visibleProductIds.includes(p.id))
+    .map((p) => ({
+      id: p.id,
+      title: p.label,
+      subtitle: p.shortSubtitle || 'UNDER CONSTRUCTION',
+      isPlaceholder: true,
+      accentColor: p.accentColor || 'slate',
+      onNav: () => navigate(p.path),
+      visible: true,
+    }));
+
+  const productionTiles = [
+    operationalTiles.harian,
+    operationalTiles.mingguan,
+    operationalTiles.bandara,
+    ...placeholderTiles,
+  ]
+    .filter((t) => t.visible !== false)
+    .sort((a, b) => {
+      const getPriority = (tile) => {
+        if (tile.isPlaceholder) return 3;
+        if (tile.status?.code === 'C' || tile.status?.code === 'D') return 2;
+        if (tile.status?.code === 'A') return 1;
+        return 0;
+      };
+      return getPriority(a) - getPriority(b);
+    });
+
   return (
-    <div className="min-h-screen bg-[#f5f7f9] text-slate-900 font-sans selection:bg-blue-100 pb-20">
-      
-      <main className="container mx-auto px-4 py-8 space-y-10 animate-fade-in-up">
-        
-        {/* 3. HERO: DUAL CLOCK & QUICK LINKS */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-[#002d5e] text-white rounded-[2.5rem] p-8 relative overflow-hidden group shadow-2xl">
-            <div className="absolute -right-16 -top-16 w-64 h-64 bg-blue-400 rounded-full blur-3xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
-            <div className="relative z-10 flex flex-col justify-between h-full gap-8">
-              <div className="flex items-center justify-between">
-                <span className="px-4 py-1 bg-white/10 backdrop-blur-md rounded-full text-[10px] font-mono font-bold tracking-[0.2em] uppercase">Global Chronometer</span>
-                <div className="flex gap-2 items-center">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span className="text-[10px] font-bold text-emerald-400 font-mono uppercase">Live Telemetry Sync</span>
-                </div>
+    <div className="min-h-full bg-[#F3F5F8] text-slate-900 font-sans selection:bg-[#4D99D3]/20 pb-8">
+      <main className="w-full p-3 space-y-3 animate-fade-in-up">
+        {/* SPLIT FOCUS MAIN GRID (uniform 12px outer padding & inter-card gap) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          {/* BAGIAN KIRI (8/9 KOLOM): DINAMIKA ATMOSFER -> STATUS PRODUK (4 PER BARIS) -> ARSIP */}
+          <div className="lg:col-span-8 2xl:col-span-9 space-y-3 min-w-0">
+            {/* 1. Dinamika Atmosfer */}
+            <AtmosferCarousel />
+
+            {/* 2. Prioritas & Status Produk (Mini Grid: 4 per baris) */}
+            {isAuthenticated ? (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-[15px] font-black text-[#182168] uppercase tracking-[0.18em] flex items-center gap-1.5">
+                  <Zap size={14} className="text-[#FAC016] fill-[#FAC016]" /> Prioritas & Status Produk
+                </h2>
+                <span className="text-[10px] font-bold text-slate-400">
+                  {productionTiles.length} Modul
+                </span>
               </div>
-              <div className="grid grid-cols-2 gap-8 items-end">
-                <div>
-                  <p className="text-[10px] font-mono font-bold text-white/50 mb-2 tracking-widest uppercase">Universal Coordinated (UTC)</p>
-                  <div className="font-mono text-5xl md:text-6xl font-bold tracking-tight">
-                    {formatTime(time, -8).split(':')[0]}<span className="animate-pulse text-white/70">:</span>{formatTime(time, -8).split(':')[1]}<span className="text-white/40 text-3xl ml-1">{time.getSeconds().toString().padStart(2, '0')}</span>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-mono font-bold text-blue-300 mb-2 tracking-widest uppercase">Central Indonesia (WITA)</p>
-                  <div className="font-mono text-5xl md:text-6xl font-bold tracking-tight text-blue-300">
-                    {formatTime(time).split(':')[0]}<span className="animate-pulse text-blue-300/70">:</span>{formatTime(time).split(':')[1]}<span className="text-blue-300/40 text-3xl ml-1">{time.getSeconds().toString().padStart(2, '0')}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
 
-          <div className="lg:col-span-5 bg-[#002d5e] p-8 rounded-[2.5rem] text-white shadow-2xl relative">
-             <div className="relative z-10 h-full flex flex-col justify-between">
-                <h3 className="text-[10px] font-black text-blue-200 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-                  <Zap size={14} className="text-amber-400" /> Quick Access Resources
-                </h3>
-                <div className="flex overflow-x-auto gap-4 py-4 -my-4 scrollbar-hide snap-x px-2 -mx-2">
-                  {quickLinks.map((item, i) => {
-                    const icons = { Globe, Wind, Zap, FileText: LayoutDashboard, CloudRain, AlertTriangle: Bell };
-                    const ItemIcon = icons[item.icon] || Globe;
-                    return (
-                      <a key={i} href={item.url} target="_blank" rel="noopener noreferrer" 
-                         className={`flex flex-col items-center justify-center p-4 min-w-[100px] h-24 rounded-[1.5rem] ${item.color || 'bg-slate-600'} hover:scale-105 transition-all shadow-lg group border border-white/10 active:scale-95 snap-start shrink-0`}>
-                         <span className="mb-2 group-hover:-translate-y-1 transition-transform"><ItemIcon size={22}/></span>
-                         <span className="text-[9px] font-black uppercase tracking-tight text-center truncate w-full">{item.label}</span>
-                      </a>
-                    );
-                  })}
-                  {quickLinks.length === 0 && (
-                    <div className="flex flex-col items-center justify-center p-4 min-w-[100px] h-24 rounded-[1.5rem] bg-white/10 shrink-0">
-                       <span className="text-[9px] font-bold text-white/50 uppercase">Loading...</span>
-                    </div>
-                  )}
-                </div>
-             </div>
-          </div>
-        </div>
-
-        {/* 4. MAIN CONTENT GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* PRODUCTION CARDS & ATMOSPHERE */}
-          <div className="lg:col-span-8 space-y-8 min-w-0">
-            <div className="flex items-center justify-between px-2">
-              <h2 className="text-sm font-black text-slate-700 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Zap size={18} className="text-amber-500 fill-amber-500" /> Prioritas Produksi
-              </h2>
-            </div>
-
-            <div className="w-full overflow-hidden">
-              <div 
-                ref={scrollRef}
-                className="flex overflow-x-auto pb-8 gap-6 px-2 -mx-2 flex-nowrap scroll-smooth no-scrollbar-on-edge"
-              >
-              {[
-                {
-                  id: 'harian',
-                  title: "Peringatan Dini Harian",
-                  subtitle: "DAILY",
-                  type: "harian",
-                  status: getHarianStatus(),
-                  todayData: harianToday,
-                  onNav: handleNavHarian,
-                  accentColor: "emerald",
-                  visible: true
-                },
-                {
-                  id: 'mingguan',
-                  title: "Prospek Cuaca Mingguan",
-                  subtitle: "TUE / FRI",
-                  type: "mingguan",
-                  status: getMingguanStatus(),
-                  todayData: mingguanToday,
-                  onNav: handleNavMingguan,
-                  accentColor: "blue",
-                  visible: (currentDayOfWeek === 2 || currentDayOfWeek === 5 || mingguanToday)
-                },
-                {
-                  id: 'bandara',
-                  title: "Peringatan Dini Bandara",
-                  subtitle: "TMRW (H+1)",
-                  type: "bandara",
-                  status: getBandaraStatus(),
-                  todayData: bandaraTomorrow,
-                  onNav: handleNavBandara,
-                  accentColor: "sky",
-                  visible: true
-                },
-                {
-                  id: 'flight',
-                  title: "Flight Documentation",
-                  subtitle: "COMING SOON",
-                  isPlaceholder: true,
-                  accentColor: "slate"
-                }
-              ]
-              .filter(t => t.visible !== false)
-              .sort((a, b) => {
-                const getPriority = (tile) => {
-                  if (tile.isPlaceholder) return 3;
-                  if (tile.status?.code === 'C' || tile.status?.code === 'D') return 2;
-                  if (tile.status?.code === 'A') return 1;
-                  return 0; // In Progress (B) is top priority
-                };
-                return getPriority(a) - getPriority(b);
-              })
-              .map((tile) => (
-                <div key={tile.id} className="snap-start shrink-0 w-[320px] sm:w-[360px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {productionTiles.map((tile) => (
                   <ProductionTile
+                    key={tile.id}
                     {...tile}
                     onPreview={handlePreview}
                     onPrint={handlePrintDoc}
@@ -294,80 +285,200 @@ export default function DashboardPage() {
                     onWhatsapp={handleSendWhatsapp}
                     onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
                   />
+                ))}
+              </div>
+            </section>
+            ) : (
+              <LoginRequiredCard
+                title="Status Produksi"
+                description="Login untuk melihat status produksi harian, mingguan, dan bandara"
+              />
+            )}
+
+            {/* 3. Arsip Produk (Paginasi 10 / 25 / 50) */}
+            {isAuthenticated ? (
+            <ArsipTable
+              data={data}
+              loading={loading}
+              onRefresh={refreshData}
+              onPreview={handlePreview}
+              onPrint={handlePrintPuppeteer}
+              onNav={(row) => {
+                if (row.type === 'harian') return handleNavHarian(row);
+                if (row.type === 'mingguan') return handleNavMingguan(row);
+                if (row.type === 'bandara') return handleNavBandara(row);
+              }}
+              onSosmed={(row) => setSosmedModal({ open: true, row })}
+              onWhatsapp={handleSendWhatsapp}
+              onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
+            />
+            ) : (
+              <LoginRequiredCard
+                title="Arsip Produk"
+                description="Login untuk melihat riwayat dan arsip produk cuaca"
+              />
+            )}
+          </div>
+
+          {/* BAGIAN KANAN (4/3 KOLOM): JAM + QUICK LINKS + PERFORMA + LOGBOOK/SOP TAB */}
+          <div className="lg:col-span-4 2xl:col-span-3 space-y-3 flex flex-col min-w-0">
+            {/* 1. Jam Operasional UTC & WITA */}
+            <div className="bg-[#182168] text-white rounded-2xl px-4 py-3 relative overflow-hidden shadow-sm border border-[#1A499A]/40">
+              <SupergraphicPattern position="bottom-right" size="xs" variant="dark" opacity={0.07} />
+              <div className="relative z-10 flex items-center justify-between mb-2">
+                <span className="text-[10px] font-mono font-bold tracking-[0.18em] uppercase text-white/75">
+                  Chronometer Operasional
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#8DC341] animate-pulse" />
+                  <span className="text-[10px] font-bold text-[#8DC341] font-mono uppercase">
+                    Live
+                  </span>
                 </div>
-              ))}
+              </div>
+
+              <div className="relative z-10 grid grid-cols-2 gap-3 items-center">
+                <div>
+                  <p className="text-[10px] font-mono font-bold text-white/60 uppercase tracking-widest">
+                    UTC
+                  </p>
+                  <div className="font-mono text-2xl font-bold tracking-tight">
+                    {formatTime(time, -8).split(':')[0]}
+                    <span className="animate-pulse text-[#FAC016]">:</span>
+                    {formatTime(time, -8).split(':')[1]}
+                    <span className="text-white/45 text-sm ml-0.5">
+                      {time.getSeconds().toString().padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
+                <div className="border-l border-white/10 pl-3">
+                  <p className="text-[10px] font-mono font-bold text-[#4D99D3] uppercase tracking-widest">
+                    WITA
+                  </p>
+                  <div className="font-mono text-2xl font-bold tracking-tight text-[#4D99D3]">
+                    {formatTime(time).split(':')[0]}
+                    <span className="animate-pulse text-[#FAC016]">:</span>
+                    {formatTime(time).split(':')[1]}
+                    <span className="text-[#4D99D3]/50 text-sm ml-0.5">
+                      {time.getSeconds().toString().padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <AtmosferCarousel
-              onIndexChange={setActiveAtmosIndex}
-              isLocked={isAtmosAnalyzing}
-              onConfigLoaded={setAtmosConfig}
-            />
-          </div>
-
-          {/* SIDEBAR: LOGBOOK & SOP */}
-          <div className="lg:col-span-4 space-y-8 flex flex-col min-w-0">
-            
-            <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[450px]">
-              <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
-                 <h3 className="text-[11px] font-black text-amber-800 uppercase tracking-widest flex items-center gap-2">
-                   <MessageSquare size={16} className="text-amber-600" /> Digital Logbook
-                 </h3>
-                 <span className="text-[9px] font-black text-amber-600 bg-white px-3 py-1 rounded-lg border border-amber-100 shadow-sm">OPERASIONAL</span>
-              </div>
-              <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-slate-50/30">
-                {logNotes.map((log, i) => (
-                  <div key={i} className="relative pl-5 border-l-4 border-amber-400/30 py-1 hover:bg-amber-50/30 transition-colors rounded-r-xl">
-                    <div className="flex justify-between items-center mb-1.5">
-                      <span className="text-[10px] font-black text-slate-800 uppercase tracking-tight">{log.user}</span>
-                      <span className="text-[9px] font-bold text-slate-400 italic">{log.time}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 font-bold leading-relaxed italic">"{log.note}"</p>
-                  </div>
-                ))}
-                {logNotes.length === 0 && (
-                  <div className="text-center text-slate-400 italic text-[10px] mt-10">Buku log operasional (12 Jam Terakhir) masih kosong.</div>
+            {/* 2. Quick Access Resources */}
+            <div className="bg-gradient-to-br from-[#1A499A] to-[#182168] px-4 py-3 rounded-2xl text-white shadow-sm relative overflow-hidden border border-[#4D99D3]/25 space-y-2">
+              <SupergraphicPattern position="top-right" size="xs" variant="dark" opacity={0.07} />
+              <h3 className="relative z-10 text-[10px] font-black text-[#4D99D3] uppercase tracking-[0.18em] flex items-center gap-1.5">
+                <Zap size={12} className="text-[#FAC016] fill-[#FAC016]" /> Quick Links
+              </h3>
+              <div className="relative z-10 flex flex-wrap gap-1.5 items-center">
+                {quickLinks.map((item, i) => {
+                  const icons = {
+                    Globe,
+                    Wind,
+                    Zap,
+                    FileText: LayoutDashboard,
+                    CloudRain,
+                    AlertTriangle: Bell,
+                  };
+                  const ItemIcon = icons[item.icon] || Globe;
+                  return (
+                    <a
+                      key={i}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl ${
+                        item.color || 'bg-white/10'
+                      } hover:brightness-110 transition-all shadow-xs border border-white/15 active:scale-95 text-[10px] font-black uppercase tracking-tight`}
+                    >
+                      <ItemIcon size={12} className="shrink-0" />
+                      <span className="truncate max-w-[125px]">{item.label}</span>
+                    </a>
+                  );
+                })}
+                {quickLinks.length === 0 && (
+                  <span className="text-[10px] font-bold text-white/60 italic">
+                    Memuat tautan cepat...
+                  </span>
                 )}
               </div>
-              <div className="p-4 bg-slate-50 border-t border-slate-100">
-                <form onSubmit={sendLog} className="flex gap-2 relative">
-                   <input 
-                      type="text" 
-                      value={newLog}
-                      onChange={e => setNewLog(e.target.value)}
-                      placeholder="Tulis catatan operasional..." 
-                      className="flex-1 text-[11px] font-bold bg-white border border-slate-200 rounded-2xl px-4 py-3 outline-none focus:border-amber-400 transition-all shadow-inner placeholder:italic pr-12" 
-                   />
-                   <button type="submit" className="absolute right-1 top-1 bottom-1 bg-amber-500 text-white p-2 w-10 flex items-center justify-center rounded-xl shadow-md hover:bg-amber-600 active:scale-95 transition-all"><Send size={16} /></button>
-                </form>
-              </div>
             </div>
 
-            <SOPCard />
+            {/* 3. Performa Prakirawan & Shift Hari Ini */}
+            {isAuthenticated ? (
+              <>
+                {myTodayShift?.hasPublishedSchedule && (
+                  <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Shift Dinas Hari Ini
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        {myTodayShift.activeShift ? (
+                          <>
+                            <span
+                              style={{
+                                backgroundColor: myTodayShift.activeShift.color_hex,
+                                color: myTodayShift.activeShift.text_color_hex,
+                              }}
+                              className="px-2 py-0.5 rounded-md border border-slate-300 text-xs font-black shrink-0"
+                            >
+                              {myTodayShift.activeShift.code}
+                            </span>
+                            <span className="text-xs font-bold text-[#182168] truncate">
+                              {myTodayShift.activeShift.name}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-xs font-semibold text-slate-500">Belum terjadwal</span>
+                        )}
+                      </div>
+                      {myTodayShift.nextEntry && (
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          Berikutnya: <strong>{myTodayShift.nextEntry.duty_date}</strong> ({myTodayShift.nextEntry.shift_code})
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/jadwal-dinas')}
+                      className="shrink-0 px-3 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] text-white text-[10px] font-black uppercase tracking-wider"
+                    >
+                      Jadwal & Tukar
+                    </button>
+                  </div>
+                )}
+                <ForecasterPerformanceCard />
+              </>
+            ) : (
+              <LoginRequiredCard
+                title="Performa Prakirawan"
+                description="Login untuk melihat statistik performa forecaster"
+              />
+            )}
+
+            {/* 4. Tabbed Digital Logbook (24H) & SOP Checklist */}
+            {isAuthenticated ? (
+              <LogbookSopCard
+                logNotes={logNotes}
+                newLog={newLog}
+                setNewLog={setNewLog}
+                onSendLog={sendLog}
+              />
+            ) : (
+              <LoginRequiredCard
+                title="Logbook & SOP"
+                description="Login untuk mengakses logbook digital dan daftar SOP"
+              />
+            )}
           </div>
         </div>
-
-        {/* 5. ARSIP PRODUK */}
-        <ArsipTable
-          data={data}
-          loading={loading}
-          onRefresh={refreshData}
-          onPreview={handlePreview}
-          onPrint={handlePrintDoc}
-          onNav={(row) => {
-            if (row.type === 'harian') return handleNavHarian(row);
-            if (row.type === 'mingguan') return handleNavMingguan(row);
-            if (row.type === 'bandara') return handleNavBandara(row);
-          }}
-          onSosmed={(row) => setSosmedModal({ open: true, row })}
-          onWhatsapp={handleSendWhatsapp}
-          onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
-        />
-        
       </main>
 
-      {/* MODALS AND STYLES */}
+      {/* MODALS */}
       <SosmedQCModal
         isOpen={sosmedModal.open}
         onClose={() => setSosmedModal({ open: false, row: null })}
@@ -414,7 +525,6 @@ export default function DashboardPage() {
           periods={previewBandara.data.raw_json}
         />
       )}
-
     </div>
   );
 }

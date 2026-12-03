@@ -1,10 +1,14 @@
 const router = require('express').Router();
 const pool = require('../db');
+const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
+const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/bandara/save
-router.post('/save', async (req, res) => {
+router.post('/save', requireAuth, async (req, res) => {
   try {
-    const p = req.body;
+    const p = sanitizeFields(req.body, ['peringatan']);
+    requireDate(p.tglId);
     // Map the payload object to database_bandara
     const query = `
       INSERT INTO database_bandara (
@@ -27,16 +31,17 @@ router.post('/save', async (req, res) => {
       p.forecaster,
       p.peringatan || '',
       JSON.stringify(p.raw_json || {}),
-      p.statusQC || 'NEED QC',
-      p.statusSosmed || 'Belum Terkirim',
+      normalizeStatus(p.statusQC, STATUS_QC, 'NEED QC', 'statusQC'),
+      normalizeStatus(p.statusSosmed, STATUS_SOSMED, 'Belum Terkirim', 'statusSosmed'),
       p.nip || ''
     ];
 
     await pool.query(query, values);
-    res.json({ message: 'Sukses Simpan Data Bandara' });
+    await auditLog(req, 'bandara.save', { tglId: p.tglId });
+    res.json({ status: 'success', message: 'Sukses Simpan Data Bandara' });
   } catch (err) {
     console.error('Error saving bandara data:', err);
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 

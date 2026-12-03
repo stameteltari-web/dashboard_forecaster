@@ -1,0 +1,287 @@
+/**
+ * Registry of dynamic operational forms and their input variable schemas
+ * for the EJS Infographic Template Editor.
+ */
+
+const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #1e3a8a 55%, #0284c7 100%);
+      color: #ffffff;
+    }
+    .canvas {
+      width: 1080px;
+      height: 1350px;
+      padding: 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid rgba(255,255,255,0.2);
+      padding-bottom: 28px;
+    }
+    .badge {
+      background: #facc15;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 22px;
+      padding: 10px 24px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .title {
+      font-size: 56px;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-top: 36px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 28px;
+      padding: 36px;
+      margin-top: 32px;
+      font-size: 28px;
+      line-height: 1.5;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 22px;
+      opacity: 0.9;
+      border-top: 2px solid rgba(255,255,255,0.2);
+      padding-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div>
+      <div class="header">
+        <span class="badge">BMKG El Tari Kupang</span>
+        <span style="font-size: 24px; font-weight: 700;"><%= computed.periode_label || data.tgl_id || '-' %></span>
+      </div>
+      <h1 class="title">Infografis Cuaca</h1>
+      <div class="card">
+        <p><strong>Forecaster:</strong> <%= data.forecaster || '-' %></p>
+        <p style="margin-top: 16px;">Klik variabel di panel kiri untuk menyisipkan data form, variabel olahan otomatis, atau URL aset gambar.</p>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Stasiun Meteorologi Kelas II El Tari</span>
+      <span>NIP. <%= data.nip || '-' %></span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+const COMMON_ASSET_FIELDS = [
+  { key: 'assets.bmkgLogo', label: 'Logo BMKG (Base64)', group: 'asset' },
+  { key: 'assets.angin_3000ft', label: 'Gambar Angin 3000ft (Admin Assets)', group: 'asset' },
+  { key: 'assets.angin_3000ft_h1', label: 'Gambar Angin 3000ft H+1', group: 'asset' },
+  { key: 'assets.mjo', label: 'Gambar MJO (Admin Assets)', group: 'asset' },
+  { key: 'assets.olr', label: 'Gambar OLR (Admin Assets)', group: 'asset' },
+  { key: 'assets.sst_analysis', label: 'Gambar SST Analysis (Admin Assets)', group: 'asset' },
+  { key: 'assets.tekanan_udara', label: 'Gambar Tekanan Udara (Admin Assets)', group: 'asset' },
+  { key: 'assets.items', label: 'Array Aset Tambahan (Admin Assets)', group: 'asset' },
+  { key: 'assets.baseUrl', label: 'Base URL Server', group: 'asset' },
+  { key: 'data.custom_images.peta_utama', label: 'Custom Image URL (Dummy/Override)', group: 'asset' },
+];
+
+const INFOGRAPHIC_FORMS = [
+  {
+    id: 'harian',
+    label: 'Peringatan Dini Harian',
+    description: 'Form Peringatan Dini Cuaca Wilayah NTT (3 Hari)',
+    tableName: 'database_harian',
+    fields: [
+      { key: 'data.tgl_id', label: 'Tanggal ID (H+0)', group: 'input' },
+      { key: 'data.forecaster', label: 'Nama Forecaster', group: 'input' },
+      { key: 'data.nip', label: 'NIP Forecaster', group: 'input' },
+      { key: 'data.dinamika_atmosfer', label: 'Dinamika Atmosfer (Raw)', group: 'input' },
+      { key: 'data.himbauan', label: 'Himbauan / Dampak (Raw)', group: 'input' },
+      { key: 'data.day1_waspada', label: 'Hari 1 - Waspada', group: 'input' },
+      { key: 'data.day1_siaga', label: 'Hari 1 - Siaga', group: 'input' },
+      { key: 'data.day1_awas', label: 'Hari 1 - Awas', group: 'input' },
+      { key: 'data.day1_angin', label: 'Hari 1 - Angin Kencang', group: 'input' },
+      { key: 'data.day2_waspada', label: 'Hari 2 - Waspada', group: 'input' },
+      { key: 'data.day2_siaga', label: 'Hari 2 - Siaga', group: 'input' },
+      { key: 'data.day2_awas', label: 'Hari 2 - Awas', group: 'input' },
+      { key: 'data.day2_angin', label: 'Hari 2 - Angin Kencang', group: 'input' },
+      { key: 'data.day3_waspada', label: 'Hari 3 - Waspada', group: 'input' },
+      { key: 'data.day3_siaga', label: 'Hari 3 - Siaga', group: 'input' },
+      { key: 'data.day3_awas', label: 'Hari 3 - Awas', group: 'input' },
+      { key: 'data.day3_angin', label: 'Hari 3 - Angin Kencang', group: 'input' },
+      { key: 'data.status_qc', label: 'Status QC', group: 'input' },
+
+      { key: 'computed.periode_label', label: 'Periode H+0 s.d H+2 (Otomatis)', group: 'computed' },
+      { key: 'computed.hari_1_label', label: 'Label Tanggal Hari 1 (H+0)', group: 'computed' },
+      { key: 'computed.hari_2_label', label: 'Label Tanggal Hari 2 (H+1)', group: 'computed' },
+      { key: 'computed.hari_3_label', label: 'Label Tanggal Hari 3 (H+2)', group: 'computed' },
+      { key: 'computed.dinamika_list', label: 'Array Poin Dinamika Atmosfer', group: 'computed' },
+      { key: 'computed.himbauan_list', label: 'Array Poin Himbauan', group: 'computed' },
+      { key: 'computed.stats.day1.waspada_count', label: 'Jml Kab/Kota H1 Waspada', group: 'computed' },
+      { key: 'computed.stats.day1.siaga_count', label: 'Jml Kab/Kota H1 Siaga', group: 'computed' },
+      { key: 'computed.stats.day1.awas_count', label: 'Jml Kab/Kota H1 Awas', group: 'computed' },
+      { key: 'computed.stats.day1.angin_count', label: 'Jml Kab/Kota H1 Angin', group: 'computed' },
+      { key: 'computed.stats.day1.total_count', label: 'Total Kab/Kota Terdampak H1', group: 'computed' },
+      { key: 'computed.stats.day2.waspada_count', label: 'Jml Kab/Kota H2 Waspada', group: 'computed' },
+      { key: 'computed.stats.day2.siaga_count', label: 'Jml Kab/Kota H2 Siaga', group: 'computed' },
+      { key: 'computed.stats.day2.awas_count', label: 'Jml Kab/Kota H2 Awas', group: 'computed' },
+      { key: 'computed.stats.day2.angin_count', label: 'Jml Kab/Kota H2 Angin', group: 'computed' },
+      { key: 'computed.stats.day2.total_count', label: 'Total Kab/Kota Terdampak H2', group: 'computed' },
+      { key: 'computed.stats.day3.waspada_count', label: 'Jml Kab/Kota H3 Waspada', group: 'computed' },
+      { key: 'computed.stats.day3.siaga_count', label: 'Jml Kab/Kota H3 Siaga', group: 'computed' },
+      { key: 'computed.stats.day3.awas_count', label: 'Jml Kab/Kota H3 Awas', group: 'computed' },
+      { key: 'computed.stats.day3.angin_count', label: 'Jml Kab/Kota H3 Angin', group: 'computed' },
+      { key: 'computed.stats.day3.total_count', label: 'Total Kab/Kota Terdampak H3', group: 'computed' },
+      { key: 'computed.stats.total_all', label: 'Total Keseluruhan 3 Hari', group: 'computed' },
+
+      ...COMMON_ASSET_FIELDS,
+    ],
+    sampleData: {
+      tgl_id: '2026-12-03',
+      forecaster: 'Budi Santoso, S.Tr',
+      nip: '19900101 201501 1 001',
+      dinamika_atmosfer: 'Terpantau daerah belokan angin di wilayah NTT|||Kelembaban udara lapisan 850-700 mb berkisar 70-90%',
+      himbauan: 'Masyarakat dihimbau waspada terhadap potensi hujan lebat disertai petir dan angin kencang berdurasi singkat.',
+      day1_waspada: 'Kota Kupang, Kab. Kupang, TTS',
+      day1_siaga: 'Manggarai, Manggarai Barat',
+      day1_awas: '-',
+      day1_angin: 'Rote Ndao, Sabu Raijua',
+      day2_waspada: 'Belu, Malaka, TTU',
+      day2_siaga: '-',
+      day2_awas: '-',
+      day2_angin: 'Kota Kupang, Rote Ndao',
+      day3_waspada: 'Sumba Timur, Sumba Barat',
+      day3_siaga: '-',
+      day3_awas: '-',
+      day3_angin: '-',
+      status_qc: 'APPROVED',
+      custom_images: {
+        peta_utama: '',
+      },
+    },
+  },
+  {
+    id: 'mingguan',
+    label: 'Prospek Mingguan',
+    description: 'Form Prakiraan & Prospek Cuaca Mingguan Wilayah NTT',
+    tableName: 'database_prospek',
+    fields: [
+      { key: 'data.tgl_id', label: 'Tanggal ID (Mulai)', group: 'input' },
+      { key: 'data.forecaster', label: 'Nama Forecaster', group: 'input' },
+      { key: 'data.nip', label: 'NIP Forecaster', group: 'input' },
+      { key: 'data.pantauan', label: 'Pantauan / Dinamika Atmosfer', group: 'input' },
+      { key: 'data.timor_p1', label: 'Pulau Timor - Periode 1', group: 'input' },
+      { key: 'data.timor_p2', label: 'Pulau Timor - Periode 2', group: 'input' },
+      { key: 'data.rote_p1', label: 'Pulau Rote - Periode 1', group: 'input' },
+      { key: 'data.rote_p2', label: 'Pulau Rote - Periode 2', group: 'input' },
+      { key: 'data.sabu_p1', label: 'Pulau Sabu - Periode 1', group: 'input' },
+      { key: 'data.sabu_p2', label: 'Pulau Sabu - Periode 2', group: 'input' },
+      { key: 'data.flores_p1', label: 'Pulau Flores - Periode 1', group: 'input' },
+      { key: 'data.flores_p2', label: 'Pulau Flores - Periode 2', group: 'input' },
+      { key: 'data.adsole_p1', label: 'Adonara-Solor-Lembata P1', group: 'input' },
+      { key: 'data.adsole_p2', label: 'Adonara-Solor-Lembata P2', group: 'input' },
+      { key: 'data.alpan_p1', label: 'Alor-Pantar P1', group: 'input' },
+      { key: 'data.alpan_p2', label: 'Alor-Pantar P2', group: 'input' },
+      { key: 'data.sumba_p1', label: 'Pulau Sumba - Periode 1', group: 'input' },
+      { key: 'data.sumba_p2', label: 'Pulau Sumba - Periode 2', group: 'input' },
+      { key: 'data.peringatan', label: 'Peringatan / Himbauan', group: 'input' },
+
+      { key: 'computed.periode_label', label: 'Periode Mingguan H+0 s.d H+6', group: 'computed' },
+      { key: 'computed.tgl_mulai_label', label: 'Tanggal Mulai (Indo)', group: 'computed' },
+      { key: 'computed.tgl_akhir_label', label: 'Tanggal Akhir (Indo)', group: 'computed' },
+      { key: 'computed.pantauan_list', label: 'Array Poin Pantauan', group: 'computed' },
+      { key: 'computed.peringatan_list', label: 'Array Poin Peringatan', group: 'computed' },
+
+      ...COMMON_ASSET_FIELDS,
+    ],
+    sampleData: {
+      tgl_id: '2026-12-03',
+      forecaster: 'Siti Aminah, S.Si',
+      nip: '19920512 201801 2 002',
+      pantauan: 'MJO aktif di fase 4 dan gelombang Rossby ekuatorial melintasi wilayah Nusa Tenggara Timur.',
+      timor_p1: 'Berawan - Hujan Ringan',
+      timor_p2: 'Hujan Sedang - Lebat',
+      rote_p1: 'Cerah Berawan',
+      rote_p2: 'Berawan - Hujan Ringan',
+      sabu_p1: 'Cerah Berawan',
+      sabu_p2: 'Berawan',
+      flores_p1: 'Hujan Ringan - Sedang',
+      flores_p2: 'Hujan Sedang - Lebat',
+      adsole_p1: 'Berawan',
+      adsole_p2: 'Hujan Ringan',
+      alpan_p1: 'Berawan',
+      alpan_p2: 'Hujan Ringan',
+      sumba_p1: 'Cerah Berawan',
+      sumba_p2: 'Hujan Sedang',
+      peringatan: 'Waspadai potensi banjir bandang dan tanah longsor di wilayah pegunungan Flores dan Timor.',
+      custom_images: {
+        peta_utama: '',
+      },
+    },
+  },
+  {
+    id: 'bandara',
+    label: 'Peringatan Bandara',
+    description: 'Form Prakiraan & Peringatan Cuaca Bandara El Tari Kupang (H+1)',
+    tableName: 'database_bandara',
+    fields: [
+      { key: 'data.tgl_id', label: 'Tanggal ID', group: 'input' },
+      { key: 'data.forecaster', label: 'Nama Forecaster', group: 'input' },
+      { key: 'data.nip', label: 'NIP Forecaster', group: 'input' },
+      { key: 'data.peringatan', label: 'Peringatan Bandara', group: 'input' },
+      { key: 'data.raw_json.periods', label: 'Array Periode Cuaca Bandara', group: 'input' },
+      { key: 'data.status_qc', label: 'Status QC', group: 'input' },
+
+      { key: 'computed.tgl_label', label: 'Label Tanggal (Indo)', group: 'computed' },
+      { key: 'computed.periods', label: 'Array Periode (Otomatis)', group: 'computed' },
+      { key: 'computed.periods_count', label: 'Jumlah Periode Bandara', group: 'computed' },
+      { key: 'computed.peringatan_list', label: 'Array Poin Peringatan', group: 'computed' },
+
+      ...COMMON_ASSET_FIELDS,
+    ],
+    sampleData: {
+      tgl_id: '2026-12-03',
+      forecaster: 'Andi Wijaya, S.Tr',
+      nip: '19940815 201902 1 003',
+      peringatan: 'Waspada angin permukaan mencapai 22 knot dari arah Tenggara pada pukul 12.00 - 17.00 WITA.',
+      status_qc: 'APPROVED',
+      raw_json: {
+        periods: [
+          { waktu: '08.00 - 12.00 WITA', cuaca: 'Cerah Berawan', angin: '120° / 12 kt', visibilitas: '10 km' },
+          { waktu: '12.00 - 18.00 WITA', cuaca: 'Berawan / Hujan Ringan', angin: '140° / 22 kt', visibilitas: '7 km' },
+          { waktu: '18.00 - 00.00 WITA', cuaca: 'Berawan', angin: '130° / 10 kt', visibilitas: '9 km' },
+        ],
+      },
+      custom_images: {
+        peta_utama: '',
+      },
+    },
+  },
+];
+
+function getInfographicFormById(formId) {
+  return INFOGRAPHIC_FORMS.find((f) => f.id === formId) || null;
+}
+
+module.exports = {
+  INFOGRAPHIC_FORMS,
+  DEFAULT_STARTER_EJS,
+  getInfographicFormById,
+};

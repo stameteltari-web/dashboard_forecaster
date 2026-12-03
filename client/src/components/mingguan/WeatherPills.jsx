@@ -48,7 +48,7 @@ export default function WeatherPills({ selectedA, selectedB, onChange, isRain = 
         })}
       </div>
       <div className="px-3 py-1 bg-white border border-slate-100 rounded-lg inline-block">
-        <span className="text-[9px] font-bold text-slate-400 mr-2 uppercase tracking-widest">Selected:</span>
+        <span className="text-[10px] font-bold text-slate-400 mr-2 uppercase tracking-widest">Selected:</span>
         <span className={`text-[10px] font-black ${isRain ? 'text-emerald-600' : 'text-blue-600'}`}>{getSelectionText()}</span>
       </div>
     </div>

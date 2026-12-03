@@ -1,10 +1,14 @@
 const router = require('express').Router();
 const pool = require('../db');
+const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
+const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/daily/save - replaces GAS saveData(p)
-router.post('/save', async (req, res) => {
+router.post('/save', requireAuth, async (req, res) => {
   try {
-    const p = req.body;
+    const p = sanitizeFields(req.body, ['Dinamika_Atmosfer', 'Himbauan']);
+    requireDate(p.ID_Tanggal, 'ID_Tanggal');
     const query = `
       INSERT INTO database_harian (
         tgl_id, forecaster, dinamika_atmosfer, himbauan,
@@ -48,20 +52,22 @@ router.post('/save', async (req, res) => {
       p.Day1_Waspada, p.Day1_Siaga, p.Day1_Awas, p.Day1_Angin,
       p.Day2_Waspada, p.Day2_Siaga, p.Day2_Awas, p.Day2_Angin,
       p.Day3_Waspada, p.Day3_Siaga, p.Day3_Awas, p.Day3_Angin,
-      p.StatusQC || 'NEED QC',
-      p.StatusKirimSosmed || 'Belum Terkirim',
+      normalizeStatus(p.StatusQC, STATUS_QC, 'NEED QC', 'StatusQC'),
+      normalizeStatus(p.StatusKirimSosmed, STATUS_SOSMED, 'Belum Terkirim', 'StatusKirimSosmed'),
       JSON.stringify(p.RawCheckboxes || {}),
       p.NIP || ''
     ];
 
     const result = await pool.query(query, values);
     const isUpdate = result.rows[0] ? true : false;
+    await auditLog(req, 'daily.save', { tglId: p.ID_Tanggal });
     res.json({
+      status: 'success',
       message: isUpdate ? 'Data Revisi Berhasil Disimpan!' : 'Data Baru Berhasil Ditambahkan!'
     });
   } catch (err) {
     console.error('Error saving daily data:', err);
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 

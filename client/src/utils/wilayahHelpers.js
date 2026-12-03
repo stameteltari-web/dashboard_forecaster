@@ -245,11 +245,15 @@ export const initPantauanData = {
   regional: '',
   kelembaban: '',
   suhuLaut: { min: '', max: '', anomaliMin: '', anomaliMax: '' },
+  suhuLautMode: 'parameter',
+  suhuLautText: '',
   tekanan: { 
     indoMin: '', indoMax: '', 
     asiaMin: '', asiaMax: '', 
     ausMin: '', ausMax: '' 
   },
+  tekananMode: 'parameter',
+  tekananText: '',
   general: { 
     cuacaA: '-', cuacaB: '-', 
     potensiA: '-', potensiB: '-', 
@@ -260,5 +264,7 @@ export const initPantauanData = {
     suhuMin: '', suhuMax: '', 
     lembapMin: '', lembapMax: '' 
   },
+  generalMode: 'parameter',
+  generalText: '',
   sigWeather: []
 };

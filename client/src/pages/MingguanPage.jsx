@@ -1,6 +1,7 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import html2canvas from 'html2canvas';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
@@ -10,7 +11,7 @@ import { getWeeklyPeriods, islandGroups, weatherOptions, rainOptions, parseRecal
 import IslandTabs from '../components/mingguan/IslandTabs';
 import IslandWeatherCard from '../components/mingguan/IslandWeatherCard';
 import NarrativeList from '../components/editor/NarrativeList';
-import PantauanSection from '../components/mingguan/PantauanSection';
+import PantauanSection, { getRequiredWarnings } from '../components/mingguan/PantauanSection';
 import TemplatePickerModal from '../components/modals/TemplatePickerModal';
 import RecallModal from '../components/modals/RecallModal';
 import RangeWarningModal from '../components/modals/RangeWarningModal';
@@ -30,10 +31,29 @@ const STICKER_MAP = {
   "Kabut": "MAGveLNGeVg"
 };
 
+const CUACA_UMUM_MAP = {
+  "Kabut": "MAHKYRyXBWM",
+  "Kabur": "MAHKYVjH03I",
+  "Hujan Sedang": "MAHKYVESwTs",
+  "Hujan Ringan": "MAHKYW2VIM0",
+  "Hujan Petir": "MAHKYauwvRA",
+  "Hujan Lebat": "MAHKYRrijTI",
+  "Cerah": "MAHKYQHqHHQ",
+  "Cerah Berawan": "MAHKYXP6f3Q",
+  "Berawan": "MAHKYV3XS88",
+  "Berawan Tebal": "MAHKYfXr-4s"
+};
+
+const LEFT_TAB_IDS = ['PTimor', 'PRote', 'PSabu', 'PSumba'];
+const RIGHT_TAB_IDS = ['PFlores', 'PAdsole', 'PAlpan'];
+const LEFT_TAB_GROUPS = LEFT_TAB_IDS.map(id => islandGroups.find(g => g.id === id)).filter(Boolean);
+const RIGHT_TAB_GROUPS = RIGHT_TAB_IDS.map(id => islandGroups.find(g => g.id === id)).filter(Boolean);
+
 export default function MingguanPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
+  const { isAuthenticated } = useAuth();
 
   // Form header
   const [date, setDate] = useState('');
@@ -52,8 +72,9 @@ export default function MingguanPage() {
     }
   }, [date]);
 
-  // Tab state
-  const [activeTab, setActiveTab] = useState(islandGroups[0].id);
+  // Tab states for dual-tab viewMode '1' (4 tabs left: Timor/Rote/Sabu/Sumba, 3 tabs right: Flores/Adsole/Alpan -> 4 columns total)
+  const [activeLeftTab, setActiveLeftTab] = useState(LEFT_TAB_GROUPS[0].id);
+  const [activeRightTab, setActiveRightTab] = useState(RIGHT_TAB_GROUPS[0].id);
 
   // Weather data mapping: { [islandId]: { p1: { genA, genB... }, p2: { ... } } }
   const [weatherData, setWeatherData] = useState(() => {
@@ -77,7 +98,7 @@ export default function MingguanPage() {
   const [peringatanPts, setPeringatanPts] = useState([]);
 
   // View settings
-  const [viewMode, setViewMode] = useState('1'); // '1','2','3','4'
+  const [viewMode, setViewMode] = useState('1'); // '1','2','3'
   const [activePeriod, setActivePeriod] = useState('p1'); // for view mode 2
 
   // Common Modals
@@ -105,6 +126,46 @@ export default function MingguanPage() {
       Periode_1: periods.p1.label,
       Periode_2: periods.p2.label
     };
+
+    if (pantauanData && pantauanData.suhuLaut) {
+      if (pantauanData.suhuLautMode === 'text') {
+        const strip = (h) => (h || '').replace(/<[^>]*>?/gm, '').trim();
+        extraFields.Kalimat_Suhu_Lautan = pantauanData.suhuLautText ? strip(pantauanData.suhuLautText) : '';
+      } else {
+        extraFields.Kalimat_Suhu_Lautan = `Suhu muka laut di wilayah NTT umumnya berkisar antara ${pantauanData.suhuLaut.min}°C – ${pantauanData.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${pantauanData.suhuLaut.anomaliMin}°C hingga ${pantauanData.suhuLaut.anomaliMax}°C.`;
+      }
+    }
+
+    if (pantauanData && pantauanData.general) {
+      if (pantauanData.generalMode === 'text') {
+        const strip = (h) => (h || '').replace(/<[^>]*>?/gm, '').trim();
+        extraFields.Kalimat_Cuaca_Umum = pantauanData.generalText ? strip(pantauanData.generalText) : '';
+      } else {
+        const genCuaca = (pantauanData.general.cuacaA && pantauanData.general.cuacaA !== '-')
+          ? (pantauanData.general.cuacaB && pantauanData.general.cuacaB !== '-' ? `${pantauanData.general.cuacaA} – ${pantauanData.general.cuacaB}` : pantauanData.general.cuacaA)
+          : '-';
+        let genPotensi = '';
+        if (pantauanData.general.potensiOn) {
+          const pRange = (pantauanData.general.potensiA && pantauanData.general.potensiA !== '-')
+            ? (pantauanData.general.potensiB && pantauanData.general.potensiB !== '-' ? `${pantauanData.general.potensiA} – ${pantauanData.general.potensiB}` : pantauanData.general.potensiA)
+            : '';
+          const ex = [];
+          if (pantauanData.general.petir) ex.push('petir');
+          if (pantauanData.general.angin) ex.push('angin kencang');
+          const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
+          const lokasi = pantauanData.general.lokasi || 'seluruh wilayah NTT';
+          if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${lokasi}${ekstra}`;
+        }
+        extraFields.Kalimat_Cuaca_Umum = `Kondisi cuaca secara umum ${genCuaca}${genPotensi}.`;
+      }
+
+      extraFields.Cuaca_Umum_1 = pantauanData.general.cuacaA || '-';
+      extraFields.Cuaca_Umum_2 = pantauanData.general.cuacaB || '-';
+      extraFields.Cuaca_Umum_Sticker1 = CUACA_UMUM_MAP[pantauanData.general.cuacaA] || '';
+      extraFields.Cuaca_Umum_Sticker2 = (pantauanData.general.cuacaB && pantauanData.general.cuacaB !== '-') 
+        ? (CUACA_UMUM_MAP[pantauanData.general.cuacaB] || '') 
+        : '';
+    }
 
     const payload = {
       ID_Tanggal: date,
@@ -152,6 +213,42 @@ export default function MingguanPage() {
       });
     });
 
+    let narasiCaption = `PROSPEK CUACA MINGGUAN PERIODE ${extraFields.Periode_Total}\n\n`;
+
+    narasiCaption += `DINAMIKA ATMOSFER:\n`;
+    const pantauanArr = formatPantauanForDB(pantauanData);
+    if (pantauanArr.length > 0) {
+      narasiCaption += pantauanArr.map(p => `- ${p}`).join('\n') + '\n\n';
+    } else {
+      narasiCaption += `- Tidak ada data.\n\n`;
+    }
+
+    narasiCaption += `PROSPEK CUACA WILAYAH:\n`;
+    narasiCaption += `Periode 1 (${extraFields.Periode_1}):\n`;
+    islandGroups.forEach(g => {
+      const gen1 = extraFields[`P1_${g.id}_Umum`];
+      const pot1 = extraFields[`P1_${g.id}_Potensi`];
+      narasiCaption += `- Wilayah ${g.label}: Cuaca ${gen1}, ${pot1}.\n`;
+    });
+    
+    narasiCaption += `\nPeriode 2 (${extraFields.Periode_2}):\n`;
+    islandGroups.forEach(g => {
+      const gen2 = extraFields[`P2_${g.id}_Umum`];
+      const pot2 = extraFields[`P2_${g.id}_Potensi`];
+      narasiCaption += `- Wilayah ${g.label}: Cuaca ${gen2}, ${pot2}.\n`;
+    });
+
+    narasiCaption += `\nPERINGATAN DINI:\n`;
+    if (peringatanPts && peringatanPts.length > 0) {
+      narasiCaption += peringatanPts.map(p => {
+        return `- ${p.html.replace(/<[^>]*>?/gm, '').trim()}`;
+      }).join('\n');
+    } else {
+      narasiCaption += `- Nil`;
+    }
+
+    extraFields.Narasi_Caption = narasiCaption;
+
     payload.RawJSON = { ...extraFields, weatherData, pantauanData };
     Object.assign(payload, extraFields);
 
@@ -160,11 +257,15 @@ export default function MingguanPage() {
 
   // Auto-save (silent save without modal)
   const handleAutoSave = useCallback(async () => {
-    if (!date || !forecaster) return;
+    if (!isAuthenticated || !date || !forecaster) return;
     const payload = buildPayload();
-    await api.saveWeeklyData(payload);
-    setIsDirty(false);
-  }, [date, forecaster, buildPayload]);
+    try {
+      await api.saveWeeklyData(payload);
+      setIsDirty(false);
+    } catch (_err) {
+      // Silent in autosave
+    }
+  }, [isAuthenticated, date, forecaster, buildPayload]);
 
   const autoSave = useAutoSave({
     onSave: handleAutoSave,
@@ -175,6 +276,10 @@ export default function MingguanPage() {
   });
 
   const handleDownload = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
     const payload = buildPayload();
 
     setLoading(true);
@@ -203,6 +308,7 @@ export default function MingguanPage() {
       setPreviewOpen(false);
       setStatusModal({ open: true, title: 'Berhasil!', message: 'Data mingguan disimpan dan didownload.', showRedirect: true });
     } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
       console.error('Download error:', err);
       setStatusModal({ open: true, title: 'Error', message: 'Gagal download: ' + err.message, showRedirect: false });
     } finally {
@@ -269,7 +375,8 @@ export default function MingguanPage() {
     setWeatherData(init);
     setPantauanData({ ...initPantauanData });
     setPeringatanPts([]);
-    setActiveTab(islandGroups[0].id);
+    setActiveLeftTab(LEFT_TAB_GROUPS[0].id);
+    setActiveRightTab(RIGHT_TAB_GROUPS[0].id);
     setIsDirty(false);
   };
 
@@ -338,7 +445,7 @@ export default function MingguanPage() {
 
   const handleWarningChoice = (choice) => {
     const { periodId, type, newPill, islandId } = warningModal;
-    const island = islandId || activeTab;
+    const island = islandId || islandGroups[0].id;
     const keyA = type === 'rain' ? 'rainA' : 'genA';
     const keyB = type === 'rain' ? 'rainB' : 'genB';
     const valA = weatherData[island][periodId][keyA];
@@ -388,7 +495,23 @@ export default function MingguanPage() {
   // ========== SAVE ==========
 
   const handleSave = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
     if (!date || !forecaster) return;
+
+    // Validate required pantauan fields
+    const warnings = getRequiredWarnings(pantauanData);
+    if (warnings.length > 0) {
+      setStatusModal({
+        open: true,
+        title: 'Peringatan',
+        message: `Field wajib belum terisi: ${warnings.join(', ')}. Harap lengkapi sebelum menyimpan.`,
+        showRedirect: false
+      });
+      return;
+    }
 
     const payload = buildPayload();
 
@@ -398,15 +521,63 @@ export default function MingguanPage() {
       setIsDirty(false);
       setStatusModal({ open: true, title: 'Berhasil!', message: res.message, showRedirect: true });
     } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
       setStatusModal({ open: true, title: 'Gagal', message: err.message, showRedirect: false });
     } finally {
       setLoading(false);
     }
   };
 
-  // ========== RENDER ==========
+  // ========== RENDER HELPERS ==========
 
-  const currentTabName = islandGroups.find(g => g.id === activeTab)?.label;
+  const renderIslandCard = (group, opts = {}) => {
+    const { compact = false, showLabel = true, periodFilter = null } = opts;
+    return (
+      <div key={group.id} className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+        {showLabel && (
+          <h4 className="text-[10px] font-black text-slate-700 uppercase tracking-widest mb-2 pb-1.5 border-b flex items-center gap-1.5">
+            <i className="fas fa-map-marker-alt text-blue-500" /> {group.short}
+          </h4>
+        )}
+        <IslandWeatherCard
+          islandId={group.id}
+          labels={periodLabels}
+          data={periodFilter ? { [periodFilter]: weatherData[group.id][periodFilter] } : weatherData[group.id]}
+          onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
+          onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
+          disabled={isLocked}
+          singlePeriod={periodFilter}
+          compact={compact}
+        />
+      </div>
+    );
+  };
+
+  const renderTabPanel = (tabId, onTabChange, groups, sideLabel) => {
+    const group = groups.find(g => g.id === tabId) || groups[0];
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <IslandTabs activeTab={tabId} onTabChange={onTabChange} groups={groups} compact />
+        <div className="p-3 bg-slate-50/40">
+          <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-200/70">
+            <h4 className="text-[10px] font-black text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
+              <i className="fas fa-map-marker-alt text-blue-500" /> {group.label}
+            </h4>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{sideLabel}</span>
+          </div>
+          <IslandWeatherCard
+            islandId={group.id}
+            labels={periodLabels}
+            data={weatherData[group.id]}
+            onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
+            onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
+            disabled={isLocked}
+            compact
+          />
+        </div>
+      </div>
+    );
+  };
 
   return (
     <main>
@@ -421,10 +592,73 @@ export default function MingguanPage() {
         autoSave={autoSave}
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
+        fullWidth
+        compact
       >
-        {/* Pantauan / Dinamika */}
-        <div className="bg-white p-6 rounded-2xl border shadow-sm mb-8">
-          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-2 mb-3 border-b pb-2">
+        {/* ===== INPUT WILAYAH — FIRST ===== */}
+        <div className="bg-white rounded-xl border shadow-sm mb-4 overflow-hidden">
+          <div className="bg-slate-50 px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[11px] font-black text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
+              <i className="fas fa-map-marked-alt text-blue-500" /> Input Wilayah
+            </h2>
+            <div className="flex bg-slate-200 p-0.5 rounded-lg gap-0.5">
+              {[
+                { id: '1', icon: 'list-ul', label: 'Tabs' },
+                { id: '2', icon: 'calendar-alt', label: 'Period' },
+                { id: '3', icon: 'columns', label: 'All' }
+              ].map(opt => (
+                <button
+                  key={opt.id}
+                  onClick={() => setViewMode(opt.id)}
+                  className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase flex items-center gap-1 transition ${viewMode === opt.id ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <i className={`fas fa-${opt.icon}`} /> {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          <div className="p-0">
+            {/* VIEW 1: Tabs — kiri (Timor, Rote, Sabu, Sumba) & kanan (Flores, Adsole, Alpan), tampil 4 kolom */}
+            {viewMode === '1' && (
+              <div className="p-3 bg-slate-50/50 grid grid-cols-1 xl:grid-cols-2 gap-3">
+                {renderTabPanel(activeLeftTab, setActiveLeftTab, LEFT_TAB_GROUPS, 'Tab Kiri')}
+                {renderTabPanel(activeRightTab, setActiveRightTab, RIGHT_TAB_GROUPS, 'Tab Kanan')}
+              </div>
+            )}
+
+            {/* VIEW 2: Period — tab per period, 4 cards per row */}
+            {viewMode === '2' && (
+              <div className="bg-slate-50/50 flex flex-col">
+                <div className="flex border-b bg-white">
+                  {['p1', 'p2'].map(p => (
+                    <button
+                      key={p}
+                      onClick={() => setActivePeriod(p)}
+                      className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest transition ${activePeriod === p ? 'text-blue-600 border-b-3 border-blue-600 bg-blue-50/30' : 'text-slate-400 border-b-3 border-transparent'}`}
+                    >
+                      {p === 'p1' ? 'Periode I' : 'Periode II'} ({periodLabels[p].label})
+                    </button>
+                  ))}
+                </div>
+                <div className="p-3 grid grid-cols-2 xl:grid-cols-4 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar">
+                  {islandGroups.map(group => renderIslandCard(group, { compact: true, periodFilter: activePeriod }))}
+                </div>
+              </div>
+            )}
+
+            {/* VIEW 3: All — full grid */}
+            {viewMode === '3' && (
+              <div className="p-3 bg-slate-50/50 grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar">
+                {islandGroups.map(group => renderIslandCard(group))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ===== PANTAUAN / DINAMIKA ATMOSFER — SECOND ===== */}
+        <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
+          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-1.5 mb-2 border-b pb-1.5">
             <i className="fas fa-satellite text-blue-500" /> Pantauan Dinamika Atmosfer
           </label>
           <PantauanSection
@@ -437,112 +671,9 @@ export default function MingguanPage() {
           />
         </div>
 
-        {/* View Selection & Island Weather */}
-        <div className="bg-white rounded-2xl border shadow-sm mb-8 overflow-hidden">
-          <div className="bg-slate-50 px-6 py-4 border-b flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-sm font-black text-slate-700 uppercase tracking-widest flex items-center gap-2">
-              <i className="fas fa-map-marked-alt text-blue-500" /> Input Wilayah
-            </h2>
-            <div className="flex bg-slate-200 p-1 rounded-xl gap-1">
-              {[
-                { id: '1', icon: 'list-ul', label: 'Tabs' },
-                { id: '2', icon: 'calendar-alt', label: 'Period' },
-                { id: '3', icon: 'columns', label: 'All' }
-              ].map(opt => (
-                <button
-                  key={opt.id}
-                  onClick={() => setViewMode(opt.id)}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase flex items-center gap-1.5 transition ${viewMode === opt.id ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  <i className={`fas fa-${opt.icon}`} /> {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          
-          <div className="p-0">
-            {viewMode === '1' && (
-              <>
-                <IslandTabs activeTab={activeTab} onTabChange={setActiveTab} />
-                <div className="p-6 bg-slate-50/50">
-                   <h2 className="text-sm font-black text-slate-700 uppercase tracking-widest mb-6 flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center"><i className="fas fa-map-marker-alt"></i></span>
-                    Wilayah {currentTabName}
-                  </h2>
-                  <IslandWeatherCard
-                    islandId={activeTab}
-                    labels={periodLabels}
-                    data={weatherData[activeTab]}
-                    onChange={(period, key, val) => updateWeather(activeTab, period, { [key]: val })}
-                    onPillLogic={(period, type, val) => handlePillLogic(activeTab, period, type, val)}
-                    disabled={isLocked}
-                  />
-                </div>
-              </>
-            )}
-
-            {viewMode === '2' && (
-              <div className="bg-slate-50/50 flex flex-col">
-                <div className="flex border-b bg-white">
-                  {['p1', 'p2'].map(p => (
-                    <button
-                      key={p}
-                      onClick={() => setActivePeriod(p)}
-                      className={`flex-1 py-4 text-[11px] font-black uppercase tracking-widest transition ${activePeriod === p ? 'text-blue-600 border-b-4 border-blue-600 bg-blue-50/30' : 'text-slate-400 border-b-4 border-transparent'}`}
-                    >
-                      {p === 'p1' ? 'Periode I' : 'Periode II'} ({periodLabels[p].label})
-                    </button>
-                  ))}
-                </div>
-                <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[800px] overflow-y-auto custom-scrollbar">
-                  {islandGroups.map(group => (
-                    <div key={group.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative group">
-                      <div className="absolute top-4 right-4 text-[8px] font-black text-slate-300 group-hover:text-blue-400 transition uppercase tracking-tighter">Edit Mode (P)</div>
-                      <h4 className="text-[10px] font-black text-slate-700 uppercase tracking-widest mb-4 border-b pb-2 flex items-center gap-2">
-                         <i className="fas fa-map-marker-alt text-blue-500" /> {group.label}
-                      </h4>
-                      <div className="scale-95 origin-top-left">
-                        <IslandWeatherCard
-                          islandId={group.id}
-                          labels={periodLabels}
-                          data={{ [activePeriod]: weatherData[group.id][activePeriod] }}
-                          onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
-                          onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
-                          disabled={isLocked}
-                          singlePeriod={activePeriod}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {viewMode === '3' && (
-              <div className="p-6 bg-slate-50/50 grid grid-cols-1 lg:grid-cols-2 gap-8 max-h-[800px] overflow-y-auto custom-scrollbar">
-                {islandGroups.map(group => (
-                  <div key={group.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                    <h3 className="text-[11px] font-black text-blue-600 uppercase tracking-widest mb-4 flex items-center gap-2 border-b pb-2">
-                       <i className="fas fa-map-marker-alt" /> {group.label}
-                    </h3>
-                    <IslandWeatherCard
-                      islandId={group.id}
-                      labels={periodLabels}
-                      data={weatherData[group.id]}
-                      onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
-                      onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
-                      disabled={isLocked}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Peringatan Dini */}
-        <div className="bg-white p-6 rounded-2xl border shadow-sm mb-8">
-          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-2 mb-3 border-b pb-2">
+        {/* ===== PERINGATAN DINI — THIRD ===== */}
+        <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
+          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-1.5 mb-2 border-b pb-1.5">
             <i className="fas fa-exclamation-triangle text-amber-500" /> Peringatan Dini Wilayah NTT
           </label>
           <NarrativeList
@@ -629,26 +760,42 @@ function formatPantauanForDB(d) {
   }
   if (d.kelembaban) lines.push(strip(d.kelembaban));
   
-  lines.push(`Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`);
-  
-  lines.push(`Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`);
-
-  const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
-    ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
-    : '-';
-  let genPotensi = '';
-  if (d.general.potensiOn) {
-    const pRange = (d.general.potensiA && d.general.potensiA !== '-')
-      ? (d.general.potensiB && d.general.potensiB !== '-' ? `${d.general.potensiA} – ${d.general.potensiB}` : d.general.potensiA)
-      : '';
-    const ex = [];
-    if (d.general.petir) ex.push('petir');
-    if (d.general.angin) ex.push('angin kencang');
-    const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-    if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${d.general.lokasi}${ekstra}`;
+  // D. Suhu Muka Laut — text mode vs parameter mode
+  if (d.suhuLautMode === 'text') {
+    if (d.suhuLautText) lines.push(strip(d.suhuLautText));
+  } else {
+    lines.push(`Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`);
   }
-  lines.push(`Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`);
+  
+  // E. Tekanan Udara — text mode vs parameter mode
+  if (d.tekananMode === 'text') {
+    if (d.tekananText) lines.push(strip(d.tekananText));
+  } else {
+    lines.push(`Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`);
+  }
+
+  // F. General Condition — text mode vs parameter mode
+  if (d.generalMode === 'text') {
+    if (d.generalText) lines.push(strip(d.generalText));
+  } else {
+    const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
+      ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
+      : '-';
+    let genPotensi = '';
+    if (d.general.potensiOn) {
+      const pRange = (d.general.potensiA && d.general.potensiA !== '-')
+        ? (d.general.potensiB && d.general.potensiB !== '-' ? `${d.general.potensiA} – ${d.general.potensiB}` : d.general.potensiA)
+        : '';
+      const ex = [];
+      if (d.general.petir) ex.push('petir');
+      if (d.general.angin) ex.push('angin kencang');
+      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
+      // Default lokasi to "seluruh wilayah NTT" if empty
+      const lokasi = d.general.lokasi || 'seluruh wilayah NTT';
+      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${lokasi}${ekstra}`;
+    }
+    lines.push(`Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`);
+  }
 
   return lines;
 }
-

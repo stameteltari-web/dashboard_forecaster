@@ -135,7 +135,7 @@ export default function AdminWebhooks() {
         <div className="w-full md:w-2/3">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[9px] tracking-widest">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[10px] tracking-widest">
                 <tr>
                   <th className="py-4 px-6 border-b border-slate-100 w-1/3">Detail Webhook</th>
                   <th className="py-4 px-6 border-b border-slate-100 w-1/2">URL</th>
@@ -161,7 +161,7 @@ export default function AdminWebhooks() {
                     <td className="py-4 px-6">
                        <div className="font-bold text-slate-700 text-sm whitespace-normal">{wh.name}</div>
                        <div className="mt-1">
-                          <span className={`px-2 py-0.5 rounded text-[9px] font-black tracking-widest uppercase ${wh.status === 'active' ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-black tracking-widest uppercase ${wh.status === 'active' ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
                             {wh.status}
                           </span>
                        </div>

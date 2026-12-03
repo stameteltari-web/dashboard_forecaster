@@ -21,12 +21,13 @@ import {
   parseBandaraRecallData,
   validateBandaraForm,
 } from '../utils/bandaraHelpers';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 export default function BandaraPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   // ─── Form Header ──────────────────────────────────────────────────
   const [date, setDate] = useState(() => {
@@ -52,12 +53,16 @@ export default function BandaraPage() {
 
   // Auto-save
   const handleAutoSave = useCallback(async () => {
-    if (!date || !forecaster) return;
+    if (!isAuthenticated || !date || !forecaster) return;
     const fc = forecasters.find(f => f.name === forecaster);
     const payload = buildBandaraPayload({ date, forecaster, nip: fc?.nip || '', periods, points });
-    await api.saveBandaraData(payload);
-    setIsDirty(false);
-  }, [date, forecaster, forecasters, periods, points]);
+    try {
+      await api.saveBandaraData(payload);
+      setIsDirty(false);
+    } catch (_err) {
+      // Silent in autosave
+    }
+  }, [isAuthenticated, date, forecaster, forecasters, periods, points]);
 
   const autoSave = useAutoSave({
     onSave: handleAutoSave,
@@ -230,6 +235,10 @@ export default function BandaraPage() {
 
   // ─── Simpan (Save to DB) ──────────────────────────────────────────
   const handleSimpan = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
     const error = validateBandaraForm({ forecaster, periods });
     if (error) {
       setStatusModal({ open: true, title: 'Peringatan', message: error, showRedirect: false });
@@ -251,6 +260,7 @@ export default function BandaraPage() {
       setIsDirty(false);
       setStatusModal({ open: true, title: 'Berhasil!', message: 'Prakiraan cuaca bandara berhasil disimpan.', showRedirect: true });
     } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
       console.error('Submit error:', err);
       setStatusModal({ open: true, title: 'Error', message: 'Gagal menyimpan: ' + err.message, showRedirect: false });
     } finally {
@@ -309,7 +319,7 @@ export default function BandaraPage() {
              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-red-50 to-transparent rounded-bl-[100px] -z-10 group-hover:from-red-100 transition-colors" />
             <h3 className="text-[10px] font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2 justify-between">
               <span><i className="fas fa-exclamation-triangle text-amber-500 mr-1" /> Peringatan Dini (Berlaku 24 Jam)</span>
-              <span className="bg-slate-50 border px-2 py-1 rounded text-[8px] text-slate-400">NARRATIVE FORMAT</span>
+              <span className="bg-slate-50 border px-2 py-1 rounded text-[10px] text-slate-400">NARRATIVE FORMAT</span>
             </h3>
             
             <NarrativeList 
@@ -356,9 +366,9 @@ export default function BandaraPage() {
         periods={periods}
         warningText={points.map(p => {
           let div = document.createElement('div');
-          div.innerHTML = p.html;
+          div.innerHTML = sanitizeHtml(p.html);
           const text = div.textContent || div.innerText || '';
-          return text.replace(/^[•\-\*\s]+/, ''); // remove leading bullet
+          return text.replace(/^[•*\s-]+/, ''); // remove leading bullet
         }).join('\n• ')} // Pre-format for preview modal
       />
 

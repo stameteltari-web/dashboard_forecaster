@@ -24,6 +24,10 @@ function csrfProtection(req, res, next) {
     return next();
   }
 
+  if (!req.cookies.token) {
+    return next();
+  }
+
   const cookieToken = req.cookies.csrfToken;
   const headerToken = req.get('x-csrf-token');
   if (!cookieToken || !headerToken || cookieToken !== headerToken) {

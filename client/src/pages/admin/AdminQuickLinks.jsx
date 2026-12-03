@@ -202,7 +202,7 @@ export default function AdminQuickLinks() {
           <div className="bg-white dark:bg-slate-800 rounded-[2rem] border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden min-h-[400px]">
             <div className="bg-slate-50/50 dark:bg-slate-900/50 px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
               <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Daftar Link Aktif</h3>
-              <span className="text-[9px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/40 px-3 py-1 rounded-full border border-blue-100 dark:border-blue-800 uppercase">{links.length} Resources</span>
+              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/40 px-3 py-1 rounded-full border border-blue-100 dark:border-blue-800 uppercase">{links.length} Resources</span>
             </div>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-6">
@@ -226,7 +226,7 @@ export default function AdminQuickLinks() {
                       <div className="flex-1 min-w-0">
                          <h4 className="text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-tighter truncate">{link.label}</h4>
                          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 truncate mb-1">{link.url}</p>
-                         <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-[9px] font-black text-blue-500 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-md flex items-center gap-1 w-fit border border-blue-100 dark:border-blue-900/50">
+                         <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black text-blue-500 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-md flex items-center gap-1 w-fit border border-blue-100 dark:border-blue-900/50">
                             VISIT <ExternalLink size={8} />
                          </a>
                       </div>

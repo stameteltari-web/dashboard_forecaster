@@ -95,7 +95,7 @@ export const PreviewModal = ({ isOpen, onClose, onDownload, periodLabel, forecas
             >
               {statusQC}
             </div>
-            <h4 className="text-center font-bold underline text-[12px] mb-6 uppercase" style={{ color: '#000000' }}>
+            <h4 className="text-center font-bold underline text-[14px] mb-6 uppercase" style={{ color: '#000000' }}>
               PERINGATAN DINI CUACA WILAYAH NUSA TENGGARA TIMUR
               <br />
               <span>{periodLabel || '--'}</span>
@@ -105,7 +105,7 @@ export const PreviewModal = ({ isOpen, onClose, onDownload, periodLabel, forecas
               {children}
             </div>
  
-            <div className="mt-8 text-[11px] space-y-4 text-left">
+            <div className="mt-8 text-[15px] space-y-4 text-left">
               <div>
                 <p className="font-bold underline italic uppercase" style={{ color: '#1e3a8a' }}>
                   Dinamika Atmosfer:

@@ -32,9 +32,11 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
 
   // Clean up timers on unmount
   useEffect(() => {
+    const activeSwitcherTimer = switcherTimer.current;
+    const activeProgressInterval = progressInterval.current;
     return () => {
-      if (switcherTimer.current) clearTimeout(switcherTimer.current);
-      if (progressInterval.current) clearInterval(progressInterval.current);
+      if (activeSwitcherTimer) clearTimeout(activeSwitcherTimer);
+      if (activeProgressInterval) clearInterval(activeProgressInterval);
     };
   }, []);
 
@@ -118,8 +120,6 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
 
     if (activeIn) {
       // Kabupaten exists in another rain category - show switcher
-      e?.preventDefault?.();
-      
       const mouseX = e?.clientX || 200;
       const mouseY = e?.clientY || 200;
 
@@ -152,7 +152,6 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
     }
 
     // Normal toggle
-    e?.preventDefault?.();
     toggleCheckbox(day, cat, kab);
 
     // If switcher is already open, clicking another checkbox resets the timer
@@ -176,45 +175,31 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
 
 
 
-  /**
-   * Toggle all kabupaten in an island group for a specific day/category.
-   */
-  const toggleIslandGroup = useCallback((day, cat, kabupatenList, groupName = 'Wilayah') => {
+  const closeBatchSwitcher = useCallback(() => {
+    setBatchSwitcher(prev => ({ ...prev, isOpen: false }));
+  }, []);
+
+  const executeBatchEmptyOnly = useCallback((dayParam, catParam, listParam) => {
+    const day = dayParam || batchSwitcher.day;
+    const cat = catParam || batchSwitcher.cat;
+    const kabList = listParam || batchSwitcher.kabupatenList;
     const key = `h${day}_${cat}`;
-    const currentChecked = checkboxState[key] || [];
-    const allCurrentlyChecked = kabupatenList.every(k => currentChecked.includes(k));
 
-    if (allCurrentlyChecked) {
-      // Logic: If already all checked, just uncheck them
-      setCheckboxState(prev => ({
-        ...prev,
-        [key]: (prev[key] || []).filter(k => !kabupatenList.includes(k))
-      }));
-      return;
-    }
-
-    // If NOT all checked, check for conflicts (exists in other rain cats)
-    if (rainCats.includes(cat)) {
-      const conflictingKabs = kabupatenList.filter(k => {
-        return rainCats.some(rc => rc !== cat && (checkboxState[`h${day}_${rc}`] || []).includes(k));
+    setCheckboxState(prev => {
+      const current = prev[key] || [];
+      const toAdd = kabList.filter(k => {
+        if (cat === 'angin') return true;
+        return !rainCats.some(rc => rc !== cat && (prev[`h${day}_${rc}`] || []).includes(k));
       });
 
-      if (conflictingKabs.length > 0) {
-        setBatchSwitcher({
-          isOpen: true,
-          kabupatenList,
-          groupName,
-          day,
-          cat,
-          otherCatsCount: conflictingKabs.length
-        });
-        return;
-      }
-    }
+      return {
+        ...prev,
+        [key]: [...new Set([...current, ...toAdd])]
+      };
+    });
 
-    // No conflicts or independent category (angin) -> select only available
-    executeBatchEmptyOnly(day, cat, kabupatenList);
-  }, [checkboxState, setCheckboxState]);
+    closeBatchSwitcher();
+  }, [batchSwitcher, setCheckboxState, closeBatchSwitcher]);
 
   const executeBatchMoveAll = useCallback(() => {
     const { day, cat, kabupatenList } = batchSwitcher;
@@ -240,34 +225,44 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
     });
 
     closeBatchSwitcher();
-  }, [batchSwitcher, setCheckboxState]);
+  }, [batchSwitcher, setCheckboxState, closeBatchSwitcher]);
 
-  const executeBatchEmptyOnly = useCallback((dayParam, catParam, listParam) => {
-    const day = dayParam || batchSwitcher.day;
-    const cat = catParam || batchSwitcher.cat;
-    const kabList = listParam || batchSwitcher.kabupatenList;
+  /**
+   * Toggle all kabupaten in an island group for a specific day/category.
+   */
+  const toggleIslandGroup = useCallback((day, cat, kabupatenList, groupName = 'Wilayah') => {
     const key = `h${day}_${cat}`;
+    const currentChecked = checkboxState[key] || [];
+    const allCurrentlyChecked = kabupatenList.every(k => currentChecked.includes(k));
 
-    setCheckboxState(prev => {
-      const current = prev[key] || [];
-      const toAdd = kabList.filter(k => {
-        if (cat === 'angin') return true;
-        // Check only if it doesn't exist in other rain cats
-        return !rainCats.some(rc => rc !== cat && (prev[`h${day}_${rc}`] || []).includes(k));
+    if (allCurrentlyChecked) {
+      setCheckboxState(prev => ({
+        ...prev,
+        [key]: (prev[key] || []).filter(k => !kabupatenList.includes(k))
+      }));
+      return;
+    }
+
+    if (rainCats.includes(cat)) {
+      const conflictingKabs = kabupatenList.filter(k => {
+        return rainCats.some(rc => rc !== cat && (checkboxState[`h${day}_${rc}`] || []).includes(k));
       });
 
-      return {
-        ...prev,
-        [key]: [...new Set([...current, ...toAdd])]
-      };
-    });
+      if (conflictingKabs.length > 0) {
+        setBatchSwitcher({
+          isOpen: true,
+          kabupatenList,
+          groupName,
+          day,
+          cat,
+          otherCatsCount: conflictingKabs.length
+        });
+        return;
+      }
+    }
 
-    closeBatchSwitcher();
-  }, [batchSwitcher, setCheckboxState]);
-
-  const closeBatchSwitcher = useCallback(() => {
-    setBatchSwitcher(prev => ({ ...prev, isOpen: false }));
-  }, []);
+    executeBatchEmptyOnly(day, cat, kabupatenList);
+  }, [checkboxState, setCheckboxState, executeBatchEmptyOnly]);
 
   return {
     isDimmed,

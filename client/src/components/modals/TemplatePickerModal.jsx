@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { ModalWrapper } from '../Modals';
 import { useApp } from '../../context/AppContext';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 
 export default function TemplatePickerModal({ isOpen, onClose, category, onSelect }) {
   const { templates } = useApp();
@@ -48,7 +49,7 @@ export default function TemplatePickerModal({ isOpen, onClose, category, onSelec
 
         {category && (
           <div className="mb-3">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Kategori: </span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kategori: </span>
             <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-bold rounded-full border border-blue-100">
               {category}
             </span>
@@ -76,7 +77,7 @@ export default function TemplatePickerModal({ isOpen, onClose, category, onSelec
                 onClick={() => handleSelect(t)}
                 className="text-xs p-3 hover:bg-blue-50 cursor-pointer border-b border-slate-50 rounded-lg transition text-slate-700 font-medium leading-relaxed"
               >
-                <span dangerouslySetInnerHTML={{ __html: t.text || t.content || '' }} />
+                <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.text || t.content || '') }} />
               </div>
             ))
           )}

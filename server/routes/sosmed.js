@@ -4,13 +4,26 @@ const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
 const { getTableForType } = require('../utils/tableHelper');
+const requireAuth = require('../middleware/requireAuth');
+const requireRole = require('../middleware/requireRole');
+const auditLog = require('../utils/auditLog');
+const { requireDate, normalizeStatus, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 
+function requireWebhookSecret(req, res, next) {
+  const expected = process.env.N8N_SECRET_KEY;
+  if (!expected) return res.status(500).json({ status: 'error', error: 'N8N_SECRET_KEY not configured' });
+  const provided = req.get('x-webhook-secret') || req.body.key;
+  if (provided !== expected) return res.status(401).json({ status: 'error', error: 'Unauthorized' });
+  next();
+}
+
 // POST /api/sosmed/send
-router.post('/send', async (req, res) => {
+router.post('/send', requireAuth, async (req, res) => {
   try {
     const { tglId, type = 'harian' } = req.body;
+    requireDate(tglId);
     const table = getTableForType(type);
 
     const { rows } = await pool.query(`SELECT * FROM ${table} WHERE tgl_id = $1`, [tglId]);
@@ -68,14 +81,59 @@ router.post('/send', async (req, res) => {
       const assetResult = await pool.query('SELECT * FROM assets LIMIT 1');
       const assetData = assetResult.rows[0] || {};
 
+      const periodeLabel = `${d1.getDate()} - ${d3.getDate()} ${["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"][d1.getMonth()]} ${d1.getFullYear()}`;
+      const h1Label = formatIndoDate(tglId);
+      const h2Label = formatIndoDate(d2.toISOString().split('T')[0]);
+      const h3Label = formatIndoDate(d3.toISOString().split('T')[0]);
+
+      let narasiCaption = `PERINGATAN DINI CUACA HARIAN\nBerlaku mulai: ${periodeLabel}\n\n`;
+
+      narasiCaption += `DINAMIKA ATMOSFER:\n`;
+      const dinamikaHtml = data.dinamika_atmosfer || '';
+      if (dinamikaHtml) {
+         const dinamikaPts = dinamikaHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<[^>]*>?/gm, '').trim()}`);
+         narasiCaption += dinamikaPts.join('\n') + '\n\n';
+      } else {
+         narasiCaption += `- Tidak ada data.\n\n`;
+      }
+
+      narasiCaption += `POTENSI CUACA EKSTREM:\n`;
+      const days = [
+        { label: `Hari 1 (${h1Label})`, cols: { Waspada: data.day1_waspada, Siaga: data.day1_siaga, Awas: data.day1_awas, 'Angin Kencang': data.day1_angin } },
+        { label: `Hari 2 (${h2Label})`, cols: { Waspada: data.day2_waspada, Siaga: data.day2_siaga, Awas: data.day2_awas, 'Angin Kencang': data.day2_angin } },
+        { label: `Hari 3 (${h3Label})`, cols: { Waspada: data.day3_waspada, Siaga: data.day3_siaga, Awas: data.day3_awas, 'Angin Kencang': data.day3_angin } },
+      ];
+
+      days.forEach(d => {
+        narasiCaption += `\n${d.label}:\n`;
+        let hasPotensi = false;
+        Object.entries(d.cols).forEach(([cat, val]) => {
+          if (val && val !== '-' && val.trim() !== '') {
+            narasiCaption += `- ${cat}: ${val}\n`;
+            hasPotensi = true;
+          }
+        });
+        if (!hasPotensi) narasiCaption += `- Tidak ada potensi\n`;
+      });
+
+      narasiCaption += `\nHIMBAUAN:\n`;
+      const himbauanHtml = data.himbauan || '';
+      if (himbauanHtml) {
+         const himbauanPts = himbauanHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<[^>]*>?/gm, '').trim()}`);
+         narasiCaption += himbauanPts.join('\n');
+      } else {
+         narasiCaption += `- Nil`;
+      }
+
       payload = {
         ...payload,
         callback_url: `${baseUrl}/api/sosmed/callback`,
         finalize_url: `${baseUrl}/api/sosmed/finalize`,
-        periode: `${d1.getDate()} - ${d3.getDate()} ${["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"][d1.getMonth()]} ${d1.getFullYear()}`,
-        hari_1_label: formatIndoDate(tglId),
-        hari_2_label: formatIndoDate(d2.toISOString().split('T')[0]),
-        hari_3_label: formatIndoDate(d3.toISOString().split('T')[0]),
+        webhook_key: process.env.N8N_SECRET_KEY,
+        periode: periodeLabel,
+        hari_1_label: h1Label,
+        hari_2_label: h2Label,
+        hari_3_label: h3Label,
         forecaster: data.forecaster,
         nip: data.nip || '-',
         assets: {
@@ -92,7 +150,8 @@ router.post('/send', async (req, res) => {
           hari_1: { waspada: data.day1_waspada, siaga: data.day1_siaga, awas: data.day1_awas, angin: data.day1_angin },
           hari_2: { waspada: data.day2_waspada, siaga: data.day2_siaga, awas: data.day2_awas, angin: data.day2_angin },
           hari_3: { waspada: data.day3_waspada, siaga: data.day3_siaga, awas: data.day3_awas, angin: data.day3_angin }
-        }
+        },
+        Narasi_Caption: narasiCaption
       };
     } else if (type === 'mingguan') {
       // Mingguan
@@ -129,11 +188,11 @@ router.post('/send', async (req, res) => {
         ...rawJson,
         callback_url: `${baseUrl}/api/sosmed/callback`,
         finalize_url: `${baseUrl}/api/sosmed/finalize`,
+        webhook_key: process.env.N8N_SECRET_KEY,
         forecaster: data.forecaster,
         nip,
         peringatan: (data.peringatan || '').replace(/\|\|\|/g, '\n• '),
-        pantauan: pantauanFormatted.startsWith('• ') ? pantauanFormatted : '• ' + pantauanFormatted,
-        rawJson
+        pantauan: pantauanFormatted.startsWith('• ') ? pantauanFormatted : '• ' + pantauanFormatted
       }
     } else if (type === 'bandara') {
       // Bandara
@@ -152,6 +211,7 @@ router.post('/send', async (req, res) => {
         ...payload,
         callback_url: `${baseUrl}/api/sosmed/callback`,
         finalize_url: `${baseUrl}/api/sosmed/finalize`,
+        webhook_key: process.env.N8N_SECRET_KEY,
         forecaster: data.forecaster,
         nip,
         peringatan: (data.peringatan || '').replace(/\|\|\|/g, '\n• '),
@@ -187,6 +247,7 @@ router.post('/send', async (req, res) => {
       } catch (e) {}
     });
 
+    await auditLog(req, 'sosmed.send', { tglId, type });
     return res.json({
       status: 'success',
       message: 'Proses background dimulai. Mohon tunggu...',
@@ -200,27 +261,26 @@ router.post('/send', async (req, res) => {
       } catch (_) { }
     }
     console.error('Error triggering n8n:', err);
-    res.json({
-      status: 'error',
-      code: 'N8N_ERROR',
-      message: err.message || err.toString()
-    });
+    handleRouteError(res, err, 'Gagal memulai proses sosmed');
   }
 });
 
 // POST /api/sosmed/status - replaces GAS updateStatusToSending(tglId)
-router.post('/status', async (req, res) => {
+router.post('/status', requireAuth, async (req, res) => {
   try {
     const { tglId, status, type = 'harian' } = req.body;
+    requireDate(tglId);
+    const nextStatus = normalizeStatus(status, STATUS_SOSMED, 'Sending', 'status');
     const table = getTableForType(type);
 
     await pool.query(
       `UPDATE ${table} SET status_sosmed = $1 WHERE tgl_id = $2`,
-      [status || 'Sending', tglId]
+      [nextStatus, tglId]
     );
-    res.json({ message: 'Status updated to ' + (status || 'Sending') });
+    await auditLog(req, 'sosmed.status', { tglId, type, status: nextStatus });
+    res.json({ status: 'success', message: 'Status updated to ' + nextStatus });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 
@@ -237,7 +297,7 @@ router.get('/config/:type', async (req, res) => {
 });
 
 // PUT /api/sosmed/config/:type
-router.post('/config/:type', async (req, res) => {
+router.post('/config/:type', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     const { type } = req.params;
     const { mandatory_indices, default_indices } = req.body;
@@ -252,17 +312,19 @@ router.post('/config/:type', async (req, res) => {
       [type, mandatory_indices, default_indices]
     );
 
+    await auditLog(req, 'sosmed.config.update', { type });
     res.json({ status: 'success', message: 'Config updated' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 
 // POST /api/sosmed/resume - Proxies the selection back to n8n
-router.post('/resume', async (req, res) => {
+router.post('/resume', requireAuth, async (req, res) => {
   try {
     const { resumeUrl, selectedIndices, selectedUrls, tglId, type } = req.body;
     if (!resumeUrl) return res.status(400).json({ error: 'Missing resumeUrl' });
+    requireDate(tglId);
 
     // Update status to 'Sending' so polling understands we've resumed
     const table = getTableForType(type);
@@ -279,6 +341,7 @@ router.post('/resume', async (req, res) => {
       selectedIndices,
       selectedUrls,
       finalize_url: `${baseUrl}/api/sosmed/finalize`,
+      webhook_key: process.env.N8N_SECRET_KEY,
       finalizedAt: new Date().toISOString()
     }, {
       timeout: 300000 // 5 minutes
@@ -307,6 +370,7 @@ router.post('/resume', async (req, res) => {
       console.error(`[SOSMED] Background resume n8n error for ${tglId}:`, err.message);
     });
 
+    await auditLog(req, 'sosmed.resume', { tglId, type, selectedIndices });
     res.json({ status: 'success', message: 'Resume signal sent. Processing...' });
   } catch (err) {
     console.error('Error starting resume process:', err);
@@ -318,9 +382,10 @@ router.post('/resume', async (req, res) => {
 });
 
 // POST /api/sosmed/callback - n8n calls this when background processing is done
-router.post('/callback', async (req, res) => {
+router.post('/callback', requireWebhookSecret, async (req, res) => {
   try {
     const { tglId, type, previews, resumeUrl } = req.body;
+    requireDate(tglId);
     const table = getTableForType(type);
 
     await pool.query(
@@ -340,17 +405,19 @@ router.post('/callback', async (req, res) => {
 });
 
 // POST /api/sosmed/finalize - n8n calls this when final distribution is done
-router.post('/finalize', async (req, res) => {
+router.post('/finalize', requireWebhookSecret, async (req, res) => {
   try {
     const { tglId, status, type = 'harian' } = req.body;
+    requireDate(tglId);
+    const nextStatus = normalizeStatus(status, STATUS_SOSMED, 'Terkirim', 'status');
     const table = getTableForType(type);
 
     await pool.query(
       `UPDATE ${table} SET status_sosmed = $1 WHERE tgl_id = $2`,
-      [status || 'Terkirim', tglId]
+      [nextStatus, tglId]
     );
 
-    console.log(`[SOSMED] Finalized: ${tglId} as ${status || 'Terkirim'}`);
+    console.log(`[SOSMED] Finalized: ${tglId} as ${nextStatus}`);
     res.json({ status: 'success', message: 'Finalized successfully' });
   } catch (err) {
     console.error('Finalize error:', err);
@@ -359,9 +426,10 @@ router.post('/finalize', async (req, res) => {
 });
 
 // POST /api/sosmed/whatsapp - Direct send to WhatsApp webhook
-router.post('/whatsapp', async (req, res) => {
+router.post('/whatsapp', requireAuth, async (req, res) => {
   try {
     const { tglId, type = 'harian' } = req.body;
+    requireDate(tglId);
     const table = getTableForType(type);
 
     const { rows } = await pool.query(`SELECT * FROM ${table} WHERE tgl_id = $1`, [tglId]);
@@ -431,6 +499,7 @@ router.post('/whatsapp', async (req, res) => {
     console.log(`[WHATSAPP] Sending to: ${WA_URL} (with base64 data)`);
     await axios.post(WA_URL, payload);
 
+    await auditLog(req, 'sosmed.whatsapp', { tglId, type });
     res.json({ status: 'success', message: 'Berhasil dikirim ke WhatsApp (dengan Data Base64)!' });
   } catch (err) {
     console.error('WhatsApp send error:', err);
@@ -456,15 +525,24 @@ function formatPantauanMingguan(d) {
   }
   if (d.kelembaban) lines.push(strip(d.kelembaban));
   
-  if (d.suhuLaut) {
+  // D. Suhu Muka Laut — text mode vs parameter mode
+  if (d.suhuLautMode === 'text') {
+    if (d.suhuLautText) lines.push(strip(d.suhuLautText));
+  } else if (d.suhuLaut) {
     lines.push(`Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`);
   }
   
-  if (d.tekanan) {
+  // E. Tekanan Udara — text mode vs parameter mode
+  if (d.tekananMode === 'text') {
+    if (d.tekananText) lines.push(strip(d.tekananText));
+  } else if (d.tekanan) {
     lines.push(`Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`);
   }
 
-  if (d.general) {
+  // F. General Condition — text mode vs parameter mode
+  if (d.generalMode === 'text') {
+    if (d.generalText) lines.push(strip(d.generalText));
+  } else if (d.general) {
     const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
       ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
       : '-';
@@ -477,7 +555,8 @@ function formatPantauanMingguan(d) {
       if (d.general.petir) ex.push('petir');
       if (d.general.angin) ex.push('angin kencang');
       const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${d.general.lokasi}${ekstra}`;
+      const lokasi = d.general.lokasi || 'seluruh wilayah NTT';
+      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${lokasi}${ekstra}`;
     }
     lines.push(`Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`);
   }

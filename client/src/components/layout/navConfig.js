@@ -1,0 +1,348 @@
+import {
+  LayoutDashboard,
+  AlertTriangle,
+  CloudSun,
+  Plane,
+  RadioTower,
+  FileText,
+  Zap,
+  Flame,
+  CalendarRange,
+  Newspaper,
+  CheckSquare,
+  BarChart3,
+  ClipboardCheck,
+  ShieldCheck,
+  FileSpreadsheet,
+  Database,
+  ScrollText,
+  UserCheck,
+  Users,
+  FileCode2,
+  Webhook,
+  Image,
+  Wand2,
+  Share2,
+  ExternalLink,
+  Megaphone,
+  History,
+  Monitor,
+  LayoutGrid,
+  CalendarDays,
+} from 'lucide-react';
+
+export const DASHBOARD_NAV = {
+  id: 'dashboard',
+  path: '/',
+  label: 'Dashboard',
+  subtitle: 'Ringkasan Operasional & Monitoring Produk Cuaca',
+  icon: LayoutDashboard,
+  exact: true,
+};
+
+export const MAIN_PRODUCTS = [
+  {
+    id: 'harian',
+    path: '/harian',
+    label: 'Peringatan Dini Harian',
+    subtitle: 'Penyusunan Peringatan Dini Cuaca Wilayah NTT (3 Hari)',
+    shortSubtitle: 'DAILY',
+    icon: AlertTriangle,
+    accentColor: 'emerald',
+    implemented: true,
+  },
+  {
+    id: 'mingguan',
+    path: '/mingguan',
+    label: 'Prospek Mingguan',
+    subtitle: 'Prakiraan & Prospek Cuaca Mingguan Wilayah NTT',
+    shortSubtitle: 'SEL / JUM',
+    icon: CloudSun,
+    accentColor: 'blue',
+    implemented: true,
+  },
+  {
+    id: 'bandara',
+    path: '/bandara',
+    label: 'Peringatan Bandara',
+    subtitle: 'Prakiraan & Peringatan Cuaca Bandara El Tari Kupang',
+    shortSubtitle: 'BESOK (H+1)',
+    icon: Plane,
+    accentColor: 'sky',
+    implemented: true,
+  },
+  {
+    id: 'jadwal-dinas',
+    path: '/jadwal-dinas',
+    label: 'Jadwal Dinas & Tukar Shift',
+    subtitle: 'Jadwal Dinas Operasional, SOP Shift & Pengajuan Tukar Dinas',
+    shortSubtitle: 'SHIFT WITA',
+    icon: CalendarDays,
+    accentColor: 'blue',
+    implemented: true,
+  },
+  {
+    id: 'aerodrome',
+    path: '/aerodrome',
+    label: 'Aerodrome Warning',
+    subtitle: 'Modul Peringatan Cuaca Aerodrome',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: RadioTower,
+    accentColor: 'orange',
+    implemented: false,
+  },
+  {
+    id: 'flight',
+    path: '/flight-doc',
+    label: 'Flight Document',
+    subtitle: 'Modul Dokumentasi Penerbangan',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: FileText,
+    accentColor: 'slate',
+    implemented: false,
+  },
+  {
+    id: 'nowcasting',
+    path: '/nowcasting',
+    label: 'NOWCASTING',
+    subtitle: 'Modul Peringatan Dini Cuaca Ekstrem Jangka Pendek',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Zap,
+    accentColor: 'orange',
+    implemented: false,
+  },
+];
+
+export const OTHER_PRODUCTS = [
+  {
+    id: 'kemudahan-kebakaran',
+    path: '/kemudahan-kebakaran',
+    label: 'Prakiraan Kemudahan Kebakaran',
+    subtitle: 'Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Flame,
+    accentColor: 'orange',
+    implemented: false,
+  },
+  {
+    id: 'climat',
+    path: '/climat',
+    label: 'CLIMAT',
+    subtitle: 'Pelaporan & Pengolahan Data Klimatologi Bulanan',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: CalendarRange,
+    accentColor: 'blue',
+    implemented: false,
+  },
+  {
+    id: 'siaran-pers',
+    path: '/siaran-pers',
+    label: 'Siaran Pers',
+    subtitle: 'Penyusunan & Publikasi Siaran Pers Cuaca',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Newspaper,
+    accentColor: 'sky',
+    implemented: false,
+  },
+  {
+    id: 'taf-validator',
+    path: '/taf-validator',
+    label: 'Taf Validator',
+    subtitle: 'Validasi Format & Sandi Terminal Aerodrome Forecast (TAF)',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: CheckSquare,
+    accentColor: 'emerald',
+    implemented: false,
+  },
+  {
+    id: 'taf-verification',
+    path: '/taf-verification',
+    label: 'Taf Verification',
+    subtitle: 'Verifikasi Akurasi Prakiraan TAF terhadap METAR',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: BarChart3,
+    accentColor: 'blue',
+    implemented: false,
+  },
+  {
+    id: 'prakicu-verifikator',
+    path: '/prakicu-verifikator',
+    label: 'Prakicu Verifikator',
+    subtitle: 'Verifikasi Akurasi Prakiraan Cuaca',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: ShieldCheck,
+    accentColor: 'emerald',
+    implemented: false,
+  },
+  {
+    id: 'acs',
+    path: '/acs',
+    label: 'ACS',
+    subtitle: 'Aviation Climatological Summary',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: FileSpreadsheet,
+    accentColor: 'sky',
+    implemented: false,
+  },
+  {
+    id: 'met-report',
+    path: '/met-report',
+    label: 'Met Report Doc Generate',
+    subtitle: 'Generator Dokumen Laporan Meteorologi',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: FileCode2,
+    accentColor: 'slate',
+    implemented: false,
+  },
+  {
+    id: 'me45-get',
+    path: '/me45-get',
+    label: 'ME45 GET',
+    subtitle: 'Pengambilan & Pengolahan Data Form ME45',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Database,
+    accentColor: 'blue',
+    implemented: false,
+  },
+  {
+    id: 'metar-auto-log',
+    path: '/metar-auto-log',
+    label: 'METAR AUTO LOG',
+    subtitle: 'Pencatatan & Monitoring Otomatis Sandi METAR',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: ScrollText,
+    accentColor: 'slate',
+    implemented: false,
+  },
+];
+
+export const ALL_PRODUCTS = [...MAIN_PRODUCTS, ...OTHER_PRODUCTS];
+
+export const OPERATIONAL_NAV = [
+  DASHBOARD_NAV,
+  ...MAIN_PRODUCTS,
+  ...OTHER_PRODUCTS,
+];
+
+export const ADMIN_NAV = [
+  {
+    path: '/admin/users',
+    label: 'Admin Users',
+    subtitle: 'Manajemen Akun & Hak Akses Pengguna',
+    icon: UserCheck,
+  },
+  {
+    path: '/admin/forecasters',
+    label: 'Data Forecaster',
+    subtitle: 'Daftar Petugas Prakirawan & Tanda Tangan',
+    icon: Users,
+  },
+  {
+    path: '/admin/dashboard-products',
+    label: 'Produk Dashboard',
+    subtitle: 'Kontrol Tampilan Prioritas & Status Produk di Dashboard',
+    icon: LayoutGrid,
+  },
+  {
+    path: '/admin/sop',
+    label: 'Konfigurasi SOP',
+    subtitle: 'Pengaturan Daftar Tugas Operasional per Shift',
+    icon: ClipboardCheck,
+  },
+  {
+    path: '/admin/schedules',
+    label: 'Jadwal Dinas & Arsip',
+    subtitle: 'Editor Matriks Jadwal Bulanan, Tukar Shift & Arsip Resmi',
+    icon: CalendarDays,
+  },
+  {
+    path: '/admin/templates',
+    label: 'Template Narasi',
+    subtitle: 'Pengelolaan Template Dinamika Atmosfer & Peringatan',
+    icon: FileCode2,
+  },
+  {
+    path: '/admin/infographics',
+    label: 'Infografis EJS',
+    subtitle: 'Editor Template Slide Infografis EJS & Live Preview (1080×1350)',
+    icon: LayoutGrid,
+  },
+  {
+    path: '/admin/webhooks',
+    label: 'Manage Webhooks',
+    subtitle: 'Integrasi Endpoint Otomasi & Distribusi',
+    icon: Webhook,
+  },
+  {
+    path: '/admin/assets',
+    label: 'Atmosfer Assets',
+    subtitle: 'Konfigurasi Sumber Citra Satelit, Radar & Model',
+    icon: Image,
+  },
+  {
+    path: '/admin/auto-format',
+    label: 'Auto Format Rules',
+    subtitle: 'Aturan Pemformatan Teks Narasi Otomatis',
+    icon: Wand2,
+  },
+  {
+    path: '/admin/sosmed',
+    label: 'Sosmed Control',
+    subtitle: 'Kontrol Pengiriman Media Sosial & WhatsApp',
+    icon: Share2,
+  },
+  {
+    path: '/admin/quick-links',
+    label: 'Quick Access',
+    subtitle: 'Pengaturan Tautan Cepat Operasional',
+    icon: ExternalLink,
+  },
+  {
+    path: '/admin/ticker',
+    label: 'Manage Ticker',
+    subtitle: 'Pengelolaan Teks Berjalan Informasi Operasional',
+    icon: Megaphone,
+  },
+  {
+    path: '/admin/history',
+    label: 'Hapus History',
+    subtitle: 'Pemeliharaan & Penghapusan Riwayat Produk',
+    icon: History,
+  },
+  {
+    path: '/admin/display',
+    label: 'Display Manager',
+    subtitle: 'Pengaturan Tata Letak Layar Digital Signage',
+    icon: Monitor,
+  },
+];
+
+export function getActiveRouteMeta(pathname) {
+  const exactOp = OPERATIONAL_NAV.find((item) => item.path === pathname);
+  if (exactOp) return exactOp;
+
+  const exactAdmin = ADMIN_NAV.find((item) => item.path === pathname);
+  if (exactAdmin) return exactAdmin;
+
+  if (pathname === '/profile') {
+    return {
+      path: pathname,
+      label: 'Profil Saya',
+      subtitle: 'Pengaturan Nama, Foto Profil, Password, NIP, TTD & Motto',
+    };
+  }
+
+  if (pathname.startsWith('/admin')) {
+    return {
+      path: pathname,
+      label: 'Pengaturan Admin',
+      subtitle: 'Panel Konfigurasi Sistem Portal Forecaster',
+    };
+  }
+
+  return {
+    path: pathname,
+    label: 'Portal Forecaster BMKG',
+    subtitle: 'Stasiun Meteorologi Kelas II El Tari Kupang',
+  };
+}

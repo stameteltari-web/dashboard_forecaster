@@ -168,15 +168,38 @@
     .ttd-nip {
       font-size: 10pt;
     }
+    .qc-watermark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 72pt;
+      font-weight: 900;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .qc-watermark.need-qc {
+      color: rgba(220, 38, 38, 0.14);
+    }
+    .qc-watermark.qc-pass {
+      color: rgba(22, 163, 74, 0.14);
+    }
   </style>
 </head>
 <body>
   <div class="page">
+    <% if (typeof WATERMARK_TEXT !== 'undefined' && WATERMARK_TEXT) { %>
+      <div class="qc-watermark <%= WATERMARK_TEXT === 'QC PASS' ? 'qc-pass' : 'need-qc' %>"><%= WATERMARK_TEXT %></div>
+    <% } %>
     <!-- ======= KOP SURAT (FULL IMAGE) ======= -->
     <% if (KOP_SURAT_URL) { %>
       <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat" />
     <% } %>
-    <div class="kop-black-line"></div>
+    <div style="height: 10px;"></div>
 
     <div class="content-area">
 
@@ -197,7 +220,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr>
+        <tr style="background-color: #FFFF00;">
           <td class="ket-col">
             <span class="ket-bold">WASPADA</span><br>
             <span class="ket-normal">(Hujan Sedang – Lebat)</span>
@@ -206,7 +229,7 @@
           <td class="data-col"><%= WASPADA_HARI_2 %></td>
           <td class="data-col"><%= WASPADA_HARI_3 %></td>
         </tr>
-        <tr>
+        <tr style="background-color: #FFC000;">
           <td class="ket-col">
             <span class="ket-bold">SIAGA</span><br>
             <span class="ket-normal">(Hujan Lebat – Sangat Lebat)</span>
@@ -215,7 +238,7 @@
           <td class="data-col"><%= SIAGA_HARI_2 %></td>
           <td class="data-col"><%= SIAGA_HARI_3 %></td>
         </tr>
-        <tr>
+        <tr style="background-color: #FF1515;">
           <td class="ket-col">
             <span class="ket-bold">AWAS</span><br>
             <span class="ket-normal">(Hujan Sangat Lebat – Ektrem)</span>
@@ -224,7 +247,7 @@
           <td class="data-col"><%= AWAS_HARI_2 %></td>
           <td class="data-col"><%= AWAS_HARI_3 %></td>
         </tr>
-        <tr>
+        <tr style="background-color: #00B0F0;">
           <td class="ket-col">
             <span class="ket-bold">Peringatan Dini</span><br>
             <span class="ket-bold">Angin Kencang</span>

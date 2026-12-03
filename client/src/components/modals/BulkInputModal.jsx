@@ -175,7 +175,7 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
                   <i className="fas fa-trash-alt mr-1.5" />
                   Hapus Teks
                 </button>
-                <div className="absolute top-4 right-4 text-[9px] bg-slate-200/50 px-2 py-1 rounded font-bold text-slate-500 pointer-events-none">
+                <div className="absolute top-4 right-4 text-[10px] bg-slate-200/50 px-2 py-1 rounded font-bold text-slate-500 pointer-events-none">
                    TAB HARI {activeTab}
                 </div>
               </div>
@@ -232,14 +232,14 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => setIsProcessing(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black py-4 rounded-2xl transition uppercase tracking-wider text-[11px]"
+                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black py-4 rounded-2xl transition uppercase tracking-wider text-[15px]"
                 >
                   <i className="fas fa-edit mr-2" />
                   Edit Teks
                 </button>
                 <button
                   onClick={handleConfirm}
-                  className="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] uppercase tracking-wider text-[11px] flex items-center justify-center gap-2"
+                  className="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] uppercase tracking-wider text-[15px] flex items-center justify-center gap-2"
                 >
                   <i className="fas fa-check-double" />
                   TERAPKAN KE FORM (OVERWRITE)
@@ -250,10 +250,10 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
         </div>
 
         <div className="bg-slate-50 p-4 border-t border-slate-100 text-center flex justify-center gap-6">
-          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
             <i className="fas fa-shield-alt mr-1" /> Overwrite Mode Active
           </p>
-          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
             <i className="fas fa-bolt mr-1" /> Smart Match V2.0
           </p>
         </div>

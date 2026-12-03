@@ -1,159 +1,144 @@
-import React from 'react';
-import { PreviewModal } from '../Modals';
-import { islandGroups, getWeeklyPeriods, formatDateID } from '../../utils/wilayahHelpers';
+import React, { useEffect, useState } from 'react';
+import { ModalWrapper } from '../Modals';
+import api from '../../api/client';
 
-export default function PreviewMingguanModal({ 
-  isOpen, 
-  onClose, 
-  onDownload, 
-  date, 
-  forecaster, 
-  weatherData, 
-  pantauanData, 
+export default function PreviewMingguanModal({
+  isOpen,
+  onClose,
+  date,
+  forecaster,
+  weatherData,
+  pantauanData,
   peringatanPoints,
   statusQC = 'NEED QC'
 }) {
-  if (!isOpen) return null;
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [previewImage, setPreviewImage] = useState('');
+  const [fileName, setFileName] = useState('');
 
-  const labels = date ? getWeeklyPeriods(date) : { p1: { label: '--' }, p2: { label: '--' } };
-  const periodLabel = date 
-    ? `${formatDateID(labels.p1.start)} - ${formatDateID(labels.p2.end)}` 
-    : '--';
-
-  const formatPantauan = () => {
-    if (!pantauanData) return [];
-    const d = pantauanData;
-    
-    const items = [];
-    
-    // 1. Musim (a)
-    if (d.musim) items.push({ html: d.musim });
-
-    // 2. Regional Atmospheric Dynamic (b)
-    if (d.regional) items.push({ html: d.regional });
-
-    // 3. Significant Weather (g)
-    if (d.sigWeather && d.sigWeather.length > 0) {
-      const gHtml = d.sigWeather.map(pt => `&#8226; ${pt}`).join('<br/>');
-      items.push({ html: gHtml });
+  const fetchPreview = async () => {
+    if (!date) {
+      setError('Tanggal belum dipilih.');
+      return;
     }
-
-    // 4. Kelembaban (c)
-    if (d.kelembaban) items.push({ html: d.kelembaban });
-
-    // 5. Suhu Muka laut (d)
-    const smlText = `Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`;
-    items.push({ html: smlText });
-
-    // 6. Tekanan udara (e)
-    const tekaText = `Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`;
-    items.push({ html: tekaText });
-
-    // 7. General Condition (f)
-    const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
-      ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
-      : '-';
-    
-    let genPotensi = '';
-    if (d.general.potensiOn) {
-      const pRange = (d.general.potensiA && d.general.potensiA !== '-')
-        ? (d.general.potensiB && d.general.potensiB !== '-' ? `${d.general.potensiA} – ${d.general.potensiB}` : d.general.potensiA)
-        : '';
-      
-      const ex = [];
-      if (d.general.petir) ex.push('petir');
-      if (d.general.angin) ex.push('angin kencang');
-      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-
-      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${d.general.lokasi}${ekstra}`;
+    setLoading(true);
+    setError('');
+    setPreviewImage('');
+    try {
+      const res = await api.previewMingguanPuppeteer({
+        date,
+        forecaster,
+        weatherData,
+        pantauanData,
+        peringatanPoints,
+        statusQC,
+      });
+      if (res.status === 'success' && res.image) {
+        setPreviewImage(res.image);
+        setFileName(res.fileName || `Prospek_Mingguan_${date}.png`);
+      } else {
+        setError(res.message || 'Gagal memuat preview Puppeteer.');
+      }
+    } catch (err) {
+      setError(err.message || 'Gagal memuat preview Puppeteer.');
+    } finally {
+      setLoading(false);
     }
-
-    const genText = `Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`;
-    items.push({ html: genText });
-
-    return items.map((item, idx) => (
-      <div key={idx} className="mb-2">
-        <b>{idx + 1}.</b> <span dangerouslySetInnerHTML={{ __html: item.html }} />
-      </div>
-    ));
   };
 
-  const peringatanArr = peringatanPoints.map((p, idx) => {
-    return <div key={idx} dangerouslySetInnerHTML={{ __html: `&#8226; ${p.html}` }} />;
-  });
+  useEffect(() => {
+    if (isOpen) {
+      fetchPreview();
+    } else {
+      setPreviewImage('');
+      setError('');
+    }
+  }, [isOpen, date, forecaster, statusQC]);
 
-  const now = new Date();
-  const tsLabel = `DIBUAT: ${formatDateID(now)} PUKUL ${now.toTimeString().substring(0,5)} WITA`;
+  if (!isOpen) return null;
 
-  return (
-    <PreviewModal
-      isOpen={isOpen}
-      onClose={onClose}
-      onDownload={onDownload}
-      periodLabel={periodLabel}
-      forecasterName={forecaster}
-      timestampLabel={tsLabel}
-      dinamikaAtm={formatPantauan()}
-      himbauanWaspada={peringatanArr}
-      statusQC={statusQC}
-    >
-      <table className="w-full text-[10px] border-collapse text-center mb-6" style={{ border: '1px solid #1e293b' }}>
-        <thead>
-          <tr style={{ backgroundColor: '#e2e8f0' }}>
-            <th className="p-2 w-1/5" style={{ border: '1px solid #1e293b' }}>WILAYAH</th>
-            <th className="p-2 w-2/5" style={{ border: '1px solid #1e293b' }}>PERIODE 1<br/>{labels.p1.label}</th>
-            <th className="p-2 w-2/5" style={{ border: '1px solid #1e293b' }}>PERIODE 2<br/>{labels.p2.label}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {islandGroups.map(group => {
-            const d = weatherData[group.id] || { p1: {}, p2: {} };
-            return (
-              <tr key={group.id}>
-                <td className="p-2 font-bold text-left" style={{ border: '1px solid #1e293b', backgroundColor: '#f8fafc' }}>
-                  {group.label}
-                </td>
-                <td className="p-2 align-middle text-center leading-relaxed whitespace-pre-line" style={{ border: '1px solid #1e293b' }}>
-                  <PeriodPreview data={d.p1} />
-                </td>
-                <td className="p-2 align-middle text-center leading-relaxed whitespace-pre-line" style={{ border: '1px solid #1e293b' }}>
-                  <PeriodPreview data={d.p2} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </PreviewModal>
-  );
-}
-
-function PeriodPreview({ data }) {
-  if (!data || Object.keys(data).length === 0) return <span>-</span>;
-  
-  const cuaca = (data.genA && data.genA !== '-') 
-    ? (data.genB && data.genB !== '-' ? `${data.genA} - ${data.genB}` : data.genA)
-    : '-';
-    
-  let hujanText = '';
-  if (data.rainOn) {
-      const hujanRange = (data.rainA && data.rainA !== '-') 
-        ? (data.rainB && data.rainB !== '-' ? `${data.rainA} - ${data.rainB}` : data.rainA)
-        : '';
-      
-      const ex = [];
-      if (data.petir) ex.push('petir');
-      if (data.angin) ex.push('angin kencang');
-      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-      
-      if (hujanRange) {
-        hujanText = `\nBerpotensi Hujan ${hujanRange}${ekstra}`;
-      }
-  }
+  const handleDownloadImage = async () => {
+    if (!previewImage) return;
+    const res = await fetch(previewImage);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName || `Prospek_Mingguan_${date || 'File'}.png`);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    onClose();
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 5000);
+  };
 
   return (
-    <span className="text-[9px]">
-      Umumnya {cuaca}.{hujanText}
-    </span>
+    <ModalWrapper isOpen={isOpen} onClose={onClose} zIndex="z-[10000]" overlayClass="bg-slate-900/90">
+      <div className="bg-slate-200 rounded-3xl w-full max-w-5xl max-h-[95vh] flex flex-col shadow-2xl overflow-hidden animate-drop-in">
+        <div className="p-4 bg-white border-b flex justify-between items-center px-8">
+          <div className="flex items-center gap-2 text-slate-500">
+            <i className="fas fa-eye text-lg"></i>
+            <span className="font-black uppercase text-xs italic tracking-widest">
+              Technical Preview & QC (Puppeteer)
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled
+              title="Fitur kirim preview akan segera tersedia"
+              className="bg-blue-600 text-white px-5 py-2 rounded-xl text-xs font-black shadow-md flex items-center gap-2 opacity-50 cursor-not-allowed"
+            >
+              <i className="fas fa-paper-plane"></i> KIRIM PREVIEW
+            </button>
+            <button
+              onClick={handleDownloadImage}
+              disabled={loading || !previewImage}
+              className="bg-emerald-600 text-white px-6 py-2 rounded-xl text-xs font-black shadow-md flex items-center gap-2 transition hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+            >
+              <i className="fas fa-cloud-download-alt"></i> DOWNLOAD GAMBAR
+            </button>
+            <button
+              onClick={onClose}
+              className="bg-slate-100 text-slate-500 px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-200 uppercase transition"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-8 md:p-12 flex justify-center items-start custom-scrollbar" style={{ backgroundColor: 'rgba(100, 116, 139, 0.5)' }}>
+          {loading ? (
+            <div className="bg-white rounded-2xl p-8 shadow-xl flex flex-col items-center gap-3 my-auto">
+              <i className="fas fa-circle-notch fa-spin text-3xl text-blue-600"></i>
+              <span className="font-bold text-slate-700 text-xs uppercase tracking-widest">
+                Membuat Preview Puppeteer...
+              </span>
+            </div>
+          ) : error ? (
+            <div className="bg-white rounded-2xl p-8 shadow-xl flex flex-col items-center gap-4 my-auto max-w-md text-center">
+              <i className="fas fa-exclamation-triangle text-3xl text-red-500"></i>
+              <p className="text-sm font-semibold text-slate-700">{error}</p>
+              <button
+                onClick={fetchPreview}
+                className="bg-blue-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-blue-700 transition"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          ) : previewImage ? (
+            <img
+              src={previewImage}
+              alt="Preview Prospek Cuaca Mingguan"
+              className="mx-auto w-[800px] max-w-full h-auto shadow-2xl bg-white"
+            />
+          ) : null}
+        </div>
+      </div>
+    </ModalWrapper>
   );
 }

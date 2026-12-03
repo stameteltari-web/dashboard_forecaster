@@ -84,8 +84,9 @@ function getTemplate(name) {
 }
 
 function renderTemplate(templateName, data) {
+  const filePath = path.join(TEMPLATE_DIR, `${templateName}.ejs`);
   const tpl = getTemplate(templateName);
-  return ejs.render(tpl, data, { async: false });
+  return ejs.render(tpl, data, { async: false, filename: filePath });
 }
 
 async function generatePDF(html, outputPath) {
@@ -117,19 +118,59 @@ async function generatePDF(html, outputPath) {
   }
 }
 
-/**
- * Generate Harian (3-day warning) PDF.
- */
-async function generateHarianPDF(payload, outputPath) {
+async function generatePreviewPNG(html) {
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: 'new',
+      defaultViewport: { width: 794, height: 1123, deviceScaleFactor: 2 },
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+      ]
+    });
+
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+    const buffer = await page.screenshot({ type: 'png', fullPage: true });
+    return `data:image/png;base64,${Buffer.from(buffer).toString('base64')}`;
+  } finally {
+    if (browser) await browser.close();
+  }
+}
+
+function buildHarianTemplateData(payload, { kopSuratBase64, ttdBase64, kepalaTtdBase64, capBase64, watermarkText = '' }) {
   const splitNarrative = (text) => {
     if (!text || text === '-') return ['-'];
     return text.split('\n').filter(l => l.trim());
   };
 
+  return {
+    ...payload,
+    LOGO_URL: getBmkgLogoBase64(),
+    KOP_SURAT_URL: kopSuratBase64,
+    TTD_URL: ttdBase64,
+    KEPALA_NAMA: payload.KEPALA_NAMA || KEPALA_STASIUN.nama,
+    KEPALA_NIP: payload.KEPALA_NIP || KEPALA_STASIUN.nip,
+    KEPALA_TTD_URL: kepalaTtdBase64,
+    CAP_URL: capBase64,
+    WATERMARK_TEXT: watermarkText,
+    PERIODE_UPPER: (payload.PERIODE || '').toUpperCase(),
+    DINAMIKA_LINES: splitNarrative(payload.DINAMIKA_ATMOSFER),
+    HIMBAUAN_LINES: splitNarrative(payload.HIMBAUAN),
+  };
+}
+
+/**
+ * Generate Harian (3-day warning) PDF.
+ */
+async function generateHarianPDF(payload, outputPath) {
   // Load Kepala TTD and CAP from local files first, fallback to URL
   let kepalaTtdBase64 = loadLocalImageBase64('kepala-ttd.png');
   let capBase64 = loadLocalImageBase64('cap-stasiun.png');
-  let kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
+  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
 
   // Pre-fetch forecaster TTD from URL (Google Drive)
   const ttdBase64 = await fetchImageAsBase64(payload.TTD_URL);
@@ -142,50 +183,99 @@ async function generateHarianPDF(payload, outputPath) {
     capBase64 = await fetchImageAsBase64(payload.CAP_URL);
   }
 
-  const templateData = {
-    ...payload,
-    LOGO_URL: getBmkgLogoBase64(), // keep in case other templates need it
-    KOP_SURAT_URL: kopSuratBase64,
-    TTD_URL: ttdBase64,
-    KEPALA_NAMA: payload.KEPALA_NAMA || KEPALA_STASIUN.nama,
-    KEPALA_NIP: payload.KEPALA_NIP || KEPALA_STASIUN.nip,
-    KEPALA_TTD_URL: kepalaTtdBase64,
-    CAP_URL: capBase64,
-    PERIODE_UPPER: (payload.PERIODE || '').toUpperCase(),
-    DINAMIKA_LINES: splitNarrative(payload.DINAMIKA_ATMOSFER),
-    HIMBAUAN_LINES: splitNarrative(payload.HIMBAUAN),
-  };
+  const templateData = buildHarianTemplateData(payload, {
+    kopSuratBase64,
+    ttdBase64,
+    kepalaTtdBase64,
+    capBase64,
+  });
 
   const html = renderTemplate('harian', templateData);
   return generatePDF(html, outputPath);
 }
 
 /**
- * Generate Mingguan (weekly prospect) PDF.
+ * Generate Harian Preview & QC PNG via Puppeteer (without TTD/CAP, with QC watermark).
  */
-async function generateMingguanPDF(payload, outputPath) {
+async function generateHarianPreviewImage(payload, statusQC = 'NEED QC') {
+  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
+  const templateData = buildHarianTemplateData(payload, {
+    kopSuratBase64,
+    ttdBase64: '',
+    kepalaTtdBase64: '',
+    capBase64: '',
+    watermarkText: statusQC || 'NEED QC',
+  });
+
+  const html = renderTemplate('harian', templateData);
+  return generatePreviewPNG(html);
+}
+
+function buildMingguanTemplateData(payload, { kopSuratBase64, ttdBase64, kepalaTtdBase64, capBase64, watermarkText = '' }) {
   const splitNarrative = (text) => {
+    if (Array.isArray(text)) return text.filter(l => l && String(l).trim());
     if (!text || text === '-') return ['-'];
-    return text.split('\n').filter(l => l.trim());
+    return String(text).split('\n').filter(l => l.trim());
   };
 
-  const [ttdBase64, kepalaTtdBase64] = await Promise.all([
-    fetchImageAsBase64(payload.TTD_URL),
-    fetchImageAsBase64(payload.KEPALA_TTD_URL),
-  ]);
-
-  const templateData = {
+  return {
     ...payload,
     LOGO_URL: getBmkgLogoBase64(),
+    KOP_SURAT_URL: kopSuratBase64,
     TTD_URL: ttdBase64,
     KEPALA_NAMA: payload.KEPALA_NAMA || KEPALA_STASIUN.nama,
     KEPALA_NIP: payload.KEPALA_NIP || KEPALA_STASIUN.nip,
     KEPALA_TTD_URL: kepalaTtdBase64,
+    CAP_URL: capBase64,
+    WATERMARK_TEXT: watermarkText,
+    IS_PREVIEW: Boolean(watermarkText),
+    DINAMIKA_LINES: splitNarrative(payload.DINAMIKAATMOSFER),
     PERINGATAN_LINES: splitNarrative(payload.PERINGATANDINI),
   };
+}
+
+/**
+ * Generate Mingguan (weekly prospect) PDF.
+ */
+async function generateMingguanPDF(payload, outputPath) {
+  let kepalaTtdBase64 = loadLocalImageBase64('kepala-ttd.png');
+  let capBase64 = loadLocalImageBase64('cap-stasiun.png');
+  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
+
+  const ttdBase64 = await fetchImageAsBase64(payload.TTD_URL);
+  if (!kepalaTtdBase64 && payload.KEPALA_TTD_URL) {
+    kepalaTtdBase64 = await fetchImageAsBase64(payload.KEPALA_TTD_URL);
+  }
+  if (!capBase64 && payload.CAP_URL) {
+    capBase64 = await fetchImageAsBase64(payload.CAP_URL);
+  }
+
+  const templateData = buildMingguanTemplateData(payload, {
+    kopSuratBase64,
+    ttdBase64,
+    kepalaTtdBase64,
+    capBase64,
+  });
 
   const html = renderTemplate('mingguan', templateData);
   return generatePDF(html, outputPath);
+}
+
+/**
+ * Generate Mingguan Preview & QC PNG via Puppeteer (without TTD/CAP, with QC watermark).
+ */
+async function generateMingguanPreviewImage(payload, statusQC = 'NEED QC') {
+  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
+  const templateData = buildMingguanTemplateData(payload, {
+    kopSuratBase64,
+    ttdBase64: '',
+    kepalaTtdBase64: '',
+    capBase64: '',
+    watermarkText: statusQC || 'NEED QC',
+  });
+
+  const html = renderTemplate('mingguan', templateData);
+  return generatePreviewPNG(html);
 }
 
 function clearCache() {
@@ -197,7 +287,9 @@ module.exports = {
   renderTemplate,
   generatePDF,
   generateHarianPDF,
+  generateHarianPreviewImage,
   generateMingguanPDF,
+  generateMingguanPreviewImage,
   clearCache,
   KEPALA_STASIUN,
 };

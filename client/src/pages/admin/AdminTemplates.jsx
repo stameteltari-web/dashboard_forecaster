@@ -8,6 +8,8 @@ export default function AdminTemplates() {
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({ id: null, category: 'Musim', text: '' });
+  const [filterCategory, setFilterCategory] = useState('All');
+  const [selectedIds, setSelectedIds] = useState([]);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const { showToast } = useToast();
 
@@ -32,6 +34,10 @@ export default function AdminTemplates() {
     setIsEditing(true);
   };
 
+  const toggleSelect = (id) => {
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  };
+
   const handleDelete = async (id) => {
     setConfirmModal({ isOpen: true, id });
   };
@@ -40,8 +46,15 @@ export default function AdminTemplates() {
     const id = confirmModal.id;
     setConfirmModal({ isOpen: false, id: null });
     try {
-      await api.deleteTemplate(id);
-      showToast('Template berhasil dihapus', 'success');
+      if (id === 'bulk') {
+        await Promise.all(selectedIds.map(sid => api.deleteTemplate(sid)));
+        showToast(`${selectedIds.length} Template berhasil dihapus`, 'success');
+        setSelectedIds([]);
+      } else {
+        await api.deleteTemplate(id);
+        showToast('Template berhasil dihapus', 'success');
+        setSelectedIds(prev => prev.filter(i => i !== id));
+      }
       loadData();
     } catch (err) {
       showToast('Gagal menghapus template', 'error');
@@ -75,16 +88,17 @@ export default function AdminTemplates() {
   }, {});
 
   // Dynamic categories: standard ones first, then any others from DB
-  const standardCats = ['Musim', 'Regional Dynamic', 'Kelembaban', 'Significant Weather', 'Himbauan', 'Peringatan Dini'];
+  const standardCats = ['Musim', 'Regional Dynamic', 'Kelembaban', 'Significant Weather', 'Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini', 'Peringatan Dini Bandara'];
   const dbCats = Object.keys(groupedTmpls).filter(c => !standardCats.includes(c));
   const categories = [...standardCats, ...dbCats];
+  const displayedCategories = filterCategory === 'All' ? categories : categories.filter(c => c === filterCategory);
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div className="flex flex-col md:flex-row gap-6">
+      <div className="flex flex-col gap-6">
         {/* Form Modal/Card */}
-        <div className="w-full md:w-1/3">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sticky top-24">
+        <div className="w-full">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
             <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
               <i className="fas fa-file-alt text-blue-500"></i>
               {isEditing ? 'Edit Template' : 'Tambah Template Baru'}
@@ -101,8 +115,10 @@ export default function AdminTemplates() {
                   <option value="Regional Dynamic">Regional Atmospheric Dynamic</option>
                   <option value="Kelembaban">Kelembaban</option>
                   <option value="Significant Weather">Significant Weather</option>
+                  <option value="Dinamika Atmosfer">Dinamika Atmosfer</option>
                   <option value="Himbauan">Himbauan (Dampak)</option>
                   <option value="Peringatan Dini">Peringatan Dini</option>
+                  <option value="Peringatan Dini Bandara">Peringatan Dini Bandara</option>
                 </select>
               </div>
 
@@ -137,14 +153,43 @@ export default function AdminTemplates() {
         </div>
 
         {/* List View Component */}
-        <div className="w-full md:w-2/3 space-y-6">
+        <div className="w-full space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap gap-2 items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-2"><i className="fas fa-filter mr-1"></i> Filter:</span>
+              <button 
+                onClick={() => setFilterCategory('All')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${filterCategory === 'All' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+              >
+                Semua
+              </button>
+              {categories.map(cat => (
+                <button 
+                  key={cat}
+                  onClick={() => setFilterCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${filterCategory === cat ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            {selectedIds.length > 0 && (
+              <button 
+                onClick={() => setConfirmModal({ isOpen: true, id: 'bulk' })}
+                className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-[10px] font-bold uppercase transition-all shadow-md flex items-center gap-2 animate-fade-in-up"
+              >
+                <i className="fas fa-trash-alt"></i> Hapus {selectedIds.length} Terpilih
+              </button>
+            )}
+          </div>
+
           {isLoading ? (
              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center text-slate-400">
                <i className="fas fa-circle-notch fa-spin text-2xl text-blue-500 mb-3" /><br/>
                Memuat Templates...
              </div>
           ) : (
-            categories.map(cat => (
+            displayedCategories.map(cat => (
               <div key={cat} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                 <div className="bg-slate-50 px-6 py-3 border-b border-slate-100 flex items-center gap-2">
                   <div className="w-6 h-6 rounded bg-indigo-100 text-indigo-600 flex justify-center items-center">
@@ -160,15 +205,26 @@ export default function AdminTemplates() {
                     <div className="p-6 text-center text-xs text-slate-400 italic">Belum ada template.</div>
                   ) : (
                     groupedTmpls[cat].map(tmpl => (
-                      <div key={tmpl.id} className="p-5 hover:bg-slate-50/50 transition-colors flex gap-4">
-                        <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
+                      <div key={tmpl.id} className="p-3 hover:bg-slate-50/50 transition-colors flex gap-3 items-start">
+                        <div className="pt-2">
+                          <input 
+                            type="checkbox" 
+                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                            checked={selectedIds.includes(tmpl.id)}
+                            onChange={() => toggleSelect(tmpl.id)}
+                          />
+                        </div>
+                        <div 
+                          className="flex-1 bg-slate-50 rounded-lg p-3 border border-slate-100 text-xs text-slate-700 leading-snug font-medium cursor-pointer" 
+                          onClick={() => toggleSelect(tmpl.id)}
+                        >
                           {tmpl.text}
                         </div>
-                        <div className="flex flex-col gap-2 shrink-0">
-                          <button onClick={() => handleEdit(tmpl)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 shadow-sm transition-all focus:outline-none">
+                        <div className="flex flex-row gap-1.5 shrink-0 pt-1">
+                          <button onClick={() => handleEdit(tmpl)} className="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:bg-blue-50 shadow-sm transition-all focus:outline-none text-[15px]">
                             <i className="fas fa-edit"></i>
                           </button>
-                          <button onClick={() => handleDelete(tmpl.id)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-500 hover:border-red-200 shadow-sm transition-all focus:outline-none">
+                          <button onClick={() => handleDelete(tmpl.id)} className="w-7 h-7 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-red-500 hover:bg-red-50 shadow-sm transition-all focus:outline-none text-[15px]">
                             <i className="fas fa-trash"></i>
                           </button>
                         </div>
@@ -185,7 +241,7 @@ export default function AdminTemplates() {
       <ConfirmModal 
         isOpen={confirmModal.isOpen}
         title="Hapus Template"
-        message="Yakin ingin menghapus template ini? Tindakan ini tidak bisa dibatalkan."
+        message={confirmModal.id === 'bulk' ? `Yakin ingin menghapus ${selectedIds.length} template terpilih? Tindakan ini tidak bisa dibatalkan.` : "Yakin ingin menghapus template ini? Tindakan ini tidak bisa dibatalkan."}
         onConfirm={executeDelete}
         onCancel={() => setConfirmModal({ isOpen: false, id: null })}
       />

@@ -7,7 +7,7 @@ services:
     image: mysql:8.0
     restart: always
     environment:
-      - MYSQL_ROOT_PASSWORD=rootpassword
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
       - MYSQL_DATABASE=evolution
     ports:
       - "3307:3306"
@@ -48,9 +48,9 @@ services:
     environment:
       - DATABASE_ENABLED=true
       - DATABASE_PROVIDER=mysql
-      - DATABASE_CONNECTION_URI=mysql://root:rootpassword@mysql:3306/evolution?connect_timeout=300
+      - DATABASE_CONNECTION_URI=mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/evolution?connect_timeout=300
       - DATABASE_CONNECTION_CLIENT_NAME=evolution_exchange
-      - AUTHENTICATION_API_KEY=eltari97372
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY}
       - SERVER_URL=http://localhost:8080
       - CACHE_REDIS_ENABLED=true
       - CACHE_REDIS_URI=redis://redis:6379/1
@@ -77,8 +77,8 @@ services:
       - TZ=Asia/Makassar
       - WEBHOOK_URL=https://humas.projecteltari.online/
       - N8N_BASIC_AUTH_ACTIVE=true
-      - N8N_BASIC_AUTH_USER=projecteltari97372
-      - N8N_BASIC_AUTH_PASSWORD=Projecteltari17
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
     volumes:
       - n8n_data:/home/node/.n8n
     networks:
@@ -91,7 +91,7 @@ services:
     restart: always
     environment:
       - POSTGRES_USER=portal_user
-      - POSTGRES_PASSWORD=portal_password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_DB=portal_forecaster
     networks:
       - default_network
@@ -113,13 +113,18 @@ services:
       portal_db:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://portal_user:portal_password@portal_db:5432/portal_forecaster
+      - DATABASE_URL=postgresql://portal_user:${POSTGRES_PASSWORD}@portal_db:5432/portal_forecaster
       - PORT=8000
-      - JWT_SECRET=portal_forecaster_super_secret_key_2026
-      # Other variables should be filled in .env or here
-      - N8N_WEBHOOK_URL=https://humas.projecteltari.online/webhook/sosmed-create
-      - CLOUDCONVERT_API_KEY=YOUR_KEY
-      - GAS_WEBAPP_URL=YOUR_GAS_URL
+      - NODE_ENV=production
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - N8N_SECRET_KEY=${N8N_SECRET_KEY}
+      - CLOUDCONVERT_API_KEY=${CLOUDCONVERT_API_KEY}
+      - GAS_WEBAPP_URL=${GAS_WEBAPP_URL}
+      - GAS_TEMPLATE_ID_HARIAN=${GAS_TEMPLATE_ID_HARIAN}
+      - GAS_TEMPLATE_ID_MINGGUAN=${GAS_TEMPLATE_ID_MINGGUAN}
+      - ASSET_PROXY_ALLOWED_HOSTS=${ASSET_PROXY_ALLOWED_HOSTS}
     networks:
       - default_network
     volumes:

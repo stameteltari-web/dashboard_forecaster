@@ -1,10 +1,10 @@
 import React from 'react';
 import { islandGroups } from '../../utils/wilayahHelpers';
 
-export default function IslandTabs({ activeTab, onTabChange }) {
+export default function IslandTabs({ activeTab, onTabChange, compact = false, groups = islandGroups }) {
   return (
-    <div className="flex border-b border-slate-200 overflow-x-auto custom-scrollbar bg-white rounded-t-xl">
-      {islandGroups.map((group) => {
+    <div className="flex border-b border-[#E6E7E8] overflow-x-auto custom-scrollbar bg-white rounded-t-xl">
+      {groups.map((group) => {
         const isActive = activeTab === group.id;
         return (
           <button
@@ -12,10 +12,11 @@ export default function IslandTabs({ activeTab, onTabChange }) {
             type="button"
             onClick={() => onTabChange(group.id)}
             className={`
-              whitespace-nowrap px-6 py-4 text-[11px] font-black uppercase tracking-widest transition-all
+              whitespace-nowrap font-black uppercase transition-all
+              ${compact ? 'flex-1 px-2 py-2 text-[10px] tracking-wider text-center' : 'px-4 py-2.5 text-[11px] tracking-widest'}
               ${isActive 
-                ? 'text-blue-600 border-b-4 border-blue-600 bg-blue-50/30' 
-                : 'text-slate-400 border-b-4 border-transparent hover:text-slate-600 hover:bg-slate-50'
+                ? 'text-[#182168] border-b-3 border-[#1A499A] bg-[#4D99D3]/10' 
+                : 'text-slate-400 border-b-3 border-transparent hover:text-[#182168] hover:bg-slate-50'
               }
             `}
             title={group.label}

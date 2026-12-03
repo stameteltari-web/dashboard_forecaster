@@ -104,7 +104,7 @@ export default function AdminSosmed() {
                   <div>
                     <label className="block text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3 ml-1 flex items-center justify-between">
                       Wajib Dipilih (Mandatory)
-                      <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded text-[8px] font-extrabold border border-red-100 uppercase tracking-normal">Must Include</span>
+                      <span className="bg-red-50 text-red-600 px-2 py-0.5 rounded text-[10px] font-extrabold border border-red-100 uppercase tracking-normal">Must Include</span>
                     </label>
                     <input 
                       type="text"
@@ -113,7 +113,7 @@ export default function AdminSosmed() {
                       onChange={e => updateField(activeTab, 'mandatory', e.target.value)}
                       className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-sm font-bold text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all font-mono"
                     />
-                    <p className="text-[9px] text-slate-400 mt-2 ml-1 leading-relaxed italic">
+                    <p className="text-[10px] text-slate-400 mt-2 ml-1 leading-relaxed italic">
                       Indeks slide yang <b>tidak bisa di-deselect</b> oleh forecaster (biasanya Cover & Footer). Pisahkan dengan koma.
                     </p>
                   </div>
@@ -123,7 +123,7 @@ export default function AdminSosmed() {
                   <div>
                     <label className="block text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3 ml-1 flex items-center justify-between">
                       Terpilih Secara Default
-                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[8px] font-extrabold border border-blue-100 uppercase tracking-normal">Auto-Selected</span>
+                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[10px] font-extrabold border border-blue-100 uppercase tracking-normal">Auto-Selected</span>
                     </label>
                     <input 
                       type="text"
@@ -132,7 +132,7 @@ export default function AdminSosmed() {
                       onChange={e => updateField(activeTab, 'default', e.target.value)}
                       className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-sm font-bold text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all font-mono"
                     />
-                    <p className="text-[9px] text-slate-400 mt-2 ml-1 leading-relaxed italic">
+                    <p className="text-[10px] text-slate-400 mt-2 ml-1 leading-relaxed italic">
                       Indeks slide yang otomatis dicentang saat preview terbuka pertama kali.
                     </p>
                   </div>

@@ -138,7 +138,7 @@ export default function AdminAutoFormat() {
             </div>
             
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[9px] tracking-widest hidden md:table-header-group">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[10px] tracking-widest hidden md:table-header-group">
                 <tr>
                   <th className="py-4 px-6 border-b border-slate-100">Kata Target</th>
                   <th className="py-4 px-6 border-b border-slate-100">Tipe Format</th>
@@ -163,17 +163,17 @@ export default function AdminAutoFormat() {
                 ) : rules.map(rule => (
                   <tr key={rule.id} className="hover:bg-slate-50 transition-colors flex flex-col md:table-row py-4 md:py-0">
                     <td className="px-6 py-2 md:py-4">
-                       <span className="md:hidden text-[9px] font-black uppercase text-slate-400 mr-2">Target:</span>
+                       <span className="md:hidden text-[10px] font-black uppercase text-slate-400 mr-2">Target:</span>
                        <span className="font-bold text-slate-700 text-sm whitespace-normal">{rule.word}</span>
                     </td>
                     <td className="px-6 py-2 md:py-4">
-                       <span className="md:hidden text-[9px] font-black uppercase text-slate-400 mr-2">Tipe:</span>
-                       <span className={`px-2 py-0.5 rounded text-[9px] font-black tracking-widest uppercase bg-blue-50 text-blue-600`}>
+                       <span className="md:hidden text-[10px] font-black uppercase text-slate-400 mr-2">Tipe:</span>
+                       <span className={`px-2 py-0.5 rounded text-[10px] font-black tracking-widest uppercase bg-blue-50 text-blue-600`}>
                          {rule.format_type}
                        </span>
                     </td>
                     <td className="px-6 py-2 md:py-4">
-                      <span className="md:hidden text-[9px] font-black uppercase text-slate-400 mr-2">Preview:</span>
+                      <span className="md:hidden text-[10px] font-black uppercase text-slate-400 mr-2">Preview:</span>
                       <span className={`text-slate-800 ${getFormatStyle(rule.format_type)}`}>{rule.word}</span>
                     </td>
                     <td className="px-6 py-2 md:py-4 text-left md:text-right space-x-2 mt-2 md:mt-0">

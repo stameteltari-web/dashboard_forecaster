@@ -7,6 +7,7 @@
  */
 require('dotenv').config();
 const { Pool } = require('pg');
+const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -41,6 +42,21 @@ async function setup() {
     );
     await client.query(seedSQL);
     console.log('✅ Seed data inserted!\n');
+
+    if (process.env.INITIAL_ADMIN_USER && process.env.INITIAL_ADMIN_PASSWORD) {
+      const hash = await bcrypt.hash(process.env.INITIAL_ADMIN_PASSWORD, 10);
+      await client.query(
+        `INSERT INTO admin_users (username, password_hash, role)
+         VALUES ($1, $2, 'superadmin')
+         ON CONFLICT (username) DO UPDATE SET
+           password_hash = EXCLUDED.password_hash,
+           role = 'superadmin'`,
+        [process.env.INITIAL_ADMIN_USER, hash]
+      );
+      console.log('✅ Initial superadmin ensured from environment!\n');
+    } else {
+      console.log('ℹ️ INITIAL_ADMIN_USER/PASSWORD not set; skipping initial admin seed.\n');
+    }
 
     // Verify
     const forecasters = await client.query('SELECT count(*) FROM forecasters');

@@ -9,11 +9,19 @@ const pool = new Pool({
 
 async function run() {
   try {
-    const sql = fs.readFileSync(path.join(__dirname, '../migrations/002_phase3_admin.sql'), 'utf8');
-    await pool.query(sql);
-    console.log('Migration 002 successful!');
+    const migrationDir = path.join(__dirname, 'migrations');
+    const migrationFiles = fs.readdirSync(migrationDir)
+      .filter(file => file.endsWith('.sql'))
+      .sort();
+
+    for (const file of migrationFiles) {
+      const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
+      await pool.query(sql);
+      console.log(`Migration ${file} successful!`);
+    }
   } catch (err) {
     console.error('Migration failed:', err);
+    process.exitCode = 1;
   } finally {
     await pool.end();
   }
