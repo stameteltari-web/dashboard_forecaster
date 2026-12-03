@@ -1,7 +1,5 @@
-version: '4.49'
-
 services:
-# --- DATABASE (MySQL) ---
+  # --- DATABASE (MySQL) ---
   mysql:
     container_name: evolution_mysql
     image: mysql:8.0
@@ -65,6 +63,7 @@ services:
     volumes:
       - evolution_instances:/evolution/instances
 
+  # --- N8N ---
   n8n:
     image: n8nio/n8n
     restart: always
@@ -90,15 +89,15 @@ services:
     image: postgres:15-alpine
     restart: always
     environment:
-      - POSTGRES_USER=portal_user
+      - POSTGRES_USER=${POSTGRES_USER:-portal_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=portal_forecaster
+      - POSTGRES_DB=${POSTGRES_DB:-portal_forecaster}
     networks:
       - default_network
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U portal_user -d portal_forecaster"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portal_user} -d ${POSTGRES_DB:-portal_forecaster}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -113,22 +112,36 @@ services:
       portal_db:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://portal_user:${POSTGRES_PASSWORD}@portal_db:5432/portal_forecaster
-      - PORT=8000
-      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-portal_user}:${POSTGRES_PASSWORD}@portal_db:5432/${POSTGRES_DB:-portal_forecaster}
+      - PORT=${PORT:-8000}
+      - NODE_ENV=${NODE_ENV:-production}
       - JWT_SECRET=${JWT_SECRET}
-      - CORS_ORIGINS=${CORS_ORIGINS}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001}
+      - INITIAL_ADMIN_USER=${INITIAL_ADMIN_USER:-superadmin}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
       - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL}
       - N8N_SECRET_KEY=${N8N_SECRET_KEY}
       - CLOUDCONVERT_API_KEY=${CLOUDCONVERT_API_KEY}
       - GAS_WEBAPP_URL=${GAS_WEBAPP_URL}
       - GAS_TEMPLATE_ID_HARIAN=${GAS_TEMPLATE_ID_HARIAN}
       - GAS_TEMPLATE_ID_MINGGUAN=${GAS_TEMPLATE_ID_MINGGUAN}
-      - ASSET_PROXY_ALLOWED_HOSTS=${ASSET_PROXY_ALLOWED_HOSTS}
+      - ASSET_PROXY_ALLOWED_HOSTS=${ASSET_PROXY_ALLOWED_HOSTS:-bmkg.go.id,bom.gov.au,ncics.org}
+      - ASSET_PROXY_MAX_BYTES=${ASSET_PROXY_MAX_BYTES:-5242880}
+      - PDF_UPLOAD_DIR=${PDF_UPLOAD_DIR:-./uploads/pdfs}
+      - TTD_UPLOAD_DIR=${TTD_UPLOAD_DIR:-./uploads/ttd}
+      - PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
     networks:
       - default_network
     volumes:
       - ./server/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
 
   # --- PORTAL FRONTEND (Nginx) ---
   portal_frontend:
@@ -137,7 +150,8 @@ services:
       context: ./client
     restart: always
     depends_on:
-      - portal_backend
+      portal_backend:
+        condition: service_healthy
     ports:
       - "3001:80"
     networks:
