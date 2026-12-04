@@ -410,7 +410,8 @@ export default function DashboardPage() {
             {/* 3. Performa Prakirawan & Shift Hari Ini */}
             {isAuthenticated ? (
               <>
-                {myTodayShift?.hasPublishedSchedule && (
+                {/* Shift Dinas Hari Ini sementara di-hide bersama menu Jadwal Dinas & Tukar Shift */}
+                {/* {myTodayShift?.hasPublishedSchedule && (
                   <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-3.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
@@ -450,7 +451,7 @@ export default function DashboardPage() {
                       Jadwal & Tukar
                     </button>
                   </div>
-                )}
+                )} */}
                 <ForecasterPerformanceCard />
               </>
             ) : (

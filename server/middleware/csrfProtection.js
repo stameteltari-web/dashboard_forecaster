@@ -8,11 +8,19 @@ const EXEMPT_PATHS = new Set([
   '/api/sosmed/finalize',
 ]);
 
-function issueCsrfToken(res) {
+function resolveCookieSecure(req) {
+  if (process.env.COOKIE_SECURE !== undefined && process.env.COOKIE_SECURE !== '') {
+    return process.env.COOKIE_SECURE === 'true';
+  }
+  if (!req) return false;
+  return Boolean(req.secure || req.get('x-forwarded-proto') === 'https');
+}
+
+function issueCsrfToken(res, req) {
   const token = crypto.randomBytes(32).toString('hex');
   res.cookie('csrfToken', token, {
     httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
+    secure: resolveCookieSecure(req),
     sameSite: 'strict',
     maxAge: 24 * 60 * 60 * 1000,
   });
@@ -36,4 +44,4 @@ function csrfProtection(req, res, next) {
   next();
 }
 
-module.exports = { csrfProtection, issueCsrfToken };
+module.exports = { csrfProtection, issueCsrfToken, resolveCookieSecure };

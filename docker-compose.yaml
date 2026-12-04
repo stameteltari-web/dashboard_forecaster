@@ -115,6 +115,7 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-portal_user}:${POSTGRES_PASSWORD}@portal_db:5432/${POSTGRES_DB:-portal_forecaster}
       - PORT=${PORT:-8000}
       - NODE_ENV=${NODE_ENV:-production}
+      - COOKIE_SECURE=${COOKIE_SECURE:-}
       - JWT_SECRET=${JWT_SECRET}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001}
       - INITIAL_ADMIN_USER=${INITIAL_ADMIN_USER:-superadmin}

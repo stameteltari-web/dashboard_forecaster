@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 0;
+    }
+    @page chart {
+      size: letter landscape;
+      margin: 0;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000;
+      font-size: 10.5pt;
+      line-height: 1.38;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      width: 215.9mm;
+      padding: 8mm 14mm 10mm 14mm;
+      background: #fff;
+      page-break-after: always;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .page-cover {
+      height: 276mm;
+      overflow: hidden;
+    }
+    .page-no-break {
+      page-break-after: auto;
+    }
+    .page:last-child {
+      page-break-after: auto;
+    }
+    .kop-wrapper {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .kop-header-img {
+      width: 100%;
+      display: block;
+    }
+    .kop-divider {
+      height: 3px;
+      background: #000;
+      margin-top: 2px;
+    }
+    .doc-main-title {
+      text-align: center;
+      font-size: 13.5pt;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      margin: 12px 0 16px 0;
+      text-transform: uppercase;
+    }
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 24px;
+      font-size: 10.5pt;
+    }
+    .meta-table td {
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    .meta-label {
+      width: 34%;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .meta-value {
+      width: 66%;
+      font-weight: 400;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ttd-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 24px;
+      margin-top: 30px;
+      margin-bottom: 24px;
+    }
+    .ttd-box {
+      width: 44%;
+      text-align: center;
+    }
+    .ttd-visual {
+      position: relative;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+    }
+    .ttd-img {
+      max-height: 70px;
+      max-width: 150px;
+      object-fit: contain;
+      position: relative;
+      z-index: 2;
+    }
+    .cap-img {
+      height: 76px;
+      width: 76px;
+      object-fit: contain;
+      position: absolute;
+      right: 18px;
+      top: 2px;
+      opacity: 0.78;
+      z-index: 4;
+    }
+    .ttd-role {
+      font-size: 10.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .ttd-name {
+      font-size: 10.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .cover-footer {
+      margin-top: auto;
+      text-align: center;
+      font-size: 10pt;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding-top: 10px;
+    }
+    .section-heading {
+      font-size: 11.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin: 4px 0 8px 0;
+    }
+    .sub-heading {
+      font-size: 11pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin: 10px 0 6px 0;
+    }
+    .met-text {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10pt;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .met-line {
+      padding-left: 2em;
+      text-indent: -2em;
+      margin-bottom: 4px;
+    }
+    .chart-page {
+      page: chart;
+      display: block;
+      width: 100%;
+      height: 212mm;
+      padding: 4mm;
+      background: #fff;
+      page-break-before: always;
+      page-break-after: auto;
+      break-inside: avoid;
+      overflow: hidden;
+    }
+    .chart-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chart-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .chart-missing {
+      border: 1.5px dashed #94a3b8;
+      padding: 24px 32px;
+      text-align: center;
+      color: #475569;
+      font-size: 10.5pt;
+    }
+  </style>
+</head>
+<body>
+  <!-- PAGE 1: COVER -->
+  <div class="page page-cover">
+    <div class="kop-wrapper">
+      <% if (KOP_SURAT_URL) { %>
+        <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat BMKG" />
+      <% } %>
+      <div class="kop-divider"></div>
+    </div>
+
+    <div class="doc-main-title">METEOROLOGICAL CONDITION EN-ROUTE AND AT AERODROMES</div>
+
+    <table class="meta-table">
+      <tr>
+        <td class="meta-label">FLIGHT NUMBER</td>
+        <td class="meta-value"><%= FLIGHT_NUMBER || '-' %></td>
+      </tr>
+      <tr>
+        <td class="meta-label">DATE</td>
+        <td class="meta-value"><%= DATE_FORMATTED || '-' %></td>
+      </tr>
+      <tr>
+        <td class="meta-label">ROUTE FROM</td>
+        <td class="meta-value"><%= ROUTE_FROM || '-' %></td>
+      </tr>
+      <tr>
+        <td class="meta-label">VALID FOR DEPARTURE BETWEEN</td>
+        <td class="meta-value"><%= VALID_DEPARTURE || '-' %></td>
+      </tr>
+      <tr>
+        <td class="meta-label">FOR ARRIVAL BETWEEN</td>
+        <td class="meta-value"><%= VALID_ARRIVAL || '-' %></td>
+      </tr>
+    </table>
+
+    <div class="ttd-section">
+      <div class="ttd-box">
+        <div class="ttd-role">SHIFT LEADER ON DUTY</div>
+        <div class="ttd-visual">
+          <% if (SHIFT_LEADER_TTD_URL) { %>
+            <img src="<%= SHIFT_LEADER_TTD_URL %>" class="ttd-img" alt="TTD Shift Leader" />
+          <% } %>
+          <% if (CAP_URL) { %>
+            <img src="<%= CAP_URL %>" class="cap-img" alt="Cap Stasiun" />
+          <% } %>
+        </div>
+        <div class="ttd-name"><%= SHIFT_LEADER || '-' %></div>
+      </div>
+
+      <div class="ttd-box">
+        <div class="ttd-visual">
+          <div class="ttd-role">FORECASTER ON DUTY</div>
+          <% if (FORECASTER_TTD_URL) { %>
+            <img src="<%= FORECASTER_TTD_URL %>" class="ttd-img" alt="TTD Forecaster" />
+          <% } %>
+          <% if (CAP_URL) { %>
+            <img src="<%= CAP_URL %>" class="cap-img" alt="Cap Stasiun" />
+          <% } %>
+        </div>
+        <div class="ttd-name"><%= FORECASTER || '-' %></div>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      THE STANDART OF TIME USED TROUGHOUT THIS REPORT IS UTC
+    </div>
+  </div>
+
+  <%
+    function renderMetLines(text) {
+      const lines = String(text || '-').split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+      return lines.length > 0 ? lines : ['-'];
+    }
+  %>
+  <!-- PAGE 2: TAF BARAT -->
+  <div class="page">
+    <div class="kop-wrapper">
+      <% if (KOP_SURAT_URL) { %>
+        <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat BMKG" />
+      <% } %>
+      <div class="kop-divider"></div>
+    </div>
+    <div class="section-heading">TERMINAL AERODROME FORECAST BARAT (WEST TAF)</div>
+    <div class="met-text">
+      <% renderMetLines(TAF_BARAT).forEach(function(line) { %>
+        <div class="met-line"><%= line %></div>
+      <% }); %>
+    </div>
+  </div>
+
+  <!-- PAGE 3: TAF TIMUR -->
+  <div class="page">
+    <div class="kop-wrapper">
+      <% if (KOP_SURAT_URL) { %>
+        <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat BMKG" />
+      <% } %>
+      <div class="kop-divider"></div>
+    </div>
+    <div class="section-heading">TERMINAL AERODROME FORECAST TIMUR (EAST TAF)</div>
+    <div class="met-text">
+      <% renderMetLines(TAF_TIMUR).forEach(function(line) { %>
+        <div class="met-line"><%= line %></div>
+      <% }); %>
+    </div>
+  </div>
+
+  <!-- PAGE 4: METAR -->
+  <div class="page">
+    <div class="kop-wrapper">
+      <% if (KOP_SURAT_URL) { %>
+        <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat BMKG" />
+      <% } %>
+      <div class="kop-divider"></div>
+    </div>
+    <div class="section-heading">METAR BARAT (WEST)</div>
+    <div class="met-text">
+      <% renderMetLines(METAR_BARAT).forEach(function(line) { %>
+        <div class="met-line"><%= line %></div>
+      <% }); %>
+    </div>
+    <div class="sub-heading">METAR TIMUR (EAST)</div>
+    <div class="met-text">
+      <% renderMetLines(METAR_TIMUR).forEach(function(line) { %>
+        <div class="met-line"><%= line %></div>
+      <% }); %>
+    </div>
+  </div>
+
+  <!-- PAGE 5: SIGMET -->
+  <div class="page page-no-break">
+    <div class="kop-wrapper">
+      <% if (KOP_SURAT_URL) { %>
+        <img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat BMKG" />
+      <% } %>
+      <div class="kop-divider"></div>
+    </div>
+    <div class="section-heading">SIGMET</div>
+    <div class="met-text">
+      <% renderMetLines(SIGMET).forEach(function(line) { %>
+        <div class="met-line"><%= line %></div>
+      <% }); %>
+    </div>
+  </div>
+
+  <!-- PAGES 6-18: ASSETS / CHARTS -->
+  <% (ASSETS || []).forEach(function(asset) { %>
+    <div class="chart-page">
+      <div class="chart-inner">
+        <% if (asset.imageDataUri) { %>
+          <img src="<%= asset.imageDataUri %>" class="chart-img" alt="<%= asset.label %>" />
+        <% } else { %>
+          <div class="chart-missing">
+            <strong><%= asset.label %></strong><br />
+            <span>Gambar tidak tersedia atau gagal diunduh:</span><br />
+            <small><%= asset.url %></small>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  <% }); %>
+</body>
+</html>

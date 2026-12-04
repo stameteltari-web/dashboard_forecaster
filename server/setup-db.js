@@ -46,11 +46,12 @@ async function setup() {
     if (process.env.INITIAL_ADMIN_USER && process.env.INITIAL_ADMIN_PASSWORD) {
       const hash = await bcrypt.hash(process.env.INITIAL_ADMIN_PASSWORD, 10);
       await client.query(
-        `INSERT INTO admin_users (username, password_hash, role)
-         VALUES ($1, $2, 'superadmin')
+        `INSERT INTO admin_users (username, password_hash, role, roles)
+         VALUES ($1, $2, 'superadmin', ARRAY['superadmin']::TEXT[])
          ON CONFLICT (username) DO UPDATE SET
            password_hash = EXCLUDED.password_hash,
-           role = 'superadmin'`,
+           role = 'superadmin',
+           roles = ARRAY['superadmin']::TEXT[]`,
         [process.env.INITIAL_ADMIN_USER, hash]
       );
       console.log('✅ Initial superadmin ensured from environment!\n');

@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { issueCsrfToken } = require('../middleware/csrfProtection');
+const { issueCsrfToken, resolveCookieSecure } = require('../middleware/csrfProtection');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -44,11 +44,11 @@ router.post('/login', async (req, res) => {
     // 4. Set HttpOnly cookie
     res.cookie('token', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: resolveCookieSecure(req),
       sameSite: 'strict',
       maxAge: 24 * 60 * 60 * 1000 // 24 hours
     });
-    const csrfToken = issueCsrfToken(res);
+    const csrfToken = issueCsrfToken(res, req);
 
     // Update last login
     await pool.query('UPDATE admin_users SET last_login = NOW() WHERE id = $1', [user.id]);

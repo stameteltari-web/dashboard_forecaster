@@ -2,6 +2,8 @@ const router = require('express').Router();
 const path = require('path');
 const ejs = require('ejs');
 const puppeteer = require('puppeteer');
+const axios = require('axios');
+const multer = require('multer');
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
@@ -792,6 +794,204 @@ router.get('/my/today-sop', requireAuth, async (req, res) => {
       nextShift,
       sopItems: activeShift ? activeShift.sop_items : [],
     });
+  } catch (err) {
+    handleRouteError(res, err);
+  }
+});
+
+const uploadScheduleOcr = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (allowed.includes(file.mimetype)) return cb(null, true);
+    cb(new Error('Format gambar harus PNG, JPG, atau WEBP'));
+  },
+});
+
+// POST /api/schedules/monthly/:id/ocr-parse (Admin) - Ekstrak matriks jadwal dari gambar via Gemini Vision
+router.post(
+  '/monthly/:id/ocr-parse',
+  requireAuth,
+  requireRole('superadmin', 'admin'),
+  uploadScheduleOcr.single('image'),
+  async (req, res) => {
+    const { id } = req.params;
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'File gambar jadwal wajib diunggah.' });
+      }
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ error: 'GEMINI_API_KEY belum dikonfigurasi di server. Gunakan tab Input dari Sheet sebagai alternatif.' });
+      }
+
+      const { rows: schedRows } = await pool.query('SELECT * FROM monthly_schedules WHERE id = $1', [id]);
+      if (schedRows.length === 0) return res.status(404).json({ error: 'Jadwal bulanan tidak ditemukan' });
+      if (schedRows[0].status === 'ARCHIVED') {
+        return res.status(400).json({ error: 'Jadwal sudah berstatus ARCHIVED dan terkunci.' });
+      }
+
+      const schedule = schedRows[0];
+      const daysInMonth = new Date(schedule.year, schedule.month, 0).getDate();
+      const shiftCodes = await getShiftCodesWithSops();
+      const validCodesList = shiftCodes.map((c) => c.code);
+
+      const { rows: employees } = await pool.query(
+        `SELECT u.display_name, u.username
+         FROM admin_users u
+         WHERE u.is_active_schedule = true
+           AND (u.roles && ARRAY['forecaster', 'observer', 'teknisi']::TEXT[])
+         ORDER BY u.schedule_order ASC, COALESCE(u.display_name, u.username) ASC`
+      );
+      const empNames = employees.map((e) => e.display_name || e.username).filter(Boolean);
+
+      const promptText = `Anda adalah asisten ekstraksi data tabel jadwal dinas BMKG yang sangat teliti.
+Ekstrak tabel jadwal dinas bulanan dari gambar ini untuk bulan ${MONTH_NAMES_ID[schedule.month - 1]} ${schedule.year} (${daysInMonth} hari).
+
+Daftar kode shift yang valid di sistem: ${validCodesList.join(', ')}
+Daftar nama pegawai yang mungkin ada di tabel: ${empNames.join(', ')}
+
+Aturan ekstraksi:
+1. Baca setiap baris pegawai yang memiliki jadwal harian (tanggal 1 sampai ${daysInMonth}). Abaikan baris header, baris jumlah/total, atau baris tanda tangan.
+2. Untuk setiap baris pegawai, kembalikan "name" (nama persis seperti di gambar, atau cocokkan dengan daftar pegawai jika jelas) dan "cells" berupa objek map dari nomor tanggal ("1" sampai "${daysInMonth}") ke kode shift (misal: "P", "S", "M", "P*", "S*", "O", "O*", "F", "F*", "L", "CUTI", "DL", "TB", dll).
+3. Jika sebuah sel kosong, tanda strip "-", atau tidak terbaca jelas, jangan masukkan atau isi string kosong "".
+4. Kembalikan HANYA JSON valid tanpa markdown/penjelasan lain dengan format persis:
+{"rows":[{"name":"Nama Pegawai","cells":{"1":"P","2":"S"}}]}`;
+
+      const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+      const response = await axios.post(
+        apiUrl,
+        {
+          contents: [
+            {
+              parts: [
+                { text: promptText },
+                {
+                  inline_data: {
+                    data: req.file.buffer.toString('base64'),
+                    mime_type: req.file.mimetype,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+          },
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          timeout: 90000,
+        }
+      );
+
+      const rawText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch (e) {
+        return res.status(422).json({ error: 'Hasil OCR tidak dapat di-parse menjadi tabel jadwal. Coba gambar yang lebih jelas/crop bagian tabel saja.' });
+      }
+
+      const rows = Array.isArray(parsed?.rows) ? parsed.rows : [];
+      res.json({ rows, daysInMonth });
+    } catch (err) {
+      const errorMsg = err.response?.data?.error?.message || err.message;
+      console.error('❌ Schedule OCR failed:', errorMsg);
+      res.status(500).json({ error: `OCR Gagal: ${errorMsg}` });
+    }
+  }
+);
+
+// PUT /api/schedules/monthly/:id/bulk-import (Admin) - Terapkan hasil Sheet/OCR ke matriks jadwal
+router.put('/monthly/:id/bulk-import', requireAuth, requireRole('superadmin', 'admin'), async (req, res) => {
+  const { id } = req.params;
+  const { rows, mode = 'overwrite' } = req.body || {};
+  try {
+    const { rows: schedRows } = await pool.query('SELECT * FROM monthly_schedules WHERE id = $1', [id]);
+    if (schedRows.length === 0) return res.status(404).json({ error: 'Jadwal bulanan tidak ditemukan' });
+    if (schedRows[0].status === 'ARCHIVED') {
+      return res.status(400).json({ error: 'Jadwal sudah berstatus ARCHIVED dan terkunci (read-only).' });
+    }
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Data baris jadwal yang akan diimpor kosong.' });
+    }
+
+    const schedule = schedRows[0];
+    const daysInMonth = new Date(schedule.year, schedule.month, 0).getDate();
+    const ymPrefix = `${schedule.year}-${String(schedule.month).padStart(2, '0')}`;
+
+    const { rows: validCodes } = await pool.query('SELECT code FROM shift_codes');
+    const validCodeMap = new Map(validCodes.map((c) => [c.code.toUpperCase(), c.code]));
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      let existingSet = new Set();
+      if (mode === 'fill_empty') {
+        const { rows: existingRows } = await client.query(
+          `SELECT user_id, TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date
+           FROM schedule_entries
+           WHERE schedule_id = $1`,
+          [id]
+        );
+        existingSet = new Set(existingRows.map((r) => `${r.user_id}|${r.duty_date}`));
+      }
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+
+      for (const row of rows) {
+        const userId = Number(row.user_id);
+        if (!userId || !row.cells || typeof row.cells !== 'object') continue;
+
+        for (const [dayKey, rawCode] of Object.entries(row.cells)) {
+          const dayNum = Number(dayKey);
+          if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > daysInMonth) continue;
+
+          const trimmed = String(rawCode || '').trim();
+          if (!trimmed) continue;
+
+          const canonicalCode = validCodeMap.get(trimmed.toUpperCase());
+          if (!canonicalCode) {
+            skippedCount++;
+            continue;
+          }
+
+          const dutyDate = `${ymPrefix}-${String(dayNum).padStart(2, '0')}`;
+          if (mode === 'fill_empty' && existingSet.has(`${userId}|${dutyDate}`)) {
+            skippedCount++;
+            continue;
+          }
+
+          await client.query(
+            `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, updated_at)
+             VALUES ($1, $2, $3, $4, NOW())
+             ON CONFLICT (schedule_id, user_id, duty_date)
+             DO UPDATE SET shift_code = EXCLUDED.shift_code, updated_at = NOW()`,
+            [id, userId, dutyDate, canonicalCode]
+          );
+          updatedCount++;
+        }
+      }
+
+      await client.query('UPDATE monthly_schedules SET updated_at = NOW() WHERE id = $1', [id]);
+      await client.query('COMMIT');
+      await auditLog(req, 'monthly_schedules.bulk_import', { id, mode, updatedCount, skippedCount });
+      res.json({ success: true, updatedCount, skippedCount });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
   } catch (err) {
     handleRouteError(res, err);
   }

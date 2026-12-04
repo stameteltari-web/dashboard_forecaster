@@ -69,7 +69,8 @@ export default function AtmosferCarousel({ onIndexChange, isLocked, onConfigLoad
     const loadConfig = async () => {
       try {
         const data = await api.getAssets();
-        const items = (data.items || []).length > 0 ? data.items : DEFAULT_ASSETS;
+        const rawItems = (data.items || []).length > 0 ? data.items : DEFAULT_ASSETS;
+        const items = rawItems.filter((item) => item.showOnDashboard !== false);
         setConfig(items);
         if (onConfigLoadedRef.current) onConfigLoadedRef.current(items);
       } catch (err) {

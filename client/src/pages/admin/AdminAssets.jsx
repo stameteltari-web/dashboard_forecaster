@@ -92,7 +92,7 @@ export default function AdminAssets() {
   );
 
   const handleAddItem = () => {
-    setItems([...items, { label: 'Asset Baru', urlPattern: '' }]);
+    setItems([...items, { label: 'Asset Baru', urlPattern: '', showOnDashboard: true }]);
   };
 
   const handleRemoveItem = (index) => {
@@ -287,17 +287,32 @@ export default function AdminAssets() {
                     <div className="flex flex-col lg:flex-row gap-6">
                       {/* Input Area */}
                       <div className="flex-1 space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-black text-[#1A499A] uppercase tracking-widest flex items-center gap-2">
                             <i className="fas fa-hashtag"></i> Asset #{idx + 1}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="text-slate-300 hover:text-[#DD101A] transition-colors"
-                          >
-                            <i className="fas fa-trash-alt text-sm"></i>
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateItem(idx, 'showOnDashboard', item.showOnDashboard === false)}
+                              className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors flex items-center gap-1.5 ${
+                                item.showOnDashboard !== false
+                                  ? 'bg-[#60A945]/15 text-[#60A945] border-[#60A945]/40 hover:bg-[#60A945]/25'
+                                  : 'bg-slate-200/70 text-slate-500 border-slate-300 hover:bg-slate-200'
+                              }`}
+                              title="Atur apakah asset ini ditampilkan di carousel Dashboard"
+                            >
+                              <i className={`fas ${item.showOnDashboard !== false ? 'fa-eye' : 'fa-eye-slash'}`}></i>
+                              {item.showOnDashboard !== false ? 'Tampil di Dashboard' : 'Disembunyikan dari Dashboard'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              className="text-slate-300 hover:text-[#DD101A] transition-colors"
+                            >
+                              <i className="fas fa-trash-alt text-sm"></i>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

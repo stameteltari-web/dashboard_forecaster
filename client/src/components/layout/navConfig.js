@@ -71,16 +71,17 @@ export const MAIN_PRODUCTS = [
     accentColor: 'sky',
     implemented: true,
   },
-  {
-    id: 'jadwal-dinas',
-    path: '/jadwal-dinas',
-    label: 'Jadwal Dinas & Tukar Shift',
-    subtitle: 'Jadwal Dinas Operasional, SOP Shift & Pengajuan Tukar Dinas',
-    shortSubtitle: 'SHIFT WITA',
-    icon: CalendarDays,
-    accentColor: 'blue',
-    implemented: true,
-  },
+  // Sementara di-hide dari produk utama
+  // {
+  //   id: 'jadwal-dinas',
+  //   path: '/jadwal-dinas',
+  //   label: 'Jadwal Dinas & Tukar Shift',
+  //   subtitle: 'Jadwal Dinas Operasional, SOP Shift & Pengajuan Tukar Dinas',
+  //   shortSubtitle: 'SHIFT WITA',
+  //   icon: CalendarDays,
+  //   accentColor: 'blue',
+  //   implemented: true,
+  // },
   {
     id: 'aerodrome',
     path: '/aerodrome',

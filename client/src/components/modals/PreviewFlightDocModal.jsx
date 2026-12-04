@@ -1,0 +1,140 @@
+import React, { useEffect, useState } from 'react';
+import { ModalWrapper } from '../Modals';
+import api from '../../api/client';
+
+export default function PreviewFlightDocModal({ isOpen, onClose, payload }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [fileName, setFileName] = useState('');
+
+  const loadPreview = async () => {
+    if (!payload?.tglId) {
+      setError('Tanggal belum dipilih.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setPdfUrl('');
+    try {
+      const res = await api.previewFlightDocPuppeteer(payload);
+      if (res.status === 'success' && res.pdfDataUrl) {
+        setPdfUrl(res.pdfDataUrl);
+        setFileName(res.fileName || `FLIGHT_DOC_${payload.tglId}_${payload.jamUtc}UTC.pdf`);
+      } else {
+        setError(res.message || 'Gagal memuat preview Puppeteer.');
+      }
+    } catch (err) {
+      setError(err.message || 'Gagal memuat preview Puppeteer.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadPreview();
+    } else {
+      setPdfUrl('');
+      setError('');
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleDownload = () => {
+    if (!pdfUrl) return;
+    const link = document.createElement('a');
+    link.href = pdfUrl;
+    link.setAttribute('download', fileName || 'FLIGHT_DOC_PREVIEW.pdf');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <ModalWrapper isOpen={isOpen} onClose={onClose} maxWidth="max-w-5xl">
+      <div className="p-6">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#182168] flex items-center justify-center">
+              <i className="fas fa-file-pdf text-lg"></i>
+            </div>
+            <div>
+              <h3 className="text-base font-black text-[#182168] uppercase tracking-tight">
+                Preview Puppeteer — Flight Document
+              </h3>
+              <p className="text-xs text-slate-500">
+                {payload?.tglId} • {payload?.jamUtc || '00'}.00 UTC
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center"
+          >
+            <i className="fas fa-times"></i>
+          </button>
+        </div>
+
+        <div className="bg-slate-100 rounded-2xl border border-slate-200 min-h-[68vh] flex items-center justify-center overflow-hidden">
+          {loading && (
+            <div className="text-center py-12">
+              <div className="w-10 h-10 border-4 border-[#182168] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+              <p className="text-xs font-bold text-slate-600">Merender dokumen via Puppeteer (18 halaman)...</p>
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="text-center p-8 max-w-md">
+              <i className="fas fa-exclamation-triangle text-2xl text-amber-500 mb-2"></i>
+              <p className="text-sm font-bold text-slate-700 mb-3">{error}</p>
+              <button
+                type="button"
+                onClick={loadPreview}
+                className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-bold hover:opacity-90"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && pdfUrl && (
+            <iframe
+              src={pdfUrl}
+              title="Flight Document Puppeteer Preview"
+              className="w-full h-[70vh] border-0"
+            />
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-3 mt-4 pt-3 border-t border-slate-200">
+          <button
+            type="button"
+            onClick={loadPreview}
+            disabled={loading}
+            className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50"
+          >
+            <i className="fas fa-sync-alt mr-1.5"></i>Refresh Preview
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={!pdfUrl || loading}
+            className="px-4 py-2 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
+          >
+            <i className="fas fa-download mr-1.5"></i>Download PDF Preview
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-300"
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    </ModalWrapper>
+  );
+}

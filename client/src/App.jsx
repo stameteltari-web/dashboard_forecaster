@@ -16,7 +16,7 @@ const UnderConstructionPage = lazy(() => import('@/pages/UnderConstructionPage')
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const ForecasterLoginPage = lazy(() => import('@/pages/ForecasterLoginPage'));
 const ForecasterProfilePage = lazy(() => import('@/pages/ForecasterProfilePage'));
-const JadwalDinasPage = lazy(() => import('@/pages/JadwalDinasPage'));
+// const JadwalDinasPage = lazy(() => import('@/pages/JadwalDinasPage'));
 
 // Admin Pages
 const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
@@ -81,9 +81,9 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forecaster-login" element={<ForecasterLoginPage />} />
 
-            {/* Forecaster Profile & Jadwal Dinas */}
+            {/* Forecaster Profile (Jadwal Dinas sementara di-hide) */}
             <Route path="/profile" element={<ProtectedRoute><MainShell><ForecasterProfilePage /></MainShell></ProtectedRoute>} />
-            <Route path="/jadwal-dinas" element={<ProtectedRoute><MainShell><JadwalDinasPage /></MainShell></ProtectedRoute>} />
+            {/* <Route path="/jadwal-dinas" element={<ProtectedRoute><MainShell><JadwalDinasPage /></MainShell></ProtectedRoute>} /> */}
 
             {/* Protected Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>

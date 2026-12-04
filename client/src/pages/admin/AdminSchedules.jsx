@@ -15,9 +15,11 @@ import {
   Users,
   Trash2,
   Layers,
+  FileSpreadsheet,
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import ScheduleImportModal from '../../components/admin/ScheduleImportModal';
 
 const MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -105,6 +107,7 @@ export default function AdminSchedules() {
     end_date: '',
     shift_code: 'CUTI',
   });
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   // Metadata / Signer modal
   const [metaModal, setMetaModal] = useState({
@@ -563,6 +566,13 @@ export default function AdminSchedules() {
               <div className="flex flex-wrap items-center gap-2">
                 {!isArchived && (
                   <>
+                    <button
+                      type="button"
+                      onClick={() => setImportModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold"
+                    >
+                      <FileSpreadsheet size={14} /> Import OCR / Sheet
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -1410,6 +1420,16 @@ export default function AdminSchedules() {
           </button>
         </div>
       )}
+
+      <ScheduleImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        schedule={schedule}
+        daysInMonth={matrixData?.daysInMonth || new Date(year, month, 0).getDate()}
+        employees={matrixData?.rows || []}
+        shiftCodes={shiftCodes}
+        onImported={loadMatrix}
+      />
     </div>
   );
 }

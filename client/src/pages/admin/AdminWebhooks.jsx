@@ -9,17 +9,52 @@ export default function AdminWebhooks() {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({ id: null, name: '', url: '', status: 'active' });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
+  const [flightDefaults, setFlightDefaults] = useState({
+    default_flight_number: '',
+    default_route_from: '',
+    n8n_taf_metar_webhook_url: '',
+    n8n_sigmet_webhook_url: '',
+    icao_barat: '',
+    icao_timur: '',
+  });
+  const [savingFlightDefaults, setSavingFlightDefaults] = useState(false);
   const { showToast } = useToast();
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await api.getWebhooks();
+      const [data, fdRes] = await Promise.all([
+        api.getWebhooks(),
+        api.getFlightDocDefaults().catch(() => null),
+      ]);
       setWebhooks(data);
+      if (fdRes?.settings) {
+        setFlightDefaults({
+          default_flight_number: fdRes.settings.default_flight_number || '',
+          default_route_from: fdRes.settings.default_route_from || '',
+          n8n_taf_metar_webhook_url: fdRes.settings.n8n_taf_metar_webhook_url || '',
+          n8n_sigmet_webhook_url: fdRes.settings.n8n_sigmet_webhook_url || '',
+          icao_barat: fdRes.settings.icao_barat || '',
+          icao_timur: fdRes.settings.icao_timur || '',
+        });
+      }
     } catch (err) {
       showToast('Gagal memuat data webhooks', 'error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleSaveFlightDefaults = async (e) => {
+    e.preventDefault();
+    setSavingFlightDefaults(true);
+    try {
+      await api.updateFlightDocDefaults(flightDefaults);
+      showToast('Pengaturan default Flight Document disimpan!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan pengaturan Flight Document', 'error');
+    } finally {
+      setSavingFlightDefaults(false);
     }
   };
 
@@ -185,6 +220,81 @@ export default function AdminWebhooks() {
             </table>
           </div>
         </div>
+      </div>
+
+      {/* Flight Document Defaults & n8n Endpoints */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
+          <i className="fas fa-plane-departure text-emerald-600"></i>
+          Default & Webhook Flight Document
+        </h2>
+        <form onSubmit={handleSaveFlightDefaults} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Default Flight Number</label>
+            <textarea
+              rows={2}
+              value={flightDefaults.default_flight_number}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, default_flight_number: e.target.value })}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Default Route From</label>
+            <input
+              type="text"
+              value={flightDefaults.default_route_from}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, default_route_from: e.target.value })}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Webhook n8n TAF & METAR</label>
+            <input
+              type="url"
+              value={flightDefaults.n8n_taf_metar_webhook_url}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, n8n_taf_metar_webhook_url: e.target.value })}
+              placeholder="https://n8n.../webhook/taf-metar"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Webhook n8n SIGMET</label>
+            <input
+              type="url"
+              value={flightDefaults.n8n_sigmet_webhook_url}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, n8n_sigmet_webhook_url: e.target.value })}
+              placeholder="https://n8n.../webhook/sigmet"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Daftar ICAO Barat (pisahkan koma)</label>
+            <input
+              type="text"
+              value={flightDefaults.icao_barat}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, icao_barat: e.target.value })}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Daftar ICAO Timur (pisahkan koma)</label>
+            <input
+              type="text"
+              value={flightDefaults.icao_timur}
+              onChange={(e) => setFlightDefaults({ ...flightDefaults, icao_timur: e.target.value })}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div className="md:col-span-2 flex justify-end">
+            <button
+              type="submit"
+              disabled={savingFlightDefaults}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {savingFlightDefaults ? 'Menyimpan...' : 'Simpan Pengaturan Flight Document'}
+            </button>
+          </div>
+        </form>
       </div>
 
       <ConfirmModal 

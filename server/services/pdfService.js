@@ -283,6 +283,140 @@ function clearCache() {
   BMKG_LOGO_BASE64 = null;
 }
 
+/**
+ * Fetch image URL with browser-like User-Agent (for BMKG/BOM) and optional local cache fallback.
+ */
+async function fetchFlightAssetBase64(url) {
+  if (!url) return '';
+  if (url.startsWith('data:')) return url;
+  if (url.startsWith('/uploads/')) {
+    const localPath = path.join(__dirname, '..', url.replace(/^\//, ''));
+    if (fs.existsSync(localPath)) {
+      const buf = fs.readFileSync(localPath);
+      const ext = path.extname(localPath).toLowerCase();
+      const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+      return `data:${mime};base64,${buf.toString('base64')}`;
+    }
+  }
+  try {
+    const response = await axios.get(url, {
+      responseType: 'arraybuffer',
+      timeout: 15000,
+      maxRedirects: 5,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      },
+    });
+    const contentType = response.headers['content-type'] || (url.endsWith('.jpeg') || url.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
+    const base64 = Buffer.from(response.data).toString('base64');
+    return `data:${contentType};base64,${base64}`;
+  } catch (err) {
+    console.warn(`[PDF-FLIGHT] Failed to fetch asset: ${url} - ${err.message}`);
+    return '';
+  }
+}
+
+async function resolvePersonTtdBase64(ttdPath) {
+  if (!ttdPath) return '';
+  if (ttdPath.startsWith('data:')) return ttdPath;
+  if (ttdPath.startsWith('http://') || ttdPath.startsWith('https://')) {
+    return fetchImageAsBase64(ttdPath);
+  }
+  const rel = ttdPath.replace(/^\//, '');
+  const fullPath = path.join(__dirname, '..', rel);
+  if (fs.existsSync(fullPath)) {
+    const buf = fs.readFileSync(fullPath);
+    const ext = path.extname(fullPath).toLowerCase();
+    const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  }
+  return '';
+}
+
+async function prepareFlightDocHtml(payload) {
+  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
+  const capBase64 = loadLocalImageBase64('cap-stasiun.png');
+  const shiftLeaderTtdBase64 = await resolvePersonTtdBase64(payload.SHIFT_LEADER_TTD_URL);
+  const forecasterTtdBase64 = await resolvePersonTtdBase64(payload.FORECASTER_TTD_URL);
+
+  const rawAssets = Array.isArray(payload.ASSETS) ? payload.ASSETS : [];
+  const resolvedAssets = await Promise.all(
+    rawAssets.map(async (asset) => {
+      const imgData = asset.base64 || (await fetchFlightAssetBase64(asset.cachedUrl || asset.url));
+      return {
+        key: asset.key,
+        label: asset.label,
+        url: asset.url,
+        imageDataUri: imgData,
+      };
+    })
+  );
+
+  const templateData = {
+    ...payload,
+    KOP_SURAT_URL: kopSuratBase64,
+    CAP_URL: capBase64,
+    SHIFT_LEADER_TTD_URL: shiftLeaderTtdBase64,
+    FORECASTER_TTD_URL: forecasterTtdBase64,
+    ASSETS: resolvedAssets,
+  };
+
+  return renderTemplate('flight-doc', templateData);
+}
+
+async function generateFlightDocPDF(payload, outputPath) {
+  const html = await prepareFlightDocHtml(payload);
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: 'new',
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+      ],
+    });
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 45000 });
+    await page.pdf({
+      path: outputPath,
+      preferCSSPageSize: true,
+      printBackground: true,
+      margin: { top: '0', right: '0', bottom: '0', left: '0' },
+    });
+    return outputPath;
+  } finally {
+    if (browser) await browser.close();
+  }
+}
+
+async function generateFlightDocPreviewPDF(payload) {
+  const html = await prepareFlightDocHtml(payload);
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: 'new',
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+      ],
+    });
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 45000 });
+    const pdfBuffer = await page.pdf({
+      preferCSSPageSize: true,
+      printBackground: true,
+      margin: { top: '0', right: '0', bottom: '0', left: '0' },
+    });
+    return `data:application/pdf;base64,${Buffer.from(pdfBuffer).toString('base64')}`;
+  } finally {
+    if (browser) await browser.close();
+  }
+}
+
 module.exports = {
   renderTemplate,
   generatePDF,
@@ -290,6 +424,8 @@ module.exports = {
   generateHarianPreviewImage,
   generateMingguanPDF,
   generateMingguanPreviewImage,
+  generateFlightDocPDF,
+  generateFlightDocPreviewPDF,
   clearCache,
   KEPALA_STASIUN,
 };

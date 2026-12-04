@@ -185,6 +185,8 @@ const api = {
   createMonthlySchedule: (month, year) => postJSON(`${API_BASE}/schedules/monthly`, { month, year }),
   updateScheduleCell: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/cell`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   updateScheduleRange: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/range`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  ocrParseSchedule: (scheduleId, formData) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/ocr-parse`, { method: 'POST', body: formData }),
+  bulkImportSchedule: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/bulk-import`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   updateScheduleUserDivision: (scheduleId, payload) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/user-division`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   updateScheduleDivisions: (scheduleId, divisions) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}/divisions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ divisions }) }),
   deleteMonthlySchedule: (scheduleId) => fetchWithError(`${API_BASE}/schedules/monthly/${scheduleId}`, { method: 'DELETE' }),
@@ -214,6 +216,17 @@ const api = {
   deleteInfographicSlide: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}`, { method: 'DELETE' }),
   reorderInfographicSlides: (formId, orderedIds) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/reorder`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderedIds }) }),
   previewInfographicEjs: (payload) => postJSON(`${API_BASE}/infographics/preview`, payload),
+
+  // Flight Document
+  getFlightDocDefaults: () => fetchWithError(`${API_BASE}/flight-doc/defaults`),
+  updateFlightDocDefaults: (payload) => fetchWithError(`${API_BASE}/flight-doc/defaults`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  recallFlightDoc: (tglId, jamUtc) => fetchWithError(`${API_BASE}/flight-doc/recall?tglId=${encodeURIComponent(tglId)}&jamUtc=${encodeURIComponent(jamUtc)}`),
+  saveFlightDoc: (payload) => postJSON(`${API_BASE}/flight-doc/save`, payload),
+  fetchFlightTafMetar: (tglId, jamUtc) => postJSON(`${API_BASE}/flight-doc/fetch-taf-metar`, { tglId, jamUtc }),
+  fetchFlightSigmet: (tglId, jamUtc) => postJSON(`${API_BASE}/flight-doc/fetch-sigmet`, { tglId, jamUtc }),
+  fetchFlightAssets: (tglId, jamUtc, customAssets) => postJSON(`${API_BASE}/flight-doc/fetch-assets`, { tglId, jamUtc, customAssets }),
+  previewFlightDocPuppeteer: (payload) => postJSON(`${API_BASE}/flight-doc/preview-puppeteer`, payload),
+  generateFlightDocPdf: (payload) => postJSON(`${API_BASE}/flight-doc/generate-pdf`, payload),
 };
 
 export default api;
