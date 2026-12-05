@@ -8,6 +8,7 @@ import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 
 import { getWeeklyPeriods, islandGroups, weatherOptions, rainOptions, parseRecalledWeeklyData, initPantauanData, formatDateID } from '../utils/wilayahHelpers';
+import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 import IslandTabs from '../components/mingguan/IslandTabs';
 import IslandWeatherCard from '../components/mingguan/IslandWeatherCard';
 import NarrativeList from '../components/editor/NarrativeList';
@@ -53,11 +54,18 @@ export default function MingguanPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   // Form header
   const [date, setDate] = useState('');
   const [forecaster, setForecaster] = useState('');
+
+  useEffect(() => {
+    if (!forecaster && user && forecasters.length > 0) {
+      const defName = resolveDefaultForecasterName(user, forecasters);
+      if (defName) setForecaster(defName);
+    }
+  }, [user, forecasters, forecaster]);
   const [isLocked, setIsLocked] = useState(true);
   const [isDirty, setIsDirty] = useState(false);
 

@@ -2,13 +2,37 @@ import React, { useEffect, useState } from 'react';
 import { ModalWrapper } from '../Modals';
 import api from '../../api/client';
 
-export default function PreviewFlightDocModal({ isOpen, onClose, payload }) {
+export default function PreviewFlightDocModal({ isOpen, onClose, payload, directPdfDoc = null }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [fileName, setFileName] = useState('');
 
   const loadPreview = async () => {
+    if (directPdfDoc?.docKey) {
+      setLoading(true);
+      setError('');
+      setPdfUrl('');
+      try {
+        const res = await fetch(api.getFlightDocPdfUrl(directPdfDoc.docKey), {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || 'Gagal memuat PDF Flight Document.');
+        }
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
+        setFileName(`FLIGHT_DOC_${directPdfDoc.tglId}_${directPdfDoc.jamUtc}UTC.pdf`);
+      } catch (err) {
+        setError(err.message || 'Gagal memuat PDF Flight Document.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (!payload?.tglId) {
       setError('Tanggal belum dipilih.');
       return;
@@ -35,10 +59,13 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload }) {
     if (isOpen) {
       loadPreview();
     } else {
+      if (pdfUrl && pdfUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(pdfUrl);
+      }
       setPdfUrl('');
       setError('');
     }
-  }, [isOpen]);
+  }, [isOpen, directPdfDoc?.docKey]);
 
   if (!isOpen) return null;
 
@@ -62,10 +89,12 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload }) {
             </div>
             <div>
               <h3 className="text-base font-black text-[#182168] uppercase tracking-tight">
-                Preview Puppeteer — Flight Document
+                {directPdfDoc ? 'PDF Flight Document Tersimpan' : 'Preview Puppeteer — Flight Document'}
               </h3>
               <p className="text-xs text-slate-500">
-                {payload?.tglId} • {payload?.jamUtc || '00'}.00 UTC
+                {directPdfDoc
+                  ? `${directPdfDoc.tglId} • ${directPdfDoc.jamUtc}.00 UTC`
+                  : `${payload?.tglId || '-'} • ${payload?.jamUtc || '--'}.00 UTC`}
               </p>
             </div>
           </div>

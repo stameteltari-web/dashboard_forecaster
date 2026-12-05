@@ -62,7 +62,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use('/api/pdf', express.json({ limit: '10mb' }));
-app.use('/api/flight-doc', express.json({ limit: '10mb' }));
+app.use('/api/flight-doc', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
@@ -91,6 +91,7 @@ app.use('/api/forecasters', require('./routes/forecasters'));
 app.use('/api/daily', require('./routes/daily'));
 app.use('/api/weekly', require('./routes/weekly'));
 app.use('/api/bandara', require('./routes/bandara'));
+app.use('/api/aerodrome', require('./routes/aerodrome'));
 app.use('/api/flight-doc', require('./routes/flightDoc'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/qc', require('./routes/qc'));

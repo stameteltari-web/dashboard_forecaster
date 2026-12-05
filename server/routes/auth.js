@@ -67,6 +67,7 @@ router.post('/login', async (req, res) => {
         avatar_path: user.avatar_path || null,
         nip: user.nip || null,
         ttd_path: user.ttd_path || null,
+        is_active_schedule: user.is_active_schedule !== false,
       },
     });
   } catch (err) {
@@ -92,7 +93,7 @@ router.get('/me', async (req, res) => {
     const csrfToken = req.cookies.csrfToken || issueCsrfToken(res);
     // Fetch fresh profile data from DB
     const { rows } = await pool.query(
-      'SELECT id, username, role, roles, division, team_role, display_name, avatar_path, motto, nip, ttd_path FROM admin_users WHERE id = $1',
+      'SELECT id, username, role, roles, division, team_role, display_name, avatar_path, motto, nip, ttd_path, is_active_schedule FROM admin_users WHERE id = $1',
       [decoded.id]
     );
     if (rows.length === 0) return res.status(401).json({ authenticated: false });

@@ -4,8 +4,11 @@ import { useToast } from '../context/ToastContext';
 import api from '../api/client';
 import PreviewFlightDocModal from '../components/modals/PreviewFlightDocModal';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
+import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 
 const UTC_HOURS = ['00', '03', '06', '21'];
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB
+const ONE_HOUR_MS = 60 * 60 * 1000;
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -16,12 +19,50 @@ function getTodayUtcDate() {
   return `${now.getUTCFullYear()}-${pad2(now.getUTCMonth() + 1)}-${pad2(now.getUTCDate())}`;
 }
 
+function parseJamUtcParts(jamUtc) {
+  const s = String(jamUtc || '').trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) {
+    const [h, m] = s.split(':').map(Number);
+    return { hour: h, minute: m };
+  }
+  const h = parseInt(s, 10);
+  if (Number.isNaN(h)) return { hour: NaN, minute: 0 };
+  return { hour: h, minute: 0 };
+}
+
+function resolveChartSlotHour(jamUtc) {
+  if (UTC_HOURS.includes(jamUtc)) return jamUtc;
+  const { hour } = parseJamUtcParts(jamUtc);
+  if (Number.isNaN(hour)) return '00';
+  if (hour >= 2 && hour < 5) return '03';
+  if (hour >= 5 && hour < 15) return '06';
+  if (hour >= 15 && hour < 23) return '21';
+  return '00';
+}
+
+function getHourSlotStatus(dateStr, hourStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return { allowed: false, reason: 'no_date', label: 'Pilih tanggal dulu' };
+  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const slotMs = Date.UTC(y, m - 1, d, parseInt(hourStr, 10), 0, 0);
+  const diffMs = Date.now() - slotMs;
+  if (diffMs > ONE_HOUR_MS) {
+    return { allowed: false, reason: 'expired', label: 'Lewat +1 jam' };
+  }
+  if (diffMs < -ONE_HOUR_MS) {
+    return { allowed: false, reason: 'too_early', label: 'Belum waktunya (-1 jam)' };
+  }
+  return { allowed: true, reason: 'ok', diffAbs: Math.abs(diffMs), label: 'Tersedia' };
+}
+
 function computeValidity(jamUtc) {
-  const h = parseInt(jamUtc, 10);
-  if (Number.isNaN(h)) return { validDeparture: '-', validArrival: '-' };
+  const { hour, minute } = parseJamUtcParts(jamUtc);
+  if (Number.isNaN(hour)) return { validDeparture: '-', validArrival: '-' };
+  const mm = pad2(minute);
   return {
-    validDeparture: `${pad2(h)}.00 UTC TO ${pad2((h + 3) % 24)}.00 UTC`,
-    validArrival: `${pad2((h + 1) % 24)}.00 UTC TO ${pad2((h + 4) % 24)}.00 UTC`,
+    validDeparture: `${pad2(hour)}.${mm} UTC TO ${pad2((hour + 3) % 24)}.${mm} UTC`,
+    validArrival: `${pad2((hour + 1) % 24)}.${mm} UTC TO ${pad2((hour + 4) % 24)}.${mm} UTC`,
   };
 }
 
@@ -30,6 +71,17 @@ function addDaysCompact(dateStr, days) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return `${dt.getUTCFullYear()}${pad2(dt.getUTCMonth() + 1)}${pad2(dt.getUTCDate())}`;
+}
+
+function applyDateTokens(template, dateStr, jamUtc) {
+  const [yyyy = '', mm = '', dd = ''] = String(dateStr || '').split('-');
+  const yyyymmdd = `${yyyy}${mm}${dd}`;
+  return String(template || '')
+    .replace(/\{YYYYMMDD\}/g, yyyymmdd)
+    .replace(/\{YYYY\}/g, yyyy)
+    .replace(/\{MM\}/g, mm)
+    .replace(/\{DD\}/g, dd)
+    .replace(/\{HH\}/g, jamUtc || '');
 }
 
 const BOM_BASE_CHARTS = [
@@ -45,64 +97,93 @@ const BOM_BASE_CHARTS = [
   { key: 'bom_fl530', label: 'FL530', baseUrl: 'https://www.bom.gov.au/fwo/aviation/', prefix: 'IDY', digits: '01414', ext: '.png' },
 ];
 
-function buildAssetList(dateStr, jamUtc) {
+const FALLBACK_ASSET_CONFIGS = [
+  { key: 'himawari_eh', label: 'HIMAWARI-9 EH', mode: 'static', urlTemplate: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png', enabled: true },
+  { key: 'cloudtype_bmkg', label: 'CLOUDTYPE BMKG', mode: 'static', urlTemplate: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png', enabled: true },
+  { key: 'sigwx_chart', label: 'SIGWX CHART', mode: 'sigwx_bmkg', urlTemplate: 'https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_{DATE}{HOUR}00.jpeg', enabled: true },
+  ...BOM_BASE_CHARTS.map((c) => ({
+    ...c,
+    mode: 'bom_increment',
+    incrementHours: ['03', '06'],
+    enabled: true,
+  })),
+];
+
+function buildAssetList(dateStr, jamUtc, assetConfigs = null) {
+  if (!dateStr || !jamUtc) return [];
+  const configs = Array.isArray(assetConfigs) && assetConfigs.length > 0
+    ? assetConfigs
+    : FALLBACK_ASSET_CONFIGS;
+
+  const slotHour = resolveChartSlotHour(jamUtc);
+  const { hour } = parseJamUtcParts(jamUtc);
+  const rawHourStr = Number.isNaN(hour) ? slotHour : pad2(hour);
+
   let sigwxDate = addDaysCompact(dateStr, 0);
-  let sigwxHour = jamUtc;
-  if (jamUtc === '03') {
+  let sigwxHour = slotHour;
+  if (slotHour === '03') {
     sigwxHour = '06';
-  } else if (jamUtc === '21') {
+  } else if (slotHour === '21') {
     sigwxDate = addDaysCompact(dateStr, 1);
     sigwxHour = '00';
   }
-  const bomOffset = (jamUtc === '03' || jamUtc === '06') ? 1 : 0;
 
-  return [
-    {
-      key: 'himawari_eh',
-      label: 'HIMAWARI-9 EH',
-      url: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png',
-      cachedUrl: '',
-      status: 'pending',
-    },
-    {
-      key: 'cloudtype_bmkg',
-      label: 'CLOUDTYPE BMKG',
-      url: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png',
-      cachedUrl: '',
-      status: 'pending',
-    },
-    {
-      key: 'sigwx_chart',
-      label: 'SIGWX CHART',
-      url: `https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_${sigwxDate}${sigwxHour}00.jpeg`,
-      cachedUrl: '',
-      status: 'pending',
-    },
-    ...BOM_BASE_CHARTS.map((c) => {
-      const code = `${c.prefix}${String(parseInt(c.digits, 10) + bomOffset).padStart(c.digits.length, '0')}`;
+  return configs
+    .filter((cfg) => cfg && cfg.enabled !== false)
+    .map((cfg) => {
+      let url = '';
+      if (cfg.mode === 'sigwx_bmkg') {
+        const tpl = cfg.urlTemplate || 'https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_{DATE}{HOUR}00.jpeg';
+        url = applyDateTokens(tpl.replace(/\{DATE\}/g, sigwxDate).replace(/\{HOUR\}/g, sigwxHour), dateStr, sigwxHour);
+      } else if (cfg.mode === 'bom_increment') {
+        const incHours = Array.isArray(cfg.incrementHours) && cfg.incrementHours.length > 0 ? cfg.incrementHours : ['03', '06'];
+        const bomOffset = incHours.includes(slotHour) ? 1 : 0;
+        const digits = String(cfg.digits || '0');
+        const code = `${cfg.prefix || ''}${String(parseInt(digits, 10) + bomOffset).padStart(digits.length, '0')}`;
+        url = `${cfg.baseUrl || ''}${code}${cfg.ext || '.png'}`;
+      } else {
+        url = applyDateTokens(cfg.urlTemplate || cfg.url || '', dateStr, rawHourStr);
+      }
+
       return {
-        key: c.key,
-        label: c.label,
-        url: `${c.baseUrl}${code}${c.ext}`,
+        key: cfg.key,
+        label: cfg.label,
+        url,
         cachedUrl: '',
         status: 'pending',
       };
-    }),
-  ];
+    });
+}
+
+function getRemainingMinutes(createdAt) {
+  if (!createdAt) return null;
+  const elapsed = Date.now() - new Date(createdAt).getTime();
+  const remaining = ONE_HOUR_MS - elapsed;
+  if (remaining <= 0) return 0;
+  return Math.ceil(remaining / 60000);
 }
 
 export default function FlightDocPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [tglId, setTglId] = useState(getTodayUtcDate);
-  const [jamUtc, setJamUtc] = useState('00');
+  // Default saat form terbuka: tanggal dan jam belum terpilih
+  const [tglId, setTglId] = useState('');
+  const [jamUtc, setJamUtc] = useState('');
+  const [isCustomJam, setIsCustomJam] = useState(false);
+  const [customHour, setCustomHour] = useState(() => pad2(new Date().getUTCHours()));
+  const [customMinute, setCustomMinute] = useState(() => pad2(new Date().getUTCMinutes()));
+  const [hasFetchedData, setHasFetchedData] = useState(false);
   const [flightNumber, setFlightNumber] = useState('');
   const [routeFrom, setRouteFrom] = useState('');
   const [shiftLeader, setShiftLeader] = useState('');
   const [forecaster, setForecaster] = useState('');
   const [forecasters, setForecasters] = useState([]);
-  const [adminDefaults, setAdminDefaults] = useState({ default_flight_number: '', default_route_from: '' });
+  const [adminDefaults, setAdminDefaults] = useState({
+    default_flight_number: '',
+    default_route_from: '',
+    asset_configs: FALLBACK_ASSET_CONFIGS,
+  });
 
   const [tafBarat, setTafBarat] = useState('');
   const [tafTimur, setTafTimur] = useState('');
@@ -110,59 +191,135 @@ export default function FlightDocPage() {
   const [metarTimur, setMetarTimur] = useState('');
   const [sigmet, setSigmet] = useState('');
   const [missingInfo, setMissingInfo] = useState({ taf: [], metar: [] });
-  const [assets, setAssets] = useState(() => buildAssetList(getTodayUtcDate(), '00'));
+  const [assets, setAssets] = useState([]);
   const [recentDocs, setRecentDocs] = useState([]);
 
-  const [loadingTafMetar, setLoadingTafMetar] = useState(false);
-  const [loadingSigmet, setLoadingSigmet] = useState(false);
-  const [loadingAssets, setLoadingAssets] = useState(false);
+  // Edit & Lock states
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [docCreatedAt, setDocCreatedAt] = useState(null);
+  const [isEditLocked, setIsEditLocked] = useState(false);
+
+  const [loadingAllData, setLoadingAllData] = useState(false);
+  const [uploadingAssetKey, setUploadingAssetKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [directPdfDoc, setDirectPdfDoc] = useState(null);
   const [zoomAsset, setZoomAsset] = useState(null);
 
+  const isDateTimeSelected = Boolean(tglId && jamUtc);
+  const isFormDisabled = !isDateTimeSelected || isEditLocked;
   const validity = useMemo(() => computeValidity(jamUtc), [jamUtc]);
+  const remainingMinutes = useMemo(() => getRemainingMinutes(docCreatedAt), [docCreatedAt, isEditLocked]);
 
-  const loadDefaultsAndRecall = useCallback(async (targetDate, targetJam) => {
+  const loadDefaultsOnly = useCallback(async () => {
     try {
       const defRes = await api.getFlightDocDefaults();
       const s = defRes.settings || {};
-      setAdminDefaults(s);
+      const configs = Array.isArray(s.asset_configs) && s.asset_configs.length > 0 ? s.asset_configs : FALLBACK_ASSET_CONFIGS;
+      setAdminDefaults({ ...s, asset_configs: configs });
       setForecasters(defRes.forecasters || []);
       setRecentDocs(defRes.recent || []);
+      return { settings: { ...s, asset_configs: configs }, fcList: defRes.forecasters || [] };
+    } catch (err) {
+      showToast(err.message || 'Gagal memuat default Flight Document', 'error');
+      return null;
+    }
+  }, []);
+
+  const loadRecallForDateTime = useCallback(async (targetDate, targetJam) => {
+    if (!targetDate || !targetJam) return;
+    try {
+      const defData = await loadDefaultsOnly();
+      const s = defData?.settings || adminDefaults;
+      const fcList = defData?.fcList || forecasters;
+      const defaultFcName = resolveDefaultForecasterName(user, fcList);
 
       const recallRes = await api.recallFlightDoc(targetDate, targetJam);
       if (recallRes.exists && recallRes.data) {
         const d = recallRes.data;
+        setIsEditMode(true);
+        setDocCreatedAt(d.createdAt || null);
+        setIsEditLocked(Boolean(recallRes.isEditLocked));
         setFlightNumber(d.flightNumber || s.default_flight_number || '');
         setRouteFrom(d.routeFrom || s.default_route_from || '');
         setShiftLeader(d.shiftLeader || '');
-        setForecaster(d.forecaster || user?.name || '');
+        setForecaster(d.forecaster || defaultFcName);
         setTafBarat(d.tafBarat || '');
         setTafTimur(d.tafTimur || '');
         setMetarBarat(d.metarBarat || '');
         setMetarTimur(d.metarTimur || '');
         setSigmet(d.sigmet || '');
-        setAssets(Array.isArray(d.assets) && d.assets.length > 0 ? d.assets : buildAssetList(targetDate, targetJam));
+        const loadedAssets = Array.isArray(d.assets) && d.assets.length > 0
+          ? d.assets
+          : buildAssetList(targetDate, targetJam, s.asset_configs);
+        setAssets(loadedAssets);
+        const alreadyHasData = Boolean(
+          d.tafBarat || d.tafTimur || d.metarBarat || d.metarTimur || d.sigmet ||
+          loadedAssets.some((a) => a.status === 'ok')
+        );
+        setHasFetchedData(alreadyHasData);
       } else {
+        setIsEditMode(false);
+        setDocCreatedAt(null);
+        setIsEditLocked(false);
+        setHasFetchedData(false);
         setFlightNumber(s.default_flight_number || '');
         setRouteFrom(s.default_route_from || '');
-        if (!forecaster && user?.name) setForecaster(user.name);
+        setShiftLeader('');
+        setForecaster(defaultFcName || '');
         setTafBarat('');
         setTafTimur('');
         setMetarBarat('');
         setMetarTimur('');
         setSigmet('');
-        setAssets(buildAssetList(targetDate, targetJam));
+        setMissingInfo({ taf: [], metar: [] });
+        setAssets(buildAssetList(targetDate, targetJam, s.asset_configs));
       }
     } catch (err) {
-      showToast(err.message || 'Gagal memuat default Flight Document', 'error');
+      showToast(err.message || 'Gagal memuat data Flight Document', 'error');
     }
-  }, [user?.name]);
+  }, [user?.name, loadDefaultsOnly]);
 
   useEffect(() => {
-    loadDefaultsAndRecall(tglId, jamUtc);
+    loadDefaultsOnly();
+  }, [loadDefaultsOnly]);
+
+  useEffect(() => {
+    if (tglId && jamUtc) {
+      loadRecallForDateTime(tglId, jamUtc);
+    } else {
+      setIsEditMode(false);
+      setDocCreatedAt(null);
+      setIsEditLocked(false);
+      setHasFetchedData(false);
+      setAssets([]);
+    }
   }, [tglId, jamUtc]);
+
+  const handleSetNow = () => {
+    const todayUtc = getTodayUtcDate();
+    setTglId(todayUtc);
+    const availableSlots = UTC_HOURS
+      .map((h) => ({ h, ...getHourSlotStatus(todayUtc, h) }))
+      .filter((s) => s.allowed)
+      .sort((a, b) => a.diffAbs - b.diffAbs);
+
+    if (availableSlots.length > 0) {
+      setIsCustomJam(false);
+      setJamUtc(availableSlots[0].h);
+      showToast(`Tanggal & Jam diset ke sekarang (${todayUtc} • ${availableSlots[0].h}.00 UTC)`, 'info');
+    } else {
+      const now = new Date();
+      const hh = pad2(now.getUTCHours());
+      const mm = pad2(now.getUTCMinutes());
+      setIsCustomJam(true);
+      setCustomHour(hh);
+      setCustomMinute(mm);
+      setJamUtc(`${hh}:${mm}`);
+      showToast(`Tanggal diset ke hari ini (${todayUtc}), jam diset ke Jam Custom ${hh}:${mm} UTC`, 'info');
+    }
+  };
 
   const buildPayload = () => ({
     tglId,
@@ -179,73 +336,143 @@ export default function FlightDocPage() {
     metarTimur,
     sigmet,
     assets,
+    isEditMode,
   });
 
-  const handleGetTafMetar = async () => {
-    setLoadingTafMetar(true);
+  // Tombol tunggal "Get Data": eksekusi TAF, METAR, SIGMET, dan Asset sekaligus
+  const handleGetAllData = async () => {
+    if (!isDateTimeSelected) {
+      showToast('Pilih Tanggal dan Jam UTC terlebih dahulu', 'warning');
+      return;
+    }
+    if (isEditLocked) {
+      showToast('Dokumen terkunci (> 1 jam), tidak dapat diperbarui.', 'error');
+      return;
+    }
+
+    setLoadingAllData(true);
     try {
-      const res = await api.fetchFlightTafMetar(tglId, jamUtc);
-      setTafBarat(res.taf_barat || '');
-      setTafTimur(res.taf_timur || '');
-      setMetarBarat(res.metar_barat || '');
-      setMetarTimur(res.metar_timur || '');
-      setMissingInfo({
-        taf: Array.isArray(res.taf_tidak_ada) ? res.taf_tidak_ada : [],
-        metar: Array.isArray(res.metar_tidak_ada) ? res.metar_tidak_ada : [],
-      });
-      showToast('TAF & METAR berhasil diambil dari n8n', 'success');
-    } catch (err) {
-      showToast(err.message || 'Gagal mengambil TAF & METAR', 'error');
+      const tasks = [
+        api.fetchFlightTafMetar(tglId, jamUtc),
+        api.fetchFlightSigmet(tglId, jamUtc),
+      ];
+      // Pada mode edit, asset tidak boleh diubah
+      if (!isEditMode) {
+        tasks.push(api.fetchFlightAssets(tglId, jamUtc, assets));
+      }
+
+      const results = await Promise.allSettled(tasks);
+      const errors = [];
+
+      // 1. TAF & METAR
+      if (results[0].status === 'fulfilled') {
+        const res = results[0].value;
+        setTafBarat(res.taf_barat || '');
+        setTafTimur(res.taf_timur || '');
+        setMetarBarat(res.metar_barat || '');
+        setMetarTimur(res.metar_timur || '');
+        setMissingInfo({
+          taf: Array.isArray(res.taf_tidak_ada) ? res.taf_tidak_ada : [],
+          metar: Array.isArray(res.metar_tidak_ada) ? res.metar_tidak_ada : [],
+        });
+      } else {
+        errors.push(`TAF/METAR: ${results[0].reason?.message || 'Gagal'}`);
+      }
+
+      // 2. SIGMET
+      if (results[1].status === 'fulfilled') {
+        setSigmet(results[1].value.sigmet || '');
+      } else {
+        errors.push(`SIGMET: ${results[1].reason?.message || 'Gagal'}`);
+      }
+
+      // 3. Assets (hanya jika bukan edit mode)
+      let assetSummary = '';
+      if (!isEditMode && results[2]) {
+        if (results[2].status === 'fulfilled') {
+          const res = results[2].value;
+          if (Array.isArray(res.assets)) {
+            setAssets(res.assets);
+            const okCount = res.assets.filter((a) => a.status === 'ok').length;
+            assetSummary = `Asset ${okCount}/${res.assets.length} OK`;
+          }
+        } else {
+          errors.push(`Asset: ${results[2].reason?.message || 'Gagal'}`);
+        }
+      }
+
+      if (results.some((r) => r.status === 'fulfilled')) {
+        setHasFetchedData(true);
+      }
+
+      if (errors.length === 0) {
+        showToast(
+          isEditMode
+            ? 'TAF, METAR & SIGMET berhasil diambil (Asset dikunci pada mode Edit)'
+            : `Semua data berhasil diambil (${assetSummary})`,
+          'success'
+        );
+      } else {
+        showToast(`Sebagian data gagal diambil: ${errors.join(' | ')}`, 'warning');
+      }
     } finally {
-      setLoadingTafMetar(false);
+      setLoadingAllData(false);
     }
   };
 
-  const handleGetSigmet = async () => {
-    setLoadingSigmet(true);
-    try {
-      const res = await api.fetchFlightSigmet(tglId, jamUtc);
-      setSigmet(res.sigmet || '');
-      showToast('SIGMET berhasil diambil dari n8n', 'success');
-    } catch (err) {
-      showToast(err.message || 'Gagal mengambil SIGMET', 'error');
-    } finally {
-      setLoadingSigmet(false);
+  // Upload pengganti manual (max 2MB) untuk asset yang error (hanya saat bukan edit mode)
+  const handleManualAssetUpload = async (idx, file) => {
+    if (!file) return;
+    if (isEditMode || isEditLocked) {
+      showToast('Asset tidak dapat diganti pada mode Edit.', 'error');
+      return;
     }
-  };
+    if (!file.type.startsWith('image/')) {
+      showToast('File harus berupa gambar (PNG, JPG, GIF, WEBP).', 'error');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showToast('Ukuran file maksimal 2MB.', 'error');
+      return;
+    }
 
-  const handleGetAssets = async () => {
-    setLoadingAssets(true);
+    const targetKey = assets[idx]?.key || String(idx);
+    setUploadingAssetKey(targetKey);
     try {
-      const res = await api.fetchFlightAssets(tglId, jamUtc, assets);
-      if (Array.isArray(res.assets)) {
-        setAssets(res.assets);
-        const okCount = res.assets.filter((a) => a.status === 'ok').length;
-        showToast(`Asset diperiksa: ${okCount}/${res.assets.length} berhasil dimuat`, okCount === res.assets.length ? 'success' : 'warning');
+      const res = await api.uploadFlightAsset(file);
+      if (res.status === 'success' && res.cachedUrl) {
+        setAssets((prev) =>
+          prev.map((item, i) =>
+            i === idx ? { ...item, cachedUrl: res.cachedUrl, status: 'ok', error: '' } : item
+          )
+        );
+        showToast(`Asset ${assets[idx]?.label || ''} berhasil diganti manual`, 'success');
       }
     } catch (err) {
-      showToast(err.message || 'Gagal mengambil asset citra/chart', 'error');
+      showToast(err.message || 'Gagal mengunggah gambar pengganti', 'error');
     } finally {
-      setLoadingAssets(false);
+      setUploadingAssetKey('');
     }
-  };
-
-  const handleResetAssetUrls = () => {
-    setAssets(buildAssetList(tglId, jamUtc));
-    showToast('URL asset direset sesuai tanggal & jam UTC', 'info');
-  };
-
-  const handleAssetUrlChange = (idx, newUrl) => {
-    setAssets((prev) => prev.map((item, i) => (i === idx ? { ...item, url: newUrl, cachedUrl: '', status: 'pending' } : item)));
   };
 
   const handleSave = async () => {
+    if (!isDateTimeSelected) {
+      showToast('Pilih Tanggal dan Jam UTC terlebih dahulu', 'warning');
+      return;
+    }
+    if (isEditLocked) {
+      showToast('Dokumen terkunci (> 1 jam sejak dibuat).', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const res = await api.saveFlightDoc(buildPayload());
       showToast(res.message || 'Flight Document berhasil disimpan', 'success');
-      const defRes = await api.getFlightDocDefaults();
-      setRecentDocs(defRes.recent || []);
+      if (res.createdAt) {
+        setDocCreatedAt(res.createdAt);
+      }
+      setIsEditMode(true);
+      await loadDefaultsOnly();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan Flight Document', 'error');
     } finally {
@@ -254,14 +481,22 @@ export default function FlightDocPage() {
   };
 
   const handleGenerateAndPrint = async () => {
+    if (!isDateTimeSelected) {
+      showToast('Pilih Tanggal dan Jam UTC terlebih dahulu', 'warning');
+      return;
+    }
     setGeneratingPdf(true);
     try {
       const payload = buildPayload();
-      await api.saveFlightDoc(payload);
+      if (!isEditLocked) {
+        await api.saveFlightDoc(payload);
+      }
       const res = await api.generateFlightDocPdf(payload);
       if (res.status === 'success' && res.pdfUrl) {
         showToast('PDF berhasil di-generate!', 'success');
-        window.open(res.pdfUrl, '_blank', 'noopener,noreferrer');
+        setDirectPdfDoc({ docKey: `${tglId}_${jamUtc}`, tglId, jamUtc });
+        setIsPreviewOpen(true);
+        await loadDefaultsOnly();
       } else {
         showToast(res.message || 'Gagal generate PDF', 'error');
       }
@@ -272,24 +507,47 @@ export default function FlightDocPage() {
     }
   };
 
+  const handleResetToNewForm = () => {
+    setTglId('');
+    setJamUtc('');
+    setFlightNumber('');
+    setRouteFrom('');
+    setShiftLeader('');
+    setForecaster('');
+    setTafBarat('');
+    setTafTimur('');
+    setMetarBarat('');
+    setMetarTimur('');
+    setSigmet('');
+    setMissingInfo({ taf: [], metar: [] });
+    setAssets([]);
+    setIsEditMode(false);
+    setDocCreatedAt(null);
+    setIsEditLocked(false);
+    setHasFetchedData(false);
+    setIsCustomJam(false);
+  };
+
   const assetOkCount = assets.filter((a) => a.status === 'ok').length;
 
   return (
-    <main className="container mx-auto mt-6 mb-16 px-4 max-w-6xl animate-fade-in-up">
-      {/* Header Banner */}
-      <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6 relative overflow-hidden">
+    <main className="container mx-auto mt-4 mb-16 px-4 max-w-6xl animate-fade-in-up">
+      {/* Floating / Sticky Header Banner */}
+      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md rounded-3xl border border-[#E6E7E8] shadow-md p-5 mb-6 overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#182168] via-[#4D99D3] to-[#60A945]"></div>
         <SupergraphicPattern position="bottom-right" size="sm" variant="light" opacity={0.04} />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#182168]/10 text-[#182168] text-[10px] font-black uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#182168]/10 text-[#182168] text-[10px] font-black uppercase tracking-wider mb-1.5">
               <i className="fas fa-plane-departure"></i> Aviation Weather Briefing
             </div>
-            <h1 className="text-xl font-black text-[#182168] uppercase tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-[#182168] uppercase tracking-tight">
               Flight Document Generator
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Self-QC langsung oleh Forecaster sebelum preview & cetak PDF (tanpa antrian QC Admin).
+              {isDateTimeSelected
+                ? `${tglId} • ${jamUtc}.00 UTC ${isEditMode ? (isEditLocked ? '• TERKUNCI (>1 JAM)' : `• MODE EDIT (Sisa ${remainingMinutes ?? 0} mnt)`) : '• DOKUMEN BARU'}`
+                : 'Pilih Tanggal dan Jam UTC terlebih dahulu untuk mengisi form.'}
             </p>
           </div>
 
@@ -297,16 +555,21 @@ export default function FlightDocPage() {
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 flex items-center gap-2"
+              disabled={saving || isFormDisabled}
+              className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
               <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-save'} text-[#4D99D3]`}></i>
               Simpan
             </button>
             <button
               type="button"
-              onClick={() => setIsPreviewOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-[#4D99D3] text-white text-xs font-bold hover:opacity-90 flex items-center gap-2 shadow-sm"
+              onClick={() => {
+                setDirectPdfDoc(null);
+                setIsPreviewOpen(true);
+              }}
+              disabled={!isDateTimeSelected || !hasFetchedData}
+              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : 'Preview Puppeteer'}
+              className="px-4 py-2.5 rounded-xl bg-[#4D99D3] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
             >
               <i className="fas fa-eye"></i>
               Preview Puppeteer
@@ -314,8 +577,9 @@ export default function FlightDocPage() {
             <button
               type="button"
               onClick={handleGenerateAndPrint}
-              disabled={generatingPdf}
-              className="px-4 py-2.5 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-2 shadow-sm"
+              disabled={generatingPdf || !isDateTimeSelected || !hasFetchedData}
+              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : 'Cetak / Generate PDF'}
+              className="px-4 py-2.5 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
             >
               <i className={`fas ${generatingPdf ? 'fa-spinner fa-spin' : 'fa-print'}`}></i>
               {generatingPdf ? 'Generating...' : 'Cetak / Generate PDF'}
@@ -323,6 +587,40 @@ export default function FlightDocPage() {
           </div>
         </div>
       </div>
+
+      {/* Status Banner: Belum pilih tanggal/jam atau Mode Edit / Lock */}
+      {!isDateTimeSelected && (
+        <div className="mb-6 px-5 py-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#182168] flex items-center gap-3">
+          <i className="fas fa-info-circle text-[#4D99D3] text-base"></i>
+          <span>Silakan pilih <strong>Tanggal</strong> dan <strong>Jam (UTC)</strong> pada bagian 1 untuk mengaktifkan dan mengisi form Flight Document.</span>
+        </div>
+      )}
+
+      {isDateTimeSelected && isEditMode && (
+        <div
+          className={`mb-6 px-5 py-3.5 rounded-2xl border text-xs font-bold flex flex-wrap items-center justify-between gap-3 ${
+            isEditLocked
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-amber-50 border-amber-200 text-amber-800'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <i className={`fas ${isEditLocked ? 'fa-lock' : 'fa-edit'} text-base`}></i>
+            <span>
+              {isEditLocked
+                ? 'Dokumen ini sudah melewati batas waktu edit (+1 jam sejak dibuat). Semua field dikunci (hanya dapat lihat/cetak PDF).'
+                : `Mode Edit aktif (Sisa waktu edit: ${remainingMinutes ?? 0} menit). Asset citra/chart tidak dapat diubah pada mode Edit.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleResetToNewForm}
+            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
+          >
+            Keluar Mode Edit
+          </button>
+        </div>
+      )}
 
       {/* Section 1 & 2: Waktu, Validitas & Info Penerbangan */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
@@ -334,32 +632,118 @@ export default function FlightDocPage() {
           <div className="space-y-4">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tanggal</label>
-              <input
-                type="date"
-                value={tglId}
-                onChange={(e) => setTglId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={tglId}
+                  onChange={(e) => {
+                    const newDate = e.target.value;
+                    setTglId(newDate);
+                    if (!isCustomJam && jamUtc && !getHourSlotStatus(newDate, jamUtc).allowed) {
+                      setJamUtc('');
+                    }
+                  }}
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSetNow}
+                  className="px-4 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-black hover:opacity-90 shrink-0 flex items-center gap-1.5 shadow-xs"
+                  title="Set tanggal hari ini (UTC) & jam terdekat (±1 jam)"
+                >
+                  <i className="fas fa-clock"></i>
+                  Sekarang
+                </button>
+              </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">Jam (UTC)</label>
-              <div className="grid grid-cols-4 gap-2">
-                {UTC_HOURS.map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => setJamUtc(h)}
-                    className={`py-2.5 rounded-xl text-xs font-black border transition ${
-                      jamUtc === h
-                        ? 'bg-[#182168] text-white border-[#182168] shadow-sm'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {h}.00 UTC
-                  </button>
-                ))}
+              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">
+                Jam (UTC) <span className="font-normal text-slate-400 normal-case">• Slot preset aktif dalam rentang ±1 jam</span>
+              </label>
+              <div className="grid grid-cols-5 gap-2">
+                {UTC_HOURS.map((h) => {
+                  const slot = getHourSlotStatus(tglId, h);
+                  const isSelected = !isCustomJam && jamUtc === h;
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      disabled={!slot.allowed}
+                      onClick={() => {
+                        setIsCustomJam(false);
+                        setJamUtc(h);
+                      }}
+                      title={slot.label}
+                      className={`py-2 px-1 rounded-xl text-xs font-black border transition flex flex-col items-center justify-center ${
+                        isSelected
+                          ? 'bg-[#182168] text-white border-[#182168] shadow-sm'
+                          : slot.allowed
+                          ? 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
+                      }`}
+                    >
+                      <span>{h}.00</span>
+                      {!slot.allowed && tglId && (
+                        <span className="text-[9px] font-semibold leading-tight mt-0.5">
+                          {slot.reason === 'expired' ? 'Lewat' : 'Belum'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  disabled={!tglId}
+                  onClick={() => {
+                    setIsCustomJam(true);
+                    setJamUtc(`${customHour}:${customMinute}`);
+                  }}
+                  className={`py-2 px-1 rounded-xl text-xs font-black border transition flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isCustomJam
+                      ? 'bg-[#4D99D3] text-white border-[#4D99D3] shadow-sm'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>Custom</span>
+                  <span className="text-[9px] font-semibold leading-tight mt-0.5">Jam:Mnt</span>
+                </button>
               </div>
+
+              {isCustomJam && (
+                <div className="mt-2.5 p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-[#182168] uppercase mr-1">Jam Custom (UTC):</span>
+                  <select
+                    value={customHour}
+                    onChange={(e) => {
+                      const hh = e.target.value;
+                      setCustomHour(hh);
+                      setJamUtc(`${hh}:${customMinute}`);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  >
+                    {Array.from({ length: 24 }, (_, i) => pad2(i)).map((hh) => (
+                      <option key={`ch-${hh}`} value={hh}>{hh}</option>
+                    ))}
+                  </select>
+                  <span className="font-black text-slate-500">:</span>
+                  <select
+                    value={customMinute}
+                    onChange={(e) => {
+                      const mm = e.target.value;
+                      setCustomMinute(mm);
+                      setJamUtc(`${customHour}:${mm}`);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  >
+                    {Array.from({ length: 60 }, (_, i) => pad2(i)).map((mm) => (
+                      <option key={`cm-${mm}`} value={mm}>{mm}</option>
+                    ))}
+                  </select>
+                  <span className="text-[11px] font-bold text-[#1A499A]">UTC</span>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -389,19 +773,20 @@ export default function FlightDocPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6">
+        <div className={`lg:col-span-7 bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 ${isFormDisabled ? 'opacity-70' : ''}`}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
               <i className="fas fa-route text-[#60A945]"></i> 2. Flight Number, Route & Petugas
             </h2>
             <button
               type="button"
+              disabled={isFormDisabled}
               onClick={() => {
                 setFlightNumber(adminDefaults.default_flight_number || '');
                 setRouteFrom(adminDefaults.default_route_from || '');
                 showToast('Dikembalikan ke default Admin', 'info');
               }}
-              className="text-[11px] font-bold text-[#4D99D3] hover:underline"
+              className="text-[11px] font-bold text-[#4D99D3] hover:underline disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Reset ke Default Admin
             </button>
@@ -413,9 +798,10 @@ export default function FlightDocPage() {
               <textarea
                 rows={2}
                 value={flightNumber}
+                disabled={isFormDisabled}
                 onChange={(e) => setFlightNumber(e.target.value)}
                 placeholder="JT 691, ID 6549, ..."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -424,9 +810,10 @@ export default function FlightDocPage() {
               <input
                 type="text"
                 value={routeFrom}
+                disabled={isFormDisabled}
                 onChange={(e) => setRouteFrom(e.target.value)}
                 placeholder="KOE TO SUB/CGK/DPS/..."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -435,8 +822,9 @@ export default function FlightDocPage() {
                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Shift Leader On Duty</label>
                 <select
                   value={shiftLeader}
+                  disabled={isFormDisabled}
                   onChange={(e) => setShiftLeader(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#4D99D3] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                 >
                   <option value="">-- Pilih Shift Leader --</option>
                   {forecasters.map((fc) => (
@@ -448,8 +836,9 @@ export default function FlightDocPage() {
                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Forecaster On Duty</label>
                 <select
                   value={forecaster}
+                  disabled={isFormDisabled}
                   onChange={(e) => setForecaster(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#4D99D3] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                 >
                   <option value="">-- Pilih Forecaster --</option>
                   {forecasters.map((fc) => (
@@ -462,32 +851,26 @@ export default function FlightDocPage() {
         </div>
       </div>
 
-      {/* Section 3: TAF & METAR (Barat & Timur) + SIGMET dari n8n */}
-      <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6">
+      {/* Section 3: TAF, METAR, SIGMET (Otomatis via tombol Get Data, field disabled) */}
+      <div className={`bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
-            <i className="fas fa-cloud-sun-rain text-[#4D99D3]"></i> 3. Data TAF, METAR & SIGMET (n8n)
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleGetTafMetar}
-              disabled={loadingTafMetar}
-              className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
-            >
-              <i className={`fas ${loadingTafMetar ? 'fa-spinner fa-spin' : 'fa-cloud-download-alt'}`}></i>
-              {loadingTafMetar ? 'Mengambil...' : 'Get TAF & METAR'}
-            </button>
-            <button
-              type="button"
-              onClick={handleGetSigmet}
-              disabled={loadingSigmet}
-              className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
-            >
-              <i className={`fas ${loadingSigmet ? 'fa-spinner fa-spin' : 'fa-bolt'}`}></i>
-              {loadingSigmet ? 'Mengambil...' : 'Get SIGMET'}
-            </button>
+          <div>
+            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+              <i className="fas fa-cloud-sun-rain text-[#4D99D3]"></i> 3. Data TAF, METAR & SIGMET (Otomatis)
+            </h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Klik <strong>Get Data</strong> untuk mengambil TAF, METAR, SIGMET, dan seluruh Asset secara otomatis. Field dikunci agar tidak diubah manual.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={handleGetAllData}
+            disabled={loadingAllData || isFormDisabled}
+            className="px-5 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-black hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm shrink-0"
+          >
+            <i className={`fas ${loadingAllData ? 'fa-spinner fa-spin' : 'fa-cloud-download-alt'}`}></i>
+            {loadingAllData ? 'Mengambil Semua Data...' : 'Get Data'}
+          </button>
         </div>
 
         {(missingInfo.taf.length > 0 || missingInfo.metar.length > 0) && (
@@ -509,9 +892,9 @@ export default function FlightDocPage() {
             <textarea
               rows={6}
               value={tafBarat}
-              onChange={(e) => setTafBarat(e.target.value)}
-              placeholder="TAF WAAA ...&#10;TAF WADD ..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+              disabled
+              placeholder="Otomatis terisi setelah klik Get Data..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
@@ -521,9 +904,9 @@ export default function FlightDocPage() {
             <textarea
               rows={6}
               value={tafTimur}
-              onChange={(e) => setTafTimur(e.target.value)}
-              placeholder="TAF WATA ...&#10;TAF WATB ..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+              disabled
+              placeholder="Otomatis terisi setelah klik Get Data..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
@@ -533,9 +916,9 @@ export default function FlightDocPage() {
             <textarea
               rows={6}
               value={metarBarat}
-              onChange={(e) => setMetarBarat(e.target.value)}
-              placeholder="METAR WAAA ...&#10;METAR WADD ..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+              disabled
+              placeholder="Otomatis terisi setelah klik Get Data..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
@@ -545,9 +928,9 @@ export default function FlightDocPage() {
             <textarea
               rows={6}
               value={metarTimur}
-              onChange={(e) => setMetarTimur(e.target.value)}
-              placeholder="METAR WATA ...&#10;METAR WATB ..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+              disabled
+              placeholder="Otomatis terisi setelah klik Get Data..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
         </div>
@@ -559,127 +942,177 @@ export default function FlightDocPage() {
           <textarea
             rows={5}
             value={sigmet}
-            onChange={(e) => setSigmet(e.target.value)}
-            placeholder="WSID20 WIII ...&#10;WIIF SIGMET ..."
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4D99D3]"
+            disabled
+            placeholder="Otomatis terisi setelah klik Get Data..."
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
           />
         </div>
       </div>
 
-      {/* Section 4: 13 Asset Citra & Chart */}
-      <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6">
+      {/* Section 4: Asset Citra & Chart */}
+      <div className={`bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
             <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
               <i className="fas fa-images text-[#60A945]"></i> 4. Asset Citra & Chart ({assetOkCount}/{assets.length} Siap)
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              URL otomatis menyesuaikan tanggal & jam UTC ({jamUtc}.00 UTC). Klik gambar untuk memperbesar (self-QC).
+              {isDateTimeSelected
+                ? `URL otomatis mengikuti konfigurasi Admin (${jamUtc}.00 UTC). Jika ada asset yang error, unggah gambar pengganti (maks 2MB).`
+                : 'Pilih Tanggal dan Jam UTC terlebih dahulu.'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleResetAssetUrls}
-              className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-50"
-            >
-              Reset URL Otomatis
-            </button>
-            <button
-              type="button"
-              onClick={handleGetAssets}
-              disabled={loadingAssets}
-              className="px-4 py-2 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
-            >
-              <i className={`fas ${loadingAssets ? 'fa-spinner fa-spin' : 'fa-download'}`}></i>
-              {loadingAssets ? 'Mengunduh 13 Asset...' : 'Get Asset'}
-            </button>
-          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {assets.map((asset, idx) => (
-            <div key={asset.key} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-black text-[#182168] uppercase truncate">
-                  {idx + 1}. {asset.label}
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                    asset.status === 'ok'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : asset.status === 'error'
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-slate-200 text-slate-600'
+        {assets.length === 0 ? (
+          <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+            Pilih Tanggal & Jam UTC untuk memuat daftar Asset.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {assets.map((asset, idx) => (
+              <div key={asset.key || idx} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-[#182168] uppercase truncate">
+                    {idx + 1}. {asset.label}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                      asset.status === 'ok'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : asset.status === 'error'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {asset.status === 'ok' ? 'OK' : asset.status === 'error' ? 'Error' : 'Belum Fetch'}
+                  </span>
+                </div>
+
+                <div
+                  onClick={() => asset.cachedUrl && setZoomAsset(asset)}
+                  className={`h-32 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden ${
+                    asset.cachedUrl ? 'cursor-zoom-in hover:border-[#4D99D3]' : ''
                   }`}
                 >
-                  {asset.status === 'ok' ? 'OK' : asset.status === 'error' ? 'Error' : 'Belum Fetch'}
-                </span>
-              </div>
+                  {asset.cachedUrl ? (
+                    <img src={asset.cachedUrl} alt={asset.label} className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <div className="text-center px-3">
+                      <i className={`fas ${asset.status === 'error' ? 'fa-exclamation-circle text-rose-400' : 'fa-image text-slate-300'} text-xl mb-1`}></i>
+                      <p className="text-[10px] text-slate-400">
+                        {asset.status === 'error' ? (asset.error || 'Gagal memuat') : 'Klik "Get Data" untuk memuat'}
+                      </p>
+                    </div>
+                  )}
+                </div>
 
-              <div
-                onClick={() => asset.cachedUrl && setZoomAsset(asset)}
-                className={`h-32 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden ${
-                  asset.cachedUrl ? 'cursor-zoom-in hover:border-[#4D99D3]' : ''
-                }`}
-              >
-                {asset.cachedUrl ? (
-                  <img src={asset.cachedUrl} alt={asset.label} className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <div className="text-center px-3">
-                    <i className={`fas ${asset.status === 'error' ? 'fa-exclamation-circle text-rose-400' : 'fa-image text-slate-300'} text-xl mb-1`}></i>
-                    <p className="text-[10px] text-slate-400">
-                      {asset.status === 'error' ? (asset.error || 'Gagal memuat') : 'Klik "Get Asset" untuk memuat'}
-                    </p>
-                  </div>
+                <input
+                  type="text"
+                  value={asset.url}
+                  disabled
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-[10px] font-mono text-slate-500 cursor-not-allowed"
+                />
+
+                {asset.status === 'error' && !isEditMode && !isEditLocked && isDateTimeSelected && (
+                  <label className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                    <i className={`fas ${uploadingAssetKey === asset.key ? 'fa-spinner fa-spin' : 'fa-upload'}`}></i>
+                    {uploadingAssetKey === asset.key ? 'Mengunggah...' : 'Upload Pengganti (Max 2MB)'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/jpg,image/gif,image/webp"
+                      className="hidden"
+                      disabled={uploadingAssetKey === asset.key}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) handleManualAssetUpload(idx, file);
+                      }}
+                    />
+                  </label>
                 )}
               </div>
-
-              <input
-                type="text"
-                value={asset.url}
-                onChange={(e) => handleAssetUrlChange(idx, e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[10px] font-mono text-slate-600 focus:outline-none focus:ring-1 focus:ring-[#4D99D3]"
-              />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Recent Saved Docs */}
+      {/* Recent Saved Docs: Klik kartu langsung buka PDF, tombol Edit terpisah */}
       {recentDocs.length > 0 && (
         <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6">
-          <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider mb-3 flex items-center gap-2">
-            <i className="fas fa-history text-slate-400"></i> Riwayat Flight Document Tersimpan
-          </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+              <i className="fas fa-history text-slate-400"></i> Riwayat Flight Document Tersimpan
+            </h2>
+            <span className="text-[11px] text-slate-400">
+              Klik dokumen untuk melihat PDF • Tekan Edit untuk mengubah (maks +1 jam)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {recentDocs.map((doc) => (
-              <button
+              <div
                 key={doc.doc_key}
-                type="button"
                 onClick={() => {
-                  setTglId(doc.tgl_id);
-                  setJamUtc(doc.jam_utc);
+                  setDirectPdfDoc({ docKey: doc.doc_key, tglId: doc.tgl_id, jamUtc: doc.jam_utc });
+                  setIsPreviewOpen(true);
                 }}
-                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-[#4D99D3] text-left transition"
+                className="px-3.5 py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-blue-50/70 hover:border-[#4D99D3] cursor-pointer transition flex items-center justify-between gap-2"
               >
-                <div className="text-[11px] font-black text-[#182168]">
-                  {doc.tgl_id} • {doc.jam_utc}.00 UTC
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-[#182168] flex items-center gap-1.5">
+                    <i className="fas fa-file-pdf text-rose-500"></i>
+                    <span>{doc.tgl_id} • {String(doc.jam_utc || '').includes(':') ? doc.jam_utc : `${doc.jam_utc}.00`} UTC</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                    {doc.forecaster || '-'} {doc.has_pdf ? '• PDF Ready' : ''}
+                  </div>
                 </div>
-                <div className="text-[10px] text-slate-500">
-                  {doc.forecaster || '-'} {doc.pdf_file_path ? '• PDF Ready' : ''}
+
+                <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {doc.is_editable ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const isCustom = !UTC_HOURS.includes(doc.jam_utc);
+                        setIsCustomJam(isCustom);
+                        if (isCustom && String(doc.jam_utc).includes(':')) {
+                          const [hh, mm] = String(doc.jam_utc).split(':');
+                          setCustomHour(hh || '00');
+                          setCustomMinute(mm || '00');
+                        }
+                        setTglId(doc.tgl_id);
+                        setJamUtc(doc.jam_utc);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-black uppercase flex items-center gap-1"
+                      title="Edit dokumen (Asset tidak dapat diubah)"
+                    >
+                      <i className="fas fa-edit"></i> Edit
+                    </button>
+                  ) : (
+                    <span
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-200 text-slate-500 text-[10px] font-bold uppercase flex items-center gap-1 cursor-not-allowed"
+                      title="Dokumen terkunci karena sudah lebih dari 1 jam"
+                    >
+                      <i className="fas fa-lock"></i> Terkunci
+                    </span>
+                  )}
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Preview Puppeteer Modal */}
+      {/* Preview Puppeteer / Direct PDF Modal */}
       <PreviewFlightDocModal
         isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
+        onClose={() => {
+          setIsPreviewOpen(false);
+          setDirectPdfDoc(null);
+        }}
         payload={buildPayload()}
+        directPdfDoc={directPdfDoc}
       />
 
       {/* Lightbox Zoom Asset */}

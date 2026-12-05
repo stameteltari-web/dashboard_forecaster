@@ -5,5 +5,83 @@
     "bandara",
     "flight",
     "nowcasting"
-  ]
+  ],
+  "productSettings": {
+    "harian": {
+      "pdfTemplate": "harian.ejs",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": true,
+      "formAssets": []
+    },
+    "mingguan": {
+      "pdfTemplate": "mingguan.ejs",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": true,
+      "formAssets": []
+    },
+    "bandara": {
+      "pdfTemplate": "",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": true,
+      "formAssets": []
+    },
+    "aerodrome": {
+      "pdfTemplate": "aerodrome-warning.ejs",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "opsConfig": {
+        "is24H": true,
+        "startUtc": "22:00",
+        "endUtc": "14:00"
+      },
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": false,
+      "formAssets": [
+        {
+          "key": "kop_surat",
+          "label": "Kop Surat Stasiun",
+          "url": "/templates/kop-surat.png",
+          "type": "image"
+        },
+        {
+          "key": "logo_bmkg",
+          "label": "Logo BMKG",
+          "url": "/templates/bmkg-logo.png",
+          "type": "image"
+        }
+      ]
+    },
+    "flight": {
+      "pdfTemplate": "flight-doc.ejs",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": false,
+      "formAssets": [
+        {
+          "key": "himawari_eh",
+          "label": "HIMAWARI-9 EH",
+          "url": "https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png",
+          "type": "chart"
+        },
+        {
+          "key": "cloudtype_bmkg",
+          "label": "CLOUDTYPE BMKG",
+          "url": "https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png",
+          "type": "chart"
+        }
+      ]
+    }
+  }
 }

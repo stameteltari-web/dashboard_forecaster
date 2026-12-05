@@ -51,7 +51,7 @@ async function syncForecasterTable(name, nip, ttdPath) {
 router.get('/', async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, username, COALESCE(display_name, username) AS name, nip, ttd_path AS ttd
+      `SELECT id, username, COALESCE(display_name, username) AS name, nip, ttd_path AS ttd, is_active_schedule
        FROM admin_users
        WHERE role = 'forecaster'
        ORDER BY COALESCE(display_name, username) ASC`

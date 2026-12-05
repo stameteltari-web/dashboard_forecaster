@@ -86,11 +86,11 @@ export const MAIN_PRODUCTS = [
     id: 'aerodrome',
     path: '/aerodrome',
     label: 'Aerodrome Warning',
-    subtitle: 'Modul Peringatan Cuaca Aerodrome',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    subtitle: 'Pembuatan, Penyebaran, Pembatalan & Pengakhiran AD & WS WRNG',
+    shortSubtitle: 'AD & WS WRNG',
     icon: RadioTower,
     accentColor: 'orange',
-    implemented: false,
+    implemented: true,
   },
   {
     id: 'flight',
@@ -257,27 +257,9 @@ export const ADMIN_NAV = [
     icon: CalendarDays,
   },
   {
-    path: '/admin/templates',
-    label: 'Template Narasi',
-    subtitle: 'Pengelolaan Template Dinamika Atmosfer & Peringatan',
-    icon: FileCode2,
-  },
-  {
-    path: '/admin/infographics',
-    label: 'Infografis EJS',
-    subtitle: 'Editor Template Slide Infografis EJS & Live Preview (1080×1350)',
-    icon: LayoutGrid,
-  },
-  {
-    path: '/admin/webhooks',
-    label: 'Manage Webhooks',
-    subtitle: 'Integrasi Endpoint Otomasi & Distribusi',
-    icon: Webhook,
-  },
-  {
     path: '/admin/assets',
     label: 'Atmosfer Assets',
-    subtitle: 'Konfigurasi Sumber Citra Satelit, Radar & Model',
+    subtitle: 'Konfigurasi Sumber Citra Satelit, Radar & Model Carousel Dashboard',
     icon: Image,
   },
   {
@@ -285,12 +267,6 @@ export const ADMIN_NAV = [
     label: 'Auto Format Rules',
     subtitle: 'Aturan Pemformatan Teks Narasi Otomatis',
     icon: Wand2,
-  },
-  {
-    path: '/admin/sosmed',
-    label: 'Sosmed Control',
-    subtitle: 'Kontrol Pengiriman Media Sosial & WhatsApp',
-    icon: Share2,
   },
   {
     path: '/admin/quick-links',

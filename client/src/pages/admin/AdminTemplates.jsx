@@ -3,20 +3,36 @@ import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
 
-export default function AdminTemplates() {
+const PRODUCT_CATEGORIES = {
+  harian: ['Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini'],
+  mingguan: ['Musim', 'Regional Dynamic', 'Kelembaban', 'Significant Weather', 'Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini'],
+  bandara: ['Peringatan Dini Bandara'],
+  aerodrome: ['Aerodrome Warning', 'Wind Shear Warning', 'Remark / Trend'],
+  flight: ['Flight Document', 'SIGMET / Catatan Penerbangan'],
+};
+
+export default function AdminTemplates({ lockedProduct = null }) {
+  const defaultCats = PRODUCT_CATEGORIES[lockedProduct] || PRODUCT_CATEGORIES.harian;
   const [templates, setTemplates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({ id: null, category: 'Musim', text: '' });
+  const [formData, setFormData] = useState({ id: null, category: defaultCats[0], text: '' });
   const [filterCategory, setFilterCategory] = useState('All');
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const { showToast } = useToast();
 
+  useEffect(() => {
+    const cats = PRODUCT_CATEGORIES[lockedProduct] || PRODUCT_CATEGORIES.harian;
+    setFormData({ id: null, category: cats[0], text: '' });
+    setFilterCategory('All');
+    setIsEditing(false);
+  }, [lockedProduct]);
+
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await api.getAllTemplates();
+      const data = await api.getAllTemplates(lockedProduct);
       setTemplates(data);
     } catch (err) {
       showToast('Gagal memuat data templates', 'error');
@@ -27,7 +43,7 @@ export default function AdminTemplates() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [lockedProduct]);
 
   const handleEdit = (tmpl) => {
     setFormData({ id: tmpl.id, category: tmpl.category, text: tmpl.text });
@@ -65,14 +81,14 @@ export default function AdminTemplates() {
     e.preventDefault();
     try {
       if (isEditing) {
-        await api.updateTemplate(formData.id, { category: formData.category, text: formData.text });
+        await api.updateTemplate(formData.id, { category: formData.category, text: formData.text, product_id: lockedProduct || 'harian' });
         showToast('Template diperbarui!', 'success');
       } else {
-        await api.createTemplate({ category: formData.category, text: formData.text });
+        await api.createTemplate({ category: formData.category, text: formData.text, product_id: lockedProduct || 'harian' });
         showToast('Template ditambahkan!', 'success');
       }
       setIsEditing(false);
-      setFormData({ id: null, category: 'Musim', text: '' });
+      setFormData({ id: null, category: defaultCats[0], text: '' });
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan template', 'error');
@@ -87,8 +103,8 @@ export default function AdminTemplates() {
     return acc;
   }, {});
 
-  // Dynamic categories: standard ones first, then any others from DB
-  const standardCats = ['Musim', 'Regional Dynamic', 'Kelembaban', 'Significant Weather', 'Dinamika Atmosfer', 'Himbauan', 'Peringatan Dini', 'Peringatan Dini Bandara'];
+  // Dynamic categories: scoped strictly to lockedProduct
+  const standardCats = defaultCats;
   const dbCats = Object.keys(groupedTmpls).filter(c => !standardCats.includes(c));
   const categories = [...standardCats, ...dbCats];
   const displayedCategories = filterCategory === 'All' ? categories : categories.filter(c => c === filterCategory);
@@ -111,14 +127,9 @@ export default function AdminTemplates() {
                   value={formData.category}
                   onChange={(e) => setFormData({...formData, category: e.target.value})}
                 >
-                  <option value="Musim">Musim</option>
-                  <option value="Regional Dynamic">Regional Atmospheric Dynamic</option>
-                  <option value="Kelembaban">Kelembaban</option>
-                  <option value="Significant Weather">Significant Weather</option>
-                  <option value="Dinamika Atmosfer">Dinamika Atmosfer</option>
-                  <option value="Himbauan">Himbauan (Dampak)</option>
-                  <option value="Peringatan Dini">Peringatan Dini</option>
-                  <option value="Peringatan Dini Bandara">Peringatan Dini Bandara</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
                 </select>
               </div>
 

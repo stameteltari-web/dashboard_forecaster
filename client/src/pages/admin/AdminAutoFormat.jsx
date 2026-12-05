@@ -3,11 +3,21 @@ import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
 
+const FORM_TARGETS = [
+  { id: 'harian', label: 'Harian' },
+  { id: 'mingguan', label: 'Mingguan' },
+  { id: 'bandara', label: 'Bandara' },
+  { id: 'aerodrome', label: 'Aerodrome' },
+  { id: 'flight', label: 'Flight Doc' },
+];
+
+const DEFAULT_APPLIED = FORM_TARGETS.map((f) => f.id);
+
 export default function AdminAutoFormat() {
   const [rules, setRules] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({ id: null, word: '', format_type: 'bold' });
+  const [formData, setFormData] = useState({ id: null, word: '', format_type: 'bold', applied_forms: DEFAULT_APPLIED });
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const { showToast } = useToast();
 
@@ -28,8 +38,21 @@ export default function AdminAutoFormat() {
   }, []);
 
   const handleEdit = (rule) => {
-    setFormData({ id: rule.id, word: rule.word, format_type: rule.format_type });
+    setFormData({
+      id: rule.id,
+      word: rule.word,
+      format_type: rule.format_type,
+      applied_forms: Array.isArray(rule.applied_forms) && rule.applied_forms.length > 0 ? rule.applied_forms : DEFAULT_APPLIED,
+    });
     setIsEditing(true);
+  };
+
+  const toggleFormTarget = (formId) => {
+    setFormData((prev) => {
+      const current = prev.applied_forms || [];
+      const next = current.includes(formId) ? current.filter((f) => f !== formId) : [...current, formId];
+      return { ...prev, applied_forms: next };
+    });
   };
 
   const handleDelete = async (id) => {
@@ -51,15 +74,20 @@ export default function AdminAutoFormat() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        word: formData.word,
+        format_type: formData.format_type,
+        applied_forms: formData.applied_forms?.length ? formData.applied_forms : DEFAULT_APPLIED,
+      };
       if (isEditing) {
-        await api.updateAutoFormat(formData.id, { word: formData.word, format_type: formData.format_type });
+        await api.updateAutoFormat(formData.id, payload);
         showToast('Rule diperbarui!', 'success');
       } else {
-        await api.createAutoFormat({ word: formData.word, format_type: formData.format_type });
+        await api.createAutoFormat(payload);
         showToast('Rule ditambahkan!', 'success');
       }
       setIsEditing(false);
-      setFormData({ id: null, word: '', format_type: 'bold' });
+      setFormData({ id: null, word: '', format_type: 'bold', applied_forms: DEFAULT_APPLIED });
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan rule', 'error');
@@ -110,6 +138,31 @@ export default function AdminAutoFormat() {
                   <option value="underline">Garis Bawah (Underline)</option>
                 </select>
               </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  Terapkan pada Form (Otomatis sebelum PDF dibuat)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {FORM_TARGETS.map((ft) => {
+                    const active = (formData.applied_forms || []).includes(ft.id);
+                    return (
+                      <button
+                        key={ft.id}
+                        type="button"
+                        onClick={() => toggleFormTarget(ft.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+                          active
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {ft.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               
               <div className="pt-2 flex gap-2">
                 <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[10px] py-3 rounded-xl shadow-md transition-all active:scale-95">
@@ -118,7 +171,7 @@ export default function AdminAutoFormat() {
                 {isEditing && (
                   <button 
                     type="button" 
-                    onClick={() => { setIsEditing(false); setFormData({ id: null, word: '', format_type: 'bold' }); }}
+                    onClick={() => { setIsEditing(false); setFormData({ id: null, word: '', format_type: 'bold', applied_forms: DEFAULT_APPLIED }); }}
                     className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
                   >
                     Batal
@@ -134,7 +187,7 @@ export default function AdminAutoFormat() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
             <div className="bg-gradient-to-r from-slate-50 to-white px-6 py-4 border-b border-slate-100">
                <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">Daftar Rules</h3>
-               <p className="text-[10px] text-slate-500 font-medium mt-0.5">Rules diterapkan otomatis pada narasi editor Harian.</p>
+               <p className="text-[10px] text-slate-500 font-medium mt-0.5">Rules otomatis diterapkan sebelum PDF di-generate pada form yang dipilih.</p>
             </div>
             
             <table className="w-full text-left text-sm whitespace-nowrap">
@@ -142,6 +195,7 @@ export default function AdminAutoFormat() {
                 <tr>
                   <th className="py-4 px-6 border-b border-slate-100">Kata Target</th>
                   <th className="py-4 px-6 border-b border-slate-100">Tipe Format</th>
+                  <th className="py-4 px-6 border-b border-slate-100">Form Target</th>
                   <th className="py-4 px-6 border-b border-slate-100">Pratinjau</th>
                   <th className="py-4 px-6 border-b border-slate-100 text-right">Aksi</th>
                 </tr>
@@ -171,6 +225,15 @@ export default function AdminAutoFormat() {
                        <span className={`px-2 py-0.5 rounded text-[10px] font-black tracking-widest uppercase bg-blue-50 text-blue-600`}>
                          {rule.format_type}
                        </span>
+                    </td>
+                    <td className="px-6 py-2 md:py-4 whitespace-normal">
+                      <div className="flex flex-wrap gap-1">
+                        {(Array.isArray(rule.applied_forms) && rule.applied_forms.length > 0 ? rule.applied_forms : DEFAULT_APPLIED).map((fid) => (
+                          <span key={fid} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold uppercase">
+                            {fid}
+                          </span>
+                        ))}
+                      </div>
                     </td>
                     <td className="px-6 py-2 md:py-4">
                       <span className="md:hidden text-[10px] font-black uppercase text-slate-400 mr-2">Preview:</span>

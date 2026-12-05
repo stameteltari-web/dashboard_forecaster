@@ -21,16 +21,24 @@ import {
   buildDailySavePayload,
   parseRecalledDailyData
 } from '../utils/wilayahHelpers';
+import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 
 export default function HarianPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   // Form header state
   const [date, setDate] = useState('');
   const [forecaster, setForecaster] = useState('');
+
+  React.useEffect(() => {
+    if (!forecaster && user && forecasters.length > 0) {
+      const defName = resolveDefaultForecasterName(user, forecasters);
+      if (defName) setForecaster(defName);
+    }
+  }, [user, forecasters, forecaster]);
   const [isLocked, setIsLocked] = useState(true);
   const [isDirty, setIsDirty] = useState(false);
 

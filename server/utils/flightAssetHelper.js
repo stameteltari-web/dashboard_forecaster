@@ -4,22 +4,52 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+function normalizeJamUtc(val) {
+  const s = String(val || '').trim();
+  if (VALID_UTC_HOURS.includes(s)) return s;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return s;
+  if (/^([01]\d|2[0-3])$/.test(s)) return s;
+  return '00';
+}
+
+function parseJamUtcParts(jamUtc) {
+  const s = String(jamUtc || '').trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) {
+    const [h, m] = s.split(':').map(Number);
+    return { hour: h, minute: m };
+  }
+  const h = parseInt(s, 10);
+  if (Number.isNaN(h)) return { hour: NaN, minute: 0 };
+  return { hour: h, minute: 0 };
+}
+
+function resolveChartSlotHour(jamUtc) {
+  const normalized = normalizeJamUtc(jamUtc);
+  if (VALID_UTC_HOURS.includes(normalized)) return normalized;
+  const { hour } = parseJamUtcParts(normalized);
+  if (hour >= 2 && hour < 5) return '03';
+  if (hour >= 5 && hour < 15) return '06';
+  if (hour >= 15 && hour < 23) return '21';
+  return '00';
+}
+
 /**
  * Hitung validitas Departure (+3 jam) dan Arrival (+1 s/d +4 jam)
  */
 function computeValidity(jamUtc) {
-  const hour = parseInt(jamUtc, 10);
+  const { hour, minute } = parseJamUtcParts(jamUtc);
   if (Number.isNaN(hour)) {
     return { validDeparture: '-', validArrival: '-' };
   }
+  const mm = pad2(minute);
   const depStart = pad2(hour);
   const depEnd = pad2((hour + 3) % 24);
   const arrStart = pad2((hour + 1) % 24);
   const arrEnd = pad2((hour + 4) % 24);
 
   return {
-    validDeparture: `${depStart}.00 UTC TO ${depEnd}.00 UTC`,
-    validArrival: `${arrStart}.00 UTC TO ${arrEnd}.00 UTC`,
+    validDeparture: `${depStart}.${mm} UTC TO ${depEnd}.${mm} UTC`,
+    validArrival: `${arrStart}.${mm} UTC TO ${arrEnd}.${mm} UTC`,
   };
 }
 
@@ -66,16 +96,67 @@ const BOM_BASE_CHARTS = [
   { key: 'bom_fl530', label: 'FL530', baseUrl: 'https://www.bom.gov.au/fwo/aviation/', prefix: 'IDY', digits: '01414', ext: '.png' },
 ];
 
-/**
- * Bangun 13 URL asset berdasarkan tanggal (YYYY-MM-DD) & jam UTC ('00'|'03'|'06'|'21')
- * Aturan:
- * - SIGWX CHART: jam 03 -> pakai 06; jam 21 -> pakai 00 hari berikutnya
- * - BOM SIGWX & WINDTEMP: tiap +6 jam angka link +1; jam 03 -> pakai 06 (+1); jam 21 -> pakai 00 (+0)
- */
-function buildFlightAssetUrls(dateStr, jamUtc) {
-  const jam = VALID_UTC_HOURS.includes(jamUtc) ? jamUtc : '00';
+const DEFAULT_ASSET_CONFIGS = [
+  {
+    key: 'himawari_eh',
+    label: 'HIMAWARI-9 EH',
+    mode: 'static',
+    urlTemplate: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png',
+    enabled: true,
+  },
+  {
+    key: 'cloudtype_bmkg',
+    label: 'CLOUDTYPE BMKG',
+    mode: 'static',
+    urlTemplate: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png',
+    enabled: true,
+  },
+  {
+    key: 'sigwx_chart',
+    label: 'SIGWX CHART',
+    mode: 'sigwx_bmkg',
+    urlTemplate: 'https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_{DATE}{HOUR}00.jpeg',
+    enabled: true,
+  },
+  ...BOM_BASE_CHARTS.map((c) => ({
+    key: c.key,
+    label: c.label,
+    mode: 'bom_increment',
+    baseUrl: c.baseUrl,
+    prefix: c.prefix,
+    digits: c.digits,
+    ext: c.ext,
+    incrementHours: ['03', '06'],
+    enabled: true,
+  })),
+];
 
-  // 1. SIGWX BMKG
+function applyDateTokens(template, dateStr, jamUtc) {
+  const [yyyy = '', mm = '', dd = ''] = String(dateStr || '').split('-');
+  const yyyymmdd = `${yyyy}${mm}${dd}`;
+  return String(template || '')
+    .replace(/\{YYYYMMDD\}/g, yyyymmdd)
+    .replace(/\{YYYY\}/g, yyyy)
+    .replace(/\{MM\}/g, mm)
+    .replace(/\{DD\}/g, dd)
+    .replace(/\{HH\}/g, jamUtc);
+}
+
+/**
+ * Bangun URL asset berdasarkan tanggal (YYYY-MM-DD), jam UTC ('00'|'03'|'06'|'21'),
+ * dan konfigurasi asset dari Admin (atau DEFAULT_ASSET_CONFIGS).
+ * Aturan:
+ * - sigwx_bmkg: jam 03 -> pakai 06; jam 21 -> pakai 00 hari berikutnya
+ * - bom_increment: jika jam termasuk incrementHours (default 03, 06), angka link +1
+ */
+function buildFlightAssetUrls(dateStr, jamUtc, customConfigs = null) {
+  const jam = resolveChartSlotHour(jamUtc);
+  const { hour } = parseJamUtcParts(normalizeJamUtc(jamUtc));
+  const rawHourStr = Number.isNaN(hour) ? jam : pad2(hour);
+  const configs = Array.isArray(customConfigs) && customConfigs.length > 0
+    ? customConfigs
+    : DEFAULT_ASSET_CONFIGS;
+
   let sigwxDateCompact = addDaysToCompactDate(dateStr, 0);
   let sigwxHour = jam;
   if (jam === '03') {
@@ -84,38 +165,32 @@ function buildFlightAssetUrls(dateStr, jamUtc) {
     sigwxDateCompact = addDaysToCompactDate(dateStr, 1);
     sigwxHour = '00';
   }
-  const sigwxUrl = `https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_${sigwxDateCompact}${sigwxHour}00.jpeg`;
 
-  // 2. BOM offset
-  const bomOffset = (jam === '03' || jam === '06') ? 1 : 0;
+  return configs
+    .filter((cfg) => cfg && cfg.enabled !== false)
+    .map((cfg) => {
+      let url = '';
+      if (cfg.mode === 'sigwx_bmkg') {
+        const tpl = cfg.urlTemplate || 'https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_{DATE}{HOUR}00.jpeg';
+        url = tpl.replace(/\{DATE\}/g, sigwxDateCompact).replace(/\{HOUR\}/g, sigwxHour);
+        url = applyDateTokens(url, dateStr, sigwxHour);
+      } else if (cfg.mode === 'bom_increment') {
+        const incHours = Array.isArray(cfg.incrementHours) && cfg.incrementHours.length > 0
+          ? cfg.incrementHours
+          : ['03', '06'];
+        const bomOffset = incHours.includes(jam) ? 1 : 0;
+        const code = incrementBomCode(cfg.prefix || '', cfg.digits || '0', bomOffset);
+        url = `${cfg.baseUrl || ''}${code}${cfg.ext || '.png'}`;
+      } else {
+        url = applyDateTokens(cfg.urlTemplate || cfg.url || '', dateStr, rawHourStr);
+      }
 
-  const assets = [
-    {
-      key: 'himawari_eh',
-      label: 'HIMAWARI-9 EH',
-      url: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png',
-    },
-    {
-      key: 'cloudtype_bmkg',
-      label: 'CLOUDTYPE BMKG',
-      url: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png',
-    },
-    {
-      key: 'sigwx_chart',
-      label: 'SIGWX CHART',
-      url: sigwxUrl,
-    },
-    ...BOM_BASE_CHARTS.map((chart) => {
-      const code = incrementBomCode(chart.prefix, chart.digits, bomOffset);
       return {
-        key: chart.key,
-        label: chart.label,
-        url: `${chart.baseUrl}${code}${chart.ext}`,
+        key: cfg.key,
+        label: cfg.label,
+        url,
       };
-    }),
-  ];
-
-  return assets;
+    });
 }
 
 /**
@@ -202,6 +277,8 @@ function parseN8nTafMetarResponse(data, icaoBaratStr, icaoTimurStr) {
 
 module.exports = {
   VALID_UTC_HOURS,
+  DEFAULT_ASSET_CONFIGS,
+  normalizeJamUtc,
   computeValidity,
   formatEnglishDocDate,
   buildFlightAssetUrls,

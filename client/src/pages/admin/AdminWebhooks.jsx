@@ -16,7 +16,9 @@ export default function AdminWebhooks() {
     n8n_sigmet_webhook_url: '',
     icao_barat: '',
     icao_timur: '',
+    asset_configs: [],
   });
+  const [defaultAssetConfigsSnapshot, setDefaultAssetConfigsSnapshot] = useState([]);
   const [savingFlightDefaults, setSavingFlightDefaults] = useState(false);
   const { showToast } = useToast();
 
@@ -29,6 +31,7 @@ export default function AdminWebhooks() {
       ]);
       setWebhooks(data);
       if (fdRes?.settings) {
+        const loadedAssets = Array.isArray(fdRes.settings.asset_configs) ? fdRes.settings.asset_configs : [];
         setFlightDefaults({
           default_flight_number: fdRes.settings.default_flight_number || '',
           default_route_from: fdRes.settings.default_route_from || '',
@@ -36,7 +39,11 @@ export default function AdminWebhooks() {
           n8n_sigmet_webhook_url: fdRes.settings.n8n_sigmet_webhook_url || '',
           icao_barat: fdRes.settings.icao_barat || '',
           icao_timur: fdRes.settings.icao_timur || '',
+          asset_configs: loadedAssets,
         });
+        if (defaultAssetConfigsSnapshot.length === 0 && loadedAssets.length > 0) {
+          setDefaultAssetConfigsSnapshot(loadedAssets);
+        }
       }
     } catch (err) {
       showToast('Gagal memuat data webhooks', 'error');
@@ -285,6 +292,164 @@ export default function AdminWebhooks() {
               className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono"
             />
           </div>
+
+          {/* Konfigurasi URL & Otomatisasi Asset Citra / Chart */}
+          <div className="md:col-span-2 pt-4 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Konfigurasi URL & Otomatisasi Asset Citra/Chart ({flightDefaults.asset_configs.length} Asset)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Atur URL statis/template, aturan SIGWX BMKG (03→06, 21→00+1h), atau BOM Increment (+1 pada jam UTC tertentu).
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = flightDefaults.asset_configs.length + 1;
+                    setFlightDefaults({
+                      ...flightDefaults,
+                      asset_configs: [
+                        ...flightDefaults.asset_configs,
+                        {
+                          key: `custom_asset_${Date.now()}`,
+                          label: `ASSET ${nextIdx}`,
+                          mode: 'static',
+                          urlTemplate: '',
+                          enabled: true,
+                        },
+                      ],
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
+                >
+                  + Tambah Asset
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.updateFlightDocDefaults({ ...flightDefaults, asset_configs: [] });
+                    await loadData();
+                    showToast('Konfigurasi asset direset ke 13 default', 'info');
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 bg-amber-50 text-[11px] font-bold hover:bg-amber-100"
+                >
+                  Reset 13 Default
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+              {flightDefaults.asset_configs.map((cfg, idx) => {
+                const updateCfg = (patch) => {
+                  const next = flightDefaults.asset_configs.map((item, i) =>
+                    i === idx ? { ...item, ...patch } : item
+                  );
+                  setFlightDefaults({ ...flightDefaults, asset_configs: next });
+                };
+                return (
+                  <div key={cfg.key || idx} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfg.enabled !== false}
+                          onChange={(e) => updateCfg({ enabled: e.target.checked })}
+                          className="rounded border-slate-300"
+                        />
+                        Aktif
+                      </label>
+                      <input
+                        type="text"
+                        value={cfg.label || ''}
+                        onChange={(e) => updateCfg({ label: e.target.value })}
+                        placeholder="Label Asset"
+                        className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800"
+                      />
+                      <select
+                        value={cfg.mode || 'static'}
+                        onChange={(e) => updateCfg({ mode: e.target.value })}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                      >
+                        <option value="static">Static / Token ({'{YYYYMMDD}'}, {'{HH}'})</option>
+                        <option value="sigwx_bmkg">SIGWX BMKG (03→06, 21→00+1h)</option>
+                        <option value="bom_increment">BOM Increment (+1 jam tertentu)</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFlightDefaults({
+                            ...flightDefaults,
+                            asset_configs: flightDefaults.asset_configs.filter((_, i) => i !== idx),
+                          });
+                        }}
+                        className="px-2 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs"
+                        title="Hapus Asset"
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    </div>
+
+                    {cfg.mode === 'bom_increment' ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                        <input
+                          type="text"
+                          value={cfg.baseUrl || ''}
+                          onChange={(e) => updateCfg({ baseUrl: e.target.value })}
+                          placeholder="Base URL"
+                          className="col-span-2 sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                        />
+                        <input
+                          type="text"
+                          value={cfg.prefix || ''}
+                          onChange={(e) => updateCfg({ prefix: e.target.value })}
+                          placeholder="Prefix (IDX/IDY)"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                        />
+                        <input
+                          type="text"
+                          value={cfg.digits || ''}
+                          onChange={(e) => updateCfg({ digits: e.target.value })}
+                          placeholder="Digits (0166)"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                        />
+                        <input
+                          type="text"
+                          value={cfg.ext || '.png'}
+                          onChange={(e) => updateCfg({ ext: e.target.value })}
+                          placeholder="Ext (.png)"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                        />
+                        <input
+                          type="text"
+                          value={Array.isArray(cfg.incrementHours) ? cfg.incrementHours.join(',') : '03,06'}
+                          onChange={(e) =>
+                            updateCfg({
+                              incrementHours: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                            })
+                          }
+                          placeholder="Jam +1 (03,06)"
+                          title="Jam UTC yang mendapat +1 (pisahkan koma)"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                        />
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={cfg.urlTemplate || cfg.url || ''}
+                        onChange={(e) => updateCfg({ urlTemplate: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="md:col-span-2 flex justify-end">
             <button
               type="submit"

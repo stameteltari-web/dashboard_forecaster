@@ -3,27 +3,99 @@ const path = require('path');
 
 const CONFIG_FILE = path.join(__dirname, '../data_dashboard_products.json');
 
-const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'flight'];
+const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight'];
+
+const DEFAULT_PRODUCT_SETTINGS = {
+  harian: {
+    pdfTemplate: 'harian.ejs',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: true,
+    formAssets: [],
+  },
+  mingguan: {
+    pdfTemplate: 'mingguan.ejs',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: true,
+    formAssets: [],
+  },
+  bandara: {
+    pdfTemplate: '',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: true,
+    formAssets: [],
+  },
+  aerodrome: {
+    pdfTemplate: 'aerodrome-warning.ejs',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    opsConfig: {
+      is24H: false,
+      startUtc: '22:00',
+      endUtc: '14:00',
+    },
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: false,
+    formAssets: [
+      { key: 'kop_surat', label: 'Kop Surat Stasiun', url: '/templates/kop-surat.png', type: 'image' },
+      { key: 'logo_bmkg', label: 'Logo BMKG', url: '/templates/bmkg-logo.png', type: 'image' },
+    ],
+  },
+  flight: {
+    pdfTemplate: 'flight-doc.ejs',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: false,
+    formAssets: [
+      { key: 'himawari_eh', label: 'HIMAWARI-9 EH', url: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png', type: 'chart' },
+      { key: 'cloudtype_bmkg', label: 'CLOUDTYPE BMKG', url: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png', type: 'chart' },
+    ],
+  },
+};
 
 function getConfig() {
   if (fs.existsSync(CONFIG_FILE)) {
     try {
       const data = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
-      if (Array.isArray(data.visibleIds)) {
-        return data;
-      }
+      return {
+        visibleIds: Array.isArray(data.visibleIds) ? data.visibleIds : DEFAULT_VISIBLE_IDS,
+        productSettings: {
+          ...DEFAULT_PRODUCT_SETTINGS,
+          ...(data.productSettings || {}),
+        },
+      };
     } catch (err) {
       console.error('[Dashboard Products Config] Error reading file:', err.message);
     }
   }
-  return { visibleIds: DEFAULT_VISIBLE_IDS };
+  return {
+    visibleIds: DEFAULT_VISIBLE_IDS,
+    productSettings: DEFAULT_PRODUCT_SETTINGS,
+  };
 }
 
 function saveConfig(newConfig) {
+  const current = getConfig();
   const visibleIds = Array.isArray(newConfig?.visibleIds)
     ? newConfig.visibleIds.filter((id) => typeof id === 'string')
-    : DEFAULT_VISIBLE_IDS;
-  const payload = { visibleIds };
+    : current.visibleIds;
+
+  const productSettings = newConfig?.productSettings
+    ? { ...current.productSettings, ...newConfig.productSettings }
+    : current.productSettings;
+
+  const payload = { visibleIds, productSettings };
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(payload, null, 2), 'utf-8');
   return payload;
 }
@@ -32,4 +104,5 @@ module.exports = {
   getConfig,
   saveConfig,
   DEFAULT_VISIBLE_IDS,
+  DEFAULT_PRODUCT_SETTINGS,
 };

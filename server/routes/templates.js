@@ -2,12 +2,16 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 
-// GET /api/templates - replaces GAS getTemplates()
+// GET /api/templates
 router.get('/', async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      'SELECT category, text FROM templates ORDER BY category, id'
-    );
+    const { productId } = req.query;
+    const { rows } = productId
+      ? await pool.query(
+          'SELECT category, text, product_id FROM templates WHERE product_id = $1 ORDER BY category, id',
+          [productId]
+        )
+      : await pool.query('SELECT category, text, product_id FROM templates ORDER BY category, id');
     res.json(rows);
   } catch (err) {
     console.error('Error fetching templates:', err);
@@ -19,7 +23,13 @@ router.get('/', async (req, res) => {
 
 router.get('/all', requireAuth, async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT id, category, text FROM templates ORDER BY category, id');
+    const { productId } = req.query;
+    const { rows } = productId
+      ? await pool.query(
+          'SELECT id, category, text, product_id FROM templates WHERE product_id = $1 ORDER BY category, id',
+          [productId]
+        )
+      : await pool.query('SELECT id, category, text, product_id FROM templates ORDER BY category, id');
     res.json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -27,11 +37,11 @@ router.get('/all', requireAuth, async (req, res) => {
 });
 
 router.post('/', requireAuth, async (req, res) => {
-  const { category, text } = req.body;
+  const { category, text, product_id = 'harian' } = req.body;
   try {
     const { rows } = await pool.query(
-      'INSERT INTO templates (category, text) VALUES ($1, $2) RETURNING *',
-      [category, text]
+      'INSERT INTO templates (category, text, product_id) VALUES ($1, $2, $3) RETURNING *',
+      [category, text, product_id]
     );
     res.json(rows[0]);
   } catch (err) {
@@ -40,11 +50,11 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 router.put('/:id', requireAuth, async (req, res) => {
-  const { category, text } = req.body;
+  const { category, text, product_id } = req.body;
   try {
     const { rows } = await pool.query(
-      'UPDATE templates SET category = $1, text = $2 WHERE id = $3 RETURNING *',
-      [category, text, req.params.id]
+      'UPDATE templates SET category = $1, text = $2, product_id = COALESCE($3, product_id) WHERE id = $4 RETURNING *',
+      [category, text, product_id || null, req.params.id]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Data not found' });
     res.json(rows[0]);

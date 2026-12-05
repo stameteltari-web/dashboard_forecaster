@@ -199,6 +199,7 @@
   </style>
 </head>
 <body>
+  <% if (typeof RENDER_MODE === 'undefined' || RENDER_MODE === 'all' || RENDER_MODE === 'text') { %>
   <!-- PAGE 1: COVER -->
   <div class="page page-cover">
     <div class="kop-wrapper">
@@ -341,10 +342,12 @@
       <% }); %>
     </div>
   </div>
+  <% } %>
 
+  <% if (typeof RENDER_MODE === 'undefined' || RENDER_MODE === 'all' || RENDER_MODE === 'assets') { %>
   <!-- PAGES 6-18: ASSETS / CHARTS -->
-  <% (ASSETS || []).forEach(function(asset) { %>
-    <div class="chart-page">
+  <% (ASSETS || []).forEach(function(asset, idx) { %>
+    <div class="chart-page"<% if (typeof RENDER_MODE !== 'undefined' && RENDER_MODE === 'assets' && idx === 0) { %> style="page-break-before: auto;"<% } %>>
       <div class="chart-inner">
         <% if (asset.imageDataUri) { %>
           <img src="<%= asset.imageDataUri %>" class="chart-img" alt="<%= asset.label %>" />
@@ -358,5 +361,6 @@
       </div>
     </div>
   <% }); %>
+  <% } %>
 </body>
 </html>

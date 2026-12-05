@@ -17,11 +17,11 @@ import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
 import InfographicEjsEditor from '../../components/admin/InfographicEjsEditor';
 
-export default function AdminInfographics() {
+export default function AdminInfographics({ lockedFormId = null }) {
   const { showToast } = useToast();
 
   const [forms, setForms] = useState([]);
-  const [selectedFormId, setSelectedFormId] = useState(null);
+  const [selectedFormId, setSelectedFormId] = useState(lockedFormId);
   const [slides, setSlides] = useState([]);
   const [isLoadingForms, setIsLoadingForms] = useState(true);
   const [isLoadingSlides, setIsLoadingSlides] = useState(false);
@@ -38,7 +38,7 @@ export default function AdminInfographics() {
       const res = await api.getInfographicForms();
       const list = res.data || [];
       setForms(list);
-      setSelectedFormId((prev) => prev || list[0]?.id || null);
+      setSelectedFormId((prev) => lockedFormId || prev || list[0]?.id || null);
     } catch (err) {
       showToast(err.message || 'Gagal memuat daftar form', 'error');
     } finally {
@@ -62,6 +62,12 @@ export default function AdminInfographics() {
   useEffect(() => {
     loadForms();
   }, [loadForms]);
+
+  useEffect(() => {
+    if (lockedFormId) {
+      setSelectedFormId(lockedFormId);
+    }
+  }, [lockedFormId]);
 
   useEffect(() => {
     if (selectedFormId) {
@@ -209,6 +215,7 @@ export default function AdminInfographics() {
       </div>
 
       {/* Form Selector Cards */}
+      {!lockedFormId && (
       <div>
         <h2 className="text-[11px] font-black uppercase tracking-widest text-slate-500 mb-3 ml-1">
           Pilih Form Sumber Data
@@ -262,6 +269,7 @@ export default function AdminInfographics() {
           </div>
         )}
       </div>
+      )}
 
       {/* Slides Management for Selected Form */}
       {selectedForm && (

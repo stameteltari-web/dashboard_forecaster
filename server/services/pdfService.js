@@ -11,6 +11,8 @@ const ejs = require('ejs');
 const path = require('path');
 const fs = require('fs');
 const axios = require('axios');
+const { PDFDocument } = require('pdf-lib');
+const { applyAutoFormatToText } = require('../utils/autoFormatHelper');
 
 // Cache compiled templates
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates');
@@ -333,13 +335,20 @@ async function resolvePersonTtdBase64(ttdPath) {
   return '';
 }
 
-async function prepareFlightDocHtml(payload) {
-  const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
-  const capBase64 = loadLocalImageBase64('cap-stasiun.png');
-  const shiftLeaderTtdBase64 = await resolvePersonTtdBase64(payload.SHIFT_LEADER_TTD_URL);
-  const forecasterTtdBase64 = await resolvePersonTtdBase64(payload.FORECASTER_TTD_URL);
+async function prepareFlightDocHtml(payload, renderMode = 'all') {
+  const isTextNeeded = renderMode === 'all' || renderMode === 'text';
+  const isAssetsNeeded = renderMode === 'all' || renderMode === 'assets';
 
-  const rawAssets = Array.isArray(payload.ASSETS) ? payload.ASSETS : [];
+  const [kopSuratBase64, capBase64, shiftLeaderTtdBase64, forecasterTtdBase64] = isTextNeeded
+    ? await Promise.all([
+        Promise.resolve(loadLocalImageBase64('kop-surat.png')),
+        Promise.resolve(loadLocalImageBase64('cap-stasiun.png')),
+        resolvePersonTtdBase64(payload.SHIFT_LEADER_TTD_URL),
+        resolvePersonTtdBase64(payload.FORECASTER_TTD_URL),
+      ])
+    : ['', '', '', ''];
+
+  const rawAssets = isAssetsNeeded && Array.isArray(payload.ASSETS) ? payload.ASSETS : [];
   const resolvedAssets = await Promise.all(
     rawAssets.map(async (asset) => {
       const imgData = asset.base64 || (await fetchFlightAssetBase64(asset.cachedUrl || asset.url));
@@ -354,6 +363,7 @@ async function prepareFlightDocHtml(payload) {
 
   const templateData = {
     ...payload,
+    RENDER_MODE: renderMode,
     KOP_SURAT_URL: kopSuratBase64,
     CAP_URL: capBase64,
     SHIFT_LEADER_TTD_URL: shiftLeaderTtdBase64,
@@ -364,8 +374,154 @@ async function prepareFlightDocHtml(payload) {
   return renderTemplate('flight-doc', templateData);
 }
 
-async function generateFlightDocPDF(payload, outputPath) {
-  const html = await prepareFlightDocHtml(payload);
+async function renderFlightDocHtmlToBuffer(html, compressCharts = false) {
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: 'new',
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+      ],
+    });
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 45000 });
+
+    if (compressCharts) {
+      await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll('img.chart-img'));
+        await Promise.all(
+          imgs.map(
+            (img) =>
+              new Promise((resolve) => {
+                if (!img.complete || !img.naturalWidth) return resolve();
+                try {
+                  const maxW = 1400;
+                  const maxH = 1000;
+                  let w = img.naturalWidth;
+                  let h = img.naturalHeight;
+                  const ratio = Math.min(maxW / w, maxH / h, 1);
+                  w = Math.round(w * ratio);
+                  h = Math.round(h * ratio);
+
+                  const canvas = document.createElement('canvas');
+                  canvas.width = w;
+                  canvas.height = h;
+                  const ctx = canvas.getContext('2d');
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(0, 0, w, h);
+                  ctx.drawImage(img, 0, 0, w, h);
+                  const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                  img.src = compressed;
+                } catch {
+                  resolve();
+                }
+              })
+          )
+        );
+      });
+    }
+
+    const pdfBytes = await page.pdf({
+      preferCSSPageSize: true,
+      printBackground: true,
+      margin: { top: '0', right: '0', bottom: '0', left: '0' },
+    });
+    return Buffer.from(pdfBytes);
+  } finally {
+    if (browser) await browser.close();
+  }
+}
+
+async function generateFlightDocTextPDFBuffer(payload) {
+  const html = await prepareFlightDocHtml(payload, 'text');
+  return renderFlightDocHtmlToBuffer(html, false);
+}
+
+async function generateFlightDocAssetPDFBuffer(assets) {
+  const html = await prepareFlightDocHtml({ ASSETS: assets }, 'assets');
+  return renderFlightDocHtmlToBuffer(html, true);
+}
+
+async function mergeFlightDocPDFBuffers(textBuffer, assetBuffer) {
+  const mergedDoc = await PDFDocument.create();
+  if (textBuffer && textBuffer.length > 0) {
+    const textDoc = await PDFDocument.load(textBuffer);
+    const textPages = await mergedDoc.copyPages(textDoc, textDoc.getPageIndices());
+    textPages.forEach((p) => mergedDoc.addPage(p));
+  }
+  if (assetBuffer && assetBuffer.length > 0) {
+    const assetDoc = await PDFDocument.load(assetBuffer);
+    const assetPages = await mergedDoc.copyPages(assetDoc, assetDoc.getPageIndices());
+    assetPages.forEach((p) => mergedDoc.addPage(p));
+  }
+  const mergedBytes = await mergedDoc.save();
+  return Buffer.from(mergedBytes);
+}
+
+async function generateFlightDocPDF(payload, outputPath, existingAssetPdfBase64 = '') {
+  const textBuffer = await generateFlightDocTextPDFBuffer(payload);
+  let assetBuffer;
+  let assetPdfBase64 = existingAssetPdfBase64 || '';
+
+  if (assetPdfBase64) {
+    assetBuffer = Buffer.from(assetPdfBase64, 'base64');
+  } else {
+    assetBuffer = await generateFlightDocAssetPDFBuffer(payload.ASSETS || []);
+    assetPdfBase64 = assetBuffer.toString('base64');
+  }
+
+  const mergedBuffer = await mergeFlightDocPDFBuffers(textBuffer, assetBuffer);
+  fs.writeFileSync(outputPath, mergedBuffer);
+
+  return {
+    outputPath,
+    pdfBase64: mergedBuffer.toString('base64'),
+    assetPdfBase64,
+  };
+}
+
+async function generateFlightDocPreviewPDF(payload, existingAssetPdfBase64 = '') {
+  if (existingAssetPdfBase64) {
+    const textBuffer = await generateFlightDocTextPDFBuffer(payload);
+    const assetBuffer = Buffer.from(existingAssetPdfBase64, 'base64');
+    const mergedBuffer = await mergeFlightDocPDFBuffers(textBuffer, assetBuffer);
+    return `data:application/pdf;base64,${mergedBuffer.toString('base64')}`;
+  }
+  const html = await prepareFlightDocHtml(payload, 'all');
+  const pdfBuffer = await renderFlightDocHtmlToBuffer(html, true);
+  return `data:application/pdf;base64,${pdfBuffer.toString('base64')}`;
+}
+
+function loadUploadImageBase64(relOrUrl) {
+  if (!relOrUrl) return '';
+  if (relOrUrl.startsWith('data:')) return relOrUrl;
+  const cleanRel = relOrUrl.replace(/^\/+/, '');
+  const fullPath = path.join(__dirname, '..', cleanRel);
+  if (!fs.existsSync(fullPath)) return '';
+  const buf = fs.readFileSync(fullPath);
+  const ext = path.extname(fullPath).toLowerCase();
+  const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+async function generateAerodromeWarningPDF(data, outputPath) {
+  const narrativeHtml = await applyAutoFormatToText(data.narrativeText || '', 'aerodrome');
+  const remarkHtml = await applyAutoFormatToText(data.remarkTrend || '', 'aerodrome');
+
+  const html = renderTemplate('aerodrome-warning', {
+    ...data,
+    LOGO_URL: getBmkgLogoBase64(),
+    VERIFIKATOR_TTD_URL: loadUploadImageBase64(data.verifikatorTtd),
+    FORECASTER_TTD_URL: loadUploadImageBase64(data.forecasterTtd),
+    narrativeHtml,
+    remarkHtml,
+  });
+
   let browser;
   try {
     browser = await puppeteer.launch({
@@ -391,32 +547,6 @@ async function generateFlightDocPDF(payload, outputPath) {
   }
 }
 
-async function generateFlightDocPreviewPDF(payload) {
-  const html = await prepareFlightDocHtml(payload);
-  let browser;
-  try {
-    browser = await puppeteer.launch({
-      headless: 'new',
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-      ],
-    });
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 45000 });
-    const pdfBuffer = await page.pdf({
-      preferCSSPageSize: true,
-      printBackground: true,
-      margin: { top: '0', right: '0', bottom: '0', left: '0' },
-    });
-    return `data:application/pdf;base64,${Buffer.from(pdfBuffer).toString('base64')}`;
-  } finally {
-    if (browser) await browser.close();
-  }
-}
-
 module.exports = {
   renderTemplate,
   generatePDF,
@@ -426,6 +556,10 @@ module.exports = {
   generateMingguanPreviewImage,
   generateFlightDocPDF,
   generateFlightDocPreviewPDF,
+  generateFlightDocTextPDFBuffer,
+  generateFlightDocAssetPDFBuffer,
+  mergeFlightDocPDFBuffers,
+  generateAerodromeWarningPDF,
   clearCache,
   KEPALA_STASIUN,
 };

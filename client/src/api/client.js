@@ -94,7 +94,8 @@ const api = {
 
   // Templates
   getTemplates: () => fetchWithError(`${API_BASE}/templates`),
-  getAllTemplates: () => fetchWithError(`${API_BASE}/templates/all`),
+  getAllTemplates: (productId) =>
+    fetchWithError(`${API_BASE}/templates/all${productId ? `?productId=${encodeURIComponent(productId)}` : ''}`),
   createTemplate: (payload) => postJSON(`${API_BASE}/templates`, payload),
   updateTemplate: (id, payload) => fetchWithError(`${API_BASE}/templates/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   deleteTemplate: (id) => fetchWithError(`${API_BASE}/templates/${id}`, { method: 'DELETE' }),
@@ -225,8 +226,45 @@ const api = {
   fetchFlightTafMetar: (tglId, jamUtc) => postJSON(`${API_BASE}/flight-doc/fetch-taf-metar`, { tglId, jamUtc }),
   fetchFlightSigmet: (tglId, jamUtc) => postJSON(`${API_BASE}/flight-doc/fetch-sigmet`, { tglId, jamUtc }),
   fetchFlightAssets: (tglId, jamUtc, customAssets) => postJSON(`${API_BASE}/flight-doc/fetch-assets`, { tglId, jamUtc, customAssets }),
+  uploadFlightAsset: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return fetchWithError(`${API_BASE}/flight-doc/upload-asset`, { method: 'POST', body: formData });
+  },
+  getFlightDocPdfUrl: (docKey) => `${API_BASE}/flight-doc/${encodeURIComponent(docKey)}/pdf`,
   previewFlightDocPuppeteer: (payload) => postJSON(`${API_BASE}/flight-doc/preview-puppeteer`, payload),
   generateFlightDocPdf: (payload) => postJSON(`${API_BASE}/flight-doc/generate-pdf`, payload),
+
+  // Aerodrome & Wind Shear Warning
+  getAerodromeWarnings: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.tglUtc) qs.set('tglUtc', params.tglUtc);
+    if (params.type) qs.set('type', params.type);
+    if (params.status) qs.set('status', params.status);
+    const qStr = qs.toString();
+    return fetchWithError(`${API_BASE}/aerodrome/list${qStr ? `?${qStr}` : ''}`);
+  },
+  getNextAerodromeSeq: (tglUtc, type) =>
+    fetchWithError(`${API_BASE}/aerodrome/next-seq?tglUtc=${encodeURIComponent(tglUtc)}&type=${encodeURIComponent(type)}`),
+  getDefaultAerodromeVerifikator: () => fetchWithError(`${API_BASE}/aerodrome/default-verifikator`),
+  saveAerodromeWarning: (payload) => postJSON(`${API_BASE}/aerodrome/save`, payload),
+  generateAerodromePdf: (id) => postJSON(`${API_BASE}/aerodrome/${id}/generate-pdf`, {}),
+  getAerodromePdfDownloadUrl: (id) => `${API_BASE}/aerodrome/${id}/pdf`,
+  endAerodromeWarning: (id) => postJSON(`${API_BASE}/aerodrome/${id}/end`, {}),
+  deleteAerodromeWarning: (id) => fetchWithError(`${API_BASE}/aerodrome/${id}`, { method: 'DELETE' }),
+
+  // Dashboard Products & Consolidated Config
+  getKatimForecaster: () => fetchWithError(`${API_BASE}/dashboard-products/katim-forecaster`),
+  getProductEjsTemplate: (filename) =>
+    fetchWithError(`${API_BASE}/dashboard-products/ejs-template/${encodeURIComponent(filename)}`),
+  saveProductEjsTemplate: (filename, content) =>
+    fetchWithError(`${API_BASE}/dashboard-products/ejs-template/${encodeURIComponent(filename)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    }),
+  previewProductEjsTemplate: (content, dummyData) =>
+    postJSON(`${API_BASE}/dashboard-products/ejs-preview`, { content, dummyData }),
 };
 
 export default api;

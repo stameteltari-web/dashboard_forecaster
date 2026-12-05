@@ -4,12 +4,15 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const axios = require('axios');
+const multer = require('multer');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
 const { requireDate, handleRouteError } = require('../utils/security');
 const {
   VALID_UTC_HOURS,
+  DEFAULT_ASSET_CONFIGS,
+  normalizeJamUtc,
   computeValidity,
   formatEnglishDocDate,
   buildFlightAssetUrls,
@@ -19,9 +22,29 @@ const {
   generateFlightDocPDF,
   generateFlightDocPreviewPDF,
 } = require('../services/pdfService');
+const dashboardProductsService = require('../services/dashboardProductsService');
 
 const CACHE_DIR = path.join(__dirname, '..', 'uploads', 'atmos_cache');
 const PDF_DIR = path.join(__dirname, '..', 'uploads', 'pdfs');
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+const uploadAsset = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'];
+    if (allowed.includes((file.mimetype || '').toLowerCase())) {
+      cb(null, true);
+    } else {
+      cb(new Error('Format file harus berupa gambar (PNG, JPG, GIF, WEBP).'));
+    }
+  },
+});
+
+function isDocEditLocked(createdAt) {
+  if (!createdAt) return false;
+  return (Date.now() - new Date(createdAt).getTime()) > ONE_HOUR_MS;
+}
 
 function ensureDir(dirPath) {
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
@@ -29,7 +52,13 @@ function ensureDir(dirPath) {
 
 async function getSettingsRow() {
   const { rows } = await pool.query('SELECT * FROM flight_doc_settings WHERE id = 1');
-  if (rows.length > 0) return rows[0];
+  if (rows.length > 0) {
+    const row = rows[0];
+    const assetConfigs = Array.isArray(row.asset_configs) && row.asset_configs.length > 0
+      ? row.asset_configs
+      : DEFAULT_ASSET_CONFIGS;
+    return { ...row, asset_configs: assetConfigs };
+  }
   return {
     default_flight_number: '',
     default_route_from: '',
@@ -37,11 +66,32 @@ async function getSettingsRow() {
     n8n_sigmet_webhook_url: '',
     icao_barat: 'WAAA,WADD,WADL,WAHS,WALL,WALS,WAOO,WAWW,WATT,WICA,WIHH,WIII,WILL,WIPP,WARR',
     icao_timur: 'WATA,WATB,WATC,WATE,WATG,WATK,WATL,WATM,WATO,WATR,WATS,WATU,WATW',
+    asset_configs: DEFAULT_ASSET_CONFIGS,
   };
 }
 
-async function resolveWebhookUrl(settingUrl, fallbackPattern) {
+async function resolveWebhookUrl(settingUrl, fallbackPattern, keyword = '') {
   if (settingUrl && settingUrl.trim()) return settingUrl.trim();
+  // Fallback 1: Cek webhooks di Produk Dashboard (AdminDashboardProducts -> flight)
+  try {
+    const dpConfig = dashboardProductsService.getConfig();
+    const flightCfg = dpConfig?.productSettings?.flight;
+    if (flightCfg) {
+      const list = Array.isArray(flightCfg.webhooks) ? flightCfg.webhooks : [];
+      if (keyword) {
+        const matched = list.find(
+          (w) => w && w.active !== false && w.url && String(w.name || '').toLowerCase().includes(keyword.toLowerCase())
+        );
+        if (matched) return matched.url.trim();
+      }
+      if (flightCfg.webhookUrl && flightCfg.webhookUrl.trim()) {
+        return flightCfg.webhookUrl.trim();
+      }
+    }
+  } catch {
+    // ignore
+  }
+  // Fallback 2: Tabel webhooks lama
   const { rows } = await pool.query(
     "SELECT url FROM webhooks WHERE name ILIKE $1 AND status = 'active' LIMIT 1",
     [fallbackPattern]
@@ -57,7 +107,7 @@ async function fetchTtdForPerson(name) {
 
 async function buildPuppeteerPayload(body) {
   const tglId = body.tglId || body.date;
-  const jamUtc = VALID_UTC_HOURS.includes(body.jamUtc) ? body.jamUtc : '00';
+  const jamUtc = normalizeJamUtc(body.jamUtc);
   requireDate(tglId);
 
   const validity = computeValidity(jamUtc);
@@ -66,9 +116,10 @@ async function buildPuppeteerPayload(body) {
     fetchTtdForPerson(body.forecaster),
   ]);
 
+  const settings = await getSettingsRow();
   const assets = Array.isArray(body.assets) && body.assets.length > 0
     ? body.assets
-    : buildFlightAssetUrls(tglId, jamUtc);
+    : buildFlightAssetUrls(tglId, jamUtc, settings.asset_configs);
 
   return {
     DATE_FORMATTED: formatEnglishDocDate(tglId),
@@ -98,18 +149,35 @@ router.get('/defaults', requireAuth, async (req, res) => {
       pool.query('SELECT id, name, nip, ttd_path FROM forecasters ORDER BY name ASC'),
       pool.query(
         `SELECT doc_key, to_char(tgl_id, 'YYYY-MM-DD') as tgl_id, jam_utc,
-                shift_leader, forecaster, pdf_file_path, updated_at
+                shift_leader, forecaster, pdf_file_path,
+                (pdf_base64 IS NOT NULL AND pdf_base64 <> '') AS has_pdf_base64,
+                (asset_pdf_base64 IS NOT NULL AND asset_pdf_base64 <> '') AS has_asset_pdf,
+                created_at, updated_at
          FROM database_flight_doc
          ORDER BY updated_at DESC
          LIMIT 15`
       ),
     ]);
 
+    const recent = recentRes.rows.map((r) => ({
+      doc_key: r.doc_key,
+      tgl_id: r.tgl_id,
+      jam_utc: r.jam_utc,
+      shift_leader: r.shift_leader,
+      forecaster: r.forecaster,
+      pdf_file_path: r.pdf_file_path,
+      has_pdf: Boolean(r.pdf_file_path || r.has_pdf_base64),
+      has_asset_pdf: Boolean(r.has_asset_pdf),
+      is_editable: !isDocEditLocked(r.created_at),
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+    }));
+
     res.json({
       status: 'success',
       settings,
       forecasters: fcRes.rows,
-      recent: recentRes.rows,
+      recent,
     });
   } catch (err) {
     handleRouteError(res, err);
@@ -126,14 +194,19 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
       n8n_sigmet_webhook_url = '',
       icao_barat = '',
       icao_timur = '',
+      asset_configs,
     } = req.body || {};
+
+    const normalizedAssetConfigs = Array.isArray(asset_configs) && asset_configs.length > 0
+      ? asset_configs
+      : DEFAULT_ASSET_CONFIGS;
 
     const { rows } = await pool.query(
       `INSERT INTO flight_doc_settings (
         id, default_flight_number, default_route_from,
         n8n_taf_metar_webhook_url, n8n_sigmet_webhook_url,
-        icao_barat, icao_timur, updated_at
-      ) VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
+        icao_barat, icao_timur, asset_configs, updated_at
+      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, NOW())
       ON CONFLICT (id) DO UPDATE SET
         default_flight_number = EXCLUDED.default_flight_number,
         default_route_from = EXCLUDED.default_route_from,
@@ -141,6 +214,7 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
         n8n_sigmet_webhook_url = EXCLUDED.n8n_sigmet_webhook_url,
         icao_barat = EXCLUDED.icao_barat,
         icao_timur = EXCLUDED.icao_timur,
+        asset_configs = EXCLUDED.asset_configs,
         updated_at = NOW()
       RETURNING *`,
       [
@@ -150,6 +224,7 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
         n8n_sigmet_webhook_url,
         icao_barat,
         icao_timur,
+        JSON.stringify(normalizedAssetConfigs),
       ]
     );
 
@@ -165,14 +240,18 @@ router.get('/recall', requireAuth, async (req, res) => {
   try {
     const { tglId, jamUtc = '00' } = req.query;
     requireDate(tglId);
-    const jam = VALID_UTC_HOURS.includes(jamUtc) ? jamUtc : '00';
+    const jam = normalizeJamUtc(jamUtc);
     const docKey = `${tglId}_${jam}`;
+    const settings = await getSettingsRow();
 
     const { rows } = await pool.query(
       `SELECT doc_key, to_char(tgl_id, 'YYYY-MM-DD') as tgl_id, jam_utc,
               valid_departure, valid_arrival, flight_number, route_from,
               taf_barat, taf_timur, metar_barat, metar_timur, sigmet,
-              assets_json, shift_leader, forecaster, pdf_file_path, updated_at
+              assets_json, shift_leader, forecaster, pdf_file_path,
+              (asset_pdf_base64 IS NOT NULL AND asset_pdf_base64 <> '') AS has_asset_pdf,
+              (pdf_base64 IS NOT NULL AND pdf_base64 <> '') AS has_pdf_base64,
+              created_at, updated_at
        FROM database_flight_doc WHERE doc_key = $1`,
       [docKey]
     );
@@ -181,13 +260,14 @@ router.get('/recall', requireAuth, async (req, res) => {
       return res.json({
         exists: false,
         validity: computeValidity(jam),
-        assets: buildFlightAssetUrls(tglId, jam),
+        assets: buildFlightAssetUrls(tglId, jam, settings.asset_configs),
       });
     }
 
     const r = rows[0];
     res.json({
       exists: true,
+      isEditLocked: isDocEditLocked(r.created_at),
       data: {
         docKey: r.doc_key,
         tglId: r.tgl_id,
@@ -203,10 +283,14 @@ router.get('/recall', requireAuth, async (req, res) => {
         sigmet: r.sigmet,
         assets: Array.isArray(r.assets_json) && r.assets_json.length > 0
           ? r.assets_json
-          : buildFlightAssetUrls(tglId, jam),
+          : buildFlightAssetUrls(tglId, jam, settings.asset_configs),
         shiftLeader: r.shift_leader,
         forecaster: r.forecaster,
         pdfFilePath: r.pdf_file_path,
+        hasAssetPdf: Boolean(r.has_asset_pdf),
+        hasPdf: Boolean(r.pdf_file_path || r.has_pdf_base64),
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
       },
     });
   } catch (err) {
@@ -219,9 +303,27 @@ router.post('/save', requireAuth, async (req, res) => {
   try {
     const b = req.body || {};
     requireDate(b.tglId);
-    const jam = VALID_UTC_HOURS.includes(b.jamUtc) ? b.jamUtc : '00';
+    const jam = normalizeJamUtc(b.jamUtc);
     const docKey = `${b.tglId}_${jam}`;
     const validity = computeValidity(jam);
+
+    const existingRes = await pool.query(
+      'SELECT doc_key, created_at, assets_json, asset_pdf_base64, pdf_file_path, pdf_base64 FROM database_flight_doc WHERE doc_key = $1',
+      [docKey]
+    );
+    const existing = existingRes.rows[0] || null;
+
+    if (existing && isDocEditLocked(existing.created_at)) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Dokumen sudah melewati batas waktu edit (+1 jam sejak dibuat).',
+      });
+    }
+
+    // Jika dokumen sudah ada (Edit mode), asset tidak boleh diubah
+    const assetsToSave = existing && Array.isArray(existing.assets_json) && existing.assets_json.length > 0
+      ? existing.assets_json
+      : (Array.isArray(b.assets) ? b.assets : []);
 
     const { rows } = await pool.query(
       `INSERT INTO database_flight_doc (
@@ -244,7 +346,7 @@ router.post('/save', requireAuth, async (req, res) => {
         shift_leader = EXCLUDED.shift_leader,
         forecaster = EXCLUDED.forecaster,
         updated_at = NOW()
-      RETURNING doc_key`,
+      RETURNING doc_key, created_at`,
       [
         docKey,
         b.tglId,
@@ -258,14 +360,37 @@ router.post('/save', requireAuth, async (req, res) => {
         b.metarBarat || '',
         b.metarTimur || '',
         b.sigmet || '',
-        JSON.stringify(Array.isArray(b.assets) ? b.assets : []),
+        JSON.stringify(assetsToSave),
         b.shiftLeader || '',
         b.forecaster || '',
       ]
     );
 
-    await auditLog(req, 'flight_doc.save', { docKey });
-    res.json({ status: 'success', message: 'Flight Document berhasil disimpan', docKey: rows[0].doc_key });
+    // Jika sebelumnya sudah memiliki asset_pdf_base64 atau pdf, perbarui PDF gabungan memakai asset_pdf_base64 tersimpan
+    if (existing && (existing.asset_pdf_base64 || existing.pdf_base64 || existing.pdf_file_path)) {
+      try {
+        ensureDir(PDF_DIR);
+        const fileName = `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC.pdf`;
+        const outputPath = path.join(PDF_DIR, fileName);
+        const publicPath = `/uploads/pdfs/${fileName}`;
+        const payload = await buildPuppeteerPayload({ ...b, assets: assetsToSave });
+        const pdfResult = await generateFlightDocPDF(payload, outputPath, existing.asset_pdf_base64 || '');
+        await pool.query(
+          'UPDATE database_flight_doc SET pdf_file_path = $1, asset_pdf_base64 = $2, pdf_base64 = $3, updated_at = NOW() WHERE doc_key = $4',
+          [publicPath, pdfResult.assetPdfBase64, pdfResult.pdfBase64, docKey]
+        );
+      } catch (regenErr) {
+        console.warn('[FLIGHT-DOC] Auto-refresh PDF after edit failed:', regenErr.message);
+      }
+    }
+
+    await auditLog(req, 'flight_doc.save', { docKey, isEdit: Boolean(existing) });
+    res.json({
+      status: 'success',
+      message: 'Flight Document berhasil disimpan',
+      docKey: rows[0].doc_key,
+      createdAt: rows[0].created_at,
+    });
   } catch (err) {
     handleRouteError(res, err);
   }
@@ -277,7 +402,7 @@ router.post('/fetch-taf-metar', requireAuth, async (req, res) => {
     const { tglId, jamUtc = '00' } = req.body || {};
     requireDate(tglId);
     const settings = await getSettingsRow();
-    const webhookUrl = await resolveWebhookUrl(settings.n8n_taf_metar_webhook_url, '%taf%');
+    const webhookUrl = await resolveWebhookUrl(settings.n8n_taf_metar_webhook_url, '%taf%', 'taf');
 
     if (!webhookUrl) {
       return res.status(400).json({
@@ -314,7 +439,7 @@ router.post('/fetch-sigmet', requireAuth, async (req, res) => {
     const { tglId, jamUtc = '00' } = req.body || {};
     requireDate(tglId);
     const settings = await getSettingsRow();
-    const webhookUrl = await resolveWebhookUrl(settings.n8n_sigmet_webhook_url, '%sigmet%');
+    const webhookUrl = await resolveWebhookUrl(settings.n8n_sigmet_webhook_url, '%sigmet%', 'sigmet');
 
     if (!webhookUrl) {
       return res.status(400).json({
@@ -354,17 +479,51 @@ router.post('/fetch-sigmet', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/flight-doc/upload-asset (Manual replacement max 2MB for error asset)
+router.post('/upload-asset', requireAuth, (req, res) => {
+  uploadAsset.single('file')(req, res, (err) => {
+    if (err) {
+      const msg = err.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran file maksimal 2MB.'
+        : (err.message || 'Gagal mengunggah file asset.');
+      return res.status(400).json({ status: 'error', message: msg });
+    }
+    if (!req.file) {
+      return res.status(400).json({ status: 'error', message: 'File gambar belum dipilih.' });
+    }
+    try {
+      ensureDir(CACHE_DIR);
+      const mime = (req.file.mimetype || '').toLowerCase();
+      let ext = '.png';
+      if (mime.includes('jpeg') || mime.includes('jpg')) ext = '.jpg';
+      else if (mime.includes('gif')) ext = '.gif';
+      else if (mime.includes('webp')) ext = '.webp';
+
+      const fileName = `flight_manual_${crypto.randomBytes(8).toString('hex')}${ext}`;
+      fs.writeFileSync(path.join(CACHE_DIR, fileName), req.file.buffer);
+
+      res.json({
+        status: 'success',
+        cachedUrl: `/uploads/atmos_cache/${fileName}`,
+      });
+    } catch (writeErr) {
+      handleRouteError(res, writeErr);
+    }
+  });
+});
+
 // POST /api/flight-doc/fetch-assets
 router.post('/fetch-assets', requireAuth, async (req, res) => {
   try {
     const { tglId, jamUtc = '00', customAssets } = req.body || {};
     requireDate(tglId);
-    const jam = VALID_UTC_HOURS.includes(jamUtc) ? jamUtc : '00';
+    const jam = normalizeJamUtc(jamUtc);
     ensureDir(CACHE_DIR);
 
+    const settings = await getSettingsRow();
     const targets = Array.isArray(customAssets) && customAssets.length > 0
       ? customAssets
-      : buildFlightAssetUrls(tglId, jam);
+      : buildFlightAssetUrls(tglId, jam, settings.asset_configs);
 
     const results = await Promise.all(
       targets.map(async (item) => {
@@ -416,12 +575,27 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
 // POST /api/flight-doc/preview-puppeteer
 router.post('/preview-puppeteer', requireAuth, async (req, res) => {
   try {
-    const payload = await buildPuppeteerPayload(req.body || {});
-    const pdfDataUrl = await generateFlightDocPreviewPDF(payload);
+    const b = req.body || {};
+    const jam = normalizeJamUtc(b.jamUtc);
+    const docKey = b.tglId ? `${b.tglId}_${jam}` : '';
+    let existingAssetPdfBase64 = '';
+
+    if (docKey && b.isEditMode) {
+      const { rows } = await pool.query(
+        'SELECT asset_pdf_base64 FROM database_flight_doc WHERE doc_key = $1',
+        [docKey]
+      );
+      if (rows.length > 0 && rows[0].asset_pdf_base64) {
+        existingAssetPdfBase64 = rows[0].asset_pdf_base64;
+      }
+    }
+
+    const payload = await buildPuppeteerPayload(b);
+    const pdfDataUrl = await generateFlightDocPreviewPDF(payload, existingAssetPdfBase64);
     res.json({
       status: 'success',
       pdfDataUrl,
-      fileName: `FLIGHT_DOC_${req.body.tglId}_${req.body.jamUtc || '00'}UTC_PREVIEW.pdf`,
+      fileName: `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC_PREVIEW.pdf`,
     });
   } catch (err) {
     console.error('[FLIGHT-DOC] preview-puppeteer error:', err);
@@ -434,32 +608,125 @@ router.post('/generate-pdf', requireAuth, async (req, res) => {
   try {
     const b = req.body || {};
     requireDate(b.tglId);
-    const jam = VALID_UTC_HOURS.includes(b.jamUtc) ? b.jamUtc : '00';
+    const jam = normalizeJamUtc(b.jamUtc);
     const docKey = `${b.tglId}_${jam}`;
 
+    const existingRes = await pool.query(
+      'SELECT created_at, asset_pdf_base64, pdf_base64, pdf_file_path, assets_json FROM database_flight_doc WHERE doc_key = $1',
+      [docKey]
+    );
+    const existing = existingRes.rows[0] || null;
+
+    if (existing && isDocEditLocked(existing.created_at)) {
+      if (existing.pdf_file_path || existing.pdf_base64) {
+        return res.json({
+          status: 'success',
+          message: 'Menampilkan PDF tersimpan (dokumen terkunci > 1 jam)',
+          pdfUrl: `/api/flight-doc/${encodeURIComponent(docKey)}/pdf`,
+          fileName: `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC.pdf`,
+        });
+      }
+      return res.status(403).json({
+        status: 'error',
+        message: 'Dokumen sudah melewati batas waktu edit (+1 jam sejak dibuat).',
+      });
+    }
+
     ensureDir(PDF_DIR);
-    const fileName = `FLIGHT_DOC_${b.tglId}_${jam}UTC.pdf`;
+    const fileName = `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC.pdf`;
     const outputPath = path.join(PDF_DIR, fileName);
     const publicPath = `/uploads/pdfs/${fileName}`;
 
-    const payload = await buildPuppeteerPayload(b);
-    await generateFlightDocPDF(payload, outputPath);
+    const assetsToUse = existing && Array.isArray(existing.assets_json) && existing.assets_json.length > 0
+      ? existing.assets_json
+      : b.assets;
+
+    const payload = await buildPuppeteerPayload({ ...b, assets: assetsToUse });
+    const existingAssetPdf = existing ? (existing.asset_pdf_base64 || '') : '';
+    const pdfResult = await generateFlightDocPDF(payload, outputPath, existingAssetPdf);
 
     await pool.query(
-      'UPDATE database_flight_doc SET pdf_file_path = $1, updated_at = NOW() WHERE doc_key = $2',
-      [publicPath, docKey]
+      'UPDATE database_flight_doc SET pdf_file_path = $1, asset_pdf_base64 = $2, pdf_base64 = $3, updated_at = NOW() WHERE doc_key = $4',
+      [publicPath, pdfResult.assetPdfBase64, pdfResult.pdfBase64, docKey]
     );
 
     await auditLog(req, 'flight_doc.generate_pdf', { docKey, fileName });
     res.json({
       status: 'success',
       message: 'PDF Flight Document berhasil di-generate',
-      pdfUrl: publicPath,
+      pdfUrl: `/api/flight-doc/${encodeURIComponent(docKey)}/pdf`,
       fileName,
     });
   } catch (err) {
     console.error('[FLIGHT-DOC] generate-pdf error:', err);
     res.status(500).json({ status: 'error', message: err.message || 'Gagal generate PDF Flight Document' });
+  }
+});
+
+// GET /api/flight-doc/:docKey/pdf (Langsung tampilkan PDF dari database / disk)
+router.get('/:docKey/pdf', requireAuth, async (req, res) => {
+  try {
+    const { docKey } = req.params;
+    const { rows } = await pool.query(
+      `SELECT doc_key, to_char(tgl_id, 'YYYY-MM-DD') as tgl_id, jam_utc,
+              valid_departure, valid_arrival, flight_number, route_from,
+              taf_barat, taf_timur, metar_barat, metar_timur, sigmet,
+              assets_json, shift_leader, forecaster, pdf_file_path,
+              asset_pdf_base64, pdf_base64
+       FROM database_flight_doc WHERE doc_key = $1`,
+      [docKey]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'Flight Document tidak ditemukan' });
+    }
+
+    const r = rows[0];
+    const fileName = `FLIGHT_DOC_${r.tgl_id}_${String(r.jam_utc || '00').replace(/:/g, '')}UTC.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+
+    if (r.pdf_base64) {
+      return res.send(Buffer.from(r.pdf_base64, 'base64'));
+    }
+
+    if (r.pdf_file_path) {
+      const diskPath = path.join(__dirname, '..', r.pdf_file_path.replace(/^\/+/, ''));
+      if (fs.existsSync(diskPath)) {
+        return res.sendFile(diskPath);
+      }
+    }
+
+    // Fallback: generate on the fly from saved DB fields & store back
+    ensureDir(PDF_DIR);
+    const outputPath = path.join(PDF_DIR, fileName);
+    const publicPath = `/uploads/pdfs/${fileName}`;
+    const payload = await buildPuppeteerPayload({
+      tglId: r.tgl_id,
+      jamUtc: r.jam_utc,
+      validDeparture: r.valid_departure,
+      validArrival: r.valid_arrival,
+      flightNumber: r.flight_number,
+      routeFrom: r.route_from,
+      tafBarat: r.taf_barat,
+      tafTimur: r.taf_timur,
+      metarBarat: r.metar_barat,
+      metarTimur: r.metar_timur,
+      sigmet: r.sigmet,
+      assets: r.assets_json,
+      shiftLeader: r.shift_leader,
+      forecaster: r.forecaster,
+    });
+    const pdfResult = await generateFlightDocPDF(payload, outputPath, r.asset_pdf_base64 || '');
+    await pool.query(
+      'UPDATE database_flight_doc SET pdf_file_path = $1, asset_pdf_base64 = $2, pdf_base64 = $3 WHERE doc_key = $4',
+      [publicPath, pdfResult.assetPdfBase64, pdfResult.pdfBase64, docKey]
+    );
+
+    return res.send(Buffer.from(pdfResult.pdfBase64, 'base64'));
+  } catch (err) {
+    console.error('[FLIGHT-DOC] get pdf error:', err);
+    res.status(500).json({ status: 'error', message: err.message || 'Gagal memuat PDF Flight Document' });
   }
 });
 

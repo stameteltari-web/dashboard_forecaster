@@ -22,6 +22,7 @@ import {
   validateBandaraForm,
 } from '../utils/bandaraHelpers';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 
 export default function BandaraPage() {
   const navigate = useNavigate();
@@ -107,8 +108,9 @@ export default function BandaraPage() {
       window.history.replaceState({}, document.title);
       doAutoRecall();
     } else {
-      if (user?.username && forecasters.some(f => f.name === user.username)) {
-         setForecaster(user.username);
+      const defName = resolveDefaultForecasterName(user, forecasters);
+      if (defName && !forecaster) {
+         setForecaster(defName);
       }
     }
   }, [location.state, forecasters, user, setLoading]);
