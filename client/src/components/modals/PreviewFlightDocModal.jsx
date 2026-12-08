@@ -4,6 +4,7 @@ import api from '../../api/client';
 
 export default function PreviewFlightDocModal({ isOpen, onClose, payload, directPdfDoc = null }) {
   const [loading, setLoading] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [error, setError] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [fileName, setFileName] = useState('');
@@ -79,6 +80,39 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload, direct
     document.body.removeChild(link);
   };
 
+  const handleDownloadDocx = async () => {
+    setDownloadingDocx(true);
+    try {
+      let blob;
+      let docxName;
+      if (directPdfDoc?.docKey) {
+        const res = await fetch(api.getFlightDocDocxUrl(directPdfDoc.docKey), {
+          credentials: 'same-origin',
+        });
+        if (!res.ok) throw new Error('Gagal mengunduh DOCX.');
+        blob = await res.blob();
+        const safeJam = String(directPdfDoc.jamUtc || '00').replace(/:/g, '');
+        docxName = `FLIGHT_DOC_${directPdfDoc.tglId}_${safeJam}UTC.docx`;
+      } else {
+        const res = await api.downloadFlightDocDocx(payload);
+        blob = res.blob;
+        docxName = res.fileName;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', docxName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || 'Gagal mengunduh DOCX.');
+    } finally {
+      setDownloadingDocx(false);
+    }
+  };
+
   return (
     <ModalWrapper isOpen={isOpen} onClose={onClose} maxWidth="max-w-5xl">
       <div className="p-6">
@@ -146,6 +180,15 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload, direct
             className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50"
           >
             <i className="fas fa-sync-alt mr-1.5"></i>Refresh Preview
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadDocx}
+            disabled={downloadingDocx || loading}
+            className="px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
+          >
+            <i className={`fas ${downloadingDocx ? 'fa-spinner fa-spin' : 'fa-file-word'} mr-1.5`}></i>
+            {downloadingDocx ? 'Generating...' : 'Download DOCX'}
           </button>
           <button
             type="button"

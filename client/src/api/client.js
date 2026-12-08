@@ -233,6 +233,27 @@ const api = {
     return fetchWithError(`${API_BASE}/flight-doc/upload-asset`, { method: 'POST', body: formData });
   },
   getFlightDocPdfUrl: (docKey) => `${API_BASE}/flight-doc/${encodeURIComponent(docKey)}/pdf`,
+  getFlightDocDocxUrl: (docKey) => `${API_BASE}/flight-doc/${encodeURIComponent(docKey)}/docx`,
+  downloadFlightDocDocx: async (payload) => {
+    const res = await fetch(
+      `${API_BASE}/flight-doc/generate-docx`,
+      withSecurityHeaders({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    );
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
+    }
+    const blob = await res.blob();
+    const safeJam = String(payload?.jamUtc || '00').replace(/:/g, '');
+    return {
+      blob,
+      fileName: `FLIGHT_DOC_${payload?.tglId || 'DOC'}_${safeJam}UTC.docx`,
+    };
+  },
   previewFlightDocPuppeteer: (payload) => postJSON(`${API_BASE}/flight-doc/preview-puppeteer`, payload),
   generateFlightDocPdf: (payload) => postJSON(`${API_BASE}/flight-doc/generate-pdf`, payload),
 

@@ -22,6 +22,7 @@ const {
   generateFlightDocPDF,
   generateFlightDocPreviewPDF,
 } = require('../services/pdfService');
+const { generateFlightDocDocxBuffer } = require('../services/docxService');
 const dashboardProductsService = require('../services/dashboardProductsService');
 
 const CACHE_DIR = path.join(__dirname, '..', 'uploads', 'atmos_cache');
@@ -734,6 +735,85 @@ router.get('/:docKey/pdf', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[FLIGHT-DOC] get pdf error:', err);
     res.status(500).json({ status: 'error', message: err.message || 'Gagal memuat PDF Flight Document' });
+  }
+});
+
+// POST /api/flight-doc/generate-docx
+router.post('/generate-docx', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    requireDate(b.tglId);
+    const jam = normalizeJamUtc(b.jamUtc);
+    const docKey = `${b.tglId}_${jam}`;
+
+    const existingRes = await pool.query(
+      'SELECT assets_json FROM database_flight_doc WHERE doc_key = $1',
+      [docKey]
+    );
+    const existing = existingRes.rows[0] || null;
+    const existingAssetsComplete = Boolean(existing && areAllAssetsOk(existing.assets_json));
+    const assetsToUse = existingAssetsComplete
+      ? existing.assets_json
+      : (Array.isArray(b.assets) && b.assets.length > 0 ? b.assets : existing?.assets_json);
+
+    const payload = await buildPuppeteerPayload({ ...b, assets: assetsToUse });
+    const docxBuffer = await generateFlightDocDocxBuffer(payload);
+    const fileName = `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC.docx`;
+
+    await auditLog(req, 'flight_doc.generate_docx', { docKey, fileName });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send(docxBuffer);
+  } catch (err) {
+    console.error('[FLIGHT-DOC] generate-docx error:', err);
+    res.status(500).json({ status: 'error', message: err.message || 'Gagal generate DOCX Flight Document' });
+  }
+});
+
+// GET /api/flight-doc/:docKey/docx
+router.get('/:docKey/docx', requireAuth, async (req, res) => {
+  try {
+    const { docKey } = req.params;
+    const { rows } = await pool.query(
+      `SELECT doc_key, to_char(tgl_id, 'YYYY-MM-DD') as tgl_id, jam_utc,
+              valid_departure, valid_arrival, flight_number, route_from,
+              taf_barat, taf_timur, metar_barat, metar_timur, sigmet,
+              assets_json, shift_leader, forecaster
+       FROM database_flight_doc WHERE doc_key = $1`,
+      [docKey]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'Flight Document tidak ditemukan' });
+    }
+
+    const r = rows[0];
+    const payload = await buildPuppeteerPayload({
+      tglId: r.tgl_id,
+      jamUtc: r.jam_utc,
+      validDeparture: r.valid_departure,
+      validArrival: r.valid_arrival,
+      flightNumber: r.flight_number,
+      routeFrom: r.route_from,
+      tafBarat: r.taf_barat,
+      tafTimur: r.taf_timur,
+      metarBarat: r.metar_barat,
+      metarTimur: r.metar_timur,
+      sigmet: r.sigmet,
+      assets: r.assets_json,
+      shiftLeader: r.shift_leader,
+      forecaster: r.forecaster,
+    });
+
+    const docxBuffer = await generateFlightDocDocxBuffer(payload);
+    const fileName = `FLIGHT_DOC_${r.tgl_id}_${String(r.jam_utc || '00').replace(/:/g, '')}UTC.docx`;
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send(docxBuffer);
+  } catch (err) {
+    console.error('[FLIGHT-DOC] get docx error:', err);
+    res.status(500).json({ status: 'error', message: err.message || 'Gagal memuat DOCX Flight Document' });
   }
 });
 

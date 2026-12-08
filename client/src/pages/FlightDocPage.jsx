@@ -203,6 +203,7 @@ export default function FlightDocPage() {
   const [uploadingAssetKey, setUploadingAssetKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [directPdfDoc, setDirectPdfDoc] = useState(null);
   const [zoomAsset, setZoomAsset] = useState(null);
@@ -520,6 +521,31 @@ export default function FlightDocPage() {
     }
   };
 
+  const handleDownloadDocx = async () => {
+    if (!isDateTimeSelected || !hasFetchedData) {
+      showToast('Pilih tanggal/jam dan klik Get Data terlebih dahulu', 'warning');
+      return;
+    }
+    setDownloadingDocx(true);
+    try {
+      const payload = buildPayload();
+      const { blob, fileName } = await api.downloadFlightDocDocx(payload);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File DOCX berhasil diunduh!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal mengunduh DOCX', 'error');
+    } finally {
+      setDownloadingDocx(false);
+    }
+  };
+
   const handleResetToNewForm = () => {
     setTglId('');
     setJamUtc('');
@@ -596,6 +622,16 @@ export default function FlightDocPage() {
             >
               <i className={`fas ${generatingPdf ? 'fa-spinner fa-spin' : 'fa-print'}`}></i>
               {generatingPdf ? 'Generating...' : 'Cetak / Generate PDF'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadDocx}
+              disabled={downloadingDocx || !isDateTimeSelected || !hasFetchedData}
+              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : 'Download versi Word (.docx)'}
+              className="px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
+            >
+              <i className={`fas ${downloadingDocx ? 'fa-spinner fa-spin' : 'fa-file-word'}`}></i>
+              {downloadingDocx ? 'Generating...' : 'Download DOCX'}
             </button>
           </div>
         </div>

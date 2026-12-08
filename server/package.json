@@ -18,6 +18,7 @@
     "carbone": "^3.5.6",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
+    "docx": "^9.16.2",
     "docxtemplater": "^3.68.3",
     "dotenv": "^16.4.5",
     "ejs": "^5.0.2",
