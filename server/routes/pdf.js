@@ -8,6 +8,34 @@ const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { requireDate } = require('../utils/security');
 
+async function lookupForecasterInfo(name) {
+  if (!name || name === '-') return { nip: '', ttd_path: '' };
+  const userRes = await pool.query(
+    `SELECT nip, ttd_path FROM admin_users
+     WHERE UPPER(TRIM(COALESCE(display_name, username))) = UPPER(TRIM($1))
+        OR UPPER(TRIM(username)) = UPPER(TRIM($1))
+     LIMIT 1`,
+    [name]
+  );
+  if (userRes.rows.length > 0 && (userRes.rows[0].ttd_path || userRes.rows[0].nip)) {
+    return {
+      nip: userRes.rows[0].nip || '',
+      ttd_path: userRes.rows[0].ttd_path || '',
+    };
+  }
+  const fcRes = await pool.query(
+    'SELECT nip, ttd_path FROM forecasters WHERE UPPER(TRIM(name)) = UPPER(TRIM($1)) LIMIT 1',
+    [name]
+  );
+  if (fcRes.rows.length > 0) {
+    return {
+      nip: fcRes.rows[0].nip || '',
+      ttd_path: fcRes.rows[0].ttd_path || '',
+    };
+  }
+  return { nip: '', ttd_path: '' };
+}
+
 /**
  * Helper to convert PDF to PNG that works on both Windows (local dev)
  * and Linux (Docker container using system poppler-utils)
@@ -114,10 +142,10 @@ router.post('/generate', requireAuth, async (req, res) => {
       TTD_URL: '', // Default empty
     };
 
-    // Fetch TTD URL from forecasters table
-    const fcResult = await pool.query('SELECT ttd_path FROM forecasters WHERE name = $1', [data.forecaster]);
-    if (fcResult.rows.length > 0) {
-      payload.TTD_URL = fcResult.rows[0].ttd_path || '';
+    // Fetch TTD URL from admin_users / forecasters table
+    const fcInfo = await lookupForecasterInfo(data.forecaster);
+    if (fcInfo.ttd_path) {
+      payload.TTD_URL = fcInfo.ttd_path;
     }
 
     // 3. Call Google Apps Script Web App
@@ -289,9 +317,9 @@ router.post('/generate-mingguan', requireAuth, async (req, res) => {
         .trim();
     };
 
-    let fcResult = await pool.query('SELECT nip, ttd_path FROM forecasters WHERE name = $1', [data.forecaster]);
-    let nip = fcResult.rows.length > 0 ? fcResult.rows[0].nip : '-';
-    let ttdUrl = fcResult.rows.length > 0 ? fcResult.rows[0].ttd_path : '';
+    const fcInfo = await lookupForecasterInfo(data.forecaster);
+    let nip = fcInfo.nip || '-';
+    let ttdUrl = fcInfo.ttd_path || '';
 
     const payload = {
       PERIODE: `${p1_str.split(' ')[0]} - ${p2_str.split(' ').slice(1).join(' ')}`,
@@ -429,9 +457,9 @@ router.post('/preview-harian-puppeteer', requireAuth, async (req, res) => {
     const forecaster = body.Forecaster || body.forecaster || '-';
     let nip = body.NIP || body.nip || '-';
     if ((!nip || nip === '-') && forecaster && forecaster !== '-') {
-      const fcResult = await pool.query('SELECT nip FROM forecasters WHERE name = $1', [forecaster]);
-      if (fcResult.rows.length > 0 && fcResult.rows[0].nip) {
-        nip = fcResult.rows[0].nip;
+      const fcInfo = await lookupForecasterInfo(forecaster);
+      if (fcInfo.nip) {
+        nip = fcInfo.nip;
       }
     }
 
@@ -496,19 +524,20 @@ router.post('/generate-puppeteer', requireAuth, async (req, res) => {
     const payload = buildHarianPuppeteerPayload(tglId, data);
 
     // Fetch Forecaster TTD
-    const fcResult = await pool.query('SELECT ttd_path FROM forecasters WHERE name = $1', [data.forecaster]);
-    if (fcResult.rows.length > 0) {
-      const ttdPath = fcResult.rows[0].ttd_path;
-      if (ttdPath) {
-        payload.TTD_URL = ttdPath.startsWith('http') ? ttdPath : `${req.protocol}://${req.get('host')}${ttdPath}`;
-      }
+    const fcInfo = await lookupForecasterInfo(data.forecaster);
+    if (fcInfo.ttd_path) {
+      payload.TTD_URL = fcInfo.ttd_path;
     }
 
     // Fetch Kepala Stasiun TTD
-    const ksResult = await pool.query('SELECT ttd_path FROM forecasters WHERE name ILIKE $1', [`%${KEPALA_STASIUN.nama.split(',')[0]}%`]);
-    if (ksResult.rows.length > 0 && ksResult.rows[0].ttd_path) {
-      const ksTtd = ksResult.rows[0].ttd_path;
-      payload.KEPALA_TTD_URL = ksTtd.startsWith('http') ? ksTtd : `${req.protocol}://${req.get('host')}${ksTtd}`;
+    const ksInfo = await lookupForecasterInfo(KEPALA_STASIUN.nama);
+    if (ksInfo.ttd_path) {
+      payload.KEPALA_TTD_URL = ksInfo.ttd_path;
+    } else {
+      const ksResult = await pool.query('SELECT ttd_path FROM forecasters WHERE name ILIKE $1', [`%${KEPALA_STASIUN.nama.split(',')[0]}%`]);
+      if (ksResult.rows.length > 0 && ksResult.rows[0].ttd_path) {
+        payload.KEPALA_TTD_URL = ksResult.rows[0].ttd_path;
+      }
     }
 
     // 3. Queue the PDF generation job
@@ -730,9 +759,9 @@ router.post('/preview-mingguan-puppeteer', requireAuth, async (req, res) => {
     const forecaster = body.forecaster || '-';
     let nip = body.nip || '-';
     if ((!nip || nip === '-') && forecaster && forecaster !== '-') {
-      const fcResult = await pool.query('SELECT nip FROM forecasters WHERE name = $1', [forecaster]);
-      if (fcResult.rows.length > 0 && fcResult.rows[0].nip) {
-        nip = fcResult.rows[0].nip;
+      const fcInfo = await lookupForecasterInfo(forecaster);
+      if (fcInfo.nip) {
+        nip = fcInfo.nip;
       }
     }
 
@@ -795,13 +824,9 @@ router.post('/generate-mingguan-puppeteer', requireAuth, async (req, res) => {
       rawJson = typeof data.raw_json === 'string' ? JSON.parse(data.raw_json) : data.raw_json;
     }
 
-    let fcResult = await pool.query('SELECT nip, ttd_path FROM forecasters WHERE name = $1', [data.forecaster]);
-    let nip = fcResult.rows.length > 0 ? fcResult.rows[0].nip : '-';
-    let ttdUrl = '';
-    if (fcResult.rows.length > 0 && fcResult.rows[0].ttd_path) {
-      const tp = fcResult.rows[0].ttd_path;
-      ttdUrl = tp.startsWith('http') ? tp : `${req.protocol}://${req.get('host')}${tp}`;
-    }
+    const fcInfo = await lookupForecasterInfo(data.forecaster);
+    let nip = fcInfo.nip || '-';
+    let ttdUrl = fcInfo.ttd_path || '';
 
     const payload = buildMingguanPuppeteerPayload(tglId, {
       rawJson,

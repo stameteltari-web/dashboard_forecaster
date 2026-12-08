@@ -6,17 +6,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const ttdDir = path.join(__dirname, '..', 'uploads', 'ttd');
-if (!fs.existsSync(ttdDir)) fs.mkdirSync(ttdDir, { recursive: true });
-
 const uploadTtd = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, ttdDir),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname) || '.png';
-      cb(null, `ttd_${req.params.id}_${Date.now()}${ext}`);
-    }
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const allowed = /\.(jpg|jpeg|png|webp)$/i;
@@ -89,7 +80,8 @@ router.put('/:id', requireAuth, requireRole('admin'), async (req, res) => {
 router.post('/:id/ttd', requireAuth, requireRole('admin'), uploadTtd.single('ttd'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'File gambar TTD diperlukan' });
-    const ttdUrl = `/uploads/ttd/${req.file.filename}`;
+    const mime = req.file.mimetype || 'image/png';
+    const ttdUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
 
     const { rows: oldRows } = await pool.query(
       `SELECT ttd_path, COALESCE(display_name, username) AS name, nip

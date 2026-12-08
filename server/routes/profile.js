@@ -10,10 +10,6 @@ const fs = require('fs');
 const avatarDir = path.join(__dirname, '..', 'uploads', 'avatars');
 if (!fs.existsSync(avatarDir)) fs.mkdirSync(avatarDir, { recursive: true });
 
-// Configure multer for TTD (signature) uploads
-const ttdDir = path.join(__dirname, '..', 'uploads', 'ttd');
-if (!fs.existsSync(ttdDir)) fs.mkdirSync(ttdDir, { recursive: true });
-
 const imageFilter = (req, file, cb) => {
   const allowed = /\.(jpg|jpeg|png|webp)$/i;
   if (allowed.test(path.extname(file.originalname))) {
@@ -36,13 +32,7 @@ const upload = multer({
 });
 
 const uploadTtd = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, ttdDir),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname) || '.png';
-      cb(null, `ttd_${req.user.id}_${Date.now()}${ext}`);
-    }
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter: imageFilter
 });
@@ -172,7 +162,8 @@ router.post('/ttd', requireAuth, uploadTtd.single('ttd'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'File gambar TTD diperlukan' });
 
-    const ttdUrl = `/uploads/ttd/${req.file.filename}`;
+    const mime = req.file.mimetype || 'image/png';
+    const ttdUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
 
     // Delete old TTD file if it's inside /uploads/ttd/
     const { rows: oldRows } = await pool.query(

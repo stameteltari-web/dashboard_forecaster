@@ -181,12 +181,12 @@ async function generateHarianPDF(payload, outputPath) {
   let capBase64 = loadLocalImageBase64('cap-stasiun.png');
   const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
 
-  // Pre-fetch forecaster TTD from URL (Google Drive)
-  const ttdBase64 = await fetchImageAsBase64(payload.TTD_URL);
+  // Pre-fetch forecaster TTD from URL or local /uploads/ path
+  const ttdBase64 = await resolvePersonTtdBase64(payload.TTD_URL);
 
   // Fallback to URL if local files not found
   if (!kepalaTtdBase64 && payload.KEPALA_TTD_URL) {
-    kepalaTtdBase64 = await fetchImageAsBase64(payload.KEPALA_TTD_URL);
+    kepalaTtdBase64 = await resolvePersonTtdBase64(payload.KEPALA_TTD_URL);
   }
   if (!capBase64 && payload.CAP_URL) {
     capBase64 = await fetchImageAsBase64(payload.CAP_URL);
@@ -251,9 +251,9 @@ async function generateMingguanPDF(payload, outputPath) {
   let capBase64 = loadLocalImageBase64('cap-stasiun.png');
   const kopSuratBase64 = loadLocalImageBase64('kop-surat.png');
 
-  const ttdBase64 = await fetchImageAsBase64(payload.TTD_URL);
+  const ttdBase64 = await resolvePersonTtdBase64(payload.TTD_URL);
   if (!kepalaTtdBase64 && payload.KEPALA_TTD_URL) {
-    kepalaTtdBase64 = await fetchImageAsBase64(payload.KEPALA_TTD_URL);
+    kepalaTtdBase64 = await resolvePersonTtdBase64(payload.KEPALA_TTD_URL);
   }
   if (!capBase64 && payload.CAP_URL) {
     capBase64 = await fetchImageAsBase64(payload.CAP_URL);
@@ -520,11 +520,16 @@ async function generateAerodromeWarningPDF(data, outputPath) {
   const narrativeHtml = await applyAutoFormatToText(data.narrativeText || '', 'aerodrome');
   const remarkHtml = await applyAutoFormatToText(data.remarkTrend || '', 'aerodrome');
 
+  const [verifikatorTtdUrl, forecasterTtdUrl] = await Promise.all([
+    resolvePersonTtdBase64(data.verifikatorTtd),
+    resolvePersonTtdBase64(data.forecasterTtd),
+  ]);
+
   const html = renderTemplate('aerodrome-warning', {
     ...data,
     LOGO_URL: getBmkgLogoBase64(),
-    VERIFIKATOR_TTD_URL: loadUploadImageBase64(data.verifikatorTtd),
-    FORECASTER_TTD_URL: loadUploadImageBase64(data.forecasterTtd),
+    VERIFIKATOR_TTD_URL: verifikatorTtdUrl,
+    FORECASTER_TTD_URL: forecasterTtdUrl,
     narrativeHtml,
     remarkHtml,
   });
