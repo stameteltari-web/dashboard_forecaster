@@ -69,6 +69,7 @@ async function getSettingsRow() {
     default_route_from: '',
     n8n_taf_metar_webhook_url: '',
     n8n_sigmet_webhook_url: '',
+    n8n_asset_webhook_url: '',
     icao_barat: 'WAAA,WADD,WADL,WAHS,WALL,WALS,WAOO,WAWW,WATT,WICA,WIHH,WIII,WILL,WIPP,WARR',
     icao_timur: 'WATA,WATB,WATC,WATE,WATG,WATK,WATL,WATM,WATO,WATR,WATS,WATU,WATW',
     asset_configs: DEFAULT_ASSET_CONFIGS,
@@ -215,6 +216,7 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
       default_route_from = '',
       n8n_taf_metar_webhook_url = '',
       n8n_sigmet_webhook_url = '',
+      n8n_asset_webhook_url = '',
       icao_barat = '',
       icao_timur = '',
       asset_configs,
@@ -227,14 +229,15 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
     const { rows } = await pool.query(
       `INSERT INTO flight_doc_settings (
         id, default_flight_number, default_route_from,
-        n8n_taf_metar_webhook_url, n8n_sigmet_webhook_url,
+        n8n_taf_metar_webhook_url, n8n_sigmet_webhook_url, n8n_asset_webhook_url,
         icao_barat, icao_timur, asset_configs, updated_at
-      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, NOW())
+      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, NOW())
       ON CONFLICT (id) DO UPDATE SET
         default_flight_number = EXCLUDED.default_flight_number,
         default_route_from = EXCLUDED.default_route_from,
         n8n_taf_metar_webhook_url = EXCLUDED.n8n_taf_metar_webhook_url,
         n8n_sigmet_webhook_url = EXCLUDED.n8n_sigmet_webhook_url,
+        n8n_asset_webhook_url = EXCLUDED.n8n_asset_webhook_url,
         icao_barat = EXCLUDED.icao_barat,
         icao_timur = EXCLUDED.icao_timur,
         asset_configs = EXCLUDED.asset_configs,
@@ -245,6 +248,7 @@ router.put('/defaults', requireAuth, requireRole('admin'), async (req, res) => {
         default_route_from,
         n8n_taf_metar_webhook_url,
         n8n_sigmet_webhook_url,
+        n8n_asset_webhook_url,
         icao_barat,
         icao_timur,
         JSON.stringify(normalizedAssetConfigs),
@@ -575,17 +579,14 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
       let lastErr;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          if (attempt > 0) await sleep(800);
+          if (attempt > 0) await sleep(500);
           const attemptConfig = attempt === 0
             ? reqConfig
             : {
+                // Percobaan ke-2 tanpa header browser/Referer (seperti HTTP Request default di n8n)
                 responseType: 'arraybuffer',
                 timeout: 15000,
                 maxRedirects: 5,
-                headers: {
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                  Accept: '*/*',
-                },
               };
           const response = await axios.get(item.url, attemptConfig);
           const buf = Buffer.from(response.data);
@@ -614,17 +615,12 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
         }
       }
 
-      // Fallback menggunakan native fetch (undici) jika axios masih 403/429
+      // Fallback menggunakan native fetch (undici) tanpa header browser jika axios masih 403/429
       if (lastErr && (lastErr.response?.status === 403 || lastErr.response?.status === 429) && typeof fetch === 'function') {
         try {
           const fRes = await fetch(item.url, {
             method: 'GET',
             redirect: 'follow',
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-              Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-              'Accept-Language': 'en-US,en;q=0.9,id;q=0.8',
-            },
           });
           if (fRes.ok) {
             const arrBuf = await fRes.arrayBuffer();
@@ -678,6 +674,115 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
       results.push(...batchRes);
       if (i + BATCH_SIZE < targets.length) {
         await sleep(150);
+      }
+    }
+
+    // Fallback ke webhook n8n jika ada asset yang error & webhook n8n Asset dikonfigurasi
+    const failedItems = results.filter((r) => r.status === 'error');
+    if (failedItems.length > 0) {
+      const n8nAssetUrl = await resolveWebhookUrl(settings.n8n_asset_webhook_url, '%asset%', 'asset');
+      if (!n8nAssetUrl) {
+        console.warn('[FLIGHT-DOC] n8n_asset_webhook_url belum dikonfigurasi, melewati fallback n8n.');
+      } else {
+        try {
+          console.log('[FLIGHT-DOC] Calling n8n asset fallback:', n8nAssetUrl, 'failedCount:', failedItems.length);
+          const n8nRes = await axios.post(
+            n8nAssetUrl,
+            {
+              type: 'flight_assets',
+              date: tglId,
+              jamUtc: jam,
+              webhook_key: process.env.N8N_SECRET_KEY || '',
+              assets: failedItems.map((f) => ({ key: f.key, label: f.label, url: f.url })),
+            },
+            { timeout: 60000, maxBodyLength: Infinity, maxContentLength: Infinity }
+          );
+
+          const rawPayload = n8nRes.data;
+          let returnedList = [];
+          if (Array.isArray(rawPayload)) {
+            if (rawPayload.length === 1 && Array.isArray(rawPayload[0]?.assets)) {
+              returnedList = rawPayload[0].assets;
+            } else if (rawPayload.length === 1 && Array.isArray(rawPayload[0]?.data)) {
+              returnedList = rawPayload[0].data;
+            } else {
+              returnedList = rawPayload;
+            }
+          } else if (Array.isArray(rawPayload?.assets)) {
+            returnedList = rawPayload.assets;
+          } else if (Array.isArray(rawPayload?.data)) {
+            returnedList = rawPayload.data;
+          } else if (rawPayload?.data && Array.isArray(rawPayload.data.assets)) {
+            returnedList = rawPayload.data.assets;
+          } else if (rawPayload && typeof rawPayload === 'object' && (rawPayload.key || rawPayload.url || rawPayload.base64 || rawPayload.data)) {
+            returnedList = [rawPayload];
+          }
+
+          const byKey = new Map();
+          const byUrl = new Map();
+          for (const rawItem of returnedList) {
+            const item = rawItem?.json || rawItem;
+            if (!item || typeof item !== 'object') continue;
+            if (item.key) byKey.set(String(item.key).trim(), item);
+            if (item.url) byUrl.set(String(item.url).trim(), item);
+          }
+
+          let recoveredCount = 0;
+          for (let idx = 0; idx < results.length; idx++) {
+            const cur = results[idx];
+            if (cur.status !== 'error') continue;
+            const match = byKey.get(cur.key) || byUrl.get(cur.url);
+            if (!match) continue;
+
+            const rawB64 =
+              match.base64 ||
+              match.data ||
+              match.image ||
+              match.file ||
+              match.content ||
+              match.binary?.data?.data ||
+              '';
+            if (!rawB64 || typeof rawB64 !== 'string') continue;
+
+            let mime = match.contentType || match.mimeType || match.binary?.data?.mimeType || 'image/png';
+            let pureB64 = rawB64.trim();
+            const dataUriMatch = pureB64.match(/^data:([^;]+);base64,(.+)$/s);
+            if (dataUriMatch) {
+              mime = dataUriMatch[1];
+              pureB64 = dataUriMatch[2];
+            }
+
+            const buf = Buffer.from(pureB64, 'base64');
+            if (!buf || buf.length < 100) continue;
+
+            let ext = '.png';
+            if (mime.includes('jpeg') || mime.includes('jpg')) ext = '.jpg';
+            else if (mime.includes('gif')) ext = '.gif';
+            else if (mime.includes('webp')) ext = '.webp';
+
+            const hash = crypto.createHash('md5').update(cur.url).digest('hex');
+            const fileName = `flight_${hash}${ext}`;
+            fs.writeFileSync(path.join(CACHE_DIR, fileName), buf);
+
+            results[idx] = {
+              key: cur.key,
+              label: cur.label,
+              url: cur.url,
+              cachedUrl: `/uploads/atmos_cache/${fileName}`,
+              status: 'ok',
+              error: '',
+            };
+            recoveredCount++;
+          }
+
+          console.log('[FLIGHT-DOC] n8n asset fallback result:', {
+            returnedCount: returnedList.length,
+            recoveredCount,
+            sampleKeys: returnedList[0] ? Object.keys(returnedList[0]?.json || returnedList[0]) : [],
+          });
+        } catch (n8nErr) {
+          console.error('[FLIGHT-DOC] n8n asset fallback failed:', n8nErr.message, n8nErr.response?.status || '');
+        }
       }
     }
 

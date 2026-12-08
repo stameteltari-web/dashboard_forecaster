@@ -125,6 +125,7 @@ export default function AdminDashboardProducts() {
     default_route_from: '',
     n8n_taf_metar_webhook_url: '',
     n8n_sigmet_webhook_url: '',
+    n8n_asset_webhook_url: '',
     icao_barat: '',
     icao_timur: '',
     asset_configs: [],
@@ -142,6 +143,7 @@ export default function AdminDashboardProducts() {
           default_route_from: fdRes.settings.default_route_from || '',
           n8n_taf_metar_webhook_url: fdRes.settings.n8n_taf_metar_webhook_url || '',
           n8n_sigmet_webhook_url: fdRes.settings.n8n_sigmet_webhook_url || '',
+          n8n_asset_webhook_url: fdRes.settings.n8n_asset_webhook_url || '',
           icao_barat: fdRes.settings.icao_barat || '',
           icao_timur: fdRes.settings.icao_timur || '',
           asset_configs: Array.isArray(fdRes.settings.asset_configs) ? fdRes.settings.asset_configs : [],
@@ -814,6 +816,18 @@ export default function AdminDashboardProducts() {
                       value={flightDefaults.n8n_sigmet_webhook_url}
                       onChange={(e) => setFlightDefaults({ ...flightDefaults, n8n_sigmet_webhook_url: e.target.value })}
                       placeholder="https://n8n.../webhook/sigmet"
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      Webhook n8n Fallback Asset Error (opsional — dipanggil jika ada asset gagal/403)
+                    </label>
+                    <input
+                      type="url"
+                      value={flightDefaults.n8n_asset_webhook_url}
+                      onChange={(e) => setFlightDefaults({ ...flightDefaults, n8n_asset_webhook_url: e.target.value })}
+                      placeholder="https://n8n.../webhook/flight-assets"
                       className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-mono"
                     />
                   </div>
