@@ -43,25 +43,35 @@ function getImageDimensions(buf, type) {
     if (type === 'jpg') {
       let i = 2;
       while (i < buf.length - 9) {
-        if (buf[i] === 0xff) {
-          const marker = buf[i + 1];
-          // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
-          if (
-            (marker >= 0xc0 && marker <= 0xc3) ||
-            (marker >= 0xc5 && marker <= 0xc7) ||
-            (marker >= 0xc9 && marker <= 0xcb) ||
-            (marker >= 0xcd && marker <= 0xcf)
-          ) {
-            const height = buf.readUInt16BE(i + 5);
-            const width = buf.readUInt16BE(i + 7);
-            return { width, height };
-          }
-          const len = buf.readUInt16BE(i + 2);
-          if (len < 2) break;
-          i += 2 + len;
-        } else {
+        if (buf[i] !== 0xff) {
+          i += 1;
+          continue;
+        }
+        // Skip fill 0xFF bytes
+        while (i < buf.length - 1 && buf[i + 1] === 0xff) {
           i += 1;
         }
+        if (i >= buf.length - 9) break;
+        const marker = buf[i + 1];
+        // Standalone markers without length
+        if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+          i += 2;
+          continue;
+        }
+        // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
+        if (
+          (marker >= 0xc0 && marker <= 0xc3) ||
+          (marker >= 0xc5 && marker <= 0xc7) ||
+          (marker >= 0xc9 && marker <= 0xcb) ||
+          (marker >= 0xcd && marker <= 0xcf)
+        ) {
+          const height = buf.readUInt16BE(i + 5);
+          const width = buf.readUInt16BE(i + 7);
+          if (width > 0 && height > 0) return { width, height };
+        }
+        const len = buf.readUInt16BE(i + 2);
+        if (len < 2) break;
+        i += 2 + len;
       }
     }
   } catch {
@@ -462,8 +472,8 @@ async function generateFlightDocDocxBuffer(payload) {
       properties: {
         page: {
           size: {
-            width: 15840, // 11 in (Letter Landscape)
-            height: 12240, // 8.5 in
+            width: 12240, // docx v9 swaps width & height when orientation is LANDSCAPE
+            height: 15840,
             orientation: PageOrientation.LANDSCAPE,
           },
           margin: { top: 360, right: 360, bottom: 360, left: 360 },

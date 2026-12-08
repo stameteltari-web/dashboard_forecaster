@@ -532,22 +532,50 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
       ? customAssets
       : buildFlightAssetUrls(tglId, jam, settings.asset_configs);
 
-    const results = await Promise.all(
-      targets.map(async (item) => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    async function fetchSingleAsset(item) {
+      let origin = '';
+      try {
+        origin = new URL(item.url).origin;
+      } catch {
+        origin = '';
+      }
+
+      const reqConfig = {
+        responseType: 'arraybuffer',
+        timeout: 15000,
+        maxRedirects: 5,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9,id;q=0.8',
+          ...(origin ? { Referer: `${origin}/` } : {}),
+        },
+      };
+
+      let lastErr;
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const response = await axios.get(item.url, {
-            responseType: 'arraybuffer',
-            timeout: 15000,
-            maxRedirects: 5,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            },
-          });
+          if (attempt > 0) await sleep(800);
+          const attemptConfig = attempt === 0
+            ? reqConfig
+            : {
+                responseType: 'arraybuffer',
+                timeout: 15000,
+                maxRedirects: 5,
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                  Accept: '*/*',
+                },
+              };
+          const response = await axios.get(item.url, attemptConfig);
           const buf = Buffer.from(response.data);
           const contentType = response.headers['content-type'] || 'image/png';
           let ext = '.png';
           if (contentType.includes('jpeg') || contentType.includes('jpg') || item.url.endsWith('.jpeg')) ext = '.jpg';
           else if (contentType.includes('gif')) ext = '.gif';
+          else if (contentType.includes('webp')) ext = '.webp';
 
           const hash = crypto.createHash('md5').update(item.url).digest('hex');
           const fileName = `flight_${hash}${ext}`;
@@ -561,17 +589,79 @@ router.post('/fetch-assets', requireAuth, async (req, res) => {
             status: 'ok',
           };
         } catch (err) {
-          return {
-            key: item.key,
-            label: item.label,
-            url: item.url,
-            cachedUrl: '',
-            status: 'error',
-            error: err.message,
-          };
+          lastErr = err;
+          const status = err.response?.status;
+          console.warn(`[FLIGHT-DOC] fetch-asset axios attempt ${attempt + 1} failed:`, item.key, item.url, status || err.code || err.message);
+          if (status !== 403 && status !== 429) break;
         }
-      })
-    );
+      }
+
+      // Fallback menggunakan native fetch (undici) jika axios masih 403/429
+      if (lastErr && (lastErr.response?.status === 403 || lastErr.response?.status === 429) && typeof fetch === 'function') {
+        try {
+          const fRes = await fetch(item.url, {
+            method: 'GET',
+            redirect: 'follow',
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+              'Accept-Language': 'en-US,en;q=0.9,id;q=0.8',
+            },
+          });
+          if (fRes.ok) {
+            const arrBuf = await fRes.arrayBuffer();
+            const buf = Buffer.from(arrBuf);
+            const contentType = fRes.headers.get('content-type') || 'image/png';
+            let ext = '.png';
+            if (contentType.includes('jpeg') || contentType.includes('jpg') || item.url.endsWith('.jpeg')) ext = '.jpg';
+            else if (contentType.includes('gif')) ext = '.gif';
+            else if (contentType.includes('webp')) ext = '.webp';
+
+            const hash = crypto.createHash('md5').update(item.url).digest('hex');
+            const fileName = `flight_${hash}${ext}`;
+            fs.writeFileSync(path.join(CACHE_DIR, fileName), buf);
+
+            return {
+              key: item.key,
+              label: item.label,
+              url: item.url,
+              cachedUrl: `/uploads/atmos_cache/${fileName}`,
+              status: 'ok',
+            };
+          }
+          lastErr = new Error(`Request failed with status code ${fRes.status}`);
+        } catch (fetchErr) {
+          lastErr = fetchErr;
+        }
+      }
+
+      console.error('[FLIGHT-DOC] fetch-asset failed:', {
+        key: item.key,
+        url: item.url,
+        status: lastErr?.response?.status || null,
+        error: lastErr?.message || 'Gagal memuat asset',
+      });
+
+      return {
+        key: item.key,
+        label: item.label,
+        url: item.url,
+        cachedUrl: '',
+        status: 'error',
+        error: lastErr?.message || 'Gagal memuat asset',
+      };
+    }
+
+    const results = [];
+    const BATCH_SIZE = 2;
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const batch = targets.slice(i, i + BATCH_SIZE);
+      const batchRes = await Promise.all(batch.map(fetchSingleAsset));
+      results.push(...batchRes);
+      if (i + BATCH_SIZE < targets.length) {
+        await sleep(150);
+      }
+    }
 
     res.json({ status: 'success', assets: results });
   } catch (err) {

@@ -201,6 +201,7 @@ export default function FlightDocPage() {
 
   const [loadingAllData, setLoadingAllData] = useState(false);
   const [uploadingAssetKey, setUploadingAssetKey] = useState('');
+  const [dragOverAssetKey, setDragOverAssetKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
@@ -408,9 +409,14 @@ export default function FlightDocPage() {
             }
             setAssets(nextAssets);
             const okCount = nextAssets.filter((a) => a.status === 'ok').length;
+            const failedAssets = nextAssets.filter((a) => a.status === 'error');
+            if (failedAssets.length > 0) {
+              console.error('[FLIGHT-DOC] Asset fetch errors:', failedAssets);
+            }
             assetSummary = `Asset ${okCount}/${nextAssets.length} OK`;
           }
         } else {
+          console.error('[FLIGHT-DOC] fetchFlightAssets failed:', results[2].reason);
           errors.push(`Asset: ${results[2].reason?.message || 'Gagal'}`);
         }
       }
@@ -427,12 +433,56 @@ export default function FlightDocPage() {
           'success'
         );
       } else {
+        console.error('[FLIGHT-DOC] Get Data errors:', errors);
         showToast(`Sebagian data gagal diambil: ${errors.join(' | ')}`, 'warning');
       }
     } finally {
       setLoadingAllData(false);
     }
   };
+
+  const normalizeImageForUpload = (file) =>
+    new Promise((resolve) => {
+      if (!file || file.type === 'image/gif') return resolve(file);
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        try {
+          const maxW = 1600;
+          const maxH = 1200;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          const ratio = Math.min(maxW / w, maxH / h, 1);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objUrl);
+              if (!blob) return resolve(file);
+              resolve(new File([blob], 'manual_asset.jpg', { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.85
+          );
+        } catch {
+          URL.revokeObjectURL(objUrl);
+          resolve(file);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
 
   // Upload pengganti manual (max 2MB) untuk asset yang error (diizinkan selama belum terkunci & asset belum OK semua)
   const handleManualAssetUpload = async (idx, file) => {
@@ -453,7 +503,8 @@ export default function FlightDocPage() {
     const targetKey = assets[idx]?.key || String(idx);
     setUploadingAssetKey(targetKey);
     try {
-      const res = await api.uploadFlightAsset(file);
+      const normalizedFile = await normalizeImageForUpload(file);
+      const res = await api.uploadFlightAsset(normalizedFile);
       if (res.status === 'success' && res.cachedUrl) {
         setAssets((prev) =>
           prev.map((item, i) =>
@@ -1021,8 +1072,38 @@ export default function FlightDocPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {assets.map((asset, idx) => (
-              <div key={asset.key || idx} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col gap-2">
+            {assets.map((asset, idx) => {
+              const canDropHere = asset.status === 'error' && canModifyAssets && isDateTimeSelected;
+              const isDragOver = canDropHere && dragOverAssetKey === asset.key;
+              return (
+              <div
+                key={asset.key || idx}
+                onDragOver={(e) => {
+                  if (!canDropHere) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dragOverAssetKey !== asset.key) setDragOverAssetKey(asset.key);
+                }}
+                onDragLeave={(e) => {
+                  if (!canDropHere) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dragOverAssetKey === asset.key) setDragOverAssetKey('');
+                }}
+                onDrop={(e) => {
+                  if (!canDropHere) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDragOverAssetKey('');
+                  const file = e.dataTransfer?.files?.[0];
+                  if (file) handleManualAssetUpload(idx, file);
+                }}
+                className={`rounded-2xl border p-3 flex flex-col gap-2 transition ${
+                  isDragOver
+                    ? 'border-2 border-dashed border-rose-500 bg-rose-50 shadow-sm'
+                    : 'border-slate-200 bg-slate-50/70'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-black text-[#182168] uppercase truncate">
                     {idx + 1}. {asset.label}
@@ -1042,17 +1123,23 @@ export default function FlightDocPage() {
 
                 <div
                   onClick={() => asset.cachedUrl && setZoomAsset(asset)}
-                  className={`h-32 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden ${
-                    asset.cachedUrl ? 'cursor-zoom-in hover:border-[#4D99D3]' : ''
-                  }`}
+                  className={`h-32 rounded-xl bg-white border flex items-center justify-center overflow-hidden ${
+                    isDragOver
+                      ? 'border-rose-400 bg-rose-50/60'
+                      : 'border-slate-200'
+                  } ${asset.cachedUrl ? 'cursor-zoom-in hover:border-[#4D99D3]' : ''}`}
                 >
                   {asset.cachedUrl ? (
                     <img src={asset.cachedUrl} alt={asset.label} className="max-h-full max-w-full object-contain" />
                   ) : (
                     <div className="text-center px-3">
-                      <i className={`fas ${asset.status === 'error' ? 'fa-exclamation-circle text-rose-400' : 'fa-image text-slate-300'} text-xl mb-1`}></i>
-                      <p className="text-[10px] text-slate-400">
-                        {asset.status === 'error' ? (asset.error || 'Gagal memuat') : 'Klik "Get Data" untuk memuat'}
+                      <i className={`fas ${isDragOver ? 'fa-cloud-upload-alt text-rose-500 animate-bounce' : asset.status === 'error' ? 'fa-exclamation-circle text-rose-400' : 'fa-image text-slate-300'} text-xl mb-1`}></i>
+                      <p className="text-[10px] text-slate-500">
+                        {isDragOver
+                          ? 'Lepaskan gambar di sini...'
+                          : asset.status === 'error'
+                          ? `${asset.error || 'Gagal memuat'}${canDropHere ? ' • Drag & drop gambar ke sini' : ''}`
+                          : 'Klik "Get Data" untuk memuat'}
                       </p>
                     </div>
                   )}
@@ -1065,25 +1152,41 @@ export default function FlightDocPage() {
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-[10px] font-mono text-slate-500 cursor-not-allowed"
                 />
 
-                {asset.status === 'error' && canModifyAssets && isDateTimeSelected && (
-                  <label className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
-                    <i className={`fas ${uploadingAssetKey === asset.key ? 'fa-spinner fa-spin' : 'fa-upload'}`}></i>
-                    {uploadingAssetKey === asset.key ? 'Mengunggah...' : 'Upload Pengganti (Max 2MB)'}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/jpg,image/gif,image/webp"
-                      className="hidden"
-                      disabled={uploadingAssetKey === asset.key}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (file) handleManualAssetUpload(idx, file);
-                      }}
-                    />
-                  </label>
+                {asset.status === 'error' && (
+                  <div className="flex flex-col gap-1.5">
+                    {asset.url && (
+                      <a
+                        href={asset.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-1.5 px-3 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold text-center transition flex items-center justify-center gap-1.5"
+                      >
+                        <i className="fas fa-external-link-alt"></i>
+                        Kunjungi Situs Manual
+                      </a>
+                    )}
+                    {canModifyAssets && isDateTimeSelected && (
+                      <label className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                        <i className={`fas ${uploadingAssetKey === asset.key ? 'fa-spinner fa-spin' : 'fa-upload'}`}></i>
+                        {uploadingAssetKey === asset.key ? 'Mengunggah...' : 'Drop / Upload Pengganti (Max 2MB)'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/jpg,image/gif,image/webp"
+                          className="hidden"
+                          disabled={uploadingAssetKey === asset.key}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) handleManualAssetUpload(idx, file);
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
