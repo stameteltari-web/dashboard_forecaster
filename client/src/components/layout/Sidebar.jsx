@@ -526,7 +526,7 @@ export default function Sidebar({
             <span className="w-2 h-2 rounded-full bg-[#8DC341] animate-pulse shrink-0" />
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-white leading-tight truncate">
-                Stamet Kelas II El Tari
+                Stamet Kelas I Eltari
               </p>
               <p className="text-[10px] text-slate-300/80 truncate">
                 Kupang • Nusa Tenggara Timur

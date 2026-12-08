@@ -106,11 +106,11 @@ export const MAIN_PRODUCTS = [
     id: 'nowcasting',
     path: '/nowcasting',
     label: 'NOWCASTING',
-    subtitle: 'Modul Peringatan Dini Cuaca Ekstrem Jangka Pendek',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    subtitle: 'Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)',
+    shortSubtitle: 'PERBAN 9 / 2022',
     icon: Zap,
     accentColor: 'orange',
-    implemented: false,
+    implemented: true,
   },
 ];
 

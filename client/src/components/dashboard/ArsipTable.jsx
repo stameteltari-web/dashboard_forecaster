@@ -10,10 +10,21 @@ import {
   Edit,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 
+const PRODUCT_FILTERS = [
+  { id: 'Semua', label: 'Semua' },
+  { id: 'harian', label: 'Harian' },
+  { id: 'mingguan', label: 'Mingguan' },
+  { id: 'bandara', label: 'Bandara' },
+  { id: 'aerodrome', label: 'Aerodrome & WS' },
+  { id: 'flight', label: 'Flight Doc' },
+  { id: 'nowcasting', label: 'Nowcasting' },
+];
+
 export default function ArsipTable({
-  data,
+  data = [],
   loading,
   onRefresh,
   onPreview,
@@ -21,19 +32,33 @@ export default function ArsipTable({
   onNav,
   onSosmed,
   onApproveQC,
+  onInfographic,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('Semua');
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const countsByType = useMemo(() => {
+    const map = { Semua: data.length, harian: 0, mingguan: 0, bandara: 0, aerodrome: 0, flight: 0, nowcasting: 0 };
+    data.forEach((item) => {
+      const t = (item.type || '').toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(map, t)) map[t] += 1;
+    });
+    return map;
+  }, [data]);
+
   const filteredData = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
     return data.filter((item) => {
       const matchesSearch =
-        item.tglId.includes(searchTerm) ||
-        item.forecaster.toLowerCase().includes(searchTerm.toLowerCase());
+        !q ||
+        (item.tglId || '').toLowerCase().includes(q) ||
+        (item.forecaster || '').toLowerCase().includes(q) ||
+        (item.subType || '').toLowerCase().includes(q) ||
+        (item.summary || '').toLowerCase().includes(q);
       const matchesType =
-        typeFilter === 'Semua' || item.type.toLowerCase() === typeFilter.toLowerCase();
+        typeFilter === 'Semua' || (item.type || '').toLowerCase() === typeFilter.toLowerCase();
       return matchesSearch && matchesType;
     });
   }, [data, searchTerm, typeFilter]);
@@ -57,57 +82,79 @@ export default function ArsipTable({
 
   return (
     <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 bg-[#182168]/[0.03]">
-        <h2 className="text-xs font-black text-[#182168] uppercase tracking-[0.18em] flex items-center gap-2">
-          <History size={16} className="text-[#1A499A]" /> Arsip Seluruh Produk
-        </h2>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:flex-none">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Cari Tgl / Nama..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="text-[15px] font-bold bg-white border border-[#E6E7E8] pl-8 pr-3 py-1.5 rounded-xl outline-none focus:border-[#1A499A] w-full sm:w-[190px] transition-all"
-            />
+      {/* Header & Search */}
+      <div className="px-4 py-3 border-b border-slate-100 flex flex-col gap-3 bg-[#182168]/[0.03]">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+          <h2 className="text-xs font-black text-[#182168] uppercase tracking-[0.18em] flex items-center gap-2">
+            <History size={16} className="text-[#1A499A]" /> Arsip Seluruh Produk
+          </h2>
+          <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Cari Tgl / Nama / Sandi..."
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="text-xs font-bold bg-white border border-[#E6E7E8] pl-8 pr-3 py-2 rounded-xl outline-none focus:border-[#1A499A] w-full sm:w-[220px] transition-all"
+              />
+            </div>
+            <button
+              onClick={onRefresh}
+              className="bg-white border border-[#E6E7E8] text-slate-500 px-3 py-1.5 rounded-xl hover:bg-slate-100 hover:text-[#1A499A] transition-all shadow-xs active:scale-95"
+              title="Segarkan Data"
+            >
+              <i className={`fas fa-sync-alt text-xs ${loading ? 'animate-spin' : ''}`}></i>
+            </button>
           </div>
-          <select
-            value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="text-[15px] font-bold bg-white border border-[#E6E7E8] px-3 py-1.5 rounded-xl outline-none hover:bg-slate-50 cursor-pointer"
-          >
-            <option value="Semua">Tipe: Semua</option>
-            <option value="harian">Harian</option>
-            <option value="mingguan">Mingguan</option>
-            <option value="bandara">Bandara</option>
-          </select>
-          <button
-            onClick={onRefresh}
-            className="bg-white border border-[#E6E7E8] text-slate-500 px-2.5 py-1.5 rounded-xl hover:bg-slate-100 hover:text-[#1A499A] transition-all shadow-xs active:scale-95"
-            title="Segarkan Data"
-          >
-            <i className={`fas fa-sync-alt text-xs ${loading ? 'animate-spin' : ''}`}></i>
-          </button>
+        </div>
+
+        {/* Product Quick Filter Pills */}
+        <div className="flex flex-wrap gap-1.5">
+          {PRODUCT_FILTERS.map((pf) => {
+            const active = typeFilter === pf.id;
+            return (
+              <button
+                key={pf.id}
+                type="button"
+                onClick={() => {
+                  setTypeFilter(pf.id);
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 border transition ${
+                  active
+                    ? 'bg-[#182168] text-white border-[#182168] shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-[#1A499A]/40'
+                }`}
+              >
+                <span>{pf.label}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {countsByType[pf.id] ?? 0}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {/* 6-Column Adaptive Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs whitespace-nowrap">
           <thead className="bg-slate-50 text-[#182168]/70 uppercase font-black text-[10px] tracking-[0.15em] border-b border-[#E6E7E8]">
             <tr>
-              <th className="py-2.5 px-4">Tgl Produksi</th>
-              <th className="py-2.5 px-4">Pembuat</th>
-              <th className="py-2.5 px-4 text-center">Jenis Produk</th>
-              <th className="py-2.5 px-4 text-center">QC Status</th>
-              <th className="py-2.5 px-4 text-center">Sosmed</th>
-              <th className="py-2.5 px-4 text-center">Aksi</th>
+              <th className="py-2.5 px-4">Produk</th>
+              <th className="py-2.5 px-4">Tanggal</th>
+              <th className="py-2.5 px-4">Ringkasan</th>
+              <th className="py-2.5 px-4">Petugas</th>
+              <th className="py-2.5 px-4 text-center">Status</th>
+              <th className="py-2.5 px-4 text-center">Aksi Cepat</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -121,85 +168,156 @@ export default function ArsipTable({
                 </td>
               </tr>
             ) : (
-              paginatedData.map((row, i) => (
-                <tr key={`${row.type}-${row.tglId}-${i}`} className="group hover:bg-[#4D99D3]/5 transition-colors">
-                  <td className="py-2 px-4 font-black text-[15px] text-[#182168] tracking-tight">
-                    {row.tglId}
-                  </td>
-                  <td className="py-2 px-4 text-[15px] font-bold text-slate-600 uppercase italic tracking-tighter">
-                    {row.forecaster}
-                  </td>
-                  <td className="py-2 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-black tracking-[0.15em] px-2.5 py-0.5 rounded-lg border uppercase ${
-                        row.type === 'harian'
-                          ? 'bg-[#4D99D3]/15 text-[#1A499A] border-[#4D99D3]/30'
-                          : row.type === 'bandara'
-                            ? 'bg-[#8DC341]/15 text-[#60A945] border-[#60A945]/30'
-                            : 'bg-[#182168]/10 text-[#182168] border-[#182168]/20'
-                      }`}
-                    >
-                      {row.type}
-                    </span>
-                  </td>
-                  <td className="py-2 px-4 text-center">
-                    {row.statusQC === 'QC PASS' ? (
-                      <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full border inline-flex items-center justify-center gap-1 shadow-xs bg-[#8DC341]/15 text-[#60A945] border-[#60A945]/30">
-                        <CheckCircle2 size={11} /> QC PASS
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => onApproveQC(row)}
-                        className="text-[10px] font-black px-2.5 py-0.5 rounded-full border inline-flex items-center justify-center gap-1 shadow-xs bg-[#FAC016]/20 text-[#7F4924] border-[#FAC016]/50 hover:bg-[#FAC016]/35 active:scale-95 transition-all"
-                      >
-                        <Clock size={11} className="text-[#F36821]" /> NEED QC
-                      </button>
-                    )}
-                  </td>
-                  <td className="py-2 px-4 text-center">
-                    <StatusBadge status={row.statusSosmed} onClick={() => onSosmed(row)} row={row} />
-                  </td>
-                  <td className="py-2 px-4">
-                    <div className="flex justify-center gap-1">
-                      {!row.statusQC || row.statusQC !== 'QC PASS' ? (
-                        <button
-                          onClick={() => onNav(row)}
-                          className="w-7 h-7 rounded-lg bg-white text-slate-500 hover:bg-[#F36821] hover:text-white transition-all shadow-xs border border-[#E6E7E8] flex items-center justify-center active:scale-95"
-                          title="Edit"
-                        >
-                          <Edit size={13} />
-                        </button>
-                      ) : null}
-                      <button
-                        onClick={() => onPreview(row)}
-                        className="w-7 h-7 rounded-lg bg-white text-slate-500 hover:bg-[#182168] hover:text-white transition-all shadow-xs border border-[#E6E7E8] flex items-center justify-center active:scale-95"
-                        title="Preview"
-                      >
-                        <Eye size={13} />
-                      </button>
-                      <button
-                        onClick={() => onPrint(row)}
-                        disabled={row.statusQC !== 'QC PASS'}
-                        className={`w-7 h-7 rounded-lg transition-all shadow-xs border flex items-center justify-center active:scale-95 ${
-                          row.statusQC === 'QC PASS'
-                            ? 'bg-white text-slate-500 hover:bg-[#60A945] hover:text-white border-[#E6E7E8]'
-                            : 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed opacity-50'
+              paginatedData.map((row, i) => {
+                const isHmb = row.type === 'harian' || row.type === 'mingguan' || row.type === 'bandara';
+                const canPrint = isHmb ? row.statusQC === 'QC PASS' : !!row.pdfUrl;
+
+                return (
+                  <tr key={row.id || `${row.type}-${row.tglId}-${i}`} className="group hover:bg-[#4D99D3]/5 transition-colors">
+                    {/* Col 1: Produk */}
+                    <td className="py-2.5 px-4">
+                      <span
+                        className={`text-[10px] font-black tracking-wider px-2.5 py-1 rounded-lg border uppercase inline-block ${
+                          row.type === 'harian'
+                            ? 'bg-[#4D99D3]/15 text-[#1A499A] border-[#4D99D3]/30'
+                            : row.type === 'mingguan'
+                              ? 'bg-[#182168]/10 text-[#182168] border-[#182168]/20'
+                              : row.type === 'bandara'
+                                ? 'bg-[#8DC341]/15 text-[#60A945] border-[#60A945]/30'
+                                : row.type === 'aerodrome'
+                                  ? 'bg-[#F36821]/15 text-[#F36821] border-[#F36821]/30'
+                                  : row.type === 'nowcasting'
+                                    ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                    : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                         }`}
-                        title="Unduh / Cetak"
                       >
-                        <Download size={13} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                        {row.subType || row.type}
+                      </span>
+                    </td>
+
+                    {/* Col 2: Tanggal */}
+                    <td className="py-2.5 px-4 font-black text-sm text-[#182168] tracking-tight">
+                      {row.tglId}
+                    </td>
+
+                    {/* Col 3: Ringkasan */}
+                    <td className="py-2.5 px-4 max-w-[260px]">
+                      <div className="truncate text-xs text-slate-600 font-medium" title={row.summary}>
+                        {row.summary || '-'}
+                      </div>
+                    </td>
+
+                    {/* Col 4: Petugas */}
+                    <td className="py-2.5 px-4">
+                      <div className="text-xs font-bold text-slate-700 uppercase tracking-tight">
+                        {row.forecaster}
+                      </div>
+                      {row.verifikator && (
+                        <div className="text-[10px] text-slate-400 truncate max-w-[180px]" title={`Verifikator: ${row.verifikator}`}>
+                          Verif: {row.verifikator}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Col 5: Status */}
+                    <td className="py-2.5 px-4 text-center">
+                      {isHmb ? (
+                        <div className="flex items-center justify-center gap-1.5">
+                          {row.statusQC === 'QC PASS' ? (
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full border inline-flex items-center gap-1 bg-[#8DC341]/15 text-[#60A945] border-[#60A945]/30">
+                              <CheckCircle2 size={10} /> QC PASS
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => onApproveQC(row)}
+                              className="text-[10px] font-black px-2 py-0.5 rounded-full border inline-flex items-center gap-1 bg-[#FAC016]/20 text-[#7F4924] border-[#FAC016]/50 hover:bg-[#FAC016]/35 active:scale-95 transition-all"
+                            >
+                              <Clock size={10} className="text-[#F36821]" /> NEED QC
+                            </button>
+                          )}
+                          <StatusBadge status={row.statusSosmed} onClick={() => onSosmed(row)} row={row} />
+                        </div>
+                      ) : row.type === 'aerodrome' ? (
+                        <span
+                          className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border inline-block ${
+                            row.lifecycleStatus === 'ACTIVE'
+                              ? 'bg-orange-100 text-[#F36821] border-orange-200'
+                              : row.lifecycleStatus === 'CANCELLED'
+                                ? 'bg-red-100 text-red-700 border-red-200'
+                                : 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {row.lifecycleStatus}
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border inline-block ${
+                            row.pdfUrl
+                              ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {row.lifecycleStatus || 'TERSIMPAN'}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Col 6: Aksi Cepat */}
+                    <td className="py-2.5 px-4">
+                      <div className="flex justify-center gap-1">
+                        {(!isHmb || row.statusQC !== 'QC PASS') && (
+                          <button
+                            onClick={() => onNav(row)}
+                            className="w-7 h-7 rounded-lg bg-white text-slate-500 hover:bg-[#F36821] hover:text-white transition-all shadow-xs border border-[#E6E7E8] flex items-center justify-center active:scale-95"
+                            title="Buka di Form"
+                          >
+                            <Edit size={13} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onPreview(row)}
+                          className="w-7 h-7 rounded-lg bg-white text-slate-500 hover:bg-[#182168] hover:text-white transition-all shadow-xs border border-[#E6E7E8] flex items-center justify-center active:scale-95"
+                          title="Preview Dokumen"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        {onInfographic && (
+                          <button
+                            onClick={() => onInfographic(row)}
+                            className={`w-7 h-7 rounded-lg transition-all shadow-xs border flex items-center justify-center active:scale-95 ${
+                              row.hasInfographic
+                                ? 'bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white border-indigo-200'
+                                : 'bg-white text-slate-300 border-slate-100 hover:text-slate-500'
+                            }`}
+                            title={row.hasInfographic ? 'Lihat / Unduh Infografis EJS' : 'Belum ada slide Infografis EJS'}
+                          >
+                            <Sparkles size={13} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onPrint(row)}
+                          disabled={!canPrint}
+                          className={`w-7 h-7 rounded-lg transition-all shadow-xs border flex items-center justify-center active:scale-95 ${
+                            canPrint
+                              ? 'bg-white text-slate-500 hover:bg-[#60A945] hover:text-white border-[#E6E7E8]'
+                              : 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed opacity-50'
+                          }`}
+                          title="Unduh PDF"
+                        >
+                          <Download size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
       {/* Pagination Footer */}
-      <div className="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[15px]">
+      <div className="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 text-slate-500 font-semibold">
           <span>Tampilkan</span>
           <select
@@ -208,7 +326,7 @@ export default function ArsipTable({
               setPageSize(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="bg-white border border-[#E6E7E8] rounded-lg px-2 py-1 text-[15px] font-black text-[#182168] outline-none focus:border-[#1A499A] cursor-pointer"
+            className="bg-white border border-[#E6E7E8] rounded-lg px-2 py-1 text-xs font-black text-[#182168] outline-none focus:border-[#1A499A] cursor-pointer"
           >
             <option value={10}>10</option>
             <option value={25}>25</option>
@@ -272,37 +390,36 @@ function StatusBadge({ status, onClick, row }) {
 
   if (status === 'Terkirim') {
     return (
-      <div className="w-8 h-8 rounded-lg flex items-center justify-center mx-auto transition-all shadow-xs bg-[#8DC341]/20 text-[#60A945]" title="Terkirim">
-         <Send size={13} />
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs bg-[#8DC341]/20 text-[#60A945]" title="Terkirim">
+        <Send size={12} />
       </div>
     );
   }
 
   if (status === 'Sending' || status === 'On Process') {
     return (
-      <div className="w-8 h-8 rounded-lg flex items-center justify-center mx-auto transition-all shadow-xs bg-[#4D99D3]/20 text-[#1A499A]" title="Processing...">
-         <i className="fas fa-circle-notch fa-spin text-xs"></i>
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs bg-[#4D99D3]/20 text-[#1A499A]" title="Processing...">
+        <i className="fas fa-circle-notch fa-spin text-xs"></i>
       </div>
     );
   }
 
   if (status === 'Gagal' || status === 'ERROR') {
     return (
-      <button onClick={onClick} className="w-8 h-8 rounded-lg flex items-center justify-center mx-auto transition-all shadow-xs bg-[#DD101A]/15 text-[#DD101A] hover:bg-[#DD101A] hover:text-white active:scale-95" title="ERROR / Coba Lagi">
-         <i className="fas fa-exclamation-triangle text-xs"></i>
+      <button onClick={onClick} className="w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs bg-[#DD101A]/15 text-[#DD101A] hover:bg-[#DD101A] hover:text-white active:scale-95" title="ERROR / Coba Lagi">
+        <i className="fas fa-exclamation-triangle text-xs"></i>
       </button>
     );
   }
 
-  // Clickable if QC PASS, otherwise disabled
   return (
-    <button 
-      onClick={onClick} 
-      disabled={!isQcPass} 
-      className={`w-8 h-8 rounded-lg flex items-center justify-center mx-auto transition-all shadow-xs ${isQcPass ? 'bg-[#4D99D3]/15 text-[#1A499A] hover:bg-[#1A499A] hover:text-white active:scale-95 cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed'}`} 
-      title={isQcPass ? "Kirim Sosmed" : "Menunggu QC PASS"}
+    <button
+      onClick={onClick}
+      disabled={!isQcPass}
+      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs ${isQcPass ? 'bg-[#4D99D3]/15 text-[#1A499A] hover:bg-[#1A499A] hover:text-white active:scale-95 cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed'}`}
+      title={isQcPass ? 'Kirim Sosmed' : 'Menunggu QC PASS'}
     >
-       <Send size={13} />
+      <Send size={12} />
     </button>
   );
 }

@@ -93,6 +93,7 @@ app.use('/api/weekly', require('./routes/weekly'));
 app.use('/api/bandara', require('./routes/bandara'));
 app.use('/api/aerodrome', require('./routes/aerodrome'));
 app.use('/api/flight-doc', require('./routes/flightDoc'));
+app.use('/api/nowcasting', require('./routes/nowcasting'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/qc', require('./routes/qc'));
 app.use('/api/sop', require('./routes/sop'));

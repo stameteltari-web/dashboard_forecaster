@@ -87,6 +87,7 @@ function createInitialForm(warningType = 'AD_WRNG', forecaster = '') {
     cancelledSeqNo: null,
     cancelledValidText: '',
     // Common
+    wmoHeading: 'WOID42',
     remarks: '',
     narrativeText: '',
     remarkTrend: '',
@@ -150,13 +151,17 @@ export default function AerodromePage() {
 
     api.getDashboardProducts()
       .then((res) => {
-        const ops = res?.data?.productSettings?.aerodrome?.opsConfig;
+        const aeroCfg = res?.data?.productSettings?.aerodrome;
+        const ops = aeroCfg?.opsConfig;
         if (ops) {
           setOpsConfig({
             is24H: !!ops.is24H,
             startUtc: ops.startUtc || '22:00',
             endUtc: ops.endUtc || '14:00',
           });
+        }
+        if (aeroCfg && typeof aeroCfg.wmoHeading === 'string') {
+          setForm((prev) => ({ ...prev, wmoHeading: aeroCfg.wmoHeading }));
         }
       })
       .catch(() => {});
@@ -493,6 +498,7 @@ export default function AerodromePage() {
       setRemarkManual(false);
       setForm((prev) => ({
         ...createInitialForm(prev.warningType, prev.forecaster),
+        wmoHeading: prev.wmoHeading,
         verifikator: defaultVerifikator.name,
         verifikatorNip: defaultVerifikator.nip,
         dissemination: prev.dissemination,
@@ -1360,7 +1366,7 @@ export default function AerodromePage() {
                 className="w-full bg-slate-900 border border-amber-500/50 rounded-2xl p-4 font-mono text-sm text-amber-300 leading-relaxed focus:outline-none"
               />
             ) : (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 font-mono text-sm text-emerald-300 leading-relaxed break-words min-h-[96px]">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 font-mono text-sm text-emerald-300 leading-relaxed break-words whitespace-pre-wrap min-h-[96px]">
                 {generatedMessage}
               </div>
             )}
@@ -1474,7 +1480,7 @@ export default function AerodromePage() {
                     <span className="text-[10px] font-bold text-slate-500">{item.forecaster}</span>
                   </div>
 
-                  <div className="font-mono text-xs bg-slate-900 text-emerald-300 p-3 rounded-xl mb-3 break-words">
+                  <div className="font-mono text-xs bg-slate-900 text-emerald-300 p-3 rounded-xl mb-3 break-words whitespace-pre-wrap">
                     {item.icaoMessage}
                   </div>
 
@@ -1579,7 +1585,7 @@ export default function AerodromePage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 max-w-md break-words">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 max-w-md break-words whitespace-pre-wrap">
                         {w.icaoMessage}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-medium">

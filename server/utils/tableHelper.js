@@ -6,11 +6,14 @@ const TABLE_MAP = {
   harian: 'database_harian',
   mingguan: 'database_prospek',
   bandara: 'database_bandara',
+  aerodrome: 'database_aerodrome_warnings',
+  flight: 'database_flight_doc',
+  nowcasting: 'database_nowcasting',
 };
 
 /**
  * Get validated table name from product type.
- * @param {string} type - Product type ('harian', 'mingguan', 'bandara')
+ * @param {string} type - Product type ('harian', 'mingguan', 'bandara', 'aerodrome', 'flight')
  * @returns {string} Validated table name
  * @throws {Error} If type is not in the whitelist
  */

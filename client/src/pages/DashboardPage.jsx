@@ -22,7 +22,9 @@ import { ConfirmModal } from '@/components/Modals';
 import PreviewHarianModal from '@/components/modals/PreviewHarianModal';
 import PreviewMingguanModal from '@/components/modals/PreviewMingguanModal';
 import PreviewBandaraModal from '@/components/modals/PreviewBandaraModal';
+import ArchiveInfographicModal from '@/components/modals/ArchiveInfographicModal';
 import ProductionTile from '@/components/dashboard/ProductionTile';
+import { useToast } from '@/context/ToastContext';
 import ArsipTable from '@/components/dashboard/ArsipTable';
 import AtmosferCarousel from '@/components/dashboard/AtmosferCarousel';
 import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
@@ -30,6 +32,61 @@ import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
 /* ── Login Required Card (shown to guests) ── */
 function LoginRequiredCard({ title, icon: Icon, description }) {
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false });
+
+  const handleOpenInfographic = async (row) => {
+    setInfoModal({
+      open: true,
+      title: `${row.subType || row.type} (${row.tglId})`,
+      slides: [],
+      loading: true,
+    });
+    try {
+      const res = await api.renderArchiveInfographic({
+        type: row.type,
+        recordId: row.recordId,
+        tglId: row.tglId,
+      });
+      setInfoModal((prev) => ({ ...prev, slides: res.slides || [], loading: false }));
+    } catch (err) {
+      setInfoModal({ open: false, title: '', slides: [], loading: false });
+      showToast(err.message || 'Gagal memuat infografis arsip', 'error');
+    }
+  };
+
+  const handleArchivePreview = (row) => {
+    if (row.type === 'nowcasting') {
+      navigate(`/nowcasting?id=${row.recordId}&tab=infographic`);
+      return;
+    }
+    if (row.type === 'aerodrome' || row.type === 'flight') {
+      if (row.pdfUrl) {
+        window.open(row.pdfUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast('PDF belum tersedia untuk arsip ini', 'info');
+      }
+      return;
+    }
+    return handlePreview(row);
+  };
+
+  const handleArchivePrint = (row) => {
+    if (row.type === 'aerodrome' || row.type === 'flight') {
+      if (row.pdfUrl) {
+        const link = document.createElement('a');
+        link.href = row.pdfUrl;
+        link.setAttribute('download', '');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        showToast('PDF belum tersedia untuk diunduh', 'info');
+      }
+      return;
+    }
+    return handlePrintPuppeteer(row);
+  };
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center text-center space-y-3 relative overflow-hidden">
       <SupergraphicPattern position="bottom-right" size="xs" variant="light" opacity={0.04} />
@@ -55,6 +112,61 @@ function LoginRequiredCard({ title, icon: Icon, description }) {
 export default function DashboardPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false });
+
+  const handleOpenInfographic = async (row) => {
+    setInfoModal({
+      open: true,
+      title: `${row.subType || row.type} (${row.tglId})`,
+      slides: [],
+      loading: true,
+    });
+    try {
+      const res = await api.renderArchiveInfographic({
+        type: row.type,
+        recordId: row.recordId,
+        tglId: row.tglId,
+      });
+      setInfoModal((prev) => ({ ...prev, slides: res.slides || [], loading: false }));
+    } catch (err) {
+      setInfoModal({ open: false, title: '', slides: [], loading: false });
+      showToast(err.message || 'Gagal memuat infografis arsip', 'error');
+    }
+  };
+
+  const handleArchivePreview = (row) => {
+    if (row.type === 'nowcasting') {
+      navigate(`/nowcasting?id=${row.recordId}&tab=infographic`);
+      return;
+    }
+    if (row.type === 'aerodrome' || row.type === 'flight') {
+      if (row.pdfUrl) {
+        window.open(row.pdfUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast('PDF belum tersedia untuk arsip ini', 'info');
+      }
+      return;
+    }
+    return handlePreview(row);
+  };
+
+  const handleArchivePrint = (row) => {
+    if (row.type === 'aerodrome' || row.type === 'flight') {
+      if (row.pdfUrl) {
+        const link = document.createElement('a');
+        link.href = row.pdfUrl;
+        link.setAttribute('download', '');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        showToast('PDF belum tersedia untuk diunduh', 'info');
+      }
+      return;
+    }
+    return handlePrintPuppeteer(row);
+  };
   const {
     data, loading, refreshData, confirmModal, setConfirmModal, sosmedModal, setSosmedModal,
     previewHarian, setPreviewHarian, previewMingguan, setPreviewMingguan, previewBandara, setPreviewBandara,
@@ -301,12 +413,16 @@ export default function DashboardPage() {
               data={data}
               loading={loading}
               onRefresh={refreshData}
-              onPreview={handlePreview}
-              onPrint={handlePrintPuppeteer}
+              onPreview={handleArchivePreview}
+              onPrint={handleArchivePrint}
+              onInfographic={handleOpenInfographic}
               onNav={(row) => {
                 if (row.type === 'harian') return handleNavHarian(row);
                 if (row.type === 'mingguan') return handleNavMingguan(row);
                 if (row.type === 'bandara') return handleNavBandara(row);
+                if (row.type === 'aerodrome') return navigate('/aerodrome');
+                if (row.type === 'flight') return navigate('/flight-doc');
+                if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
               }}
               onSosmed={(row) => setSosmedModal({ open: true, row })}
               onWhatsapp={handleSendWhatsapp}
@@ -526,6 +642,14 @@ export default function DashboardPage() {
           periods={previewBandara.data.raw_json}
         />
       )}
+
+      <ArchiveInfographicModal
+        isOpen={infoModal.open}
+        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false })}
+        title={infoModal.title}
+        slides={infoModal.slides}
+        loading={infoModal.loading}
+      />
     </div>
   );
 }

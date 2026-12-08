@@ -80,6 +80,7 @@ const api = {
 
   // Dashboard
   getDashboardData: () => fetchWithError(`${API_BASE}/dashboard`),
+  renderArchiveInfographic: (payload) => postJSON(`${API_BASE}/dashboard/render-infographic`, payload),
 
   // QC
   approveQC: (tglId, type) => postJSON(`${API_BASE}/qc/approve`, { tglId, type }),
@@ -265,6 +266,30 @@ const api = {
     }),
   previewProductEjsTemplate: (content, dummyData) =>
     postJSON(`${API_BASE}/dashboard-products/ejs-preview`, { content, dummyData }),
+
+  // Nowcasting (Perban 9 / 2022)
+  getNowcastingList: () => fetchWithError(`${API_BASE}/nowcasting`),
+  getNowcastingById: (id) => fetchWithError(`${API_BASE}/nowcasting/${id}`),
+  saveNowcasting: (payload) => postJSON(`${API_BASE}/nowcasting`, payload),
+  updateNowcasting: (id, payload) =>
+    fetchWithError(`${API_BASE}/nowcasting/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteNowcasting: (id) => fetchWithError(`${API_BASE}/nowcasting/${id}`, { method: 'DELETE' }),
+  getNowcastingMapData: () => fetchWithError(`${API_BASE}/nowcasting/map-data`),
+  uploadNowcastingMap: (file) => {
+    const formData = new FormData();
+    formData.append('mapFile', file);
+    return fetchWithError(`${API_BASE}/nowcasting/upload-map`, { method: 'POST', body: formData });
+  },
+  updateNowcastingMapConfig: (payload) =>
+    fetchWithError(`${API_BASE}/nowcasting/map-config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 };
 
 export default api;

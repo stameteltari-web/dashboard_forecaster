@@ -82,6 +82,21 @@
           "type": "chart"
         }
       ]
+    },
+    "nowcasting": {
+      "pdfTemplate": "",
+      "verifikatorMode": "katim",
+      "verifikatorUsername": "",
+      "wilayahDefault": "Nusa Tenggara Timur",
+      "unitOrganisasi": "Prakirawan BMKG Nusa Tenggara Timur",
+      "lamanResmi": "https://nowcasting.bmkg.go.id",
+      "footerWeb": "www.bmkg.go.id",
+      "footerSosmed": "infoBMKG",
+      "footerCallCenter": "call center 196",
+      "webhookUrl": "",
+      "webhooks": [],
+      "sosmedEnabled": true,
+      "formAssets": []
     }
   }
 }

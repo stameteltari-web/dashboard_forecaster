@@ -55,8 +55,9 @@ export default function AdminHistory() {
     setConfirmModal({ isOpen: false, row: null });
     setLoading(true);
     try {
-      await api.deleteHistory(row.tglId, row.type);
-      showToast(`History ${row.type.toUpperCase()} tanggal ${row.tglId} berhasil dihapus!`, 'success');
+      const targetId = row.type === 'aerodrome' || row.type === 'flight' ? row.recordId : row.tglId;
+      await api.deleteHistory(targetId, row.type);
+      showToast(`History ${row.subType || row.type.toUpperCase()} (${row.tglId}) berhasil dihapus!`, 'success');
       await loadData();
     } catch (e) {
       showToast('Gagal menghapus history: ' + e.message, 'error');
@@ -120,12 +121,19 @@ export default function AdminHistory() {
                       <span className={`text-[10px] font-black tracking-widest px-2 py-1 rounded border ${
                         row.type === 'harian' 
                           ? 'bg-blue-50 text-blue-600 border-blue-200' 
-                          : 'bg-indigo-50 text-indigo-600 border-indigo-200'
+                          : row.type === 'aerodrome'
+                            ? 'bg-orange-50 text-orange-600 border-orange-200'
+                            : 'bg-indigo-50 text-indigo-600 border-indigo-200'
                       }`}>
-                        {row.type.toUpperCase()}
+                        {(row.subType || row.type).toUpperCase()}
                       </span>
                     </td>
                     <td className="py-3 px-5 text-center">
+                      {(row.type === 'aerodrome' || row.type === 'flight') ? (
+                        <span className="text-[10px] font-bold px-2 py-1 rounded bg-slate-100 text-slate-600">
+                          {row.lifecycleStatus}
+                        </span>
+                      ) : (
                        <select 
                           value={row.statusQC} 
                           onChange={(e) => handleUpdateQC(row, e.target.value)}
@@ -140,8 +148,12 @@ export default function AdminHistory() {
                           <option value="QC PASS">QC PASS</option>
                           <option value="REVISI">REVISI</option>
                        </select>
+                      )}
                     </td>
                     <td className="py-3 px-5 text-center">
+                      {(row.type === 'aerodrome' || row.type === 'flight') ? (
+                        <span className="text-[10px] text-slate-400">-</span>
+                      ) : (
                        <select 
                           value={row.statusSosmed} 
                           onChange={(e) => handleUpdateSosmed(row, e.target.value)}
@@ -154,6 +166,7 @@ export default function AdminHistory() {
                           <option value="Terkirim">Terkirim</option>
                           <option value="ERROR">ERROR</option>
                        </select>
+                      )}
                     </td>
                     <td className="py-3 px-5 text-center">
                        <button 

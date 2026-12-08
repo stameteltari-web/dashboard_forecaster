@@ -46,6 +46,10 @@ function isDocEditLocked(createdAt) {
   return (Date.now() - new Date(createdAt).getTime()) > ONE_HOUR_MS;
 }
 
+function areAllAssetsOk(assetsArr) {
+  return Array.isArray(assetsArr) && assetsArr.length > 0 && assetsArr.every((a) => a && a.status === 'ok');
+}
+
 function ensureDir(dirPath) {
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
@@ -320,10 +324,12 @@ router.post('/save', requireAuth, async (req, res) => {
       });
     }
 
-    // Jika dokumen sudah ada (Edit mode), asset tidak boleh diubah
-    const assetsToSave = existing && Array.isArray(existing.assets_json) && existing.assets_json.length > 0
+    // Jika dokumen sudah ada dan seluruh asset sudah OK, asset dikunci;
+    // jika asset belum OK semua, masih boleh diperbarui.
+    const existingAssetsComplete = Boolean(existing && areAllAssetsOk(existing.assets_json));
+    const assetsToSave = existingAssetsComplete
       ? existing.assets_json
-      : (Array.isArray(b.assets) ? b.assets : []);
+      : (Array.isArray(b.assets) && b.assets.length > 0 ? b.assets : (existing?.assets_json || []));
 
     const { rows } = await pool.query(
       `INSERT INTO database_flight_doc (
@@ -374,7 +380,7 @@ router.post('/save', requireAuth, async (req, res) => {
         const outputPath = path.join(PDF_DIR, fileName);
         const publicPath = `/uploads/pdfs/${fileName}`;
         const payload = await buildPuppeteerPayload({ ...b, assets: assetsToSave });
-        const pdfResult = await generateFlightDocPDF(payload, outputPath, existing.asset_pdf_base64 || '');
+        const pdfResult = await generateFlightDocPDF(payload, outputPath, existingAssetsComplete ? (existing.asset_pdf_base64 || '') : '');
         await pool.query(
           'UPDATE database_flight_doc SET pdf_file_path = $1, asset_pdf_base64 = $2, pdf_base64 = $3, updated_at = NOW() WHERE doc_key = $4',
           [publicPath, pdfResult.assetPdfBase64, pdfResult.pdfBase64, docKey]
@@ -582,10 +588,10 @@ router.post('/preview-puppeteer', requireAuth, async (req, res) => {
 
     if (docKey && b.isEditMode) {
       const { rows } = await pool.query(
-        'SELECT asset_pdf_base64 FROM database_flight_doc WHERE doc_key = $1',
+        'SELECT assets_json, asset_pdf_base64 FROM database_flight_doc WHERE doc_key = $1',
         [docKey]
       );
-      if (rows.length > 0 && rows[0].asset_pdf_base64) {
+      if (rows.length > 0 && rows[0].asset_pdf_base64 && areAllAssetsOk(rows[0].assets_json)) {
         existingAssetPdfBase64 = rows[0].asset_pdf_base64;
       }
     }
@@ -637,12 +643,13 @@ router.post('/generate-pdf', requireAuth, async (req, res) => {
     const outputPath = path.join(PDF_DIR, fileName);
     const publicPath = `/uploads/pdfs/${fileName}`;
 
-    const assetsToUse = existing && Array.isArray(existing.assets_json) && existing.assets_json.length > 0
+    const existingAssetsComplete = Boolean(existing && areAllAssetsOk(existing.assets_json));
+    const assetsToUse = existingAssetsComplete
       ? existing.assets_json
-      : b.assets;
+      : (Array.isArray(b.assets) && b.assets.length > 0 ? b.assets : existing?.assets_json);
 
     const payload = await buildPuppeteerPayload({ ...b, assets: assetsToUse });
-    const existingAssetPdf = existing ? (existing.asset_pdf_base64 || '') : '';
+    const existingAssetPdf = existingAssetsComplete ? (existing.asset_pdf_base64 || '') : '';
     const pdfResult = await generateFlightDocPDF(payload, outputPath, existingAssetPdf);
 
     await pool.query(

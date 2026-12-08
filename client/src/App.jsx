@@ -12,6 +12,7 @@ const MingguanPage = lazy(() => import('@/pages/MingguanPage'));
 const BandaraPage = lazy(() => import('@/pages/BandaraPage'));
 const AerodromePage = lazy(() => import('@/pages/AerodromePage'));
 const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
+const NowcastingPage = lazy(() => import('@/pages/NowcastingPage'));
 const UnderConstructionPage = lazy(() => import('@/pages/UnderConstructionPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const ForecasterLoginPage = lazy(() => import('@/pages/ForecasterLoginPage'));
@@ -65,7 +66,7 @@ export default function App() {
             <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />
             <Route path="/aerodrome" element={<ProtectedRoute><MainShell><AerodromePage /></MainShell></ProtectedRoute>} />
             <Route path="/flight-doc" element={<ProtectedRoute><MainShell><FlightDocPage /></MainShell></ProtectedRoute>} />
-            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><UnderConstructionPage title="NOWCASTING" subtitle="Modul Peringatan Dini Cuaca Ekstrem Jangka Pendek" iconClass="fas fa-bolt" /></MainShell></ProtectedRoute>} />
+            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} />
             <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
             <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />

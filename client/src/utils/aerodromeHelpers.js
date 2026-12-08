@@ -147,18 +147,21 @@ export function formatRemainingTime(validToIso, nowMs = Date.now()) {
   return hrs > 0 ? `Sisa ${hrs}j ${mins}m` : `Sisa ${mins}m`;
 }
 
-/** Build ICAO Annex 3 Aerodrome Warning (AD WRNG) message */
+/** Build ICAO Annex 3 Aerodrome Warning (AD WRNG) message with WMO Heading */
 export function buildAdWrngMessage(form) {
   const station = (form.stationIcao || DEFAULT_STATION).toUpperCase().trim();
   const seq = form.seqNo || 1;
   const validFrom = fromUtcInputValue(form.validFromUtc);
   const validTo = fromUtcInputValue(form.validToUtc);
-  const validStr = `${formatIcaoDdHhMm(validFrom)}/${formatIcaoDdHhMm(validTo)}`;
+  const issueDdHhMm = formatIcaoDdHhMm(validFrom);
+  const validStr = `${issueDdHhMm}/${formatIcaoDdHhMm(validTo)}`;
+  const headingPrefix = String(form.wmoHeading ?? 'WOID42').toUpperCase().trim();
+  const headingLine = headingPrefix ? `${headingPrefix} ${station} ${issueDdHhMm}\n` : '';
 
   if (form.actionType === 'CANCEL') {
     const cnlSeq = form.cancelledSeqNo || 1;
     const cnlValid = form.cancelledValidText || validStr;
-    return `${station} AD WRNG ${seq} VALID ${validStr} CNL AD WRNG ${cnlSeq} ${cnlValid}=`;
+    return `${headingLine}${station} AD WRNG ${seq} VALID ${validStr} CNL AD WRNG ${cnlSeq} ${cnlValid}=`;
   }
 
   const parts = [`${station} AD WRNG ${seq} VALID ${validStr}`];
@@ -208,10 +211,10 @@ export function buildAdWrngMessage(form) {
     parts.push(form.remarks.trim().toUpperCase());
   }
 
-  return `${parts.join(' ')}=`;
+  return `${headingLine}${parts.join(' ')}=`;
 }
 
-/** Build ICAO Annex 3 Wind Shear Warning (WS WRNG) message */
+/** Build ICAO Annex 3 Wind Shear Warning (WS WRNG) message with WMO Heading */
 export function buildWsWrngMessage(form) {
   const station = (form.stationIcao || DEFAULT_STATION).toUpperCase().trim();
   const seq = form.seqNo || 1;
@@ -219,6 +222,8 @@ export function buildWsWrngMessage(form) {
   const validTo = fromUtcInputValue(form.validToUtc);
   const issueStr = formatIcaoDdHhMm(validFrom);
   const validToStr = formatIcaoDdHhMm(validTo);
+  const headingPrefix = String(form.wmoHeading ?? 'WOID42').toUpperCase().trim();
+  const headingLine = headingPrefix ? `${headingPrefix} ${station} ${issueStr}\n` : '';
   const validClause = form.wsValidityMode === 'RANGE'
     ? `VALID ${issueStr}/${validToStr}`
     : `${issueStr} VALID TL ${validToStr}`;
@@ -226,7 +231,7 @@ export function buildWsWrngMessage(form) {
   if (form.actionType === 'CANCEL') {
     const cnlSeq = form.cancelledSeqNo || 1;
     const cnlValid = form.cancelledValidText || `${issueStr}/${validToStr}`;
-    return `${station} WS WRNG ${seq} ${validClause} CNL WS WRNG ${cnlSeq} ${cnlValid}=`;
+    return `${headingLine}${station} WS WRNG ${seq} ${validClause} CNL WS WRNG ${cnlSeq} ${cnlValid}=`;
   }
 
   const parts = [`${station} WS WRNG ${seq} ${validClause}`];
@@ -268,7 +273,7 @@ export function buildWsWrngMessage(form) {
     parts.push(form.remarks.trim().toUpperCase());
   }
 
-  return `${parts.join(' ')}=`;
+  return `${headingLine}${parts.join(' ')}=`;
 }
 
 /** Validate warning form before saving */

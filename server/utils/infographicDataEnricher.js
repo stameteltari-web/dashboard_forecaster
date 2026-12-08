@@ -146,6 +146,18 @@ function computeBandara(data) {
   };
 }
 
+function computeNowcasting(data) {
+  const peringatan = Array.isArray(data.peringatan_json) ? data.peringatan_json : [];
+  const meluas = Array.isArray(data.meluas_json) ? data.meluas_json : [];
+  return {
+    tgl_label: formatTanggalIndo(data.tgl_id),
+    mode_label: data.product_mode === 'UPDATE' ? 'UPDATE Peringatan Dini Cuaca' : 'Peringatan Dini Cuaca',
+    waktu_berlaku: `${data.jam_berlaku || '00:00'} - ${data.jam_berakhir || '03:00'} ${data.zona_waktu || 'WITA'}`,
+    peringatan_count: peringatan.reduce((sum, g) => sum + (g.kecamatan?.length || 0), 0),
+    meluas_count: meluas.reduce((sum, g) => sum + (g.kecamatan?.length || 0), 0),
+  };
+}
+
 function enrichInfographicData(formId, rawData = {}) {
   const data = rawData && typeof rawData === 'object' ? rawData : {};
 
@@ -157,6 +169,9 @@ function enrichInfographicData(formId, rawData = {}) {
   }
   if (formId === 'bandara') {
     return computeBandara(data);
+  }
+  if (formId === 'nowcasting') {
+    return computeNowcasting(data);
   }
   return {};
 }

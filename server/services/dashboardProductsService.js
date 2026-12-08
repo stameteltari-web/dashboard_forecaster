@@ -3,7 +3,7 @@ const path = require('path');
 
 const CONFIG_FILE = path.join(__dirname, '../data_dashboard_products.json');
 
-const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight'];
+const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
 
 const DEFAULT_PRODUCT_SETTINGS = {
   harian: {
@@ -37,6 +37,7 @@ const DEFAULT_PRODUCT_SETTINGS = {
     pdfTemplate: 'aerodrome-warning.ejs',
     verifikatorMode: 'katim',
     verifikatorUsername: '',
+    wmoHeading: 'WOID42',
     opsConfig: {
       is24H: false,
       startUtc: '22:00',
@@ -61,6 +62,21 @@ const DEFAULT_PRODUCT_SETTINGS = {
       { key: 'himawari_eh', label: 'HIMAWARI-9 EH', url: 'https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png', type: 'chart' },
       { key: 'cloudtype_bmkg', label: 'CLOUDTYPE BMKG', url: 'https://inderaja.bmkg.go.id/IMAGE/HCAI/CLC/HCAI_CLC_Indonesia.png', type: 'chart' },
     ],
+  },
+  nowcasting: {
+    pdfTemplate: '',
+    verifikatorMode: 'katim',
+    verifikatorUsername: '',
+    wilayahDefault: 'Nusa Tenggara Timur',
+    unitOrganisasi: 'Prakirawan BMKG Nusa Tenggara Timur',
+    lamanResmi: 'https://nowcasting.bmkg.go.id',
+    footerWeb: 'www.bmkg.go.id',
+    footerSosmed: 'infoBMKG',
+    footerCallCenter: 'call center 196',
+    webhookUrl: '',
+    webhooks: [],
+    sosmedEnabled: true,
+    formAssets: [],
   },
 };
 

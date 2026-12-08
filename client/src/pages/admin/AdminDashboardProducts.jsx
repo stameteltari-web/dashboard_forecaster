@@ -22,8 +22,9 @@ import { useToast } from '../../context/ToastContext';
 import { MAIN_PRODUCTS, OTHER_PRODUCTS } from '../../components/layout/navConfig';
 import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
+import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
 
-const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight'];
+const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
 
 const CONFIGURABLE_FORMS = [
   { id: 'harian', label: 'Peringatan Dini Harian', ejsFile: 'harian.ejs' },
@@ -31,6 +32,7 @@ const CONFIGURABLE_FORMS = [
   { id: 'bandara', label: 'Peringatan Bandara', ejsFile: '' },
   { id: 'aerodrome', label: 'Aerodrome & WS Warning', ejsFile: 'aerodrome-warning.ejs' },
   { id: 'flight', label: 'Flight Document', ejsFile: 'flight-doc.ejs' },
+  { id: 'nowcasting', label: 'Nowcasting (Perban 9)', ejsFile: '' },
 ];
 
 const CONFIG_TABS = [
@@ -549,7 +551,23 @@ export default function AdminDashboardProducts() {
 
             {selectedProduct === 'aerodrome' && (
               <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
-                <div className="text-xs font-black text-[#182168] uppercase tracking-wider">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                    Heading Sandi WMO/ICAO (Prefix)
+                  </label>
+                  <input
+                    type="text"
+                    value={currentSetting.wmoHeading ?? 'WOID42'}
+                    onChange={(e) => updateProductSetting('wmoHeading', e.target.value.toUpperCase())}
+                    placeholder="WOID42"
+                    className="w-full px-3 py-2 text-xs font-mono font-bold uppercase bg-white border border-slate-200 rounded-xl"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Format otomatis di atas sandi: <span className="font-mono font-bold">{(currentSetting.wmoHeading ?? 'WOID42') || 'WOID42'} WATT DDHHMM</span>
+                  </p>
+                </div>
+
+                <div className="text-xs font-black text-[#182168] uppercase tracking-wider pt-2">
                   Jam Operasional Bandara (Pasal 17A PerBMKG 1/2021)
                 </div>
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
@@ -605,6 +623,13 @@ export default function AdminDashboardProducts() {
                   </div>
                 )}
               </div>
+            )}
+
+            {selectedProduct === 'nowcasting' && (
+              <NowcastingSettingsPanel
+                currentSetting={currentSetting}
+                updateProductSetting={updateProductSetting}
+              />
             )}
 
             <div className="pt-2">

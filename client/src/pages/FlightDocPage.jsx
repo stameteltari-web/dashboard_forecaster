@@ -209,6 +209,8 @@ export default function FlightDocPage() {
 
   const isDateTimeSelected = Boolean(tglId && jamUtc);
   const isFormDisabled = !isDateTimeSelected || isEditLocked;
+  const hasIncompleteAssets = assets.length === 0 || assets.some((a) => a.status !== 'ok');
+  const canModifyAssets = !isEditLocked && (!isEditMode || hasIncompleteAssets);
   const validity = useMemo(() => computeValidity(jamUtc), [jamUtc]);
   const remainingMinutes = useMemo(() => getRemainingMinutes(docCreatedAt), [docCreatedAt, isEditLocked]);
 
@@ -356,9 +358,13 @@ export default function FlightDocPage() {
         api.fetchFlightTafMetar(tglId, jamUtc),
         api.fetchFlightSigmet(tglId, jamUtc),
       ];
-      // Pada mode edit, asset tidak boleh diubah
-      if (!isEditMode) {
-        tasks.push(api.fetchFlightAssets(tglId, jamUtc, assets));
+      // Jika dokumen baru ATAU masih ada asset yang belum OK, fetch asset yang belum OK
+      const incompleteTargets = assets.filter((a) => a.status !== 'ok');
+      const shouldFetchAssets = canModifyAssets && (assets.length === 0 || incompleteTargets.length > 0);
+      if (shouldFetchAssets) {
+        tasks.push(
+          api.fetchFlightAssets(tglId, jamUtc, assets.length === 0 ? undefined : incompleteTargets)
+        );
       }
 
       const results = await Promise.allSettled(tasks);
@@ -386,15 +392,22 @@ export default function FlightDocPage() {
         errors.push(`SIGMET: ${results[1].reason?.message || 'Gagal'}`);
       }
 
-      // 3. Assets (hanya jika bukan edit mode)
+      // 3. Assets (jika boleh dimodifikasi & ada yang belum OK)
       let assetSummary = '';
-      if (!isEditMode && results[2]) {
+      if (shouldFetchAssets && results[2]) {
         if (results[2].status === 'fulfilled') {
           const res = results[2].value;
           if (Array.isArray(res.assets)) {
-            setAssets(res.assets);
-            const okCount = res.assets.filter((a) => a.status === 'ok').length;
-            assetSummary = `Asset ${okCount}/${res.assets.length} OK`;
+            let nextAssets = res.assets;
+            if (assets.length > 0) {
+              const fetchedMap = new Map(res.assets.map((a) => [a.key, a]));
+              nextAssets = assets.map((prev) =>
+                prev.status === 'ok' ? prev : (fetchedMap.get(prev.key) || prev)
+              );
+            }
+            setAssets(nextAssets);
+            const okCount = nextAssets.filter((a) => a.status === 'ok').length;
+            assetSummary = `Asset ${okCount}/${nextAssets.length} OK`;
           }
         } else {
           errors.push(`Asset: ${results[2].reason?.message || 'Gagal'}`);
@@ -407,9 +420,9 @@ export default function FlightDocPage() {
 
       if (errors.length === 0) {
         showToast(
-          isEditMode
-            ? 'TAF, METAR & SIGMET berhasil diambil (Asset dikunci pada mode Edit)'
-            : `Semua data berhasil diambil (${assetSummary})`,
+          !shouldFetchAssets
+            ? 'TAF, METAR & SIGMET berhasil diambil (Semua asset sudah OK & dikunci)'
+            : `Data berhasil diambil (${assetSummary})`,
           'success'
         );
       } else {
@@ -420,11 +433,11 @@ export default function FlightDocPage() {
     }
   };
 
-  // Upload pengganti manual (max 2MB) untuk asset yang error (hanya saat bukan edit mode)
+  // Upload pengganti manual (max 2MB) untuk asset yang error (diizinkan selama belum terkunci & asset belum OK semua)
   const handleManualAssetUpload = async (idx, file) => {
     if (!file) return;
-    if (isEditMode || isEditLocked) {
-      showToast('Asset tidak dapat diganti pada mode Edit.', 'error');
+    if (!canModifyAssets) {
+      showToast('Semua asset sudah OK atau dokumen terkunci (> 1 jam).', 'error');
       return;
     }
     if (!file.type.startsWith('image/')) {
@@ -609,7 +622,9 @@ export default function FlightDocPage() {
             <span>
               {isEditLocked
                 ? 'Dokumen ini sudah melewati batas waktu edit (+1 jam sejak dibuat). Semua field dikunci (hanya dapat lihat/cetak PDF).'
-                : `Mode Edit aktif (Sisa waktu edit: ${remainingMinutes ?? 0} menit). Asset citra/chart tidak dapat diubah pada mode Edit.`}
+                : hasIncompleteAssets
+                ? `Mode Edit aktif (Sisa waktu edit: ${remainingMinutes ?? 0} menit). Asset belum OK semua — Anda masih dapat klik Get Data atau upload pengganti.`
+                : `Mode Edit aktif (Sisa waktu edit: ${remainingMinutes ?? 0} menit). Semua asset sudah OK dan dikunci.`}
             </span>
           </div>
           <button
@@ -1014,7 +1029,7 @@ export default function FlightDocPage() {
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-[10px] font-mono text-slate-500 cursor-not-allowed"
                 />
 
-                {asset.status === 'error' && !isEditMode && !isEditLocked && isDateTimeSelected && (
+                {asset.status === 'error' && canModifyAssets && isDateTimeSelected && (
                   <label className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
                     <i className={`fas ${uploadingAssetKey === asset.key ? 'fa-spinner fa-spin' : 'fa-upload'}`}></i>
                     {uploadingAssetKey === asset.key ? 'Mengunggah...' : 'Upload Pengganti (Max 2MB)'}

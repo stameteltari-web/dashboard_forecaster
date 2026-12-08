@@ -32,6 +32,7 @@
     "pdf-poppler": "^0.2.3",
     "pg": "^8.13.0",
     "pizzip": "^3.2.0",
-    "puppeteer": "^23.0.0"
+    "puppeteer": "^23.0.0",
+    "shapefile": "^0.6.6"
   }
 }
