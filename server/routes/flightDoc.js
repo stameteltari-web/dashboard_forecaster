@@ -106,7 +106,20 @@ async function resolveWebhookUrl(settingUrl, fallbackPattern, keyword = '') {
 
 async function fetchTtdForPerson(name) {
   if (!name) return '';
-  const { rows } = await pool.query('SELECT ttd_path FROM forecasters WHERE name = $1 LIMIT 1', [name]);
+  const userRes = await pool.query(
+    `SELECT ttd_path FROM admin_users
+     WHERE UPPER(TRIM(COALESCE(display_name, username))) = UPPER(TRIM($1))
+        OR UPPER(TRIM(username)) = UPPER(TRIM($1))
+     LIMIT 1`,
+    [name]
+  );
+  if (userRes.rows.length > 0 && userRes.rows[0].ttd_path) {
+    return userRes.rows[0].ttd_path;
+  }
+  const { rows } = await pool.query(
+    'SELECT ttd_path FROM forecasters WHERE UPPER(TRIM(name)) = UPPER(TRIM($1)) LIMIT 1',
+    [name]
+  );
   return rows.length > 0 ? (rows[0].ttd_path || '') : '';
 }
 
@@ -151,7 +164,12 @@ router.get('/defaults', requireAuth, async (req, res) => {
   try {
     const [settings, fcRes, recentRes] = await Promise.all([
       getSettingsRow(),
-      pool.query('SELECT id, name, nip, ttd_path FROM forecasters ORDER BY name ASC'),
+      pool.query(
+        `SELECT id, COALESCE(display_name, username) AS name, nip, ttd_path
+         FROM admin_users
+         WHERE role = 'forecaster'
+         ORDER BY COALESCE(display_name, username) ASC`
+      ),
       pool.query(
         `SELECT doc_key, to_char(tgl_id, 'YYYY-MM-DD') as tgl_id, jam_utc,
                 shift_leader, forecaster, pdf_file_path,

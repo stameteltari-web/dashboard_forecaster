@@ -258,13 +258,13 @@ async function generateFlightDocDocxBuffer(payload) {
       })
   );
 
-  function buildTtdCell(roleTitle, ttdBuf, personName) {
+  function buildTtdCell(roleTitle, ttdBuf, personName, showCap = true) {
     const imgRuns = [];
     if (ttdBuf) {
       const r = makeImageRun(ttdBuf, 140, 68);
       if (r) imgRuns.push(r);
     }
-    if (capBuf) {
+    if (showCap && capBuf) {
       const c = makeImageRun(capBuf, 68, 68);
       if (c) {
         if (imgRuns.length > 0) imgRuns.push(new TextRun({ text: '  ' }));
@@ -322,8 +322,8 @@ async function generateFlightDocDocxBuffer(payload) {
       rows: [
         new TableRow({
           children: [
-            buildTtdCell('SHIFT LEADER ON DUTY', shiftLeaderTtdBuf, payload.SHIFT_LEADER),
-            buildTtdCell('FORECASTER ON DUTY', forecasterTtdBuf, payload.FORECASTER),
+            buildTtdCell('SHIFT LEADER ON DUTY', shiftLeaderTtdBuf, payload.SHIFT_LEADER, true),
+            buildTtdCell('FORECASTER ON DUTY', forecasterTtdBuf, payload.FORECASTER, false),
           ],
         }),
       ],

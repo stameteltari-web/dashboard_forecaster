@@ -45,10 +45,17 @@ async function fetchImageAsBase64(url) {
   try {
     const response = await axios.get(url, {
       responseType: 'arraybuffer',
-      timeout: 10000,
+      timeout: 15000,
       maxRedirects: 5,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      },
     });
     const contentType = response.headers['content-type'] || 'image/png';
+    if (contentType.includes('text/html')) {
+      console.warn(`[PDF] Fetched HTML instead of image for: ${url}`);
+      return '';
+    }
     const base64 = Buffer.from(response.data).toString('base64');
     return `data:${contentType};base64,${base64}`;
   } catch (err) {
