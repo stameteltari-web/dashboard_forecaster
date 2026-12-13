@@ -301,6 +301,72 @@ router.post('/save', requireAuth, async (req, res) => {
   }
 });
 
+// Membuat file PDF warning dari baris DB, menyimpan path ke kolom pdf_file_path.
+// Dipakai generate-pdf dan download (bila file hilang, mis. folder uploads tidak ikut dipindah).
+async function buildAerodromePdf(row) {
+  const id = row.id;
+  const fromDt = new Date(row.valid_from);
+  const toDt = new Date(row.valid_to);
+  const [y, m, d] = String(row.tgl_utc_str).split('-');
+  const tanggalIndo = `${d}/${m}/${y}`;
+  const validitasText = `${pad2(fromDt.getUTCHours())}.${pad2(fromDt.getUTCMinutes())} s.d ${pad2(toDt.getUTCHours())}.${pad2(toDt.getUTCMinutes())} UTC`;
+  const issuedTimeUtc = `${pad2(fromDt.getUTCHours())}.${pad2(fromDt.getUTCMinutes())}`;
+
+  // Lookup TTD for forecaster & verifikator
+  const lookupTtd = async (nameOrUsername) => {
+    if (!nameOrUsername) return '';
+    const q = await pool.query(
+      `SELECT ttd_path FROM admin_users
+       WHERE UPPER(TRIM(COALESCE(display_name, username))) = UPPER(TRIM($1))
+          OR UPPER(TRIM(username)) = UPPER(TRIM($1))
+       LIMIT 1`,
+      [nameOrUsername]
+    );
+    return q.rows[0]?.ttd_path || '';
+  };
+
+  const [forecasterTtd, verifikatorTtd] = await Promise.all([
+    lookupTtd(row.forecaster),
+    lookupTtd(row.verifikator),
+  ]);
+
+  const pdfDir = path.join(__dirname, '..', 'uploads', 'pdfs');
+  if (!fs.existsSync(pdfDir)) fs.mkdirSync(pdfDir, { recursive: true });
+
+  const prefix = row.warning_type === 'WS_WRNG' ? 'WS_WRNG' : 'AD_WRNG';
+  const fileName = `${prefix}_${row.tgl_utc_str}_NO${row.seq_no}_${row.id}.pdf`;
+  const outputPath = path.join(pdfDir, fileName);
+  const relPdfPath = `/uploads/pdfs/${fileName}`;
+
+  await generateAerodromeWarningPDF(
+    {
+      warningType: row.warning_type,
+      actionType: row.action_type,
+      seqNo: row.seq_no,
+      tanggalIndo,
+      validitasText,
+      issuedTimeUtc,
+      narrativeText: row.narrative_text || '',
+      remarkTrend: row.remark_trend || '',
+      icaoMessage: row.icao_message,
+      forecaster: row.forecaster || '',
+      nip: row.nip || '',
+      verifikator: row.verifikator || '',
+      verifikatorNip: row.verifikator_nip || '',
+      forecasterTtd,
+      verifikatorTtd,
+    },
+    outputPath
+  );
+
+  await pool.query(
+    'UPDATE database_aerodrome_warnings SET pdf_file_path = $1, updated_at = NOW() WHERE id = $2',
+    [relPdfPath, id]
+  );
+
+  return { relPdfPath, fileName };
+}
+
 // POST /api/aerodrome/:id/generate-pdf
 router.post('/:id/generate-pdf', requireAuth, async (req, res) => {
   try {
@@ -318,65 +384,7 @@ router.post('/:id/generate-pdf', requireAuth, async (req, res) => {
       return res.status(404).json({ status: 'error', error: 'Data peringatan tidak ditemukan' });
     }
 
-    const row = rows[0];
-    const fromDt = new Date(row.valid_from);
-    const toDt = new Date(row.valid_to);
-    const [y, m, d] = String(row.tgl_utc_str).split('-');
-    const tanggalIndo = `${d}/${m}/${y}`;
-    const validitasText = `${pad2(fromDt.getUTCHours())}.${pad2(fromDt.getUTCMinutes())} s.d ${pad2(toDt.getUTCHours())}.${pad2(toDt.getUTCMinutes())} UTC`;
-    const issuedTimeUtc = `${pad2(fromDt.getUTCHours())}.${pad2(fromDt.getUTCMinutes())}`;
-
-    // Lookup TTD for forecaster & verifikator
-    const lookupTtd = async (nameOrUsername) => {
-      if (!nameOrUsername) return '';
-      const q = await pool.query(
-        `SELECT ttd_path FROM admin_users
-         WHERE UPPER(TRIM(COALESCE(display_name, username))) = UPPER(TRIM($1))
-            OR UPPER(TRIM(username)) = UPPER(TRIM($1))
-         LIMIT 1`,
-        [nameOrUsername]
-      );
-      return q.rows[0]?.ttd_path || '';
-    };
-
-    const [forecasterTtd, verifikatorTtd] = await Promise.all([
-      lookupTtd(row.forecaster),
-      lookupTtd(row.verifikator),
-    ]);
-
-    const pdfDir = path.join(__dirname, '..', 'uploads', 'pdfs');
-    if (!fs.existsSync(pdfDir)) fs.mkdirSync(pdfDir, { recursive: true });
-
-    const prefix = row.warning_type === 'WS_WRNG' ? 'WS_WRNG' : 'AD_WRNG';
-    const fileName = `${prefix}_${row.tgl_utc_str}_NO${row.seq_no}_${row.id}.pdf`;
-    const outputPath = path.join(pdfDir, fileName);
-    const relPdfPath = `/uploads/pdfs/${fileName}`;
-
-    await generateAerodromeWarningPDF(
-      {
-        warningType: row.warning_type,
-        actionType: row.action_type,
-        seqNo: row.seq_no,
-        tanggalIndo,
-        validitasText,
-        issuedTimeUtc,
-        narrativeText: row.narrative_text || '',
-        remarkTrend: row.remark_trend || '',
-        icaoMessage: row.icao_message,
-        forecaster: row.forecaster || '',
-        nip: row.nip || '',
-        verifikator: row.verifikator || '',
-        verifikatorNip: row.verifikator_nip || '',
-        forecasterTtd,
-        verifikatorTtd,
-      },
-      outputPath
-    );
-
-    await pool.query(
-      'UPDATE database_aerodrome_warnings SET pdf_file_path = $1, updated_at = NOW() WHERE id = $2',
-      [relPdfPath, id]
-    );
+    const { relPdfPath, fileName } = await buildAerodromePdf(rows[0]);
 
     res.json({
       status: 'success',
@@ -397,16 +405,19 @@ router.get('/:id/pdf', async (req, res) => {
       return res.status(400).json({ status: 'error', error: 'ID tidak valid' });
     }
     const { rows } = await pool.query(
-      'SELECT pdf_file_path FROM database_aerodrome_warnings WHERE id = $1',
+      `SELECT *, to_char(tgl_utc, 'YYYY-MM-DD') as tgl_utc_str
+       FROM database_aerodrome_warnings WHERE id = $1`,
       [id]
     );
-    if (rows.length === 0 || !rows[0].pdf_file_path) {
-      return res.status(404).json({ status: 'error', error: 'PDF belum tersedia' });
+    if (rows.length === 0) {
+      return res.status(404).json({ status: 'error', error: 'Data peringatan tidak ditemukan' });
     }
-    const cleanRel = rows[0].pdf_file_path.replace(/^\/+/, '');
-    const fullPath = path.join(__dirname, '..', cleanRel);
-    if (!fs.existsSync(fullPath)) {
-      return res.status(404).json({ status: 'error', error: 'File PDF tidak ditemukan di server' });
+    let relPath = rows[0].pdf_file_path || '';
+    let fullPath = relPath ? path.join(__dirname, '..', relPath.replace(/^\/+/, '')) : '';
+    if (!fullPath || !fs.existsSync(fullPath)) {
+      // File belum dibuat atau hilang dari uploads/pdfs → buat ulang dari data DB.
+      ({ relPdfPath: relPath } = await buildAerodromePdf(rows[0]));
+      fullPath = path.join(__dirname, '..', relPath.replace(/^\/+/, ''));
     }
     res.download(fullPath, path.basename(fullPath));
   } catch (err) {

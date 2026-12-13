@@ -41,7 +41,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/bandara/recall?tglId=` | — | 〃 |
 | POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; mengembalikan `{ slides }`. `api.previewBandaraInfographic` |
 | GET | `/bandara/latest` | Auth | 〃 — baris terbaru (`ORDER BY tgl_id DESC LIMIT 1`), bentuk respons sama dengan `/recall`; hanya baca. `api.getLatestBandara` |
-| GET | `/aerodrome/default-verifikator`, `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` | — | `database_aerodrome_warnings` |
+| GET | `/aerodrome/default-verifikator`, `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` (PDF dibuat ulang bila file hilang) | — | `database_aerodrome_warnings` |
 | POST | `/aerodrome/save`, `/aerodrome/:id/generate-pdf`, `/aerodrome/:id/end` | Auth | 〃 |
 | DELETE | `/aerodrome/:id` | Auth | 〃 |
 | GET | `/flight-doc/defaults`, `/flight-doc/recall`, `/flight-doc/:docKey/pdf`, `/flight-doc/:docKey/docx` | Auth | `database_flight_doc` |

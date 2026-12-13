@@ -222,7 +222,8 @@ router.get('/', async (req, res) => {
       statusQC: 'QC PASS',
       statusSosmed: '-',
       lifecycleStatus: r.pdfFilePath ? 'PDF SIAP' : 'TERSIMPAN',
-      pdfUrl: r.pdfFilePath || null,
+      // Lewat API (bukan file /uploads langsung): PDF diambil dari pdf_base64 di DB atau dibuat ulang bila file hilang.
+      pdfUrl: r.pdfFilePath ? `/api/flight-doc/${encodeURIComponent(r.docKey)}/pdf` : null,
       hasInfographic: (infoCountMap.get('flight') || 0) > 0,
       sheetSource: r.sheetSource,
     }));

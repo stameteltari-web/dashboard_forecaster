@@ -26,7 +26,7 @@ flowchart LR
 | Olahan | `server/utils/infographicDataEnricher.js` | `enrichInfographicData(formId, row)`, `buildInfographicAssets()` |
 | Editor & preview admin | `POST /api/infographics/preview` (`routes/infographics.js`), UI `components/admin/InfographicEjsEditor.jsx` | Router admin-only |
 | Render arsip | `POST /api/dashboard/render-infographic` (`routes/dashboard.js`) | Slide aktif `form_id = type`, urut `slide_order` |
-| Penyimpanan slide | Tabel `infographic_templates` (DB) | Template **tidak** ter-versi di git kecuali disalin ke `server/templates/infographics/` |
+| Penyimpanan slide | Tabel `infographic_templates` (DB) | Aplikasi **hanya membaca dari DB**. File `server/templates/infographics/<form>/*.ejs` adalah sumbernya; masukkan ke DB dengan `npm run infographics:import` (lihat §6) |
 
 **Konteks EJS** (sama di editor dan arsip sejak 2026-12-11) **[FAKTA]**:
 - `data`: baris DB mentah
@@ -189,3 +189,18 @@ Field `periods[i]`:
 | 11 | URL citra siklon resmi belum diketahui **[BELUM DIKETAHUI]** | **Keputusan (2026-12-11)**: Siklon, Kelvin, dan Rossby memakai **upload manual** (`url` sengaja kosong); dashboard meminta gambar setiap kali fenomena itu disebut |
 | 12 | Gambar upload fenomena disimpan di `/uploads` (publik), sama seperti PDF/PNG lain **[FAKTA]** | Diterima: isinya citra cuaca, bukan data pribadi |
 | 13 | Unduh PNG (html2canvas) tidak sama dengan preview **[FAKTA]** | **Diperbaiki** (2026-12-11): ekspor di server dengan Chromium, §4d |
+
+## 6. Impor slide ke database baru (2026-12-13)
+File template ikut masuk image Docker, tetapi slide baru dipakai setelah ada di tabel `infographic_templates`. Database lain (mis. server Docker) hanya berisi 2 slide Nowcasting dari migration 027 **[FAKTA]**, sehingga infografis Harian/Mingguan/Bandara kosong.
+
+Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) memasukkan 21 slide KV (`PD3 KV - …` 9, `PMG KV - …` 10, `PBU KV - …` 2) dari file, dengan dummy = `sampleData` form.
+
+| Perintah | Efek |
+|---|---|
+| `node scripts/import-infographics.js` | Rencana saja, tidak menulis |
+| `… --jalankan` | Tambah slide yang namanya belum ada (status aktif), urutan setelah slide yang sudah ada |
+| `… --jalankan --nonaktif` | Sama, tetapi nonaktif |
+| `… --jalankan --perbarui` | Slide bernama sama: isi EJS & dummy diganti dari file (aktif & urutan tetap) |
+| `… --form=harian` | Satu form saja |
+
+Aman dijalankan ulang; tidak menghapus slide; satu transaksi. Di Docker: `docker compose exec portal_backend node scripts/import-infographics.js --jalankan`.

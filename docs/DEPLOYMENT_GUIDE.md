@@ -67,7 +67,8 @@ Di Windows, konversi PDF→PNG memakai paket `pdf-poppler`; di Linux/Docker mema
 2. Backup `server/data_dashboard_products.json` & `server/data_display_config.json`. Sejak 2026-12-13 keduanya di-bind-mount dari host, jadi tidak hilang saat rebuild. **Pertama kali** memakai mount ini, salin dulu versi terbaru dari container lama ke host (`docker cp portal_backend:/app/data_dashboard_products.json server/`), karena file di host menggantikan isi container. File harus sudah ada di host; bila tidak, Docker membuat folder dan backend gagal membaca konfigurasi.
 3. `docker compose build portal_backend portal_frontend` lalu `docker compose up -d portal_backend portal_frontend`.
 4. Migration hanya bila disetujui.
-5. Verifikasi `/api/health`, login, dan smoke test (lihat [TESTING_GUIDE.md](TESTING_GUIDE.md)).
+5. Database baru/lain: masukkan slide infografis dari file (`docker compose exec portal_backend node scripts/import-infographics.js --jalankan`, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §6). Tanpa ini infografis Harian/Mingguan/Bandara kosong.
+6. Verifikasi `/api/health`, login, dan smoke test (lihat [TESTING_GUIDE.md](TESTING_GUIDE.md)).
 
 **Jangan** menjalankan `docker compose down -v`, menghapus volume, atau folder `mysql_data`/`server/uploads`.
 
