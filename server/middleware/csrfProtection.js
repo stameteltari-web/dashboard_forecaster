@@ -6,6 +6,9 @@ const EXEMPT_PATHS = new Set([
   '/api/webhook/callback',
   '/api/sosmed/callback',
   '/api/sosmed/finalize',
+  '/api/sosmed/publish-callback',
+  '/api/taf-db/webhook',
+  '/api/metar-db/webhook',
 ]);
 
 function resolveCookieSecure(req) {

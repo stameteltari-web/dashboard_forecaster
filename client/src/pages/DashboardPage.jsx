@@ -8,6 +8,7 @@ import {
   Wind,
   LogIn,
   Lock,
+  Send,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboard } from '@/hooks/useDashboard';
@@ -17,7 +18,6 @@ import { ALL_PRODUCTS } from '@/components/layout/navConfig';
 
 import LogbookSopCard from '@/components/dashboard/LogbookSopCard';
 import ForecasterPerformanceCard from '@/components/dashboard/ForecasterPerformanceCard';
-import SosmedQCModal from '@/components/modals/SosmedQCModal';
 import { ConfirmModal } from '@/components/Modals';
 import PreviewHarianModal from '@/components/modals/PreviewHarianModal';
 import PreviewMingguanModal from '@/components/modals/PreviewMingguanModal';
@@ -113,14 +113,20 @@ export default function DashboardPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false });
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
+  const [publishing, setPublishing] = useState(false);
 
-  const handleOpenInfographic = async (row) => {
+  // send = true: dibuka dari tombol Kirim Sosmed → preview infografis dengan tombol Kirim.
+  const handleOpenInfographic = async (row, { send = false } = {}) => {
     setInfoModal({
       open: true,
       title: `${row.subType || row.type} (${row.tglId})`,
       slides: [],
       loading: true,
+      missingImages: [],
+      row,
+      tglId: '',
+      send,
     });
     try {
       const res = await api.renderArchiveInfographic({
@@ -128,10 +134,41 @@ export default function DashboardPage() {
         recordId: row.recordId,
         tglId: row.tglId,
       });
-      setInfoModal((prev) => ({ ...prev, slides: res.slides || [], loading: false }));
+      setInfoModal((prev) => ({
+        ...prev,
+        slides: res.slides || [],
+        missingImages: res.missingImages || [],
+        tglId: res.tglId || row.tglId,
+        loading: false,
+      }));
     } catch (err) {
-      setInfoModal({ open: false, title: '', slides: [], loading: false });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
       showToast(err.message || 'Gagal memuat infografis arsip', 'error');
+    }
+  };
+
+  // Kirim sosmed: server membuat caption (AI → manual acak), lalu render+unggah+kirim ke n8n di latar belakang.
+  const handlePublishSosmed = async () => {
+    const row = infoModal.row;
+    if (!row) return;
+    setPublishing(true);
+    try {
+      const res = await api.publishSosmed({ type: row.type, tglId: infoModal.tglId || row.tglId });
+      showToast(
+        res.captionSource === 'ai'
+          ? 'Dikirim ke sosmed dengan caption AI. Proses berjalan di latar belakang.'
+          : 'Dikirim ke sosmed dengan caption manual (AI tidak tersedia). Proses berjalan di latar belakang.',
+        'success'
+      );
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
+      refreshData();
+      // Status Sending → Terkirim / ERROR / Belum Dikonfirmasi setelah n8n membalas (maks. ±2 menit termasuk render).
+      [20000, 60000, 130000].forEach((ms) => setTimeout(() => refreshData(), ms));
+    } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
+      showToast(err.message || 'Gagal mengirim ke sosmed', 'error');
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -168,7 +205,7 @@ export default function DashboardPage() {
     return handlePrintPuppeteer(row);
   };
   const {
-    data, loading, refreshData, confirmModal, setConfirmModal, sosmedModal, setSosmedModal,
+    data, loading, refreshData, confirmModal, setConfirmModal,
     previewHarian, setPreviewHarian, previewMingguan, setPreviewMingguan, previewBandara, setPreviewBandara,
     executeApproveQC, handlePrintDoc, handlePreview, handleDownload, handleSendWhatsapp,
     handleNavHarian, handleNavMingguan, handleNavBandara, handlePrintPuppeteer,
@@ -393,7 +430,7 @@ export default function DashboardPage() {
                     onPreview={handlePreview}
                     onPrint={handlePrintDoc}
                     onPrintPuppeteer={handlePrintPuppeteer}
-                    onSosmed={(row) => setSosmedModal({ open: true, row })}
+                    onSosmed={(row) => handleOpenInfographic(row, { send: true })}
                     onWhatsapp={handleSendWhatsapp}
                     onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
                   />
@@ -424,7 +461,7 @@ export default function DashboardPage() {
                 if (row.type === 'flight') return navigate('/flight-doc');
                 if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
               }}
-              onSosmed={(row) => setSosmedModal({ open: true, row })}
+              onSosmed={(row) => handleOpenInfographic(row, { send: true })}
               onWhatsapp={handleSendWhatsapp}
               onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
             />
@@ -596,13 +633,6 @@ export default function DashboardPage() {
       </main>
 
       {/* MODALS */}
-      <SosmedQCModal
-        isOpen={sosmedModal.open}
-        onClose={() => setSosmedModal({ open: false, row: null })}
-        targetRow={sosmedModal.row}
-        onRefresh={refreshData}
-      />
-
       <ConfirmModal
         isOpen={confirmModal.isOpen}
         title="Konfirmasi QC"
@@ -645,10 +675,24 @@ export default function DashboardPage() {
 
       <ArchiveInfographicModal
         isOpen={infoModal.open}
-        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false })}
+        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false })}
         title={infoModal.title}
         slides={infoModal.slides}
         loading={infoModal.loading}
+        missingImages={infoModal.missingImages}
+        productType={infoModal.row?.type}
+        tglId={infoModal.tglId}
+        recordId={infoModal.row?.recordId}
+        onRerender={() => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send })}
+        subtitle={infoModal.send ? 'Periksa infografis, lalu tekan Kirim ke Sosmed' : undefined}
+        primaryAction={infoModal.send ? {
+          label: 'Kirim ke Sosmed',
+          busyLabel: 'Menyiapkan caption...',
+          busy: publishing,
+          tone: 'send',
+          icon: <Send size={13} />,
+          onClick: handlePublishSosmed,
+        } : null}
       />
     </div>
   );

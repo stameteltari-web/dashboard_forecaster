@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   RadioTower,
   Wind,
@@ -27,6 +27,8 @@ import { useToast } from '../context/ToastContext';
 import api from '../api/client';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
+import { useFormSession } from '../hooks/useFormSession';
+import { SessionBanner } from '../components/form';
 import {
   DEFAULT_STATION,
   DEFAULT_AIRPORT_NAME,
@@ -172,6 +174,44 @@ export default function AerodromePage() {
   const [warnings, setWarnings] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
 
+  // ─── Sesi form (draf di browser, lanjut saat pindah menu) ─────────
+  // Disimpan setelah pengguna benar-benar mengubah form (touched), agar default otomatis tidak dianggap draf.
+  const [touched, setTouched] = useState(false);
+  // true selama nomor urut berasal dari draf: saran nomor otomatis saat halaman dibuka tidak menimpanya.
+  const keepRestoredSeqRef = useRef(false);
+  const formSession = useFormSession({
+    formId: 'aerodrome',
+    enabled: touched,
+    snapshot: { form, manualOverride, manualText, narrativeManual, remarkManual, filterDate },
+    onRestore: (d) => {
+      if (d.form) setForm((prev) => ({ ...prev, ...d.form }));
+      keepRestoredSeqRef.current = true;
+      setManualOverride(Boolean(d.manualOverride));
+      setManualText(d.manualText || '');
+      setNarrativeManual(Boolean(d.narrativeManual));
+      setRemarkManual(Boolean(d.remarkManual));
+      if (d.filterDate) setFilterDate(d.filterDate);
+      setTouched(true);
+    },
+  });
+
+  const handleSessionReset = () => {
+    formSession.clearSession();
+    keepRestoredSeqRef.current = false;
+    setTouched(false);
+    setManualOverride(false);
+    setManualText('');
+    setNarrativeManual(false);
+    setRemarkManual(false);
+    setForm((prev) => ({
+      ...createInitialForm(prev.warningType, prev.forecaster),
+      wmoHeading: prev.wmoHeading,
+      verifikator: defaultVerifikator.name,
+      verifikatorNip: defaultVerifikator.nip,
+      dissemination: prev.dissemination,
+    }));
+  };
+
   // Sync default forecaster when user/forecasters load (exclude superadmin & non-matrix)
   useEffect(() => {
     if (!form.forecaster && user && forecasters.length > 0) {
@@ -210,9 +250,10 @@ export default function AerodromePage() {
     }
   }, [filterDate, showToast]);
 
-  const fetchNextSeq = useCallback(async (type, dateStr) => {
+  const fetchNextSeq = useCallback(async (type, dateStr, auto = false) => {
     try {
       const res = await api.getNextAerodromeSeq(dateStr, type);
+      if (auto && keepRestoredSeqRef.current) return;
       if (res?.nextSeq) {
         setForm((prev) => ({ ...prev, seqNo: res.nextSeq }));
       }
@@ -228,7 +269,7 @@ export default function AerodromePage() {
   useEffect(() => {
     const fromDt = fromUtcInputValue(form.validFromUtc);
     const utcDate = fromDt ? getUtcDateString(fromDt) : getUtcDateString();
-    fetchNextSeq(form.warningType, utcDate);
+    fetchNextSeq(form.warningType, utcDate, true);
   }, [form.warningType, fetchNextSeq]);
 
   // Live generated ICAO message & Indonesian Narrative/Remark
@@ -280,6 +321,7 @@ export default function AerodromePage() {
   };
 
   const handleSwitchType = (newType) => {
+    keepRestoredSeqRef.current = false;
     const now = new Date();
     const validTo = new Date(now.getTime() + (newType === 'AD_WRNG' ? 2 : 1) * 3600 * 1000);
     setManualOverride(false);
@@ -533,9 +575,13 @@ export default function AerodromePage() {
   };
 
   return (
-    <main className="container mx-auto mt-6 px-4 pb-16 animate-fade-in-up">
+    <main
+      className="w-full px-3 sm:px-4 mt-4 pb-16 animate-fade-in-up"
+      onChangeCapture={(e) => { if (e.target.closest('[data-form-input]')) setTouched(true); }}
+      onClickCapture={(e) => { if (e.target.closest('[data-form-input] button, [data-form-input] input')) setTouched(true); }}
+    >
       {/* ─── Top Operational Header (Pasal 17A PerBMKG 1/2021) ─────────────────── */}
-      <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5 mb-6 relative overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5 mb-6 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#182168] via-[#F36821] to-[#FAC016]" />
         <SupergraphicPattern position="bottom-right" size="sm" variant="light" opacity={0.04} />
 
@@ -546,16 +592,16 @@ export default function AerodromePage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-black text-[#182168] tracking-tight">
+                <h1 className="font-display text-xl font-semibold text-[#182168]">
                   Aerodrome & Wind Shear Warning
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#182168] text-white uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-display font-bold bg-[#182168] text-white uppercase tracking-wide">
                   {form.stationIcao}
                 </span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1 ${
                     opsCheck.ok
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-[#8DC341]/10 text-[#3f7a2c] border border-[#8DC341]/40'
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
                   }`}
                 >
@@ -573,15 +619,15 @@ export default function AerodromePage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="bg-slate-900 text-white px-3.5 py-2 rounded-xl flex items-center gap-3">
               <div>
-                <div className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Waktu Operasional</div>
-                <div className="font-mono text-sm font-black tracking-wide">{currentUtcStr}</div>
+                <div className="text-xs text-amber-400 font-bold uppercase tracking-wide">Waktu Operasional</div>
+                <div className="font-mono text-sm font-display font-bold tracking-wide">{currentUtcStr}</div>
               </div>
               <div className="h-7 w-px bg-slate-700" />
               <div className="text-xs font-mono text-slate-300">{currentWitaStr}</div>
             </div>
 
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-              <label className="text-[10px] font-bold text-slate-500 uppercase">Jam Ops:</label>
+            <div className="flex items-center gap-2 bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl px-3 py-1.5">
+              <label className="font-display text-xs font-semibold text-slate-600">Jam Ops:</label>
               <button
                 type="button"
                 onClick={() => setOpsConfig((p) => ({ ...p, is24H: !p.is24H }))}
@@ -599,7 +645,7 @@ export default function AerodromePage() {
               <select
                 value={form.forecaster}
                 onChange={(e) => updateField('forecaster', e.target.value)}
-                className="w-full text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-[#182168] focus:outline-none focus:ring-2 focus:ring-[#1A499A]"
+                className="w-full text-xs font-bold bg-white border border-[#E6E7E8] rounded-xl px-3 py-2.5 text-[#182168] focus:outline-none focus:ring-2 focus:ring-[#1A499A]"
               >
                 <option value="">-- Forecaster On Duty --</option>
                 {forecasters.map((fc) => (
@@ -632,15 +678,21 @@ export default function AerodromePage() {
         )}
       </div>
 
+      <SessionBanner
+        restoredAt={formSession.restoredAt}
+        label={`${form.warningType === 'WS_WRNG' ? 'WS WRNG' : 'AD WRNG'} No. ${form.seqNo || '-'}`}
+        onReset={handleSessionReset}
+      />
+
       {/* ─── Unified Mode Switcher: AD WRNG vs WS WRNG ───────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" data-form-input>
         <button
           type="button"
           onClick={() => handleSwitchType('AD_WRNG')}
           className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left ${
             form.warningType === 'AD_WRNG'
               ? 'bg-white border-[#F36821] shadow-md ring-2 ring-[#F36821]/15'
-              : 'bg-white/70 border-slate-200 hover:border-slate-300 opacity-80'
+              : 'bg-white/70 border-[#E6E7E8] hover:border-slate-300 opacity-80'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -650,12 +702,12 @@ export default function AerodromePage() {
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-sm font-black text-[#182168]">Aerodrome Warning (AD WRNG)</div>
+              <div className="text-sm font-display font-bold text-[#182168]">Aerodrome Warning (AD WRNG)</div>
               <div className="text-[11px] text-slate-500">TS, Squall, Angin Permukaan, Hujan Es, Abu Vulkanik, dll.</div>
             </div>
           </div>
-          <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase ${
-            form.warningType === 'AD_WRNG' ? 'bg-[#F36821]/10 text-[#F36821]' : 'bg-slate-100 text-slate-400'
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold uppercase ${
+            form.warningType === 'AD_WRNG' ? 'bg-[#F36821]/10 text-[#F36821]' : 'bg-slate-100 text-slate-500'
           }`}>
             AD WRNG
           </span>
@@ -667,7 +719,7 @@ export default function AerodromePage() {
           className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all text-left ${
             form.warningType === 'WS_WRNG'
               ? 'bg-white border-[#1A499A] shadow-md ring-2 ring-[#1A499A]/15'
-              : 'bg-white/70 border-slate-200 hover:border-slate-300 opacity-80'
+              : 'bg-white/70 border-[#E6E7E8] hover:border-slate-300 opacity-80'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -677,12 +729,12 @@ export default function AerodromePage() {
               <Wind className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-sm font-black text-[#182168]">Wind Shear Warning (WS WRNG)</div>
+              <div className="text-sm font-display font-bold text-[#182168]">Wind Shear Warning (WS WRNG)</div>
               <div className="text-[11px] text-slate-500">Wind Shear & Microburst pada Approach / Climb-Out Runway</div>
             </div>
           </div>
-          <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase ${
-            form.warningType === 'WS_WRNG' ? 'bg-[#1A499A]/10 text-[#1A499A]' : 'bg-slate-100 text-slate-400'
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-display font-bold uppercase ${
+            form.warningType === 'WS_WRNG' ? 'bg-[#1A499A]/10 text-[#1A499A]' : 'bg-slate-100 text-slate-500'
           }`}>
             WS WRNG
           </span>
@@ -692,11 +744,11 @@ export default function AerodromePage() {
       {/* ─── Main Split-Pane Workspace ───────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Guided Smart Form */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 space-y-5" data-form-input>
           {/* Card 1: Action Mode, Sequence & Validity */}
-          <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+              <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
                 <span className="w-6 h-6 rounded-lg bg-[#182168] text-white text-xs flex items-center justify-center">1</span>
                 Nomor Urut & Masa Berlaku (UTC)
               </h2>
@@ -730,28 +782,28 @@ export default function AerodromePage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">ICAO Bandara</label>
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">ICAO Bandara</label>
                 <input
                   type="text"
                   maxLength={4}
                   value={form.stationIcao}
                   onChange={(e) => updateField('stationIcao', e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 text-sm font-black font-mono uppercase bg-slate-50 border border-slate-200 rounded-xl text-[#182168] focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                  className="w-full px-3 py-2 text-sm font-display font-bold font-mono uppercase bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl text-[#182168] focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Nomor Urut</label>
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Nomor Urut</label>
                 <input
                   type="number"
                   min={1}
                   value={form.seqNo}
                   onChange={(e) => updateField('seqNo', parseInt(e.target.value, 10) || 1)}
-                  className="w-full px-3 py-2 text-sm font-black font-mono bg-slate-50 border border-slate-200 rounded-xl text-[#182168] focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                  className="w-full px-3 py-2 text-sm font-display font-bold font-mono bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl text-[#182168] focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                 />
               </div>
               {form.warningType === 'WS_WRNG' && (
                 <div className="col-span-2">
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Format Validitas WS</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Format Validitas WS</label>
                   <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
                     <button
                       type="button"
@@ -779,13 +831,13 @@ export default function AerodromePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase">
+                  <label className="font-display text-xs font-semibold text-slate-600">
                     {form.warningType === 'WS_WRNG' && form.wsValidityMode === 'TL' ? 'Waktu Terbit (UTC)' : 'Valid From (UTC)'}
                   </label>
                   <button
                     type="button"
                     onClick={handleSetNow}
-                    className="text-[10px] font-bold text-[#1A499A] hover:underline"
+                    className="text-xs font-bold text-[#1A499A] hover:underline"
                   >
                     Gunakan Sekarang
                   </button>
@@ -794,26 +846,26 @@ export default function AerodromePage() {
                   type="datetime-local"
                   value={form.validFromUtc}
                   onChange={(e) => updateField('validFromUtc', e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
                   {form.warningType === 'WS_WRNG' && form.wsValidityMode === 'TL' ? 'Valid Until / TL (UTC)' : 'Valid To (UTC)'}
                 </label>
                 <input
                   type="datetime-local"
                   value={form.validToUtc}
                   onChange={(e) => updateField('validToUtc', e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                  className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Quick Duration Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Durasi Cepat:</span>
+              <span className="text-xs font-bold text-slate-500 uppercase mr-1">Durasi Cepat:</span>
               {[
                 { label: '+30 Menit', mins: 30 },
                 { label: '+1 Jam', mins: 60 },
@@ -836,7 +888,7 @@ export default function AerodromePage() {
             {form.actionType === 'CANCEL' && (
               <div className="mt-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-red-700 uppercase mb-1">
+                  <label className="font-display block text-xs font-semibold text-red-700 mb-1">
                     No. Urut yg Dibatalkan
                   </label>
                   <input
@@ -849,7 +901,7 @@ export default function AerodromePage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-red-700 uppercase mb-1">
+                  <label className="font-display block text-xs font-semibold text-red-700 mb-1">
                     Periode Validitas Asal (DDHHMM/DDHHMM)
                   </label>
                   <input
@@ -866,9 +918,9 @@ export default function AerodromePage() {
 
           {/* Card 2: Phenomena & Technical Parameters (only in ISSUE mode) */}
           {form.actionType === 'ISSUE' && form.warningType === 'AD_WRNG' && (
-            <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5">
+            <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+                <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
                   <span className="w-6 h-6 rounded-lg bg-[#F36821] text-white text-xs flex items-center justify-center">2</span>
                   Fenomena & Parameter Aerodrome Warning
                 </h2>
@@ -886,7 +938,7 @@ export default function AerodromePage() {
                       key={p.id}
                       type="button"
                       onClick={() => applyAdPreset(p.id)}
-                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-orange-50 text-[#F36821] border border-orange-200 hover:bg-[#F36821] hover:text-white transition"
+                      className="px-2 py-1 rounded-lg text-xs font-bold bg-orange-50 text-[#F36821] border border-orange-200 hover:bg-[#F36821] hover:text-white transition"
                     >
                       {p.label}
                     </button>
@@ -906,14 +958,14 @@ export default function AerodromePage() {
                       className={`p-2.5 rounded-xl border text-left transition ${
                         selected
                           ? 'bg-[#182168] text-white border-[#182168] shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                          : 'bg-[#F5F7FA] text-slate-700 border-[#E6E7E8] hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-black">{ph.code === 'SFC_WIND' ? 'SFC WIND' : ph.code}</span>
+                        <span className="font-mono text-xs font-display font-bold">{ph.code === 'SFC_WIND' ? 'SFC WIND' : ph.code}</span>
                         {selected && <Check className="w-3.5 h-3.5 text-[#FAC016]" />}
                       </div>
-                      <div className={`text-[10px] mt-0.5 ${selected ? 'text-slate-200' : 'text-slate-500'}`}>
+                      <div className={`text-xs mt-0.5 ${selected ? 'text-slate-200' : 'text-slate-500'}`}>
                         {ph.desc}
                       </div>
                     </button>
@@ -924,12 +976,12 @@ export default function AerodromePage() {
               {/* Conditional Surface Wind Details */}
               {form.adPhenomena.includes('SFC_WIND') && (
                 <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 mb-4">
-                  <div className="text-[11px] font-black text-sky-900 uppercase mb-2 flex items-center gap-1.5">
+                  <div className="text-[11px] font-display font-bold text-sky-900 uppercase mb-2 flex items-center gap-1.5">
                     <Wind className="w-3.5 h-3.5" /> Detail Angin Permukaan (SFC WIND)
                   </div>
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label className="block text-[10px] font-bold text-sky-700 uppercase mb-1">Arah (°)</label>
+                      <label className="font-display block text-xs font-semibold text-sky-700 mb-1">Arah (°)</label>
                       <input
                         type="text"
                         maxLength={3}
@@ -940,7 +992,7 @@ export default function AerodromePage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-sky-700 uppercase mb-1">Kecepatan (KT)</label>
+                      <label className="font-display block text-xs font-semibold text-sky-700 mb-1">Kecepatan (KT)</label>
                       <input
                         type="text"
                         maxLength={3}
@@ -951,7 +1003,7 @@ export default function AerodromePage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-sky-700 uppercase mb-1">Gust MAX (KT)</label>
+                      <label className="font-display block text-xs font-semibold text-sky-700 mb-1">Gust MAX (KT)</label>
                       <input
                         type="text"
                         maxLength={3}
@@ -968,11 +1020,11 @@ export default function AerodromePage() {
               {/* Basis & Intensity Change */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dasar Informasi</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Dasar Informasi</label>
                   <select
                     value={form.basis}
                     onChange={(e) => updateField('basis', e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-xs font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                   >
                     <option value="OBS">OBS (Teramati)</option>
                     <option value="FCST">FCST (Prakiraan)</option>
@@ -982,22 +1034,22 @@ export default function AerodromePage() {
 
                 {form.basis !== 'FCST' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jam Pengamatan (UTC)</label>
+                    <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Jam Pengamatan (UTC)</label>
                     <input
                       type="time"
                       value={form.obsTimeHhMm}
                       onChange={(e) => updateField('obsTimeHhMm', e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tren Intensitas</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Tren Intensitas</label>
                   <select
                     value={form.intensityChange}
                     onChange={(e) => updateField('intensityChange', e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-xs font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                   >
                     {INTENSITY_CHANGES.map((ic) => (
                       <option key={ic.code} value={ic.code}>
@@ -1009,13 +1061,13 @@ export default function AerodromePage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Catatan Tambahan ICAO (Opsional)</label>
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Catatan Tambahan ICAO (Opsional)</label>
                 <input
                   type="text"
                   value={form.remarks}
                   onChange={(e) => updateField('remarks', e.target.value)}
                   placeholder="Misal: MOV NE 15KT atau VIS 1500M..."
-                  className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl"
+                  className="w-full px-3 py-2 text-xs font-mono bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                 />
               </div>
             </div>
@@ -1023,8 +1075,8 @@ export default function AerodromePage() {
 
           {/* Card 2B: Wind Shear Warning Parameters */}
           {form.actionType === 'ISSUE' && form.warningType === 'WS_WRNG' && (
-            <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5 space-y-4">
-              <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5 space-y-4">
+              <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
                 <span className="w-6 h-6 rounded-lg bg-[#1A499A] text-white text-xs flex items-center justify-center">2</span>
                 Parameter Wind Shear / Microburst
               </h2>
@@ -1039,11 +1091,11 @@ export default function AerodromePage() {
                     className={`p-3 rounded-xl border text-left transition ${
                       form.wsPhenomenon === opt.code
                         ? 'bg-[#1A499A] text-white border-[#1A499A]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        : 'bg-[#F5F7FA] text-slate-700 border-[#E6E7E8]'
                     }`}
                   >
-                    <div className="font-mono text-xs font-black">{opt.code} — {opt.label}</div>
-                    <div className={`text-[10px] ${form.wsPhenomenon === opt.code ? 'text-blue-100' : 'text-slate-500'}`}>
+                    <div className="font-mono text-xs font-display font-bold">{opt.code} — {opt.label}</div>
+                    <div className={`text-xs ${form.wsPhenomenon === opt.code ? 'text-blue-100' : 'text-slate-500'}`}>
                       {opt.desc}
                     </div>
                   </button>
@@ -1053,7 +1105,7 @@ export default function AerodromePage() {
               {/* Runway, Phase, Altitude */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Runway</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Runway</label>
                   <div className="flex flex-wrap gap-1.5">
                     {WS_RUNWAY_OPTIONS.map((rwy) => (
                       <button
@@ -1073,11 +1125,11 @@ export default function AerodromePage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fase Penerbangan</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Fase Penerbangan</label>
                   <select
                     value={form.wsPhase}
                     onChange={(e) => updateField('wsPhase', e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-xs font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                   >
                     {WS_PHASE_OPTIONS.map((ph) => (
                       <option key={ph.code} value={ph.code}>{ph.label}</option>
@@ -1086,11 +1138,11 @@ export default function AerodromePage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ketinggian</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Ketinggian</label>
                   <select
                     value={form.wsAltitude}
                     onChange={(e) => updateField('wsAltitude', e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-xs font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                   >
                     {WS_ALTITUDE_OPTIONS.map((alt) => (
                       <option key={alt || 'none'} value={alt}>{alt || '-- Tidak spesifik --'}</option>
@@ -1102,11 +1154,11 @@ export default function AerodromePage() {
               {/* Source: PIREP / OBS / FCST */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sumber Informasi</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Sumber Informasi</label>
                   <select
                     value={form.wsSource}
                     onChange={(e) => updateField('wsSource', e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-xs font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                   >
                     <option value="REP">REP (Pilot Report / PIREP)</option>
                     <option value="OBS">OBS (Sensor / Radar / LLWAS)</option>
@@ -1116,19 +1168,19 @@ export default function AerodromePage() {
 
                 {form.wsSource !== 'FCST' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jam Laporan (UTC)</label>
+                    <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Jam Laporan (UTC)</label>
                     <input
                       type="time"
                       value={form.obsTimeHhMm}
                       onChange={(e) => updateField('obsTimeHhMm', e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                     />
                   </div>
                 )}
 
                 {form.wsSource === 'REP' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
+                    <label className="font-display block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
                       <Plane className="w-3 h-3" /> Tipe Pesawat
                     </label>
                     <input
@@ -1136,41 +1188,41 @@ export default function AerodromePage() {
                       value={form.aircraftType}
                       onChange={(e) => updateField('aircraftType', e.target.value.toUpperCase())}
                       placeholder="B738 / A320 / AT76"
-                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                      className="w-full px-3 py-2 text-xs font-mono font-bold bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl"
                     />
                   </div>
                 )}
               </div>
 
               {/* Wind comparison & Airspeed */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-2xl bg-[#F5F7FA] border border-[#E6E7E8] grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">SFC WIND</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">SFC WIND</label>
                   <input
                     type="text"
                     value={form.wsSfcWind}
                     onChange={(e) => updateField('wsSfcWind', e.target.value.toUpperCase())}
                     placeholder="240/12KT"
-                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-200 rounded-lg"
+                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-[#E6E7E8] rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">WIND AT {form.wsUpperAlt || '1000FT'}</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">WIND AT {form.wsUpperAlt || '1000FT'}</label>
                   <input
                     type="text"
                     value={form.wsUpperWind}
                     onChange={(e) => updateField('wsUpperWind', e.target.value.toUpperCase())}
                     placeholder="110/30KT"
-                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-200 rounded-lg"
+                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-[#E6E7E8] rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Airspeed Impact</label>
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Airspeed Impact</label>
                   <div className="flex gap-1.5">
                     <select
                       value={form.wsAirspeedEffect}
                       onChange={(e) => updateField('wsAirspeedEffect', e.target.value)}
-                      className="w-1/2 px-2 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg"
+                      className="w-1/2 px-2 py-1.5 text-xs font-bold bg-white border border-[#E6E7E8] rounded-lg"
                     >
                       <option value="">--</option>
                       <option value="LOSS">LOSS</option>
@@ -1181,7 +1233,7 @@ export default function AerodromePage() {
                       value={form.wsAirspeedKt}
                       onChange={(e) => updateField('wsAirspeedKt', e.target.value.replace(/\D/g, ''))}
                       placeholder="KT"
-                      className="w-1/2 px-2 py-1.5 text-xs font-mono font-bold bg-white border border-slate-200 rounded-lg"
+                      className="w-1/2 px-2 py-1.5 text-xs font-mono font-bold bg-white border border-[#E6E7E8] rounded-lg"
                     />
                   </div>
                 </div>
@@ -1190,9 +1242,9 @@ export default function AerodromePage() {
           )}
 
           {/* Card 3: Narasi Dokumen, Verifikator & Media Penyebaran (Pasal 12 PerBMKG No. 1/2021) */}
-          <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5 space-y-4">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+              <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
                 <span className="w-6 h-6 rounded-lg bg-[#60A945] text-white text-xs flex items-center justify-center">3</span>
                 Narasi Dokumen, Verifikator & Penyebaran
               </h2>
@@ -1206,15 +1258,15 @@ export default function AerodromePage() {
             </div>
 
             {/* Narasi & Remark/Trend untuk PDF */}
-            <div className="grid grid-cols-1 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="grid grid-cols-1 gap-3 p-3.5 rounded-2xl bg-[#F5F7FA] border border-[#E6E7E8]">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase">Narasi Dokumen (Otomatis / Edit)</label>
+                  <label className="font-display text-xs font-semibold text-slate-600">Narasi Dokumen (Otomatis / Edit)</label>
                   {narrativeManual && (
                     <button
                       type="button"
                       onClick={() => setNarrativeManual(false)}
-                      className="text-[10px] font-bold text-[#1A499A] hover:underline"
+                      className="text-xs font-bold text-[#1A499A] hover:underline"
                     >
                       Reset ke Otomatis
                     </button>
@@ -1227,19 +1279,19 @@ export default function AerodromePage() {
                     setNarrativeManual(true);
                     updateField('narrativeText', e.target.value);
                   }}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                  className="w-full px-3 py-2 text-xs bg-white border border-[#E6E7E8] rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase">Remark / Trend</label>
+                    <label className="font-display text-xs font-semibold text-slate-600">Remark / Trend</label>
                     {remarkManual && (
                       <button
                         type="button"
                         onClick={() => setRemarkManual(false)}
-                        className="text-[10px] font-bold text-[#1A499A] hover:underline"
+                        className="text-xs font-bold text-[#1A499A] hover:underline"
                       >
                         Otomatis
                       </button>
@@ -1252,12 +1304,12 @@ export default function AerodromePage() {
                       setRemarkManual(true);
                       updateField('remarkTrend', e.target.value);
                     }}
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
+                    className="w-full px-3 py-2 text-xs bg-white border border-[#E6E7E8] rounded-xl focus:ring-2 focus:ring-[#1A499A] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
+                  <label className="font-display block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
                     <UserCheck className="w-3 h-3 text-[#60A945]" /> Verifikator (Default Katim)
                   </label>
                   <select
@@ -1270,7 +1322,7 @@ export default function AerodromePage() {
                         verifikatorNip: sel?.nip || (e.target.value === defaultVerifikator.name ? defaultVerifikator.nip : ''),
                       }));
                     }}
-                    className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-200 rounded-xl text-[#182168]"
+                    className="w-full px-3 py-2 text-xs font-bold bg-white border border-[#E6E7E8] rounded-xl text-[#182168]"
                   >
                     {defaultVerifikator.name && !forecasters.some((f) => f.name === defaultVerifikator.name) && (
                       <option value={defaultVerifikator.name}>{defaultVerifikator.name}</option>
@@ -1293,8 +1345,8 @@ export default function AerodromePage() {
                     key={ch.key}
                     className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
                       checked
-                        ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                        ? 'bg-[#8DC341]/10/70 border-[#8DC341]/60 text-[#24481a]'
+                        : 'bg-[#F5F7FA] border-[#E6E7E8] text-slate-600'
                     }`}
                   >
                     <input
@@ -1305,14 +1357,14 @@ export default function AerodromePage() {
                     />
                     <div>
                       <div className="text-xs font-bold leading-tight">{ch.label}</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{ch.group}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{ch.group}</div>
                     </div>
                   </label>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E7E8]">
               <span className="text-[11px] text-slate-500">
                 Saat klik <strong>Simpan & Terbitkan</strong>, dokumen PDF resmi akan otomatis diunduh.
               </span>
@@ -1323,7 +1375,7 @@ export default function AerodromePage() {
                     `*${form.warningType === 'WS_WRNG' ? 'WIND SHEAR WARNING' : 'AERODROME WARNING'} ${form.stationIcao} #${form.seqNo}*\n${activeNarrative}\nRemark: ${activeRemark}\n\n${activeMessage}`
                   )
                 }
-                className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold flex items-center gap-1.5 transition"
+                className="px-3 py-1.5 rounded-xl bg-[#8DC341]/10 hover:bg-[#8DC341]/20 text-[#3f7a2c] border border-[#8DC341]/40 text-[11px] font-bold flex items-center gap-1.5 transition"
               >
                 <Copy className="w-3.5 h-3.5" /> Salin Format Siap Kirim (WA)
               </button>
@@ -1333,11 +1385,11 @@ export default function AerodromePage() {
 
         {/* RIGHT COLUMN: Sticky Live ICAO Sandi Terminal */}
         <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
-          <div className="bg-slate-950 text-white rounded-3xl p-5 shadow-xl border border-slate-800">
+          <div className="bg-slate-950 text-white rounded-2xl p-5 shadow-xl border border-slate-800">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
-                <span className="text-xs font-black uppercase tracking-wider text-slate-300">
+                <Radio className="w-4 h-4 text-[#8DC341] animate-pulse" />
+                <span className="text-xs font-display font-bold uppercase tracking-wide text-slate-300">
                   Live Sandi ICAO Annex 3
                 </span>
               </div>
@@ -1347,7 +1399,7 @@ export default function AerodromePage() {
                   if (!manualOverride) setManualText(generatedMessage);
                   setManualOverride((v) => !v);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition ${
                   manualOverride
                     ? 'bg-amber-500 text-slate-950'
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -1366,7 +1418,7 @@ export default function AerodromePage() {
                 className="w-full bg-slate-900 border border-amber-500/50 rounded-2xl p-4 font-mono text-sm text-amber-300 leading-relaxed focus:outline-none"
               />
             ) : (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 font-mono text-sm text-emerald-300 leading-relaxed break-words whitespace-pre-wrap min-h-[96px]">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 font-mono text-sm text-[#8DC341]/60 leading-relaxed break-words whitespace-pre-wrap min-h-[96px]">
                 {generatedMessage}
               </div>
             )}
@@ -1392,7 +1444,7 @@ export default function AerodromePage() {
                 onClick={() => handleCopyMessage()}
                 className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
               >
-                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-[#8DC341]" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Tersalin!' : 'Salin Sandi'}
               </button>
 
@@ -1401,6 +1453,9 @@ export default function AerodromePage() {
                 onClick={() => {
                   setManualOverride(false);
                   setForm(createInitialForm(form.warningType, form.forecaster));
+                  formSession.clearSession();
+                  keepRestoredSeqRef.current = false;
+                  setTouched(false);
                 }}
                 className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
               >
@@ -1413,7 +1468,7 @@ export default function AerodromePage() {
               type="button"
               disabled={saving || !validation.valid}
               onClick={handleSave}
-              className={`w-full mt-3 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition ${
+              className={`w-full mt-3 py-3 px-4 rounded-xl text-xs font-display font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition ${
                 form.actionType === 'CANCEL'
                   ? 'bg-[#DD101A] hover:bg-red-700 text-white'
                   : 'bg-[#F36821] hover:bg-orange-600 text-white'
@@ -1433,9 +1488,9 @@ export default function AerodromePage() {
       {/* ─── Active Warnings Monitor & History ──────────────────────────────── */}
       <div className="mt-8 space-y-6">
         {/* Active Warnings */}
-        <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#DD101A] animate-ping" />
               Peringatan Aktif ({activeWarnings.length})
             </h2>
@@ -1450,7 +1505,7 @@ export default function AerodromePage() {
           </div>
 
           {activeWarnings.length === 0 ? (
-            <div className="text-center py-8 text-xs text-slate-400">
+            <div className="text-center py-8 text-xs text-slate-500">
               Tidak ada Aerodrome Warning atau Wind Shear Warning yang sedang aktif pada tanggal {filterDate}.
             </div>
           ) : (
@@ -1467,7 +1522,7 @@ export default function AerodromePage() {
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-black text-white ${
+                        className={`px-2 py-0.5 rounded-md text-xs font-display font-bold text-white ${
                           item.warningType === 'AD_WRNG' ? 'bg-[#F36821]' : 'bg-[#1A499A]'
                         }`}
                       >
@@ -1477,10 +1532,10 @@ export default function AerodromePage() {
                         {formatRemainingTime(item.validTo, nowMs)}
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-slate-500">{item.forecaster}</span>
+                    <span className="text-xs font-bold text-slate-500">{item.forecaster}</span>
                   </div>
 
-                  <div className="font-mono text-xs bg-slate-900 text-emerald-300 p-3 rounded-xl mb-3 break-words whitespace-pre-wrap">
+                  <div className="font-mono text-xs bg-slate-900 text-[#8DC341]/60 p-3 rounded-xl mb-3 break-words whitespace-pre-wrap">
                     {item.icaoMessage}
                   </div>
 
@@ -1488,7 +1543,7 @@ export default function AerodromePage() {
                     <button
                       type="button"
                       onClick={() => handleCopyMessage(item.icaoMessage)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E7E8] text-[11px] font-bold text-slate-700 hover:bg-[#F5F7FA] flex items-center gap-1"
                     >
                       <Copy className="w-3 h-3" /> Salin
                     </button>
@@ -1509,7 +1564,7 @@ export default function AerodromePage() {
                     <button
                       type="button"
                       onClick={() => handleEndWarning(item.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#60A945] hover:bg-[#3f7a2c] text-white text-[11px] font-bold flex items-center gap-1"
                     >
                       <Power className="w-3 h-3" /> Akhiri
                     </button>
@@ -1521,18 +1576,18 @@ export default function AerodromePage() {
         </div>
 
         {/* History Table */}
-        <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-5">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider">
+            <h2 className="font-display text-base font-semibold text-[#182168]">
               Riwayat & Log Peringatan (UTC)
             </h2>
             <div className="flex items-center gap-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase">Tanggal UTC:</label>
+              <label className="font-display text-xs font-semibold text-slate-600">Tanggal UTC:</label>
               <input
                 type="date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
-                className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-1.5"
+                className="text-xs font-bold border border-[#E6E7E8] rounded-xl px-3 py-1.5"
               />
             </div>
           </div>
@@ -1540,7 +1595,7 @@ export default function AerodromePage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                <tr className="border-b border-[#E6E7E8] text-xs font-display font-bold text-slate-500 uppercase">
                   <th className="py-2.5 px-3">Jenis / No</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Sandi ICAO</th>
@@ -1551,7 +1606,7 @@ export default function AerodromePage() {
               <tbody className="divide-y divide-slate-100 text-xs">
                 {warnings.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
+                    <td colSpan={5} className="py-6 text-center text-slate-500">
                       Belum ada data pada tanggal {filterDate}.
                     </td>
                   </tr>
@@ -1559,28 +1614,28 @@ export default function AerodromePage() {
                   warnings.map((w) => (
                     <tr key={w.id} className="hover:bg-slate-50/70">
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="font-black text-[#182168]">
+                        <span className="font-display font-bold text-[#182168]">
                           {w.warningType === 'AD_WRNG' ? 'AD WRNG' : 'WS WRNG'} #{w.seqNo}
                         </span>
                         {w.actionType === 'CANCEL' && (
-                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">
                             CNL
                           </span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         {w.status === 'ACTIVE' && (
-                          <span className="px-2 py-0.5 rounded-full bg-orange-100 text-[#F36821] text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-orange-100 text-[#F36821] text-xs font-display font-bold">
                             ACTIVE
                           </span>
                         )}
                         {w.status === 'CANCELLED' && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-display font-bold">
                             CANCELLED
                           </span>
                         )}
                         {w.status === 'ENDED' && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black flex items-center gap-1 w-fit">
+                          <span className="px-2 py-0.5 rounded-full bg-[#8DC341]/20 text-[#3f7a2c] text-xs font-display font-bold flex items-center gap-1 w-fit">
                             <CheckCircle2 className="w-3 h-3" /> ENDED
                           </span>
                         )}
@@ -1611,7 +1666,7 @@ export default function AerodromePage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteWarning(w.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 ml-1"
+                          className="p-1.5 text-slate-500 hover:text-red-600 ml-1"
                           title="Hapus"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

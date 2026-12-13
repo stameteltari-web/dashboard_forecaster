@@ -2,12 +2,15 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
+import { useFormSession } from '../hooks/useFormSession';
+import { FormCard, Button } from '../components/form';
 
 import PeriodCard from '../components/bandara/PeriodCard';
-import PreviewBandaraModal from '../components/modals/PreviewBandaraModal';
+import ArchiveInfographicModal from '../components/modals/ArchiveInfographicModal';
 import { StatusModal } from '../components/Modals';
 import RecallModal from '../components/modals/RecallModal';
 import RangeWarningModal from '../components/modals/RangeWarningModal';
@@ -21,7 +24,6 @@ import {
   parseBandaraRecallData,
   validateBandaraForm,
 } from '../utils/bandaraHelpers';
-import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 
 export default function BandaraPage() {
@@ -29,6 +31,7 @@ export default function BandaraPage() {
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
   const { user, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
 
   // ─── Form Header ──────────────────────────────────────────────────
   const [date, setDate] = useState(() => {
@@ -42,7 +45,9 @@ export default function BandaraPage() {
   const [isDirty, setIsDirty] = useState(false);
 
   // ─── Modals ───────────────────────────────────────────────────────
-  const [previewOpen, setPreviewOpen] = useState(false);
+  // Preview = infografis EJS dari isian form (belum disimpan), dirender server.
+  const [infoPreview, setInfoPreview] = useState({ open: false, loading: false, slides: [] });
+  const [saving, setSaving] = useState(false);
   const [recallModal, setRecallModal] = useState({ open: false, existingData: null });
   const [statusModal, setStatusModal] = useState({ open: false, title: '', message: '', showRedirect: false });
   const [rangeWarningModal, setRangeWarningModal] = useState({ open: false, periodId: null, type: null, val: null });
@@ -51,6 +56,23 @@ export default function BandaraPage() {
   // ─── Form Data ────────────────────────────────────────────────────
   const [periods, setPeriods] = useState(createEmptyBandaraState());
   const [points, setPoints] = useState([]);
+
+  // ─── Sesi form (draf di browser, lanjut saat pindah menu) ─────────
+  const autoStartState = location.state?.autoStart ? location.state : null;
+  const formSession = useFormSession({
+    formId: 'bandara',
+    enabled: !isLocked,
+    snapshot: { date, forecaster, periods, points, isDirty },
+    onRestore: (d) => {
+      if (d.date) setDate(d.date);
+      if (d.forecaster) setForecaster(d.forecaster);
+      if (d.periods) setPeriods(d.periods);
+      setPoints(Array.isArray(d.points) ? d.points : []);
+      setIsDirty(Boolean(d.isDirty));
+      setIsLocked(false);
+    },
+    shouldRestore: (d) => !autoStartState || autoStartState.tglId === d.date,
+  });
 
   // Auto-save
   const handleAutoSave = useCallback(async () => {
@@ -235,6 +257,53 @@ export default function BandaraPage() {
     setIsLocked(false);
   };
 
+  // ─── Muat Data Terakhir (isi periode + peringatan dari data tersimpan terakhir) ─
+  const formHasContent = () => {
+    if (points.some(p => (p.html || '').replace(/<[^>]*>/g, '').trim())) return true;
+    const empty = createEmptyBandaraState();
+    return BANDARA_PERIODS.some(p => JSON.stringify(periods[p.id]) !== JSON.stringify(empty[p.id]));
+  };
+
+  const handleLoadLatest = async () => {
+    if (isLocked) return;
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.getLatestBandara();
+      if (!res || !res.exists) {
+        showToast('Belum ada data Bandara tersimpan.', 'info');
+        return;
+      }
+      const src = res.data.tglId;
+      if (formHasContent() && !window.confirm(`Isian periode dan peringatan saat ini akan diganti dengan data tanggal ${src}. Lanjutkan?`)) return;
+      const parsed = parseBandaraRecallData(res.data);
+      setPeriods(parsed.periods);
+      setPoints(parsed.points);
+      setIsDirty(true);
+      showToast(`Data terakhir dimuat dari tanggal ${src}. Periksa dan sesuaikan sebelum disimpan.`, 'info');
+    } catch (err) {
+      if (err.status === 401 || err.isUnauthorized) return;
+      console.error('Load latest error:', err);
+      showToast('Gagal memuat data terakhir: ' + err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─── Payload simpan/preview ───────────────────────────────────────
+  // Bandara memakai QC mandiri (self QC): disimpan langsung berstatus QC PASS.
+  const buildCurrentPayload = () => buildBandaraPayload({
+    date,
+    forecaster,
+    periods,
+    points,
+    statusQC: 'QC PASS',
+    nip: forecasters.find(f => f.name === forecaster)?.nip || ''
+  });
+
   // ─── Simpan (Save to DB) ──────────────────────────────────────────
   const handleSimpan = async () => {
     if (!isAuthenticated) {
@@ -248,17 +317,10 @@ export default function BandaraPage() {
     }
 
     setLoading(true);
-    const payload = buildBandaraPayload({ 
-      date, 
-      forecaster, 
-      periods, 
-      points, 
-      nip: forecasters.find(f => f.name === forecaster)?.nip || ''
-    });
-
+    setSaving(true);
     try {
-      await api.saveBandaraData(payload);
-      setPreviewOpen(false);
+      await api.saveBandaraData(buildCurrentPayload());
+      setInfoPreview({ open: false, loading: false, slides: [] });
       setIsDirty(false);
       setStatusModal({ open: true, title: 'Berhasil!', message: 'Prakiraan cuaca bandara berhasil disimpan.', showRedirect: true });
     } catch (err) {
@@ -267,6 +329,29 @@ export default function BandaraPage() {
       setStatusModal({ open: true, title: 'Error', message: 'Gagal menyimpan: ' + err.message, showRedirect: false });
     } finally {
       setLoading(false);
+      setSaving(false);
+    }
+  };
+
+  // ─── Preview infografis (tanpa menyimpan) ─────────────────────────
+  const handlePreview = async () => {
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('unauthorized'));
+      return;
+    }
+    const error = validateBandaraForm({ forecaster, periods });
+    if (error) {
+      setStatusModal({ open: true, title: 'Peringatan', message: error, showRedirect: false });
+      return;
+    }
+    setInfoPreview({ open: true, loading: true, slides: [] });
+    try {
+      const res = await api.previewBandaraInfographic(buildCurrentPayload());
+      setInfoPreview({ open: true, loading: false, slides: res.slides || [] });
+    } catch (err) {
+      setInfoPreview({ open: false, loading: false, slides: [] });
+      if (err.status === 401 || err.isUnauthorized) return;
+      setStatusModal({ open: true, title: 'Preview Gagal', message: err.message || 'Gagal merender infografis.', showRedirect: false });
     }
   };
 
@@ -275,6 +360,7 @@ export default function BandaraPage() {
     <>
       <ProductFormLayout
         dateLabel="Tanggal Prakiraan"
+        fullWidth
         date={date}
         onDateChange={(val) => { setDate(val); setIsLocked(true); }}
         forecaster={forecaster}
@@ -283,23 +369,31 @@ export default function BandaraPage() {
         isLocked={isLocked}
         startLabel={isLocked ? 'Mulai Kerja' : 'Recall Ulang'}
         autoSave={autoSave}
-        onSave={handleSimpan}
-        onPreview={() => {
-          const error = validateBandaraForm({ forecaster, periods });
-          if (error) {
-            setStatusModal({ open: true, title: 'Peringatan', message: error, showRedirect: false });
-            return;
-          }
-          setPreviewOpen(true);
+        session={{
+          restoredAt: formSession.restoredAt,
+          label: date ? `Tanggal ${date}` : '',
+          onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         }}
-        previewLabel="PREVIEW & SIMPAN"
+        onSave={handleSimpan}
+        onPreview={handlePreview}
+        previewLabel="Preview Infografis"
         lockedClassName="opacity-40 pointer-events-none grayscale-[20%]"
       >
           {/* Section Title */}
-          <div className="mb-4">
-            <h3 className="text-[10px] font-black tracking-widest text-slate-400 uppercase flex items-center gap-2">
-              <i className="fas fa-plane" /> Input Prakiraan Cuaca Per-Periode
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
+              <i className="fas fa-plane text-[#1A499A]" /> Input Prakiraan Cuaca per Periode
             </h3>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="fas fa-history"
+              onClick={handleLoadLatest}
+              disabled={isLocked}
+              title="Isi periode & peringatan dari data Bandara terakhir yang tersimpan (tanggal & forecaster tetap)"
+            >
+              Muat Data Terakhir
+            </Button>
           </div>
 
           {/* 2x2 Grid of Period Cards */}
@@ -317,13 +411,12 @@ export default function BandaraPage() {
           </div>
 
           {/* Warning Section / Narrative */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm mb-8 relative group">
-             <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-red-50 to-transparent rounded-bl-[100px] -z-10 group-hover:from-red-100 transition-colors" />
-            <h3 className="text-[10px] font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2 justify-between">
-              <span><i className="fas fa-exclamation-triangle text-amber-500 mr-1" /> Peringatan Dini (Berlaku 24 Jam)</span>
-              <span className="bg-slate-50 border px-2 py-1 rounded text-[10px] text-slate-400">NARRATIVE FORMAT</span>
-            </h3>
-            
+          <FormCard
+            className="mb-8"
+            title="Peringatan Dini (Berlaku 24 Jam)"
+            icon="fas fa-exclamation-triangle"
+            tone="warning"
+          >
             <NarrativeList 
               points={points}
               onChange={(pts) => { setPoints(pts); setIsDirty(true); }}
@@ -331,7 +424,7 @@ export default function BandaraPage() {
               accentColor="amber"
               onOpenTemplate={() => setTemplateModalOpen(true)}
             />
-          </div>
+          </FormCard>
       </ProductFormLayout>
 
       {/* ── Modals ────────────────────────────────────────── */}
@@ -354,24 +447,28 @@ export default function BandaraPage() {
       
       <RecallModal
         isOpen={recallModal.open}
-        onClose={() => setRecallModal({ open: false, existingData: null })}
-        onAction={handleRecallProceed}
-        existingData={recallModal.existingData}
+        onEdit={() => handleRecallProceed('resume')}
+        onDashboard={() => { setRecallModal({ open: false, existingData: null }); navigate('/'); }}
+        onDismiss={() => handleRecallProceed('new')}
       />
 
-      <PreviewBandaraModal
-        isOpen={previewOpen}
-        onClose={() => setPreviewOpen(false)}
-        onDownload={handleSimpan}
-        date={date}
-        forecaster={forecaster}
-        periods={periods}
-        warningText={points.map(p => {
-          let div = document.createElement('div');
-          div.innerHTML = sanitizeHtml(p.html);
-          const text = div.textContent || div.innerText || '';
-          return text.replace(/^[•*\s-]+/, ''); // remove leading bullet
-        }).join('\n• ')} // Pre-format for preview modal
+      <ArchiveInfographicModal
+        isOpen={infoPreview.open}
+        onClose={() => setInfoPreview({ open: false, loading: false, slides: [] })}
+        title={`Prakiraan Cuaca Bandara ${date}`}
+        subtitle="Preview dari isian form — belum disimpan"
+        slides={infoPreview.slides}
+        loading={infoPreview.loading}
+        productType="bandara"
+        tglId={date}
+        previewOnly
+        primaryAction={{
+          label: 'Simpan (QC PASS)',
+          busyLabel: 'Menyimpan...',
+          busy: saving,
+          icon: <i className="fas fa-save" />,
+          onClick: handleSimpan,
+        }}
       />
 
       <StatusModal

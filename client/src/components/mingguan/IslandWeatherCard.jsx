@@ -17,19 +17,19 @@ export default function IslandWeatherCard({
     const pData = data[periodId] || {};
     
     return (
-      <div className={`flex-1 bg-white rounded-xl border border-slate-100 shadow-sm relative overflow-hidden group hover:border-blue-200 transition-colors ${compact ? 'p-3' : 'p-4'}`}>
+      <div className={`flex-1 bg-white rounded-xl border border-[#E6E7E8] shadow-sm relative overflow-hidden group hover:border-blue-200 transition-colors ${compact ? 'p-3' : 'p-4'}`}>
         <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-slate-100 to-transparent rounded-bl-[80px] -z-10 group-hover:from-blue-50 transition-colors" />
         
-        <h3 className={`font-black text-slate-800 uppercase tracking-widest flex justify-between items-center bg-slate-50 rounded-lg border border-slate-100 ${compact ? 'text-[9px] p-1.5 mb-0.5' : 'text-[10px] p-2 mb-1'}`}>
+        <h3 className={`font-display font-bold text-slate-800 uppercase tracking-wide flex justify-between items-center bg-[#F5F7FA] rounded-lg border border-[#E6E7E8] ${compact ? 'text-[11px] p-1.5 mb-0.5' : 'text-xs p-2 mb-1'}`}>
           <span>{periodId === 'p1' ? 'Periode I' : 'Periode II'}</span>
-          <span className={`font-bold bg-blue-50 rounded-full border border-blue-100 text-blue-600 ${compact ? 'text-[8px] px-1.5 py-0.5' : 'text-[9px] px-2 py-0.5'}`}>
+          <span className={`font-bold bg-blue-50 rounded-full border border-blue-100 text-blue-600 ${compact ? 'text-[11px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'}`}>
             {label}
           </span>
         </h3>
 
         {/* General Weather */}
         <div className={`space-y-1.5 relative z-10 ${compact ? 'mt-2' : 'mt-3'}`}>
-          <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center gap-1">
             <i className="fas fa-cloud text-blue-400"></i> Cuaca Umum
           </label>
           <WeatherPills 
@@ -42,20 +42,20 @@ export default function IslandWeatherCard({
         </div>
 
         {/* Rain Toggle & Pills */}
-        <div className={`p-3 bg-slate-50 rounded-lg border border-slate-100 relative z-10 ${compact ? 'mt-2' : 'mt-3'}`}>
+        <div className={`p-3 bg-[#F5F7FA] rounded-lg border border-[#E6E7E8] relative z-10 ${compact ? 'mt-2' : 'mt-3'}`}>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1 cursor-pointer">
+            <label className="text-xs font-display font-semibold text-slate-600 flex items-center gap-1 cursor-pointer">
               <input 
                 type="checkbox" 
                 checked={pData.rainOn || false}
                 onChange={(e) => onChange(periodId, 'rainOn', e.target.checked)}
                 disabled={disabled}
-                className="w-3 h-3 rounded accent-emerald-500 cursor-pointer disabled:opacity-50"
+                className="w-3 h-3 rounded accent-[#60A945] cursor-pointer disabled:opacity-50"
               />
-              <i className="fas fa-cloud-showers-heavy text-emerald-500"></i> Potensi Hujan
+              <i className="fas fa-cloud-showers-heavy text-[#60A945]"></i> Potensi Hujan
             </label>
             {pData.rainOn && (
-              <span className="animate-pulse w-1.5 h-1.5 bg-emerald-500 rounded-full shadow-[0_0_4px_rgba(16,185,129,0.5)]"></span>
+              <span className="animate-pulse w-1.5 h-1.5 bg-[#60A945] rounded-full shadow-[0_0_4px_rgba(16,185,129,0.5)]"></span>
             )}
           </div>
           
@@ -73,7 +73,7 @@ export default function IslandWeatherCard({
         {/* Petir & Angin Checkboxes */}
         {pData.rainOn && (
           <div className={`flex flex-wrap gap-2 relative z-10 ${compact ? 'mt-2' : 'mt-3'}`}>
-            <label className={`flex-1 flex items-center justify-center gap-1.5 py-2 bg-slate-50 border rounded-lg cursor-pointer transition-all ${pData.petir ? 'border-amber-400 bg-amber-50 shadow-sm' : 'border-slate-100 hover:bg-slate-100'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
+            <label className={`flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#F5F7FA] border rounded-lg cursor-pointer transition-all ${pData.petir ? 'border-amber-400 bg-amber-50 shadow-sm' : 'border-[#E6E7E8] hover:bg-slate-100'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
               <input 
                 type="checkbox" 
                 checked={pData.petir || false}
@@ -81,20 +81,20 @@ export default function IslandWeatherCard({
                 disabled={disabled}
                 className="w-3 h-3 rounded accent-amber-500"
               />
-              <span className={`text-[9px] font-bold uppercase tracking-wider ${pData.petir ? 'text-amber-700' : 'text-slate-500'}`}>
+              <span className={`text-[11px] font-bold uppercase tracking-wide ${pData.petir ? 'text-amber-700' : 'text-slate-500'}`}>
                 <i className="fas fa-bolt mr-0.5 text-amber-500"></i> Petir
               </span>
             </label>
-            <label className={`flex-1 flex items-center justify-center gap-1.5 py-2 bg-slate-50 border rounded-lg cursor-pointer transition-all ${pData.angin ? 'border-indigo-400 bg-indigo-50 shadow-sm' : 'border-slate-100 hover:bg-slate-100'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
+            <label className={`flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#F5F7FA] border rounded-lg cursor-pointer transition-all ${pData.angin ? 'border-[#4D99D3] bg-[#1A499A]/5 shadow-sm' : 'border-[#E6E7E8] hover:bg-slate-100'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
               <input 
                 type="checkbox" 
                 checked={pData.angin || false}
                 onChange={(e) => onChange(periodId, 'angin', e.target.checked)}
                 disabled={disabled}
-                className="w-3 h-3 rounded accent-indigo-500"
+                className="w-3 h-3 rounded accent-[#1A499A]"
               />
-              <span className={`text-[9px] font-bold uppercase tracking-wider ${pData.angin ? 'text-indigo-700' : 'text-slate-500'}`}>
-                <i className="fas fa-wind mr-0.5 text-indigo-500"></i> Angin K.
+              <span className={`text-[11px] font-bold uppercase tracking-wide ${pData.angin ? 'text-[#182168]' : 'text-slate-500'}`}>
+                <i className="fas fa-wind mr-0.5 text-[#1A499A]"></i> Angin K.
               </span>
             </label>
           </div>

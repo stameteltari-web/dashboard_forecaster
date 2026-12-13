@@ -1,0 +1,243 @@
+/**
+ * Caption sosmed & WhatsApp per produk.
+ *
+ * - Template caption diatur admin di Admin → Produk Dashboard (data_dashboard_products.json):
+ *   productSettings[type].sosmedCaptions (array, min. 3), .waCaption (satu), .aiCaptionEnabled, .aiCaptionPrompt.
+ * - Template memakai key {{nama_key}} yang diisi dari data form (lihat CAPTION_KEYS).
+ * - Urutan: AI generate (Gemini) dulu; bila gagal/nonaktif → salah satu caption manual dipilih acak.
+ */
+const axios = require('axios');
+const { enrichInfographicData } = require('./infographicDataEnricher');
+
+const PRODUCT_LABELS = {
+  harian: 'Peringatan Dini Cuaca 3 Harian NTT',
+  mingguan: 'Prospek Cuaca Mingguan NTT',
+  bandara: 'Prakiraan Cuaca Bandara El Tari Kupang',
+};
+
+const COMMON_KEYS = [
+  { key: 'produk', label: 'Nama produk', example: 'Peringatan Dini Cuaca 3 Harian NTT' },
+  { key: 'tanggal', label: 'Tanggal produk', example: 'Minggu, 13 Desember 2026' },
+  { key: 'forecaster', label: 'Forecaster on duty', example: 'Andi Wijaya, S.Tr' },
+];
+
+const CAPTION_KEYS = {
+  harian: [
+    ...COMMON_KEYS,
+    { key: 'periode', label: 'Periode berlaku', example: '13 - 15 Desember 2026' },
+    { key: 'ringkasan_peringatan', label: 'Wilayah peringatan per hari & level (beberapa baris)', example: 'Senin, 13 Desember 2026\n- Waspada: Kota Kupang dan TTS' },
+    { key: 'dinamika', label: 'Poin dinamika atmosfer (daftar)', example: '• MJO aktif di kuadran 4' },
+    { key: 'himbauan', label: 'Poin himbauan (daftar)', example: '• Waspadai genangan' },
+  ],
+  mingguan: [
+    ...COMMON_KEYS,
+    { key: 'periode', label: 'Periode berlaku', example: '13 - 19 Desember 2026' },
+    { key: 'periode_1', label: 'Label periode 1', example: '13 - 16 Desember 2026' },
+    { key: 'periode_2', label: 'Label periode 2', example: '17 - 19 Desember 2026' },
+    { key: 'ringkasan_cuaca', label: 'Potensi cuaca per wilayah per periode (beberapa baris)', example: 'Periode 13 - 16 Desember 2026\n- P. Timor: Berpotensi Hujan Ringan – Sedang' },
+    { key: 'dinamika', label: 'Poin dinamika atmosfer (daftar)', example: '• Suhu muka laut hangat' },
+    { key: 'peringatan', label: 'Poin peringatan dini (daftar)', example: '• Waspada hujan lebat' },
+  ],
+  bandara: [
+    ...COMMON_KEYS,
+    { key: 'ringkasan_periode', label: 'Cuaca per periode Pagi/Siang/Malam/Dini Hari (beberapa baris)', example: 'Pagi (06-12): 24-30°C, Cerah Berawan, NOSIG' },
+    { key: 'peringatan', label: 'Poin peringatan dini (daftar)', example: '• Waspada hujan disertai petir' },
+  ],
+};
+
+const DEFAULT_CAPTIONS = {
+  harian: [
+    '{{produk}}\nBerlaku {{periode}}\n\n{{ringkasan_peringatan}}\n\nHimbauan:\n{{himbauan}}\n\nInfo lengkap: www.bmkg.go.id | Aplikasi InfoBMKG\n#BMKG #CuacaNTT #PeringatanDini',
+    'Sobat BMKG, berikut {{produk}} periode {{periode}}.\n\n{{ringkasan_peringatan}}\n\nTetap waspada dan pantau terus info cuaca terkini melalui aplikasi InfoBMKG.\n#BMKG #InfoBMKG #NTT',
+    'Update peringatan dini cuaca NTT ({{periode}}):\n\n{{ringkasan_peringatan}}\n\n{{himbauan}}\n\n#BMKG #StametElTari #CuacaNTT',
+  ],
+  mingguan: [
+    '{{produk}}\nPeriode {{periode}}\n\n{{ringkasan_cuaca}}\n\nPeringatan:\n{{peringatan}}\n\n#BMKG #CuacaNTT #ProspekMingguan',
+    'Sobat BMKG, simak prospek cuaca sepekan ke depan di NTT ({{periode}}).\n\n{{ringkasan_cuaca}}\n\nPantau info terkini di aplikasi InfoBMKG.\n#BMKG #InfoBMKG #NTT',
+    'Prospek cuaca mingguan NTT {{periode}}:\n\n{{ringkasan_cuaca}}\n\n{{peringatan}}\n\n#BMKG #StametElTari',
+  ],
+  bandara: [
+    '{{produk}}\n{{tanggal}}\n\n{{ringkasan_periode}}\n\nPeringatan:\n{{peringatan}}\n\n#BMKG #BandaraElTari #CuacaPenerbangan',
+    'Sobat BMKG, berikut prakiraan cuaca Bandara El Tari Kupang untuk {{tanggal}}.\n\n{{ringkasan_periode}}\n\nSelamat beraktivitas dan tetap utamakan keselamatan.\n#BMKG #ElTari #Kupang',
+    'Cuaca Bandara El Tari, {{tanggal}}:\n\n{{ringkasan_periode}}\n\n{{peringatan}}\n\n#BMKG #StametElTari #Aviation',
+  ],
+};
+
+const DEFAULT_WA_CAPTION = {
+  harian: '*{{produk}}*\nBerlaku {{periode}}\n\n{{ringkasan_peringatan}}\n\n*Himbauan:*\n{{himbauan}}\n\nForecaster: {{forecaster}}',
+  mingguan: '*{{produk}}*\nPeriode {{periode}}\n\n{{ringkasan_cuaca}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
+  bandara: '*{{produk}}*\n{{tanggal}}\n\n{{ringkasan_periode}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
+};
+
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function toIso(value) {
+  if (!value) return '';
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, '0');
+    const d = String(value.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(value).slice(0, 10);
+}
+
+function formatTanggal(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return iso || '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return `${HARI[d.getUTCDay()]}, ${+m[3]} ${BULAN[+m[2] - 1]} ${m[1]}`;
+}
+
+const bullets = (list) => (Array.isArray(list) && list.length ? list.map((t) => `• ${t}`).join('\n') : '-');
+
+/** Nilai semua key caption untuk satu baris data produk. */
+function buildCaptionVars(type, row) {
+  const c = enrichInfographicData(type, row) || {};
+  const iso = toIso(row.tgl_id);
+  const vars = {
+    produk: PRODUCT_LABELS[type] || type,
+    tanggal: c.tgl_label || formatTanggal(iso),
+    forecaster: row.forecaster || c.forecaster || '-',
+  };
+
+  if (type === 'harian') {
+    vars.periode = c.periode_label_title || '';
+    const lines = [];
+    (c.days || []).forEach((day) => {
+      const active = (c.level_order || []).map((lv) => day.levels?.[lv]).filter((lv) => lv && lv.active);
+      lines.push(`${day.hari ? `${day.hari}, ` : ''}${day.label}`);
+      if (!active.length) lines.push('- Tidak ada peringatan dini');
+      active.forEach((lv) => {
+        const name = lv.label ? lv.label.charAt(0) + lv.label.slice(1).toLowerCase() : lv.id;
+        lines.push(`- ${name}${lv.sublabel ? ` (${lv.sublabel})` : ''}: ${lv.text}`);
+      });
+      lines.push('');
+    });
+    vars.ringkasan_peringatan = lines.join('\n').trim();
+    vars.dinamika = bullets(c.dinamika_list);
+    vars.himbauan = bullets(c.himbauan_list);
+  } else if (type === 'mingguan') {
+    vars.periode = c.periode_label_title || '';
+    vars.periode_1 = c.periods?.[0]?.label || '';
+    vars.periode_2 = c.periods?.[1]?.label || '';
+    const lines = [];
+    (c.periods || []).forEach((p) => {
+      lines.push(`Periode ${p.label}`);
+      (p.islands || []).forEach((is) => {
+        if (!is.has_data) return;
+        lines.push(`- ${is.label}: ${is.cuaca || '-'}; ${is.potensi || ''}`.replace(/;\s*$/, ''));
+      });
+      lines.push('');
+    });
+    vars.ringkasan_cuaca = lines.join('\n').trim();
+    vars.dinamika = bullets(c.dinamika_list);
+    vars.peringatan = bullets(c.peringatan_list);
+  } else if (type === 'bandara') {
+    vars.ringkasan_periode = (c.periods || [])
+      .filter((p) => !p.is_empty)
+      .map((p) => {
+        const label = p.label.charAt(0) + p.label.slice(1).toLowerCase();
+        const parts = [p.suhu_text, p.cuaca_text, p.hujan_text].filter((x) => x && x !== '-');
+        return `${label} (${p.jam}): ${parts.join(', ')}`;
+      })
+      .join('\n') || '-';
+    vars.peringatan = bullets(c.peringatan_list);
+  }
+  return vars;
+}
+
+/** Ganti {{key}} dengan nilainya. Key yang tidak dikenal dibiarkan apa adanya agar mudah terlihat. */
+function fillCaption(template, vars) {
+  return String(template || '')
+    .replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (m, key) => (Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : m))
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function getCaptionSettings(type, productSettings = {}) {
+  const s = productSettings[type] || {};
+  const manual = (Array.isArray(s.sosmedCaptions) ? s.sosmedCaptions : []).map((t) => String(t || '').trim()).filter(Boolean);
+  return {
+    sosmedCaptions: manual.length ? manual : DEFAULT_CAPTIONS[type] || [],
+    usingDefaultCaptions: !manual.length,
+    waCaption: String(s.waCaption || '').trim() || DEFAULT_WA_CAPTION[type] || '',
+    aiCaptionEnabled: s.aiCaptionEnabled !== false,
+    aiCaptionPrompt: String(s.aiCaptionPrompt || '').trim(),
+  };
+}
+
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+async function generateAiCaption({ type, vars, examples, extraPrompt, timeoutMs = 25000 }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error('GEMINI_API_KEY belum diatur');
+  const prompt = [
+    'Anda adalah admin media sosial Stasiun Meteorologi Kelas I El Tari Kupang (BMKG).',
+    `Tulis SATU caption Instagram/Facebook berbahasa Indonesia untuk produk "${vars.produk}".`,
+    'Aturan:',
+    '1. Gunakan HANYA fakta dari DATA di bawah. Jangan menambah wilayah, angka, atau fenomena yang tidak ada.',
+    '2. Nada informatif, ramah, dan profesional. Teks biasa tanpa markdown (tanpa **, tanpa #judul). Emoji secukupnya.',
+    '3. Panjang maksimal 1500 karakter. Akhiri dengan ajakan memantau info BMKG dan 3-5 hashtag.',
+    '4. Keluarkan caption saja, tanpa pembuka atau penjelasan.',
+    extraPrompt ? `Instruksi tambahan admin: ${extraPrompt}` : '',
+    '',
+    'DATA:',
+    JSON.stringify(vars, null, 2),
+    '',
+    'Contoh gaya caption (jangan disalin mentah):',
+    ...examples.slice(0, 3).map((e, i) => `--- Contoh ${i + 1} ---\n${e}`),
+  ].filter((x) => x !== '').join('\n');
+
+  const res = await axios.post(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    { contents: [{ parts: [{ text: prompt }] }] },
+    { headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, timeout: timeoutMs }
+  );
+  const text = res.data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+  if (!text || text.length < 40) throw new Error('Respons AI kosong');
+  return text.replace(/\*\*/g, '').slice(0, 2200);
+}
+
+/**
+ * Caption sosmed: AI dulu, bila gagal → caption manual acak.
+ * Hasil: { caption, source: 'ai' | 'manual', aiError?, vars }
+ */
+async function buildSosmedCaption(type, row, productSettings) {
+  const settings = getCaptionSettings(type, productSettings);
+  const vars = buildCaptionVars(type, row);
+  const filledManual = settings.sosmedCaptions.map((t) => fillCaption(t, vars)).filter(Boolean);
+
+  if (settings.aiCaptionEnabled) {
+    try {
+      const caption = await generateAiCaption({ type, vars, examples: filledManual, extraPrompt: settings.aiCaptionPrompt });
+      return { caption, source: 'ai', vars };
+    } catch (err) {
+      const aiError = err.response?.data?.error?.message || err.message;
+      console.warn(`[SOSMED] AI caption gagal (${type}): ${aiError} → pakai caption manual`);
+      return { caption: pickRandom(filledManual) || vars.produk, source: 'manual', aiError, vars };
+    }
+  }
+  return { caption: pickRandom(filledManual) || vars.produk, source: 'manual', vars };
+}
+
+/** Caption WhatsApp (satu template, tidak dikirim ke sosmed). */
+function buildWaCaption(type, row, productSettings) {
+  const settings = getCaptionSettings(type, productSettings);
+  return fillCaption(settings.waCaption, buildCaptionVars(type, row));
+}
+
+module.exports = {
+  PRODUCT_LABELS,
+  CAPTION_KEYS,
+  DEFAULT_CAPTIONS,
+  DEFAULT_WA_CAPTION,
+  buildCaptionVars,
+  fillCaption,
+  getCaptionSettings,
+  buildSosmedCaption,
+  buildWaCaption,
+};

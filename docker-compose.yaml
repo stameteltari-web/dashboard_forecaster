@@ -131,12 +131,32 @@ services:
       - ASSET_PROXY_MAX_BYTES=${ASSET_PROXY_MAX_BYTES:-5242880}
       - PDF_UPLOAD_DIR=${PDF_UPLOAD_DIR:-./uploads/pdfs}
       - TTD_UPLOAD_DIR=${TTD_UPLOAD_DIR:-./uploads/ttd}
+      # URL publik infografis untuk sosmed (Cloudflare R2; cadangan: PUBLIC_BASE_URL berdomain publik)
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET=${R2_BUCKET:-}
+      - R2_PUBLIC_BASE_URL=${R2_PUBLIC_BASE_URL:-}
+      - R2_ENDPOINT=${R2_ENDPOINT:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      # Callback status sosmed dari n8n (default PUBLIC_BASE_URL + /api/sosmed/publish-callback)
+      - SOSMED_CALLBACK_URL=${SOSMED_CALLBACK_URL:-}
+      - SOSMED_CALLBACK_WAIT_MINUTES=${SOSMED_CALLBACK_WAIT_MINUTES:-5}
+      # TAF/METAR (opsional; URL webhook utama diatur di Admin → Webhook Database)
+      - N8N_TAF_WEBHOOK_URL=${N8N_TAF_WEBHOOK_URL:-}
+      - N8N_METAR_WEBHOOK_URL=${N8N_METAR_WEBHOOK_URL:-}
+      - METAR_SYNC_MINUTE_OFFSET=${METAR_SYNC_MINUTE_OFFSET:-2}
+      - ENABLE_TAF_SCHEDULE_AUTO_ASSIGN=${ENABLE_TAF_SCHEDULE_AUTO_ASSIGN:-false}
       - PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
       - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
     networks:
       - default_network
     volumes:
       - ./server/uploads:/app/uploads
+      # Konfigurasi yang diubah dari UI admin (produk dashboard, caption sosmed, display) disimpan di host
+      # agar tidak hilang saat image di-rebuild. File harus sudah ada di host sebelum container dijalankan.
+      - ./server/data_dashboard_products.json:/app/data_dashboard_products.json
+      - ./server/data_display_config.json:/app/data_display_config.json
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/health >/dev/null 2>&1 || exit 1"]
       interval: 15s

@@ -1,0 +1,140 @@
+/**
+ * Gambar fenomena signifikan/regional untuk slide Dinamika Atmosfer infografis.
+ * Aturan (kata kunci → sumber gambar) ada di config/infographicForms.js (`phenomenonImages`).
+ * Urutan sumber per fenomena: upload manual (per form + tanggal) → konfigurasi (aset/URL) → tanpa gambar.
+ */
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+const { getInfographicFormById } = require('../config/infographicForms');
+const { matchPhenomena } = require('./infographicDataEnricher');
+const { validateProxyUrl } = require('./assetProxyHelper');
+
+const UPLOAD_ROOT = path.join(__dirname, '../uploads/infographics');
+const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
+const REMOTE_TIMEOUT_MS = 8000;
+
+function getPhenomenonRules(formId) {
+  const form = getInfographicFormById(formId);
+  return Array.isArray(form?.phenomenonImages) ? form.phenomenonImages : [];
+}
+
+function getUploadDir(formId, tglId) {
+  return path.join(UPLOAD_ROOT, formId, tglId);
+}
+
+function findUploadedImage(formId, tglId, phenomenonId) {
+  if (!formId || !tglId || !phenomenonId) return '';
+  const dir = getUploadDir(formId, tglId);
+  let best = null;
+  for (const ext of IMAGE_EXTS) {
+    const file = path.join(dir, `${phenomenonId}${ext}`);
+    try {
+      const stat = fs.statSync(file);
+      if (!best || stat.mtimeMs > best.mtimeMs) best = { ext, mtimeMs: stat.mtimeMs };
+    } catch {
+      // tidak ada
+    }
+  }
+  if (!best) return '';
+  return `/uploads/infographics/${formId}/${tglId}/${phenomenonId}${best.ext}?v=${Math.round(best.mtimeMs)}`;
+}
+
+function removeUploadedImages(formId, tglId, phenomenonId) {
+  const dir = getUploadDir(formId, tglId);
+  for (const ext of IMAGE_EXTS) {
+    try {
+      fs.unlinkSync(path.join(dir, `${phenomenonId}${ext}`));
+    } catch {
+      // abaikan
+    }
+  }
+}
+
+async function checkRemoteImage(url) {
+  try {
+    await validateProxyUrl(url);
+  } catch (err) {
+    return { ok: false, reason: `URL ditolak: ${err.message}` };
+  }
+  try {
+    const resp = await axios.get(url, {
+      responseType: 'stream',
+      timeout: REMOTE_TIMEOUT_MS,
+      maxRedirects: 0,
+      validateStatus: () => true,
+    });
+    const type = String(resp.headers['content-type'] || '').toLowerCase();
+    if (resp.data && typeof resp.data.destroy === 'function') resp.data.destroy();
+    if (resp.status < 200 || resp.status >= 300) return { ok: false, reason: `URL gagal diambil (HTTP ${resp.status})` };
+    if (!type.startsWith('image/')) return { ok: false, reason: 'URL bukan gambar' };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: err.code === 'ECONNABORTED' ? 'URL tidak merespons (timeout)' : 'URL tidak dapat diakses' };
+  }
+}
+
+/** Fenomena yang akan diberi gambar bila semua tersedia (meniru urutan di buildDinamikaPages). */
+function neededPhenomena(points, rules) {
+  const used = new Set();
+  const needed = [];
+  matchPhenomena(points, rules).forEach((entry) => {
+    const id = entry.matches.find((m) => !used.has(m));
+    if (id) {
+      used.add(id);
+      needed.push({ id, pointText: entry.text });
+    }
+  });
+  return needed;
+}
+
+/**
+ * @returns {Promise<{ images: Object<string,string>, missing: Array }>}
+ *   images: { ruleId: url } siap dipakai template; missing: fenomena yang disebut tetapi gambarnya tidak ada.
+ */
+async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = {}, checkRemote = true }) {
+  const rules = getPhenomenonRules(formId);
+  const images = {};
+  const missing = [];
+  if (!rules.length || !points.length) return { images, missing, rules };
+
+  const ruleById = Object.fromEntries(rules.map((r) => [r.id, r]));
+  const needed = neededPhenomena(points, rules);
+
+  for (const { id, pointText } of needed) {
+    const rule = ruleById[id];
+    const uploaded = findUploadedImage(formId, tglId, id);
+    if (uploaded) {
+      images[id] = uploaded;
+      continue;
+    }
+    const assetKey = rule.image?.asset;
+    const sourceUrl = assetKey ? String((assetRow || {})[assetKey] || '').trim() : String(rule.image?.url || '').trim();
+    const base = { id, label: rule.label, pointText: String(pointText).slice(0, 180) };
+    if (!sourceUrl) {
+      missing.push({
+        ...base,
+        reason: assetKey ? `Aset "${assetKey}" kosong di Admin → Atmosfer Assets` : 'Gambar belum diatur di konfigurasi form',
+      });
+      continue;
+    }
+    if (checkRemote) {
+      const check = await checkRemoteImage(sourceUrl);
+      if (!check.ok) {
+        missing.push({ ...base, reason: check.reason });
+        continue;
+      }
+    }
+    images[id] = `/api/assets/proxy?url=${encodeURIComponent(sourceUrl)}`;
+  }
+  return { images, missing, rules };
+}
+
+module.exports = {
+  IMAGE_EXTS,
+  getPhenomenonRules,
+  getUploadDir,
+  findUploadedImage,
+  removeUploadedImages,
+  resolvePhenomenonImages,
+};

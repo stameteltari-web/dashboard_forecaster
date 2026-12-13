@@ -1,0 +1,191 @@
+# Infografis EJS
+
+Label: **[FAKTA]** terverifikasi di kode · **[ASUMSI]** · **[BELUM DIKETAHUI]**. Audit 2026-12-11.
+Panduan desain (warna, font, logo, footer, zona aman, varian background biru/putih, slide Contact Person): skill `.claude/skills/bmkg-key-visual/SKILL.md`.
+
+## 1. Prinsip
+Setiap form operasional menghasilkan infografis dari **input mentahnya sendiri**. Pengolahan data (hitung kab/kota, format tanggal, teks wilayah, definisi level) dikerjakan **di server** oleh `server/utils/infographicDataEnricher.js`. Template EJS hanya menampilkan hasilnya. Dengan begitu, isi infografis sepenuhnya dikendalikan portal, bukan oleh teks turunan atau oleh layanan luar.
+
+## 2. Alur
+
+```mermaid
+flowchart LR
+  F[Form Harian<br/>checkbox + narasi] -->|POST /api/daily/save| DB[(database_harian<br/>raw_checkboxes JSONB<br/>dayN_* teks agregat)]
+  DB --> E[infographicDataEnricher<br/>computed.*]
+  A[(assets)] --> X[buildInfographicAssets]
+  T[(infographic_templates<br/>slide EJS per form_id)] --> R
+  E --> R[ejs.render<br/>data · computed · assets · formId]
+  X --> R
+  R --> UI[ArchiveInfographicModal<br/>preview iframe srcDoc]
+  R --> PNG[POST /api/dashboard/infographic-png<br/>Puppeteer/Chromium → PNG]
+```
+
+| Titik | Lokasi | Keterangan |
+|---|---|---|
+| Daftar form & variabel editor | `server/config/infographicForms.js` | `fields` (input/computed/asset) + `sampleData` untuk dummy preview |
+| Olahan | `server/utils/infographicDataEnricher.js` | `enrichInfographicData(formId, row)`, `buildInfographicAssets()` |
+| Editor & preview admin | `POST /api/infographics/preview` (`routes/infographics.js`), UI `components/admin/InfographicEjsEditor.jsx` | Router admin-only |
+| Render arsip | `POST /api/dashboard/render-infographic` (`routes/dashboard.js`) | Slide aktif `form_id = type`, urut `slide_order` |
+| Penyimpanan slide | Tabel `infographic_templates` (DB) | Template **tidak** ter-versi di git kecuali disalin ke `server/templates/infographics/` |
+
+**Konteks EJS** (sama di editor dan arsip sejak 2026-12-11) **[FAKTA]**:
+- `data`: baris DB mentah
+- `computed`: olahan
+- `assets`: logo base64, citra atmosfer, override dari dummy
+- `formId`
+
+Untuk template lama, isi `computed` juga di-spread ke top-level dan `LOGO_URL` tetap tersedia.
+
+## 3. Olahan Peringatan Dini Harian (`computed.*`)
+Sumber utama adalah **`raw_checkboxes`** (`h{1..3}_{waspada|siaga|awas|angin}` berisi array nama kab/kota). Teks agregat `dayN_*` hanya menjadi fallback untuk data lama tanpa raw (`computed.source` = `raw_checkboxes` atau `text_fallback`).
+
+| Variabel | Isi |
+|---|---|
+| `periode_label` / `periode_label_title` | "28 - 30 NOVEMBER 2026" / "28 - 30 November 2026" |
+| `days[i]` | `index`, `tgl`, `hari` (Senin…), `label`, `label_upper`, `levels`, `max_rain_level`, `has_warning`, `affected_count` (kab/kota unik) |
+| `days[i].levels.<level>` | Berisi: `list` (urut master 22 kab/kota), `short_list` ("Kab. Kupang"), `count`, `active`, `is_all`, `text`, ditambah semua field dari `level_defs`. `text` berbentuk "A, B dan C", atau "Seluruh Kabupaten dan Kota di Wilayah NTT" bila 22 |
+| `level_defs` | `label`, `sublabel`, `threshold` (20-50 mm/hari, 50-100 mm/hari, >100 mm/hari, >30 km/jam), `dampak` (teks potensi dampak dari contoh infografis Humas) |
+| `level_order`, `any_warning` | Urutan level; ada peringatan atau tidak dalam 3 hari |
+| `dinamika_list`, `himbauan_list` | Poin narasi (dipisah `|||`), tag HTML dibuang, entitas di-decode |
+| `dinamika_pages` | Poin dinamika dibagi ke maks. **5 halaman** Berita Atmosfer + gambar fenomena (mekanisme sama dengan Mingguan, §4b; tata letak `DINAMIKA_LAYOUT_HARIAN`) |
+| `stats.dayN.*`, `stats.total_*` | Format lama, kini dihitung dari raw (kompatibel dengan slide lama) |
+
+## 4. Template baru Peringatan Dini 3 Harian
+Lokasi: `server/templates/infographics/harian/`. Template dibuat mengikuti *Template Biru* Humas Stamet El Tari dan key visual BMKG. Ukurannya 1080×1350, berdiri sendiri (tidak memakai include), sehingga isinya bisa langsung ditempel ke editor admin.
+
+| File | Isi |
+|---|---|
+| `01-cover.ejs` | Judul, pill periode, ringkasan 3 hari (jumlah kab/kota per level + jumlah terdampak), slot `assets.ilustrasi_cover`, tombol NEXT |
+| `02-wilayah-pd3.ejs` | Tabel 4 level × 3 hari + Potensi Dampak. Tinggi baris menyesuaikan jumlah kab/kota; sel kosong menampilkan "Tidak Ada Peringatan Dini" |
+| `03-berita-atmosfer-1..5.ejs` | Berita Atmosfer, maks. 5 halaman (`computed.dinamika_pages`); halaman yang tidak ada dilewati. Poin yang menyebut fenomena signifikan (siklon/MJO/Kelvin/Rossby) tampil sebagai kartu bergambar; gambar kosong → upload manual di dashboard. Menggantikan `03-berita-atmosfer.ejs` (2026-12-11), yang memasangkan citra Atmosfer Assets ke poin secara berurutan tanpa melihat isinya |
+| `04-himbauan.ejs` | Poin himbauan (1 poin = paragraf, >1 = daftar bernomor), slot `assets.ilustrasi_himbauan` |
+| `05-contact-person.ejs` | Slide penutup Contact Person varian **biru** (isi dari `computed.kontak`, sama dengan Mingguan) |
+
+Hasil uji render (Puppeteer) untuk tiga jenis data tidak menunjukkan teks yang terpotong:
+- data contoh;
+- data ekstrem (22 kab/kota, 18 kab/kota, semua level);
+- data kosong.
+
+Slide lama di DB (`Cover`, `Wilayah PD3`) **tidak diubah dan tidak dihapus**.
+
+Status (2026-12-11): di database **lokal**, keempat slide sudah dimasukkan sebagai slide **nonaktif** `PD3 KV - Cover`, `PD3 KV - Wilayah PD3`, `PD3 KV - Berita Atmosfer`, `PD3 KV - Himbauan` (form `harian`, urutan 3–6, dummy = `sampleData`). Database produksi belum.
+
+Pembaruan (2026-12-11): slide `PD3 KV - Berita Atmosfer` (id 7) diganti menjadi `PD3 KV - Berita Atmosfer 1`, dan halaman 2–5 ditambahkan sesudahnya. Status aktif halaman baru mengikuti halaman 1; slide sesudahnya digeser 4 urutan. Isi id 7 dicek identik dengan file sebelum diganti.
+
+Cara memakai: buka Admin → Infografis (`/admin/infographics`), pilih form `harian`, buka slide `PD3 KV - …`, cek preview, lalu aktifkan. Nonaktifkan slide lama (`Cover`, `Wilayah PD3`) agar dua versi tidak tampil bersamaan di arsip dashboard. Untuk database lain, buat slide baru dan tempel isi file.
+
+## 4b. Olahan Prospek Cuaca Mingguan (`computed.*`) — 2026-12-11
+Sumber utama adalah **`raw_json`** dari form Mingguan:
+- `weatherData[PTimor|PRote|PSabu|PSumba|PFlores|PAdsole|PAlpan][p1|p2]` = `{genA, genB, rainOn, rainA, rainB, petir, angin}`;
+- `pantauanData` = parameter dinamika atmosfer.
+
+Bila `weatherData` tidak ada, kolom teks `timor_p1` dst. dipakai sebagai cadangan (`computed.source` = `raw_json` atau `text_fallback`). Logika teks memakai helper yang sama dengan PDF Mingguan (`server/utils/mingguanFormat.js`, dipindahkan dari `routes/pdf.js` tanpa mengubah hasil; payload PDF diuji identik untuk 43 baris lokal) **[FAKTA]**.
+
+| Variabel | Isi |
+|---|---|
+| `periode_label` / `periode_label_title` | "1 - 7 DESEMBER 2026" / "1 - 7 Desember 2026" |
+| `forecaster`, `nip` | Forecaster on Duty |
+| `periods[0..1]` | `label` ("1 - 4 Desember 2026"; p1 = H…H+3, p2 = H+4…H+6), `label_upper`, `islands[]`, `max_rain_level`, `rain_islands_count`, `petir_islands_count` |
+| `periods[i].islands[j]` | 7 wilayah, urutan tetap. Berisi: `label` ("P. Timor"), `umumnya` ("Umumnya Cerah Berawan – Berawan Tebal."), `potensi` ("Berpotensi Hujan Ringan – Lebat disertai Petir" / "Tidak Berpotensi Hujan"), `rain_level` 0–4, `petir`, `angin`, `icon` |
+| `dinamika_list` (`pantauan_list`) | Poin dinamika dari `pantauanData` (cadangan: kolom `pantauan`, literal array PostgreSQL) |
+| `dinamika_pages` | Poin dibagi ke maksimal **5 halaman**: `{ index, total, items[{ no, text, phenomenon }], images_count, compact }` |
+| `peringatan_list`, `catatan_hujan` | Poin peringatan dini; 5 kelas intensitas hujan (dari PDF) |
+| `kontak` (semua form) | Dari `server/config/infographicContact.js`: website, sosmed, telepon, email, ajakan unduh InfoBMKG |
+
+### Gambar fenomena (slide Dinamika Mingguan & Berita Atmosfer Harian)
+- **Aturan** ada di konfigurasi form `phenomenonImages` (`server/config/infographicForms.js`). Harian dan Mingguan memakai daftar yang sama, `SIGNIFICANT_PHENOMENA`, dengan urutan sebagai prioritas: Siklon/Bibit Siklon (`url` kosong — upload manual), MJO (`asset: mjo`), Kelvin, dan Rossby. Poin rutin seperti suhu muka laut dan tekanan udara sengaja tidak diberi aturan.
+- **Urutan sumber** per fenomena, per form dan tanggal: upload manual (`server/uploads/infographics/<form>/<tgl>/<id>.<ext>`) → aset/URL konfigurasi → tanpa gambar. URL dicek dengan validasi proxy (`utils/assetProxyHelper.js`, dipindahkan dari `routes/assets.js`), lalu GET dengan timeout 8 detik (`utils/infographicPhenomena.js`).
+- `render-infographic` mengembalikan `missingImages`. Modal arsip dashboard lalu menampilkan panel **"Gambar fenomena belum tersedia"** sebelum preview/unduh: unggah lalu Buat Infografis, atau Lanjut tanpa gambar. Upload lewat `POST /api/dashboard/infographic-image` (login + CSRF, PNG/JPG/WEBP maksimal 2 MB, dicatat `infographic.image_upload`).
+- Editor admin: tidak ada cek jaringan. Gambar uji bisa diisi lewat dummy `assets.phenomena: { mjo: "<url>" }`.
+
+### Halaman ringkas
+Bila poin melebihi 5 halaman, halaman ke-5 memuat sisanya tanpa gambar dengan `compact: true` dan `font_scale` (akar kapasitas/beban, min. 0,55). Template mengecilkan font sesuai skala itu; uji 18 poin (Harian) dan 22 poin (Mingguan) tanpa luapan.
+
+### Slide bersyarat
+Template yang menghasilkan HTML kosong **dilewati** di arsip dashboard. Di editor, slide seperti itu ditampilkan sebagai placeholder "Slide ini kosong untuk data ini".
+
+## 4c. Template Prospek Cuaca Mingguan (background putih)
+Lokasi `server/templates/infographics/mingguan/`. Ukuran 1080×1350, berdiri sendiri, varian **putih** skill `bmkg-key-visual`.
+
+| File | Isi |
+|---|---|
+| `01-cover.ejs` | Forecaster on Duty + NIP, judul PROSPEK CUACA MINGGUAN NTT, pill periode, ringkasan 2 periode (jumlah wilayah berpotensi hujan, intensitas maks., petir) |
+| `02-dinamika-1..5.ejs` | Dinamika Atmosfer per halaman (maks. 5). Poin yang menyebut fenomena bergambar tampil sebagai kartu bergambar |
+| `03-prospek-periode-1.ejs`, `04-prospek-periode-2.ejs` | Peta NTT ilustratif (SVG; slot `assets.peta_ntt` untuk peta resmi) + 7 kartu wilayah: ikon cuaca, "Umumnya …", bar potensi berwarna per level hujan, legenda |
+| `05-peringatan-dini.ejs` | Poin peringatan dini + tabel catatan intensitas hujan |
+| `06-contact-person.ejs` | Slide penutup: sosmed, website/telepon/email/alamat, ajakan unduh InfoBMKG |
+
+Uji render Puppeteer tanpa overflow dan tanpa tabrakan dengan footer, untuk lima jenis data:
+- data contoh;
+- data ekstrem (semua wilayah hujan sangat lebat + petir + angin, 8 poin dinamika → 4 halaman);
+- data kosong;
+- data tanpa gambar;
+- baris asli terbaru.
+
+Selain itu, 20 baris Mingguan asli × 10 slide dirender tanpa error.
+
+Status (2026-12-11): di database **lokal**, 10 slide `PMG KV - …` (form `mingguan`, urutan 1–10) sudah dimasukkan dalam status **nonaktif**. Aktifkan dari Admin → Infografis. Database produksi belum.
+
+## 4e. Prakiraan Cuaca Bandara (2026-12-12)
+**Olahan** (`computeBandara`). Sumbernya `raw_json` form Bandara, berupa objek `{pagi, siang, malam, dinihari}`. Sebelumnya olahan membaca `raw_json.periods` (array), padahal form tidak pernah menyimpan bentuk itu, sehingga hasilnya selalu kosong **[FAKTA]**. Bentuk array lama tetap diteruskan apa adanya (`computed.legacy`).
+
+| Variabel | Isi |
+|---|---|
+| `tgl_label` | "Sabtu, 12 Desember 2026" |
+| `forecaster`, `nip` | Forecaster on Duty |
+| `periods[4]` | Lihat daftar field di bawah |
+| `any_rain`, `all_empty` | Ada hujan di salah satu periode; semua periode kosong |
+| `peringatan_list` | Poin peringatan dini |
+| `peringatan_long` / `peringatan_xlong` | Teks peringatan panjang; font dikecilkan |
+
+Field `periods[i]`:
+- `label` (PAGI/SIANG/MALAM/DINI HARI), `jam`;
+- `suhu_text` ("28-32°C"), `cuaca_text` ("Cerah Berawan - Berawan");
+- `hujan_text`: "Berpotensi Hujan Ringan hingga Sedang disertai Petir/Kilat", atau **NOSIG** bila tidak ada potensi hujan (keputusan pemilik project); `has_rain`;
+- `angin_text` ("5-20KT (180-320°)"), `vis_text`;
+- `awan_text` (huruf kapital), `awan_long`;
+- `icon` (`cerah`/`cerah-berawan`/`berawan`/`hujan`/`petir`/`kabut`), `is_empty`.
+
+**Template** (`server/templates/infographics/bandara/`, varian **biru**, 1080×1350):
+
+| File | Isi |
+|---|---|
+| `01-prakiraan-cuaca.ejs` | Judul + pill tanggal, 4 kartu periode (ikon cuaca SVG, suhu, cuaca, hujan/NOSIG, angin/visibilitas/awan), kotak Peringatan Dini, Forecaster on Duty. Periode kosong tampil "Prakiraan belum diisi" |
+| `02-contact-person.ejs` | Salinan slide Contact Person biru Harian |
+
+- **Foto background** (opsional): letakkan `background.jpg` (atau .png/.webp) di `server/templates/infographics/bandara/assets/`. File dibaca sebagai `assets.foto_bandara` dan dipasang samar dengan overlay biru, sehingga biru tetap dominan. Tanpa file, slide biru polos. Rebuild image Docker ikut menyalin file ini.
+- **Uji render** (Puppeteer) tanpa teks terpotong dan judul di luar pita 130 px, untuk lima jenis data:
+  - data contoh;
+  - data ekstrem (4 periode hujan sangat lebat + petir + angin, awan 4 lapisan, 4 poin peringatan, nama forecaster panjang);
+  - data kosong;
+  - baris lama `{"test":true}`;
+  - data dengan foto.
+- **Status** (2026-12-12): di DB **lokal** sudah ada slide `PBU KV - Prakiraan Cuaca` (id 24) dan `PBU KV - Contact Person` (id 25), form `bandara`, **nonaktif**. Aktifkan dari Admin → Infografis. Database produksi belum.
+
+## 4d. Ekspor PNG (2026-12-11)
+- Render & ekspor ada di `server/services/infographicRenderService.js` (`renderArchiveSlides`, `renderSlidesToPng`, `publishArchiveInfographics`), dipakai dashboard dan sosmed.
+- **Unduh Semua**: `POST /api/dashboard/infographic-zip` merender semua slide tidak kosong dalam satu Chromium → ZIP `Infografis_<type>_<tgl>.zip` (dikemas dengan `pizzip`). Dicatat `infographic.zip_export`.
+- **Sosmed**: PNG yang sama diunggah ke Cloudflare R2 / `uploads/public`, lalu URL-nya dikirim ke n8n (`infographic_images`). Lihat [BUSINESS_RULES.md](BUSINESS_RULES.md) §3.
+- Tombol **Unduh PNG** di modal arsip memanggil `POST /api/dashboard/infographic-png` `{ type, tglId, recordId, slideId }`.
+- Server merender ulang slide dari DB (fungsi yang sama dengan `render-infographic`), lalu memotret 1080×1350 dengan Puppeteer/Chromium. Hasilnya identik dengan preview iframe. Antrean konkurensi 1; dicatat `infographic.png_export`.
+- Server **tidak** menerima HTML dari client, sehingga tidak bisa dipakai untuk merender halaman sembarang.
+- Sebelumnya modal memakai `html2canvas`. Pustaka itu menggambar ulang teks sendiri, sehingga hasil unduhan berbeda dari preview: letter-spacing pecah ("P O T E N S I"), spasi ganda pada teks justify ("www .bmkg .go.id"), baseline turun, teks header terpotong, dan bayangan tab logo melenceng **[FAKTA]**. `html2canvas` masih dipakai fitur lain (preview Harian/Mingguan, Nowcasting).
+- Font Poppins/Nunito dimuat dari Google Fonts oleh Chromium server. Bila container backend tidak punya akses internet, PNG memakai font cadangan **[ASUMSI]**: cek di server produksi.
+
+## 5. Temuan audit
+
+| # | Temuan | Status |
+|---|---|---|
+| 1 | Render arsip dashboard memberi konteks `{...computed, LOGO_URL}`, sedangkan editor memberi `{data, computed, assets}`. Akibatnya slide harian yang lolos preview **gagal** di dashboard ("computed is not defined") **[FAKTA]** | **Diperbaiki**: konteks disamakan, kompatibilitas lama dipertahankan |
+| 2 | `tgl_id` dari PostgreSQL bertipe `Date`, sementara enricher hanya menerima string. Akibatnya tanggal infografis arsip memakai **tanggal hari ini** **[FAKTA]** | **Diperbaiki** |
+| 3 | Jumlah kab/kota dihitung dengan memecah teks agregat per koma. "A, B dan C" terhitung 2, dan "Seluruh … NTT" terhitung 1 **[FAKTA]** | **Diperbaiki**: dihitung dari `raw_checkboxes`; fallback teks memahami "dan" dan "Seluruh" |
+| 4 | `computeNowcasting` memanggil `formatTanggalIndo` yang tidak ada (ReferenceError) **[FAKTA]** | **Diperbaiki** (modul tetap Under Construction) |
+| 5 | Olahan Mingguan hanya periode + poin narasi; cuaca per pulau (`raw_json`) belum diolah. Bandara meneruskan `raw_json.periods` apa adanya **[FAKTA]** | **Mingguan diperbaiki** (2026-12-11, §4b). **Bandara diperbaiki** (2026-12-12, §4e) |
+| 6 | Slide disimpan hanya di DB (slide Cover lama ±1 MB, berisi gambar base64); tidak ada riwayat versi **[FAKTA]** | Disarankan: simpan sumber slide di `server/templates/infographics/<form>/` |
+| 7 | Ilustrasi maskot Humas tidak ada di repo/DB; `assets.ilustrasi_*` saat ini hanya terisi dari dummy editor **[FAKTA]** | Perlu keputusan: tempat penyimpanan aset ilustrasi (mis. kolom/tabel aset infografis) |
+| 8 | Citra eksternal dalam slide harus lewat `/api/assets/proxy` (same-origin). Sejak 2026-12-11 PNG diekspor di server, yang memasang `<base href>` ke server sendiri; URL relatif tetap wajib **[FAKTA]** | Template baru sudah memakai proxy |
+| 9 | Slide Glosarium pada contoh desain masih kosong | Belum dibuat (tidak ada data/konten) |
+| 10 | `computeMingguan` memecah kolom `pantauan` hanya dengan `|||`, padahal kolom itu berisi literal array PostgreSQL (`{"…","…"}`). Akibatnya semua poin keluar sebagai satu poin berkurung kurawal **[FAKTA]** | **Diperbaiki**: `pantauanData` → `parsePgOrJsonArray` |
+| 11 | URL citra siklon resmi belum diketahui **[BELUM DIKETAHUI]** | **Keputusan (2026-12-11)**: Siklon, Kelvin, dan Rossby memakai **upload manual** (`url` sengaja kosong); dashboard meminta gambar setiap kali fenomena itu disebut |
+| 12 | Gambar upload fenomena disimpan di `/uploads` (publik), sama seperti PDF/PNG lain **[FAKTA]** | Diterima: isinya citra cuaca, bukan data pribadi |
+| 13 | Unduh PNG (html2canvas) tidak sama dengan preview **[FAKTA]** | **Diperbaiki** (2026-12-11): ekspor di server dengan Chromium, §4d |

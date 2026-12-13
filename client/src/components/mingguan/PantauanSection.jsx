@@ -11,10 +11,10 @@ function InputModeToggle({ mode, onChange }) {
       <button
         type="button"
         onClick={() => onChange('parameter')}
-        className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${
+        className={`px-2 py-0.5 rounded-md text-[11px] font-display font-bold uppercase tracking-wide transition-all flex items-center gap-1 ${
           mode === 'parameter'
             ? 'bg-white text-blue-600 shadow-sm'
-            : 'text-slate-400 hover:text-slate-600'
+            : 'text-slate-500 hover:text-slate-600'
         }`}
       >
         <i className="fas fa-sliders-h" /> Parameter
@@ -22,10 +22,10 @@ function InputModeToggle({ mode, onChange }) {
       <button
         type="button"
         onClick={() => onChange('text')}
-        className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${
+        className={`px-2 py-0.5 rounded-md text-[11px] font-display font-bold uppercase tracking-wide transition-all flex items-center gap-1 ${
           mode === 'text'
             ? 'bg-white text-blue-600 shadow-sm'
-            : 'text-slate-400 hover:text-slate-600'
+            : 'text-slate-500 hover:text-slate-600'
         }`}
       >
         <i className="fas fa-align-left" /> Teks
@@ -36,7 +36,7 @@ function InputModeToggle({ mode, onChange }) {
 
 function RequiredBadge() {
   return (
-    <span className="text-[8px] font-black py-0.5 px-1.5 bg-red-100 text-red-500 rounded uppercase tracking-tighter ml-1.5">
+    <span className="text-[11px] font-display font-bold py-0.5 px-1.5 bg-red-100 text-red-500 rounded uppercase tracking-tighter ml-1.5">
       Wajib
     </span>
   );
@@ -44,7 +44,7 @@ function RequiredBadge() {
 
 function OptionalBadge() {
   return (
-    <span className="text-[8px] font-black py-0.5 px-1.5 bg-slate-100 text-slate-400 rounded uppercase tracking-tighter ml-1.5">
+    <span className="text-[11px] font-display font-bold py-0.5 px-1.5 bg-slate-100 text-slate-500 rounded uppercase tracking-tighter ml-1.5">
       Opsional
     </span>
   );
@@ -152,7 +152,7 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
         <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 animate-fade-in-up">
           <i className="fas fa-exclamation-triangle text-amber-500 mt-0.5 text-xs" />
           <div>
-            <p className="text-[10px] font-bold text-amber-700">
+            <p className="text-xs font-bold text-amber-700">
               Field wajib belum terisi: <span className="text-amber-900">{warnings.join(', ')}</span>
             </p>
           </div>
@@ -160,15 +160,15 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       )}
 
       {/* a. Musim — REQUIRED */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-1.5">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             a. Musim <RequiredBadge />
           </label>
           <button 
             type="button"
             onClick={() => onOpenTemplate('Musim', 'musim')}
-            className="text-[9px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
+            className="text-[11px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
           >
             TEMPLATE
           </button>
@@ -184,15 +184,15 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* b. Regional Atmospheric Dynamic — OPTIONAL */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-1.5">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             b. Regional Atmospheric Dynamic <OptionalBadge />
           </label>
           <button 
             type="button"
             onClick={() => onOpenTemplate('Regional Dynamic', 'regional')}
-            className="text-[9px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
+            className="text-[11px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
           >
             TEMPLATE
           </button>
@@ -208,15 +208,15 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* c. Kelembaban — OPTIONAL */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-1.5">
-          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             c. Kelembaban <OptionalBadge />
           </label>
           <button 
             type="button"
             onClick={() => onOpenTemplate('Kelembaban', 'kelembaban')}
-            className="text-[9px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
+            className="text-[11px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
           >
             TEMPLATE
           </button>
@@ -232,14 +232,14 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* d. Suhu Muka Laut — REQUIRED — with TEXT/PARAMETER toggle */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             d. Suhu Muka Laut <RequiredBadge />
           </label>
           <div className="flex items-center gap-2">
             {suhuLautMode === 'parameter' && (
-              <span className="text-[9px] font-black py-0.5 px-1.5 bg-amber-100 text-amber-700 rounded-lg uppercase tracking-tighter">
+              <span className="text-[11px] font-display font-bold py-0.5 px-1.5 bg-amber-100 text-amber-700 rounded-lg uppercase tracking-tighter">
                 *Titik (.) bukan koma
               </span>
             )}
@@ -267,9 +267,9 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* e. Tekanan Udara — REQUIRED — with TEXT/PARAMETER toggle */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             e. Tekanan Udara <RequiredBadge />
           </label>
           <InputModeToggle mode={tekananMode} onChange={(m) => setMode('tekanan', m)} />
@@ -303,9 +303,9 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* f. General Condition — REQUIRED — with TEXT/PARAMETER toggle */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             f. General Condition <RequiredBadge />
           </label>
           <InputModeToggle mode={generalMode} onChange={(m) => setMode('general', m)} />
@@ -314,9 +314,9 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
         {generalMode === 'parameter' ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-              <div className="p-3 bg-white rounded-xl border border-slate-100 shadow-sm flex flex-col justify-between">
+              <div className="p-3 bg-white rounded-xl border border-[#E6E7E8] shadow-sm flex flex-col justify-between">
                  <div>
-                   <label className="text-[9px] font-black text-slate-400 uppercase mb-1.5 block tracking-widest">Cuaca Secara Umum (Range)</label>
+                   <label className="text-xs font-display font-semibold text-slate-600 mb-1.5 block">Cuaca Secara Umum (Range)</label>
                    <WeatherPills 
                      selectedA={data.general.cuacaA} 
                      selectedB={data.general.cuacaB} 
@@ -326,14 +326,14 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
                  </div>
               </div>
 
-              <div className="p-3 bg-white rounded-xl border border-slate-100 shadow-sm">
+              <div className="p-3 bg-white rounded-xl border border-[#E6E7E8] shadow-sm">
                  <div className="flex items-center justify-between mb-1.5">
-                   <label className="text-[9px] font-black text-slate-400 uppercase flex items-center gap-1.5 tracking-widest">
+                   <label className="text-xs font-display font-semibold text-slate-600 flex items-center gap-1.5">
                      <input 
                        type="checkbox" 
                        checked={data.general.potensiOn} 
                        onChange={(e) => updateNested('general', 'potensiOn', e.target.checked)}
-                       className="w-3 h-3 rounded accent-emerald-500"
+                       className="w-3 h-3 rounded accent-[#60A945]"
                      />
                      Potensi Hujan (Range)
                    </label>
@@ -350,28 +350,28 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
                         />
                       </div>
                       <div className="flex gap-2">
-                        <label className={`flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-lg border transition-all cursor-pointer ${data.general.petir ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100'}`}>
+                        <label className={`flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-lg border transition-all cursor-pointer ${data.general.petir ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-[#F5F7FA] border-[#E6E7E8] text-slate-500 hover:bg-slate-100'}`}>
                           <input 
                             type="checkbox" 
                             checked={data.general.petir} 
                             onChange={(e) => updateNested('general', 'petir', e.target.checked)}
                             className="w-3 h-3 rounded accent-amber-500"
                           />
-                          <span className="text-[9px] font-black uppercase whitespace-nowrap">Disertai Petir</span>
+                          <span className="text-[11px] font-display font-bold uppercase whitespace-nowrap">Disertai Petir</span>
                         </label>
-                        <label className={`flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-lg border transition-all cursor-pointer ${data.general.angin ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100'}`}>
+                        <label className={`flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-lg border transition-all cursor-pointer ${data.general.angin ? 'bg-[#1A499A]/5 border-[#1A499A]/25 text-[#182168]' : 'bg-[#F5F7FA] border-[#E6E7E8] text-slate-500 hover:bg-slate-100'}`}>
                           <input 
                             type="checkbox" 
                             checked={data.general.angin} 
                             onChange={(e) => updateNested('general', 'angin', e.target.checked)}
-                            className="w-3 h-3 rounded accent-indigo-500"
+                            className="w-3 h-3 rounded accent-[#1A499A]"
                           />
-                          <span className="text-[9px] font-black uppercase whitespace-nowrap">Angin Kencang</span>
+                          <span className="text-[11px] font-display font-bold uppercase whitespace-nowrap">Angin Kencang</span>
                         </label>
                       </div>
                     </div>
                  ) : (
-                    <div className="h-[60px] flex items-center justify-center text-[9px] font-bold text-slate-300 italic border-2 border-dashed border-slate-50 rounded-lg">
+                    <div className="h-[60px] flex items-center justify-center text-[11px] font-bold text-slate-300 italic border-2 border-dashed border-slate-50 rounded-lg">
                       Potensi Hujan Dinonaktifkan
                     </div>
                  )}
@@ -380,7 +380,7 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="flex-1">
-                <label className="text-[9px] font-black text-slate-400 uppercase mb-1 block">Lokasi Potensi</label>
+                <label className="text-xs font-display font-semibold text-slate-600 mb-1 block">Lokasi Potensi</label>
                 <input 
                   type="text" 
                   value={data.general.lokasi} 
@@ -388,7 +388,7 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
                   placeholder="Default: seluruh wilayah NTT"
                   className="w-full text-[11px] font-bold bg-white border border-slate-300 p-1.5 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 placeholder:text-slate-300 outline-none transition-all"
                 />
-                <span className="text-[8px] text-slate-400 mt-0.5 block">Jika kosong, default: "seluruh wilayah NTT"</span>
+                <span className="text-[11px] text-slate-500 mt-0.5 block">Jika kosong, default: "seluruh wilayah NTT"</span>
               </div>
               <div className="flex gap-3">
                  <RangeInput label="Suhu Min" value={data.general.suhuMin} onChange={(v) => updateNested('general', 'suhuMin', v)} suffix="°C" />
@@ -413,15 +413,15 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
       </div>
 
       {/* g. Significant Weather — OPTIONAL */}
-      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#E6E7E8]">
         <div className="flex items-center justify-between mb-1.5">
-          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center">
+          <label className="text-xs font-display font-semibold text-slate-600 flex items-center">
             g. Significant Weather (Points) <OptionalBadge />
           </label>
           <button 
             type="button"
             onClick={() => onOpenTemplate('Significant Weather', 'sigWeather', (data.sigWeather || []).length)}
-            className="text-[9px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
+            className="text-[11px] bg-blue-600 text-white px-2 py-0.5 rounded font-bold hover:bg-blue-700 transition"
           >
             TEMPLATE
           </button>
@@ -444,7 +444,7 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
                   <button 
                     type="button"
                     onClick={() => onOpenTemplate('Significant Weather', 'sigWeather', idx)}
-                    className="text-[9px] text-blue-500 font-bold opacity-0 group-hover:opacity-100 uppercase"
+                    className="text-[11px] text-blue-500 font-bold opacity-0 group-hover:opacity-100 uppercase"
                   >
                     GANTI
                   </button>
@@ -461,7 +461,7 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
           <button 
             type="button"
             onClick={() => updateField('sigWeather', [...(data.sigWeather || []), ''])}
-            className="text-[9px] text-blue-600 font-bold hover:underline"
+            className="text-[11px] text-blue-600 font-bold hover:underline"
           >
             + Tambah Point Significant Weather
           </button>
@@ -474,15 +474,15 @@ export default function PantauanSection({ data, onChange, disabled, onOpenTempla
 function RangeInput({ label, value, onChange, suffix }) {
   return (
     <div className="flex-1">
-      <label className="text-[9px] font-black text-slate-400 uppercase mb-0.5 block whitespace-nowrap tracking-wider">{label}</label>
+      <label className="text-xs font-display font-semibold text-slate-600 mb-0.5 block whitespace-nowrap">{label}</label>
       <div className="relative group">
         <input 
           type="text" 
           value={value} 
           onChange={(e) => onChange(e.target.value)}
-          className="w-full text-[11px] font-black bg-white border border-slate-300 p-1.5 pr-7 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all outline-none"
+          className="w-full text-[11px] font-display font-bold bg-white border border-slate-300 p-1.5 pr-7 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all outline-none"
         />
-        <span className="absolute right-1.5 top-1.5 text-[9px] font-bold text-slate-300 group-focus-within:text-blue-400 transition-colors uppercase">{suffix}</span>
+        <span className="absolute right-1.5 top-1.5 text-[11px] font-bold text-slate-300 group-focus-within:text-blue-400 transition-colors uppercase">{suffix}</span>
       </div>
     </div>
   );

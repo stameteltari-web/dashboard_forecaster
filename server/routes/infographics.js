@@ -11,7 +11,10 @@ const {
   DEFAULT_STARTER_EJS,
   getInfographicFormById,
 } = require('../config/infographicForms');
-const { enrichInfographicData } = require('../utils/infographicDataEnricher');
+const { enrichInfographicData, buildInfographicAssets } = require('../utils/infographicDataEnricher');
+const { getPhenomenonRules, resolvePhenomenonImages } = require('../utils/infographicPhenomena');
+
+const EMPTY_SLIDE_PLACEHOLDER = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;width:1080px;height:1350px;display:flex;align-items:center;justify-content:center;background:#E6E7E8;font-family:Poppins,Arial,sans-serif;color:#1A499A;text-align:center}div{max-width:760px;font-size:34px;font-weight:600;line-height:1.4}small{display:block;margin-top:18px;font-size:24px;font-weight:400;color:#182168}</style></head><body><div>Slide ini kosong untuk data ini<small>Di arsip dashboard slide ini otomatis dilewati (mis. halaman Dinamika ke-N saat poinnya sedikit).</small></div></body></html>';
 
 let cachedLogoDataUri = null;
 function getBmkgLogoDataUri() {
@@ -366,20 +369,31 @@ router.post('/preview', async (req, res) => {
     console.warn('[Infographics Preview] Failed to load assets table:', err.message);
   }
 
-  const assets = {
-    bmkgLogo: getBmkgLogoDataUri(),
+  const assets = buildInfographicAssets({
+    assetRow: dbAssetRow,
+    logoDataUri: getBmkgLogoDataUri(),
     baseUrl,
-    angin_3000ft: dbAssetRow.angin_3000ft || '',
-    angin_3000ft_h1: dbAssetRow.angin_3000ft_h1 || '',
-    mjo: dbAssetRow.mjo || '',
-    olr: dbAssetRow.olr || '',
-    sst_analysis: dbAssetRow.sst_analysis || '',
-    tekanan_udara: dbAssetRow.tekanan_udara || '',
-    items: Array.isArray(dbAssetRow.items) ? dbAssetRow.items : [],
-    ...(parsedData.assets && typeof parsedData.assets === 'object' ? parsedData.assets : {}),
-  };
+    overrides: parsedData.assets,
+  });
 
-  const computed = enrichInfographicData(formId, parsedData);
+  let computed = enrichInfographicData(formId, parsedData);
+  const phenomenonRules = getPhenomenonRules(formId);
+  if (phenomenonRules.length && Array.isArray(computed.dinamika_list) && computed.dinamika_list.length) {
+    // Preview: tanpa cek jaringan; gambar uji bisa diisi lewat dummy assets.phenomena { id: url }.
+    const tglMatch = String(parsedData.tgl_id || '').match(/^\d{4}-\d{2}-\d{2}/);
+    const resolved = await resolvePhenomenonImages({
+      formId,
+      tglId: tglMatch ? tglMatch[0] : '',
+      points: computed.dinamika_list,
+      assetRow: dbAssetRow,
+      checkRemote: false,
+    });
+    const dummyImages = parsedData.assets && typeof parsedData.assets.phenomena === 'object' ? parsedData.assets.phenomena : {};
+    computed = enrichInfographicData(formId, parsedData, {
+      phenomenonRules,
+      phenomenonImages: { ...resolved.images, ...dummyImages },
+    });
+  }
 
   try {
     const html = ejs.render(
@@ -396,6 +410,9 @@ router.post('/preview', async (req, res) => {
       }
     );
 
+    if (String(html).trim() === '') {
+      return res.json({ ok: true, html: EMPTY_SLIDE_PLACEHOLDER, computed, empty: true });
+    }
     return res.json({ ok: true, html, computed });
   } catch (ejsErr) {
     return res.json({

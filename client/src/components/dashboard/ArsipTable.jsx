@@ -404,6 +404,19 @@ function StatusBadge({ status, onClick, row }) {
     );
   }
 
+  // Tidak ada balasan n8n dalam 90 detik (atau pengiriman terputus): cek sosmed, kirim ulang, atau hubungi admin.
+  if (status === 'Belum Dikonfirmasi') {
+    return (
+      <button
+        onClick={onClick}
+        className="w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs bg-[#F36821]/15 text-[#F36821] hover:bg-[#F36821] hover:text-white active:scale-95"
+        title="Belum ada konfirmasi dari n8n. Cek akun sosmed, kirim ulang, atau hubungi admin."
+      >
+        <i className="fas fa-question-circle text-xs"></i>
+      </button>
+    );
+  }
+
   if (status === 'Gagal' || status === 'ERROR') {
     return (
       <button onClick={onClick} className="w-7 h-7 rounded-lg flex items-center justify-center transition-all shadow-xs bg-[#DD101A]/15 text-[#DD101A] hover:bg-[#DD101A] hover:text-white active:scale-95" title="ERROR / Coba Lagi">

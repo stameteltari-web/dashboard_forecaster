@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/client';
+import { clearAllFormSessions } from '../utils/formSessionStorage';
 
 const AuthContext = createContext();
 
@@ -46,6 +47,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     await api.logout();
+    clearAllFormSessions();
     setUser(null);
     setIsAuthenticated(false);
   };

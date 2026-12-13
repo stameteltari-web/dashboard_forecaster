@@ -124,18 +124,18 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
         .animate-scale-in { animation: scale-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
       `}</style>
       
-      <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden border border-white/20 animate-scale-in">
+      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden border border-white/20 animate-scale-in">
         <div className="bg-linear-to-r from-slate-800 to-slate-900 p-6 flex justify-between items-center">
           <div>
-            <h2 className="text-white font-black text-lg tracking-tight flex items-center gap-2">
+            <h2 className="text-white font-display font-bold text-lg tracking-tight flex items-center gap-2">
               <i className="fas fa-magic text-blue-400" />
               Smart 3-Day Bulk Input
             </h2>
-            <p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mt-1">
+            <p className="text-slate-500 text-xs uppercase font-bold tracking-wide mt-1">
               Input narasi untuk Hari 1-3 sekaligus
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition">
             <i className="fas fa-times text-xl" />
           </button>
         </div>
@@ -146,10 +146,10 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
             <button
               key={day}
               onClick={() => setActiveTab(day)}
-              className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
+              className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wide transition-all ${
                 activeTab === day 
                   ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-slate-400 hover:bg-white/50 hover:text-slate-600'
+                  : 'text-slate-500 hover:bg-white/50 hover:text-slate-600'
               }`}
             >
               Hari {day}
@@ -163,19 +163,19 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
             <div className="space-y-4">
               <div className="relative">
                 <textarea
-                  className="w-full h-72 p-6 rounded-2xl border-2 border-slate-100 focus:border-blue-500 outline-none transition-all text-sm font-medium text-slate-700 bg-slate-50 shadow-inner resize-none"
+                  className="w-full h-72 p-6 rounded-2xl border-2 border-[#E6E7E8] focus:border-blue-500 outline-none transition-all text-sm font-medium text-slate-700 bg-[#F5F7FA] shadow-inner resize-none"
                   placeholder={`Masukkan narasi untuk HARI ${activeTab} di sini...\nContoh: WASPADA Hujan Sedang-Lebat: Kupang, Belu...`}
                   value={texts[activeTab]}
                   onChange={(e) => setTexts(prev => ({ ...prev, [activeTab]: e.target.value }))}
                 />
                 <button 
                   onClick={() => handleClearTab(activeTab)}
-                  className="absolute bottom-4 right-4 bg-white/80 hover:bg-white border text-slate-400 hover:text-red-500 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all shadow-sm"
+                  className="absolute bottom-4 right-4 bg-white/80 hover:bg-white border text-slate-500 hover:text-red-500 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase transition-all shadow-sm"
                 >
                   <i className="fas fa-trash-alt mr-1.5" />
                   Hapus Teks
                 </button>
-                <div className="absolute top-4 right-4 text-[10px] bg-slate-200/50 px-2 py-1 rounded font-bold text-slate-500 pointer-events-none">
+                <div className="absolute top-4 right-4 text-xs bg-slate-200/50 px-2 py-1 rounded font-bold text-slate-500 pointer-events-none">
                    TAB HARI {activeTab}
                 </div>
               </div>
@@ -183,7 +183,7 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
               <button
                 onClick={handleProcess}
                 disabled={!hasAnyText}
-                className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-wider text-sm"
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-display font-bold py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-wide text-sm"
               >
                 <i className="fas fa-microchip" />
                 Proses Semua Hari
@@ -196,28 +196,28 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
                    <i className="fas fa-search" />
                 </div>
                 <div>
-                   <h4 className="text-xs font-black text-blue-900 uppercase">Preview Deteksi - HARI {activeTab}</h4>
-                   <p className="text-[10px] text-blue-600 font-medium italic">Tinjau hasil deteksi sebelum menerapkan data.</p>
+                   <h4 className="text-xs font-display font-bold text-blue-900 uppercase">Preview Deteksi - HARI {activeTab}</h4>
+                   <p className="text-xs text-blue-600 font-medium italic">Tinjau hasil deteksi sebelum menerapkan data.</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-[350px] overflow-y-auto pr-2 custom-scrollbar">
                 {previews[activeTab] ? CATEGORIES.map(cat => (
-                  <div key={cat.id} className="bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-xs">
-                    <div className="flex items-center gap-2 mb-3 border-b border-slate-200 pb-2">
+                  <div key={cat.id} className="bg-[#F5F7FA] p-4 rounded-2xl border border-[#E6E7E8] shadow-xs">
+                    <div className="flex items-center gap-2 mb-3 border-b border-[#E6E7E8] pb-2">
                       <span className={`w-2 h-2 rounded-full bg-${cat.color}-500 shadow-xs`} />
-                      <span className={`text-[10px] font-black uppercase text-${cat.color}-600`}>{cat.label}</span>
-                      <span className="ml-auto text-[10px] font-bold text-slate-400">{previews[activeTab][cat.id]?.length || 0}</span>
+                      <span className={`text-xs font-display font-bold uppercase text-${cat.color}-600`}>{cat.label}</span>
+                      <span className="ml-auto text-xs font-bold text-slate-500">{previews[activeTab][cat.id]?.length || 0}</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {previews[activeTab][cat.id]?.length > 0 ? (
                         previews[activeTab][cat.id].map(kab => (
-                          <span key={kab} className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 shadow-xs">
+                          <span key={kab} className="px-2 py-1 bg-white border border-[#E6E7E8] rounded-lg text-xs font-bold text-slate-600 shadow-xs">
                             {kab}
                           </span>
                         ))
                       ) : (
-                        <span className="text-[10px] text-slate-300 italic font-medium">Tidak ada wilayah</span>
+                        <span className="text-xs text-slate-300 italic font-medium">Tidak ada wilayah</span>
                       )}
                     </div>
                   </div>
@@ -232,14 +232,14 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => setIsProcessing(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black py-4 rounded-2xl transition uppercase tracking-wider text-[15px]"
+                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-display font-bold py-4 rounded-2xl transition uppercase tracking-wide text-[15px]"
                 >
                   <i className="fas fa-edit mr-2" />
                   Edit Teks
                 </button>
                 <button
                   onClick={handleConfirm}
-                  className="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] uppercase tracking-wider text-[15px] flex items-center justify-center gap-2"
+                  className="flex-[2] bg-[#60A945] hover:bg-[#3f7a2c] text-white font-display font-bold py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] uppercase tracking-wide text-[15px] flex items-center justify-center gap-2"
                 >
                   <i className="fas fa-check-double" />
                   TERAPKAN KE FORM (OVERWRITE)
@@ -249,11 +249,11 @@ export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: de
           )}
         </div>
 
-        <div className="bg-slate-50 p-4 border-t border-slate-100 text-center flex justify-center gap-6">
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+        <div className="bg-[#F5F7FA] p-4 border-t border-[#E6E7E8] text-center flex justify-center gap-6">
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wide">
             <i className="fas fa-shield-alt mr-1" /> Overwrite Mode Active
           </p>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wide">
             <i className="fas fa-bolt mr-1" /> Smart Match V2.0
           </p>
         </div>

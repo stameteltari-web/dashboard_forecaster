@@ -70,7 +70,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
           return (
             <div
               key={cat.id}
-              className={`bg-white rounded-3xl border-2 shadow-sm overflow-hidden transition-all ${
+              className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-all ${
                 count > 0 ? style.cardBorder : 'border-[#E6E7E8]'
               }`}
             >
@@ -85,11 +85,11 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
                     <i className={`fas ${getCategoryIcon(cat.id)} text-sm`} />
                   </div>
                   <div>
-                    <span className={`${viewMode === 'row' ? 'text-[10px]' : 'text-[14px]'} font-black uppercase tracking-widest`}>
+                    <span className={`${viewMode === 'row' ? 'text-xs' : 'text-[14px]'} font-display font-bold uppercase tracking-wide`}>
                       {cat.label}
                     </span>
                     {cat.sublabel && (
-                      <span className={`${viewMode === 'row' ? 'hidden' : 'text-[10px] opacity-85 block font-semibold'}`}>
+                      <span className={`${viewMode === 'row' ? 'hidden' : 'text-xs opacity-85 block font-semibold'}`}>
                         ({cat.sublabel})
                       </span>
                     )}
@@ -97,7 +97,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
                 </div>
                 {count > 0 && (
                   <span
-                    className={`${viewMode === 'row' ? 'px-1.5 py-0.5 text-[10px]' : 'px-3 py-1 text-[10px]'} bg-white text-[#182168] rounded-full font-black shadow-sm`}
+                    className={`${viewMode === 'row' ? 'px-1.5 py-0.5 text-xs' : 'px-3 py-1 text-xs'} bg-white text-[#182168] rounded-full font-display font-bold shadow-sm`}
                   >
                     {count} {viewMode === 'row' ? '' : 'TERPILIH'}
                   </span>
@@ -105,7 +105,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
               </div>
 
               {/* Island Group Quick Toggles */}
-              <div className={`${viewMode === 'row' ? 'px-3 py-2' : 'px-4 py-3'} bg-slate-50/60 border-b border-slate-100 flex flex-wrap gap-1.5`}>
+              <div className={`${viewMode === 'row' ? 'px-3 py-2' : 'px-4 py-3'} bg-slate-50/60 border-b border-[#E6E7E8] flex flex-wrap gap-1.5`}>
                 {islandGroupButtons.map((groupName) => {
                   const groupKabs = nttMap[groupName];
                   const allInChecked = groupKabs.every((k) => checked.includes(k));
@@ -116,7 +116,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
                       type="button"
                       onClick={() => toggleIslandGroup(day, cat.id, groupKabs, groupName)}
                       disabled={disabled}
-                      className={`${viewMode === 'row' ? 'px-1.5 py-1 text-[10px]' : 'px-3 py-1.5 text-[10px]'} font-black rounded-xl transition-all border shadow-xs ${
+                      className={`${viewMode === 'row' ? 'px-1.5 py-1 text-xs' : 'px-3 py-1.5 text-xs'} font-display font-bold rounded-xl transition-all border shadow-xs ${
                         allInChecked
                           ? style.activeBtn
                           : 'bg-white text-slate-500 border-[#E6E7E8] hover:border-slate-400 hover:text-[#182168]'
@@ -131,7 +131,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
                   type="button"
                   onClick={() => toggleIslandGroup(day, cat.id, allKabupaten, 'Seluruh NTT')}
                   disabled={disabled}
-                  className={`${viewMode === 'row' ? 'px-1.5 py-1 text-[10px]' : 'px-3 py-1.5 text-[10px]'} font-black rounded-xl transition-all border shadow-xs ${
+                  className={`${viewMode === 'row' ? 'px-1.5 py-1 text-xs' : 'px-3 py-1.5 text-xs'} font-display font-bold rounded-xl transition-all border shadow-xs ${
                     checked.length === 22
                       ? style.activeBtn
                       : 'bg-white text-slate-500 border-[#E6E7E8] hover:border-slate-400 hover:text-[#182168]'
@@ -153,9 +153,9 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
               >
                 {Object.entries(nttMap).map(([groupName, kabList]) => (
                   <div key={groupName} className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2 mb-2 border-b border-slate-100 pb-2">
+                    <div className="flex items-center gap-2 mb-2 border-b border-[#E6E7E8] pb-2">
                       <span className="w-2 h-2 rounded-full bg-[#4D99D3]/50" />
-                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                      <span className="text-xs font-display font-bold uppercase text-slate-500 tracking-wide">
                         {groupName}
                       </span>
                     </div>
@@ -173,7 +173,7 @@ export default function WarningCategoryGrid({ day, checkboxState, exclusivity, d
                                 ? 'opacity-30 grayscale'
                                 : isChecked
                                   ? style.checkedItem
-                                  : 'bg-transparent border-transparent hover:bg-slate-50 text-slate-600'
+                                  : 'bg-transparent border-transparent hover:bg-[#F5F7FA] text-slate-600'
                             } ${disabled ? 'pointer-events-none opacity-50' : ''}`}
                           >
                             <input

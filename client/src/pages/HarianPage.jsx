@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
+import { useFormSession } from '../hooks/useFormSession';
+import { FormCard, SegmentedTabs } from '../components/form';
 
 import DayTabs from '../components/harian/DayTabs';
 import WarningCategoryGrid from '../components/harian/WarningCategoryGrid';
@@ -100,6 +102,32 @@ export default function HarianPage() {
 
   // View mode for category cards (default 4x1 row)
   const [viewMode, setViewMode] = useState('row');
+
+  // ========== SESI FORM (draf di browser, lanjut saat pindah menu) ==========
+  const autoStartState = location.state?.autoStart ? location.state : null;
+  const formSession = useFormSession({
+    formId: 'harian',
+    enabled: !isLocked,
+    snapshot: { date, forecaster, checkboxState, dinamikaPoints, himbauanPoints, activeDay, viewMode, isDirty },
+    onRestore: (d) => {
+      if (d.date) setDate(d.date);
+      if (d.forecaster) setForecaster(d.forecaster);
+      if (d.checkboxState) setCheckboxStateRaw(d.checkboxState);
+      setDinamikaPoints(Array.isArray(d.dinamikaPoints) ? d.dinamikaPoints : []);
+      setHimbauanPoints(Array.isArray(d.himbauanPoints) ? d.himbauanPoints : []);
+      if (d.activeDay) setActiveDay(d.activeDay);
+      if (d.viewMode) setViewMode(d.viewMode);
+      setIsDirty(Boolean(d.isDirty));
+      setIsLocked(false);
+    },
+    shouldRestore: (d) => !autoStartState || autoStartState.tglId === d.date,
+  });
+
+  const handleSessionReset = () => {
+    formSession.clearSession();
+    resetForm();
+    setIsLocked(true);
+  };
 
   // ========== AUTO START LOGIC ==========
   React.useEffect(() => {
@@ -368,18 +396,19 @@ export default function HarianPage() {
         onStartWork={handleStartWork}
         isLocked={isLocked}
         autoSave={autoSave}
+        session={{ restoredAt: formSession.restoredAt, label: date ? `Tanggal ${date}` : '', onReset: handleSessionReset }}
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
         fullWidth
         compact
       >
           {/* Day Tabs (Sticky below header on scroll) */}
-          <div className="sticky top-2 z-30 mb-3 flex items-center gap-2 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="sticky top-2 z-30 mb-4 flex items-center gap-2 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#E6E7E8] shadow-sm">
             <button
               type="button"
               onClick={() => setBulkModalOpen(true)}
-              className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-300 hover:text-blue-500 hover:border-blue-200 hover:bg-blue-50 transition-all opacity-40 hover:opacity-100 shadow-xs active:scale-95 shrink-0"
-              title="Bulk Input (Hidden)"
+              className="w-9 h-9 rounded-xl bg-white border border-[#E6E7E8] flex items-center justify-center text-slate-500 hover:text-[#1A499A] hover:border-[#1A499A]/30 hover:bg-[#1A499A]/5 transition-all opacity-60 hover:opacity-100 active:scale-95 shrink-0"
+              title="Input massal"
             >
               <i className="fas fa-keyboard text-sm" />
             </button>
@@ -394,42 +423,20 @@ export default function HarianPage() {
           </div>
 
           {/* Layout Toggle */}
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="text-[10px] font-black tracking-widest text-slate-400 uppercase flex items-center gap-2">
-              <i className="fas fa-layer-group" /> Pilihan Kategori Peringatan
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
+            <h3 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
+              <i className="fas fa-layer-group text-[#1A499A]" /> Pilihan Kategori Peringatan
             </h3>
-            <div className="bg-slate-100 p-1 rounded-xl flex gap-1 shadow-inner border border-slate-200/50">
-              <button
-                type="button"
-                onClick={() => setViewMode('full')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'full'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600'
-                  }`}
-              >
-                <i className="fas fa-bars" /> Full Width
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'grid'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600'
-                  }`}
-              >
-                <i className="fas fa-th-large" /> Grid 2x2
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('row')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 ${viewMode === 'row'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600'
-                  }`}
-              >
-                <i className="fas fa-th" /> Grid 4x1
-              </button>
-            </div>
+            <SegmentedTabs
+              size="sm"
+              value={viewMode}
+              onChange={setViewMode}
+              items={[
+                { id: 'full', label: 'Lebar Penuh', icon: 'fas fa-bars' },
+                { id: 'grid', label: 'Grid 2×2', icon: 'fas fa-th-large' },
+                { id: 'row', label: 'Grid 4×1', icon: 'fas fa-th' },
+              ]}
+            />
           </div>
 
           {/* Warning Category Grid */}
@@ -444,15 +451,8 @@ export default function HarianPage() {
           </div>
 
           {/* Narrative Sections */}
-          <div className="bg-white p-6 rounded-2xl border shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            {/* Dinamika Atmosfer */}
-            <div>
-              <div className="flex justify-between items-center mb-3 border-b pb-2">
-                <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-2">
-                  <i className="fas fa-cloud-sun text-blue-500" />
-                  Dinamika Atmosfer
-                </label>
-              </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <FormCard title="Dinamika Atmosfer" icon="fas fa-cloud-sun" tone="info">
               <NarrativeList
                 points={dinamikaPoints}
                 onChange={handleDinamikaChange}
@@ -460,16 +460,9 @@ export default function HarianPage() {
                 accentColor="blue"
                 onOpenTemplate={() => setTemplateModal({ open: true, category: 'Dinamika Atmosfer', target: 'Dinamika Atmosfer' })}
               />
-            </div>
+            </FormCard>
 
-            {/* Himbauan Waspada */}
-            <div>
-              <div className="flex justify-between items-center mb-3 border-b pb-2">
-                <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-2">
-                  <i className="fas fa-exclamation-triangle text-amber-500" />
-                  Himbauan Waspada
-                </label>
-              </div>
+            <FormCard title="Himbauan Waspada" icon="fas fa-exclamation-triangle" tone="warning">
               <NarrativeList
                 points={himbauanPoints}
                 onChange={handleHimbauanChange}
@@ -477,7 +470,7 @@ export default function HarianPage() {
                 accentColor="amber"
                 onOpenTemplate={() => setTemplateModal({ open: true, category: 'Peringatan Dini', target: 'Himbauan' })}
               />
-            </div>
+            </FormCard>
           </div>
       </ProductFormLayout>
 

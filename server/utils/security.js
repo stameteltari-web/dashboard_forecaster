@@ -1,7 +1,7 @@
 const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'br', 'p', 'ul', 'ol', 'li']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_QC = new Set(['NEED QC', 'QC PASS', 'REJECTED', 'REVISION']);
-const STATUS_SOSMED = new Set(['Belum Terkirim', 'On Process', 'Ready for QC', 'Sending', 'Terkirim', 'ERROR']);
+const STATUS_SOSMED = new Set(['Belum Terkirim', 'On Process', 'Ready for QC', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi']);
 const ROLES = new Set(['admin', 'superadmin', 'forecaster', 'observer', 'teknisi']);
 
 function sanitizeHtml(value) {

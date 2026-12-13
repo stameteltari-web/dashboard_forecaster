@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ===== Token key visual BMKG (lihat .claude/skills/bmkg-key-visual) ===== */
+  :root {
+    --deep-navy: #182168; --royal-blue: #1A499A; --sky-blue: #4D99D3;
+    --lime-green: #8DC341; --natural-green: #60A945; --sunshine-yellow: #FAC016;
+    --light-grey: #E6E7E8; --piercing-red: #DD101A; --orange-blossom: #F36821;
+    --logo-grey: #EDEDED;
+    --font-title: 'Poppins', 'Segoe UI', Arial, sans-serif;
+    --font-body: 'Nunito', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    position: relative; font-family: var(--font-body); color: #fff;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 420px),
+      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.5) 0, rgba(24,33,104,0) 460px),
+      var(--royal-blue);
+  }
+  /* Foto background opsional (assets.foto_bandara): samar, biru tetap dominan */
+  .photo { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; opacity: 0.28; filter: saturate(0.6); }
+  .photo::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(26,73,154,0.55) 0%, rgba(26,73,154,0.25) 45%, rgba(24,33,104,0.6) 100%);
+  }
+  /* Header logo: bidang #EDEDED + shadow (Panduan hlm. 9) */
+  .logo-tab {
+    position: absolute; top: 34px; left: 0; z-index: 5;
+    height: 104px; padding: 10px 34px 10px 26px;
+    background: var(--logo-grey); border-radius: 0 60px 60px 0;
+    box-shadow: 3px 6px 14px rgba(0,0,0,0.6);
+    display: flex; align-items: center; gap: 16px;
+  }
+  .logo-tab img { height: 82px; width: auto; object-fit: contain; }
+  .logo-tab .logo-text { font: 800 26px var(--font-title); color: #222; }
+  .logo-tab .unit { font: 600 21px/1.2 var(--font-title); color: #1f2937; }
+  .orn { position: absolute; pointer-events: none; z-index: 1; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
+  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(4, 8px); gap: 18px 22px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
+
+  /* Judul */
+  .title-block {
+    position: absolute; top: 146px; left: 56px; right: 56px; z-index: 2;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  }
+  .slide-title {
+    font-family: var(--font-title); font-weight: 900; text-transform: uppercase;
+    color: var(--sunshine-yellow); letter-spacing: -1px; line-height: 1;
+    text-shadow: 3px 3px 0 var(--deep-navy), 5px 5px 0 var(--deep-navy);
+    font-size: 58px; white-space: nowrap;
+  }
+  .subtitle { font: 600 25px var(--font-title); color: #fff; margin-top: 8px; }
+  .date-pill {
+    flex: none; margin-bottom: 4px; padding: 10px 24px; border-radius: 999px; background: #F3F4F6;
+    color: var(--royal-blue); font: 700 23px var(--font-title); white-space: nowrap;
+    box-shadow: 0 4px 0 var(--deep-navy);
+  }
+
+  /* Kartu periode 2x2 */
+  .grid {
+    position: absolute; top: 270px; left: 56px; right: 56px; z-index: 2;
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 360px 360px; gap: 20px 24px;
+  }
+  .card {
+    position: relative; background: #fff; color: #111827; border: 4px solid #000; border-radius: 24px;
+    padding: 20px 24px 18px; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .card .head { display: flex; justify-content: space-between; align-items: flex-start; }
+  .card .name { font: 800 27px var(--font-title); color: var(--deep-navy); letter-spacing: 0.5px; }
+  .card .temp { font: 800 62px/1 var(--font-title); color: #000; margin-top: 6px; letter-spacing: -1.5px; }
+  .card .icon { width: 118px; height: 92px; flex: none; margin-top: -4px; margin-right: -6px; }
+  .card .cuaca { font: 600 21px/1.25 var(--font-body); color: #1f2937; margin-top: 6px; }
+  .card .hujan { font: italic 700 16px/1.25 var(--font-body); color: var(--piercing-red); margin-top: 3px; }
+  .card .hujan.nosig { font-style: italic; font-weight: 700; }
+  .card .divider { height: 3px; background: #000; border-radius: 2px; margin: auto 0 10px; }
+  .card .rows { display: flex; flex-direction: column; gap: 4px; }
+  .card .row { display: flex; align-items: center; gap: 12px; font: italic 700 21px/1.2 var(--font-title); color: #000; }
+  .card .row svg { width: 30px; height: 30px; flex: none; }
+  .card .row.small { font-size: 17px; align-items: flex-start; }
+  .card .row.small svg { margin-top: 2px; }
+  .card.empty .empty-note {
+    margin: auto; text-align: center; font: 600 22px var(--font-body); color: #6b7280;
+  }
+
+  /* Peringatan dini */
+  .warn { position: absolute; left: 56px; right: 56px; top: 1036px; height: 166px; z-index: 2; }
+  .warn-tag {
+    position: absolute; top: -26px; left: -8px; z-index: 3; display: flex; align-items: center; gap: 14px;
+    padding: 6px 26px 6px 8px; background: var(--orange-blossom); border: 4px solid #000; border-radius: 12px;
+    font: 800 28px var(--font-title); color: #000; letter-spacing: 0.5px;
+  }
+  .warn-tag .bang {
+    width: 44px; height: 44px; border-radius: 10px; background: var(--sunshine-yellow); border: 3px solid #000;
+    display: flex; align-items: center; justify-content: center; font: 900 30px var(--font-title); color: #000;
+  }
+  .warn-box {
+    position: absolute; inset: 0; background: #fff; border: 4px solid #000; border-radius: 24px;
+    padding: 44px 32px 12px; display: flex; align-items: center; justify-content: center;
+    color: #000; font: 700 24px/1.35 var(--font-title); text-align: center;
+  }
+  .warn-box.long { font-size: 19px; line-height: 1.3; }
+  .warn-box.xlong { font-size: 16px; line-height: 1.28; }
+  .warn-box.list { align-items: flex-start; }
+  .warn-box ul { text-align: left; padding-left: 26px; width: 100%; }
+  .warn-box li + li { margin-top: 2px; }
+  .warn-box .none { color: #4b5563; font-weight: 600; }
+
+  .forecaster {
+    position: absolute; left: 56px; right: 56px; top: 1214px; z-index: 2;
+    font: italic 700 24px var(--font-title); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Footer wajib, tipe 2 */
+  .footer {
+    position: absolute; left: 52px; right: 52px; bottom: 0; height: 80px; z-index: 5;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    font: 600 23px var(--font-title); color: #fff; white-space: nowrap;
+  }
+  .footer::before {
+    content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--sky-blue) 0%, var(--sky-blue) 28%, var(--natural-green) 30%, var(--natural-green) 100%);
+  }
+  .footer .item { display: flex; align-items: center; gap: 8px; }
+  .footer .sep { width: 2px; height: 30px; background: rgba(255,255,255,0.85); }
+  .footer svg { width: 26px; height: 26px; flex: none; }
+</style>
+</head>
+<body>
+<%
+  /* Helper presentasi saja. Olahan data ada di server (computed.*) */
+  const LOGO = (typeof assets !== 'undefined' && assets && assets.bmkgLogo) ? assets.bmkgLogo : '';
+  const C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  const A = (typeof assets !== 'undefined' && assets) ? assets : {};
+  const PERIODS = Array.isArray(C.periods) && !C.legacy ? C.periods : [];
+  const WARN = Array.isArray(C.peringatan_list) ? C.peringatan_list : [];
+
+  // Ikon cuaca SVG statis (dipercaya)
+  const CLOUD = '<path d="M30 74h56a18 18 0 0 0 0-36 26 26 0 0 0-50-6A20 20 0 0 0 30 74z" fill="#CBD5E1"/>';
+  const SUN = '<circle cx="44" cy="34" r="17" fill="#FAC016"/><g stroke="#FAC016" stroke-width="5" stroke-linecap="round"><path d="M44 6v6M44 56v6M16 34h6M66 34h6M24 14l4 4M60 50l4 4M24 54l4-4M60 18l4-4"/></g>';
+  const ICONS = {
+    'cerah': '<svg viewBox="0 0 118 92"><g transform="translate(16 12)">' + SUN.replace(/44/g,'44') + '</g></svg>',
+    'cerah-berawan': '<svg viewBox="0 0 118 92">' + SUN + '<path d="M36 82h56a17 17 0 0 0 0-34 24 24 0 0 0-46-6A19 19 0 0 0 36 82z" fill="#CBD5E1"/></svg>',
+    'berawan': '<svg viewBox="0 0 118 92"><path d="M48 54h46a14 14 0 0 0 0-28 20 20 0 0 0-38-5" fill="#E2E8F0"/>' + CLOUD + '</svg>',
+    'hujan': '<svg viewBox="0 0 118 92"><g transform="translate(0 -10)">' + CLOUD + '</g><g stroke="#4D99D3" stroke-width="5" stroke-linecap="round"><path d="M44 72l-5 12M62 72l-5 12M80 72l-5 12"/></g></svg>',
+    'petir': '<svg viewBox="0 0 118 92"><g transform="translate(0 -12)"><path d="M30 74h56a18 18 0 0 0 0-36 26 26 0 0 0-50-6A20 20 0 0 0 30 74z" fill="#94A3B8"/></g><path d="M62 58l-14 20h12l-6 14 18-22H60l6-12z" fill="#FAC016" stroke="#182168" stroke-width="2" stroke-linejoin="round"/><g stroke="#4D99D3" stroke-width="5" stroke-linecap="round"><path d="M38 66l-4 10M86 66l-4 10"/></g></svg>',
+    'kabut': '<svg viewBox="0 0 118 92"><g transform="translate(0 -14)">' + CLOUD + '</g><g stroke="#94A3B8" stroke-width="6" stroke-linecap="round"><path d="M24 70h70M34 84h62"/></g></svg>'
+  };
+  const IC_WIND = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>';
+  const IC_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+  const IC_CLOUD = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 0-8 6 6 0 0 0-11.4-1.6A4.8 4.8 0 0 0 7 18z"/></svg>';
+  const dash = (v) => (v && String(v).trim()) ? v : '–';
+%>
+  <% if (A.foto_bandara) { %><div class="photo"><img src="<%= A.foto_bandara %>" alt="" /></div><% } %>
+
+  <!-- Ornamen -->
+  <div class="orn orn-arc" style="width:210px; height:210px; top:-60px; right:-80px;"></div>
+  <div class="orn orn-blob" style="width:300px; height:260px; top:520px; right:-170px;"></div>
+  <svg class="orn" style="top:70px; right:150px;" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+  <svg class="orn" style="top:56px; right:300px;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+  <div class="orn orn-dots" style="left:20px; top:1000px;"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+  <div class="logo-tab">
+    <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>
+    <span class="unit">Stasiun Meteorologi<br/>El Tari Kupang</span>
+  </div>
+
+  <div class="title-block">
+    <div>
+      <h1 class="slide-title">Prakiraan Cuaca</h1>
+      <div class="subtitle">Bandar Udara El Tari, Kupang</div>
+    </div>
+    <div class="date-pill"><%= C.tgl_label || '' %></div>
+  </div>
+
+  <div class="grid">
+    <% PERIODS.forEach(function (p) { %>
+      <% if (p.is_empty) { %>
+        <div class="card empty">
+          <div class="head"><div class="name"><%= p.label %></div></div>
+          <div class="empty-note">Prakiraan belum diisi</div>
+        </div>
+      <% } else { %>
+        <div class="card">
+          <div class="head">
+            <div>
+              <div class="name"><%= p.label %></div>
+              <div class="temp"><%= dash(p.suhu_text) %></div>
+            </div>
+            <div class="icon"><%- ICONS[p.icon] || ICONS['cerah-berawan'] %></div>
+          </div>
+          <div class="cuaca"><%= dash(p.cuaca_text) %></div>
+          <div class="hujan<%= p.has_rain ? '' : ' nosig' %>"><%= p.hujan_text %></div>
+          <div class="divider"></div>
+          <div class="rows">
+            <div class="row"><%- IC_WIND %><span><%= dash(p.angin_text) %></span></div>
+            <div class="row"><%- IC_EYE %><span><%= dash(p.vis_text) %></span></div>
+            <div class="row<%= p.awan_long ? ' small' : '' %>"><%- IC_CLOUD %><span><%= dash(p.awan_text) %></span></div>
+          </div>
+        </div>
+      <% } %>
+    <% }) %>
+  </div>
+
+  <div class="warn">
+    <div class="warn-tag"><span class="bang">!</span>PERINGATAN DINI</div>
+    <div class="warn-box<%= C.peringatan_xlong ? ' xlong' : (C.peringatan_long ? ' long' : '') %><%= WARN.length > 1 ? ' list' : '' %>">
+      <% if (WARN.length === 0) { %>
+        <span class="none">Tidak ada peringatan dini.</span>
+      <% } else if (WARN.length === 1) { %>
+        <span><%= WARN[0] %></span>
+      <% } else { %>
+        <ul><% WARN.forEach(function (w) { %><li><%= w %></li><% }) %></ul>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (C.forecaster) { %><div class="forecaster">Forecaster on Duty : <%= C.forecaster %></div><% } %>
+
+  <div class="footer">
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.5 6.5 4.5 10S15 19 12 22M12 2C9 5 7.5 8.5 7.5 12S9 19 12 22"/></svg>
+      www.bmkg.go.id
+    </span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="#fff"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M13 3v12a3.5 3.5 0 1 1-3.5-3.5M13 3c.5 2.5 2.5 4.5 5 4.8"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/></svg>
+      @InfoBMKGEltari
+    </span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.2a4 4 0 1 0 0 5.6"/></svg>
+      Humas Stamet Eltari
+    </span>
+  </div>
+</body>
+</html>

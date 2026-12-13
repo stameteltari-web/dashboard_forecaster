@@ -1,0 +1,148 @@
+# API Reference
+
+Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari definisi `router.<method>()` di `server/routes/*.js` pada 2026-12-10.
+
+**Legenda Auth**: `—` publik · `Auth` = `requireAuth` (cookie JWT `token`) · `Admin` = `requireRole('admin')` · `Adm/Sup` = `requireRole('superadmin','admin')` · `Super` = `requireRole('superadmin')` · `Secret` = shared secret webhook n8n. `requireRole` selalu meloloskan `superadmin`.
+
+## Konvensi umum
+- Response JSON; error berbentuk `{ status: 'error', error: '...' }` atau `{ error: '...' }` (tidak seragam).
+- Method non-GET dengan cookie `token` wajib header `X-CSRF-Token` = cookie `csrfToken` (kecuali path pengecualian, lihat [AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md)).
+- Rate limit: `/api/*` 1000 req/15 menit; `/api/auth/login` 10/15 menit; `/api/ai` 5/menit.
+- Body limit: 1 MB default; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB.
+- Client wrapper: `client/src/api/client.js` (nama fungsi di kolom terakhir bila relevan).
+
+## Auth & profil
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| POST | `/auth/login` | — | Set cookie `token` (HttpOnly, 24 jam) & `csrfToken` |
+| POST | `/auth/logout` | — | Hapus cookie |
+| GET | `/auth/me` | cookie | Profil terbaru dari DB + csrfToken |
+| GET | `/auth/forecasters` | — | Daftar akun operasional untuk dropdown login |
+| GET/PUT | `/profile` | Auth | Profil sendiri; ganti password memverifikasi password lama |
+| POST | `/profile/avatar`, `/profile/ttd` | Auth | Upload gambar (multer) |
+
+## Pengguna & forecaster
+| Method | Path | Auth |
+|---|---|---|
+| GET/POST | `/users` | Adm/Sup |
+| PUT/DELETE | `/users/:id` | Adm/Sup (admin hanya hapus forecaster) |
+| GET | `/forecasters` | — |
+| PUT/DELETE | `/forecasters/:id` | Admin |
+| POST | `/forecasters/:id/ttd` | Admin |
+
+## Produk
+| Method | Path | Auth | Tabel |
+|---|---|---|---|
+| POST | `/daily/save` | Auth | `database_harian` |
+| GET | `/daily/recall?tglId=` | — | 〃 |
+| POST | `/weekly/save` | Auth | `database_prospek` |
+| GET | `/weekly/recall?tglId=` | — | 〃 |
+| POST | `/bandara/save` | Auth | `database_bandara` |
+| GET | `/bandara/recall?tglId=` | — | 〃 |
+| POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; mengembalikan `{ slides }`. `api.previewBandaraInfographic` |
+| GET | `/bandara/latest` | Auth | 〃 — baris terbaru (`ORDER BY tgl_id DESC LIMIT 1`), bentuk respons sama dengan `/recall`; hanya baca. `api.getLatestBandara` |
+| GET | `/aerodrome/default-verifikator`, `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` | — | `database_aerodrome_warnings` |
+| POST | `/aerodrome/save`, `/aerodrome/:id/generate-pdf`, `/aerodrome/:id/end` | Auth | 〃 |
+| DELETE | `/aerodrome/:id` | Auth | 〃 |
+| GET | `/flight-doc/defaults`, `/flight-doc/recall`, `/flight-doc/:docKey/pdf`, `/flight-doc/:docKey/docx` | Auth | `database_flight_doc` |
+| PUT | `/flight-doc/defaults` | Admin | `flight_doc_settings` |
+| POST | `/flight-doc/save`, `fetch-taf-metar`, `fetch-sigmet`, `upload-asset`, `fetch-assets`, `preview-puppeteer`, `generate-pdf`, `generate-docx` | Auth | 〃 |
+| GET | `/nowcasting`, `/nowcasting/:id`, `/nowcasting/map-data` | — | `database_nowcasting` |
+| POST/PUT/DELETE | `/nowcasting`, `/nowcasting/:id` | Auth | 〃 |
+| POST | `/nowcasting/upload-map` | Auth + `requireRole([...])` ⚠️ | file peta |
+| PUT | `/nowcasting/map-config` | Auth + `requireRole([...])` ⚠️ | file peta |
+
+⚠️ `requireRole(['admin','superadmin','forecaster'])` dipanggil dengan **array** sebagai satu argumen, sehingga `allowedRoles.includes('admin')` selalu false → efektif **hanya superadmin** yang lolos **[FAKTA]** (`middleware/requireRole.js` memakai rest parameter).
+
+## QC, PDF, sosmed
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| POST | `/qc/approve` | Auth | Set `QC PASS` (`type`: harian/mingguan/bandara/aerodrome/flight/nowcasting) |
+| POST | `/qc/update` | Auth | Set status QC bebas (nilai valid) |
+| POST | `/pdf/generate`, `/pdf/generate-mingguan` | Auth | PDF via Google Apps Script |
+| POST | `/pdf/generate-puppeteer`, `/pdf/generate-mingguan-puppeteer` | Auth | PDF via Puppeteer (async job) |
+| POST | `/pdf/preview-harian-puppeteer`, `/pdf/preview-mingguan-puppeteer` | Auth | PNG preview + watermark QC |
+| POST | `/pdf/convert-png` | Auth | PDF → PNG (poppler) |
+| GET | `/pdf/job/:jobId` | — | Status job |
+| POST | `/sosmed/publish` | Auth | **Alur baru** (2026-12-13). Body `{ type, tglId }` (harian/mingguan/bandara, harus QC PASS). Membuat caption (AI → manual acak), set `Sending`, lalu di background render PNG → R2/uploads → POST ke webhook n8n `{ produk, produk_label, tanggal, links[], caption, caption_source }`; status dari response n8n (maks. 90 detik): `Terkirim` / `ERROR` / `Belum Dikonfirmasi`. Respons: `caption`, `captionSource`. `api.publishSosmed` |
+| POST | `/sosmed/publish-callback` | Token per kirim (`token`/header `x-callback-token` = `callback_token` dari payload publish; HMAC, 24 jam) | Dipanggil n8n: `{ send_id, token, status: Terkirim/ERROR, pesan }` → set `status_sosmed`. 401 token salah, 400 status tidak dikenal, 409 pengiriman lama. Dikecualikan dari CSRF. Dicatat `sosmed.callback` |
+| GET | `/sosmed/caption-keys` | Admin | Key `{{...}}` per produk + caption contoh bawaan |
+| POST | `/sosmed/caption-preview` | Admin | `{ type, template }` → template diisi data terbaru produk (tanpa AI) |
+| POST | `/sosmed/send`, `/sosmed/status`, `/sosmed/resume`, `/sosmed/whatsapp` | Auth | Integrasi n8n. `/send` menambah `infographic_images` (URL publik R2/uploads) bila ada slide infografis aktif |
+| GET | `/sosmed/config/:type` | — | |
+| POST | `/sosmed/config/:type` | Admin | |
+| POST | `/sosmed/callback`, `/sosmed/finalize` | Secret (`x-webhook-secret` atau body `key` = `N8N_SECRET_KEY`) | Dipanggil n8n |
+| POST | `/webhook/callback` | body `key` = `N8N_SECRET_KEY` | Legacy: update `status_sosmed` harian |
+
+## Dashboard & konten
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/dashboard` | — (arsip terpadu semua produk) |
+| POST | `/dashboard/render-infographic` | Auth (mengembalikan `slides`, `missingImages`, `tglId`; slide kosong dilewati) |
+| POST | `/dashboard/infographic-image` | Auth (multipart `type`, `tglId`, `phenomenonId`, `image` ≤2 MB PNG/JPG/WEBP; upload manual gambar fenomena) |
+| POST | `/dashboard/infographic-zip` | Auth (`type`, `tglId`/`recordId`; semua slide tidak kosong → ZIP berisi `NN-<slide>.png`) |
+| POST | `/dashboard/infographic-png` | Auth (`type`, `tglId`/`recordId`, `slideId`; slide dirender ulang di server lalu dipotret Puppeteer → `image/png` 1080×1350) |
+| DELETE | `/dashboard/:type/:tglId` | Super (hapus record + file PDF/PNG) |
+| GET | `/dashboard-products`, `/dashboard-products/katim-forecaster` | — |
+| POST | `/dashboard-products` | Admin |
+| GET/PUT | `/dashboard-products/ejs-template/:filename` | Admin |
+| POST | `/dashboard-products/ejs-preview` | Admin |
+| GET | `/logbook` | — (24 jam terakhir) |
+| POST | `/logbook` | Auth |
+| GET | `/quicklinks` | — |
+| POST/PUT/DELETE | `/quicklinks[/:id]` | Admin |
+| GET | `/ticker` | — |
+| GET | `/ticker/personal` | Auth |
+| GET | `/ticker/admin`; POST `/ticker`; PATCH `/ticker/:id/toggle`; DELETE `/ticker/:id` | Admin |
+| GET | `/display/settings` | — |
+| POST | `/display/settings` | Admin |
+| GET | `/assets` | — |
+| POST | `/assets` | Auth (komentar kode menyebut "Admin only", tetapi tidak ada `requireRole`) |
+| GET | `/assets/proxy?url=` | — (host dibatasi `ASSET_PROXY_ALLOWED_HOSTS`, ukuran `ASSET_PROXY_MAX_BYTES`, cache di `uploads/atmos_cache`) |
+| POST | `/ai/analyze` | Auth (Gemini, rate limit 5/menit) |
+| GET | `/templates` | — |
+| GET/POST/PUT/DELETE | `/templates/all`, `/templates[/:id]` | Auth |
+| GET | `/auto-format` | — |
+| POST/PUT/DELETE | `/auto-format[/:id]` | Auth |
+| GET | `/sop` | — (personalisasi bila ada cookie valid) |
+| GET/POST/PUT/DELETE | `/sop/all`, `/sop[/:id]` | Auth |
+| * | `/infographics/*` (forms, slides CRUD, reorder, preview) | Admin (router-level) |
+| GET/POST/PUT/DELETE | `/webhooks_admin[/:id]` | Super |
+
+## Jadwal & tukar shift
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/schedules/shift-codes` | Auth |
+| PUT | `/schedules/shift-codes/:code/sops` | Adm/Sup |
+| GET/POST | `/schedules/monthly` | Adm/Sup |
+| POST | `/schedules/monthly/:id/apply-team-defaults`, `/publish`, `/archive`, `/ocr-parse` | Adm/Sup |
+| PUT | `/schedules/team-leaders`, `/monthly/:id/divisions`, `/user-division`, `/cell`, `/range`, `/bulk-import` | Adm/Sup |
+| PATCH | `/schedules/monthly/:id/metadata` | Adm/Sup |
+| DELETE | `/schedules/monthly/:id` | Adm/Sup |
+| GET | `/schedules/archives`, `/schedules/monthly/:id/pdf`, `/schedules/my`, `/schedules/my/today-sop` | Auth |
+| GET | `/shift-swaps`, `/shift-swaps/:id/logs` | Auth (admin melihat semua) |
+| POST | `/shift-swaps`, `/:id/peer-respond`, `/:id/cancel` | Auth |
+| POST | `/shift-swaps/:id/admin-respond` | Adm/Sup |
+
+## TAF / METAR / verifikasi (belum di-commit)
+| Method | Path | Auth |
+|---|---|---|
+| POST | `/taf-db/webhook`, `/metar-db/webhook` | Secret opsional (`key`/`x-n8n-key` vs `database_webhook_settings.n8n_secret_key` atau `N8N_SECRET_KEY`; **dilewati bila keduanya kosong**) |
+| GET/POST | `/taf-db`, `/metar-db` | Auth |
+| POST | `/taf-db/sync`, `/metar-db/sync`, `/metar-db/assign-bulk` | Auth |
+| POST | `/taf-db/import-csv`, `/metar-db/import-csv` | Admin. Body `{ csv, fileName }` (isi file CSV ekspor GTS, body maks. 5 MB). `api.importTafCsv` / `api.importMetarCsv` |
+| PATCH | `/taf-db/:id/assign`, `/metar-db/:id/assign` | Auth (re-assign hanya admin) |
+| DELETE | `/taf-db/:id`, `/metar-db/:id` | Auth |
+| POST | `/taf-verification/run` | Auth |
+| GET | `/taf-verification/results`, `/taf-verification/report-pdf?date=` | Auth |
+| GET | `/taf-verification/report-check?date=` | Auth. Cek sebelum cetak: `{ total, running[{ tafKey, jam, forecaster, statusLabel }] }` (TAF < 12 jam). `api.checkTafReport` |
+| POST | `/taf-verification/ai-summary` | Auth, rate limit AI 5/menit. Body `{ recap, period }` (5 tabel rekap yang tampil). Gemini → cadangan ringkasan sistem. Respons `{ summary, source: ai/system, aiError }`. Dicatat `taf.recap_summary`. `api.summarizeTafRecap` |
+| GET | `/taf-verification/performance` | — |
+| GET/PUT | `/database-webhooks-admin` | Admin |
+| POST | `/database-webhooks-admin/test-metar`, `/test-taf` | Admin |
+
+## Lainnya
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/health` | — |
+| GET | `/uploads/*` (static, di luar `/api`) | — (semua file upload dapat diakses publik bila path diketahui) |

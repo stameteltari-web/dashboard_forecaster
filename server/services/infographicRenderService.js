@@ -1,0 +1,229 @@
+/**
+ * infographicRenderService.js — Render infografis EJS arsip (HTML) dan ekspor PNG via Puppeteer.
+ * Dipakai: routes/dashboard.js (preview, Unduh PNG, Unduh Semua) dan routes/sosmed.js (URL publik untuk n8n).
+ */
+const fs = require('fs');
+const path = require('path');
+const ejs = require('ejs');
+const puppeteer = require('puppeteer');
+const PQueueModule = require('p-queue');
+const PQueue = PQueueModule.default || PQueueModule;
+const pool = require('../db');
+const { getTableForType } = require('../utils/tableHelper');
+const { enrichInfographicData, buildInfographicAssets } = require('../utils/infographicDataEnricher');
+const { getPhenomenonRules, resolvePhenomenonImages } = require('../utils/infographicPhenomena');
+
+function toIsoDateString(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+  }
+  const m = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+let cachedLogoDataUri = null;
+function getBmkgLogoDataUri() {
+  if (cachedLogoDataUri !== null) return cachedLogoDataUri;
+  const logoPath = path.join(__dirname, '..', 'templates', 'bmkg-logo.png');
+  if (fs.existsSync(logoPath)) {
+    cachedLogoDataUri = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
+  } else {
+    cachedLogoDataUri = '';
+  }
+  return cachedLogoDataUri;
+}
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+/**
+ * Render semua slide aktif untuk satu baris arsip (dipakai preview modal & ekspor PNG).
+ * Hasil: { slides: [{ id, slideName, html }], missingImages, tglId }
+ */
+async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
+    const { type, recordId, tglId } = body || {};
+    const table = getTableForType(type);
+
+    const { rows: slides } = await pool.query(
+      `SELECT id, slide_name, ejs_content
+       FROM infographic_templates
+       WHERE form_id = $1 AND is_active = TRUE
+       ORDER BY slide_order ASC, id ASC`,
+      [type]
+    );
+
+    if (slides.length === 0) {
+      throw httpError(404, `Belum ada slide Infografis EJS aktif untuk produk "${type}". Atur di Admin > Produk Dashboard.`);
+    }
+
+    let rowData = null;
+    if (type === 'aerodrome' || type === 'flight' || type === 'nowcasting') {
+      const { rows } = await pool.query(`SELECT * FROM ${table} WHERE id = $1 LIMIT 1`, [recordId]);
+      rowData = rows[0] || null;
+    } else {
+      const { rows } = await pool.query(`SELECT * FROM ${table} WHERE DATE(tgl_id) = $1 LIMIT 1`, [tglId || recordId]);
+      rowData = rows[0] || null;
+    }
+
+    if (!rowData) {
+      throw httpError(404, 'Data arsip tidak ditemukan.');
+    }
+
+    return renderSlidesForRow(type, rowData, slides, { baseUrl });
+}
+
+/**
+ * Render slide aktif untuk satu baris data (dari DB, atau baris sementara dari isian form
+ * yang belum disimpan, mis. preview Bandara). Server tetap yang merender; client tidak mengirim HTML.
+ */
+async function renderSlidesForRow(type, rowData, slides = null, { baseUrl = '' } = {}) {
+    if (!slides) {
+      const { rows } = await pool.query(
+        `SELECT id, slide_name, ejs_content
+         FROM infographic_templates
+         WHERE form_id = $1 AND is_active = TRUE
+         ORDER BY slide_order ASC, id ASC`,
+        [type]
+      );
+      slides = rows;
+    }
+    if (slides.length === 0) {
+      throw httpError(404, `Belum ada slide Infografis EJS aktif untuk produk "${type}". Aktifkan di Admin > Infografis.`);
+    }
+
+    const logoUrl = getBmkgLogoDataUri();
+
+    let assetRow = {};
+    try {
+      const assetRes = await pool.query('SELECT * FROM assets LIMIT 1');
+      assetRow = assetRes.rows[0] || {};
+    } catch (assetErr) {
+      console.warn('[Dashboard Infographic] Gagal memuat tabel assets:', assetErr.message);
+    }
+
+    // Gambar fenomena (slide Dinamika): upload manual → konfigurasi form → tanpa gambar.
+    let enriched = enrichInfographicData(type, rowData);
+    let missingImages = [];
+    const phenomenonRules = getPhenomenonRules(type);
+    if (phenomenonRules.length && Array.isArray(enriched.dinamika_list) && enriched.dinamika_list.length) {
+      const resolved = await resolvePhenomenonImages({
+        formId: type,
+        tglId: toIsoDateString(rowData.tgl_id),
+        points: enriched.dinamika_list,
+        assetRow,
+      });
+      missingImages = resolved.missing;
+      enriched = enrichInfographicData(type, rowData, {
+        phenomenonRules,
+        phenomenonImages: resolved.images,
+      });
+    }
+
+    // Konteks disamakan dengan preview editor admin (data, computed, assets, formId).
+    // Spread enriched + LOGO_URL dipertahankan untuk template lama.
+    const context = {
+      ...enriched,
+      LOGO_URL: logoUrl,
+      data: rowData,
+      computed: enriched,
+      assets: buildInfographicAssets({
+        assetRow,
+        logoDataUri: logoUrl,
+        baseUrl,
+      }),
+      formId: type,
+    };
+
+    const rendered = slides
+      .map((slide) => {
+        const html = ejs.render(slide.ejs_content, context);
+        return {
+          id: slide.id,
+          slideName: slide.slide_name,
+          html,
+        };
+      })
+      // Slide bersyarat (mis. halaman Dinamika ke-4 saat poin sedikit) menghasilkan HTML kosong → dilewati.
+      .filter((slide) => String(slide.html || '').trim() !== '');
+
+    return {
+      slides: rendered,
+      missingImages,
+      tglId: toIsoDateString(rowData.tgl_id),
+    };
+}
+
+// Satu Chromium untuk banyak slide; antrean konkurensi 1 agar server tidak kehabisan memori.
+const pngQueue = new PQueue({ concurrency: 1 });
+
+/** URL relatif (/api/assets/proxy, /uploads) diarahkan ke server ini sendiri. */
+function withSelfBase(html) {
+  const selfBase = `http://127.0.0.1:${process.env.PORT || 8000}/`;
+  return /<head[^>]*>/i.test(html)
+    ? html.replace(/<head([^>]*)>/i, `<head$1><base href="${selfBase}">`)
+    : `<base href="${selfBase}">${html}`;
+}
+
+/** Render slide [{ id, slideName, html }] → [{ id, slideName, png: Buffer }] (1080×1350). */
+function renderSlidesToPng(slides) {
+  return pngQueue.add(async () => {
+    let browser;
+    try {
+      browser = await puppeteer.launch({
+        headless: 'new',
+        defaultViewport: { width: 1080, height: 1350, deviceScaleFactor: 1 },
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      });
+      const page = await browser.newPage();
+      const out = [];
+      for (const slide of slides) {
+        await page.setContent(withSelfBase(slide.html), { waitUntil: 'networkidle0', timeout: 30000 });
+        await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
+        const png = Buffer.from(await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 1080, height: 1350 } }));
+        out.push({ id: slide.id, slideName: slide.slideName, png });
+      }
+      return out;
+    } finally {
+      if (browser) await browser.close();
+    }
+  });
+}
+
+/** Nama file aman: "01-PD3_KV_Cover.png". */
+function slideFileName(index, slideName) {
+  const slug = String(slideName || 'slide').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/[_-]{2,}/g, '_').replace(/^[_-]+|[_-]+$/g, '') || 'slide';
+  return `${String(index + 1).padStart(2, '0')}-${slug}.png`;
+}
+
+/**
+ * Render semua slide aktif → PNG → penyimpanan publik (R2 / uploads). Untuk payload n8n sosmed.
+ * Hasil: { images: [{ order, slide_id, slide_name, url }], storage, missingImages }
+ */
+async function publishArchiveInfographics({ type, tglId, recordId, baseUrl = '' }) {
+  const { putPublicObject } = require('./publicStorage');
+  const result = await renderArchiveSlides({ type, tglId, recordId }, { baseUrl });
+  if (!result.slides.length) return { images: [], storage: null, missingImages: result.missingImages };
+  const pngs = await renderSlidesToPng(result.slides);
+  const images = [];
+  let storage = null;
+  for (let i = 0; i < pngs.length; i++) {
+    const p = pngs[i];
+    const saved = await putPublicObject(`infografis/${type}/${result.tglId}/${slideFileName(i, p.slideName)}`, p.png, 'image/png');
+    storage = saved.mode;
+    images.push({ order: i + 1, slide_id: p.id, slide_name: p.slideName, url: saved.url });
+  }
+  return { images, storage, missingImages: result.missingImages };
+}
+
+module.exports = {
+  renderSlidesForRow,
+  httpError,
+  publishArchiveInfographics,
+  toIsoDateString,
+  renderArchiveSlides,
+  renderSlidesToPng,
+  slideFileName,
+};

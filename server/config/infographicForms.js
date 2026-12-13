@@ -82,7 +82,7 @@ const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
       </div>
     </div>
     <div class="footer">
-      <span>Stasiun Meteorologi Kelas II El Tari</span>
+      <span>Stasiun Meteorologi Kelas I El Tari</span>
       <span>NIP. <%= data.nip || '-' %></span>
     </div>
   </div>
@@ -100,6 +100,21 @@ const COMMON_ASSET_FIELDS = [
   { key: 'assets.items', label: 'Array Aset Tambahan (Admin Assets)', group: 'asset' },
   { key: 'assets.baseUrl', label: 'Base URL Server', group: 'asset' },
   { key: 'data.custom_images.peta_utama', label: 'Custom Image URL (Dummy/Override)', group: 'asset' },
+];
+
+// Gambar fenomena signifikan/regional pada slide Dinamika/Berita Atmosfer (Harian & Mingguan).
+// Urutan = prioritas. image: { asset: '<kunci Atmosfer Assets>' } atau { url: 'https://...' }
+// (host harus ada di allowlist proxy aset). Hanya fenomena signifikan/regional; poin rutin (suhu muka
+// laut, tekanan udara) sengaja tidak diberi aturan agar tidak meminta upload setiap minggu.
+// Kosong = tanpa gambar; bila fenomena disebut tetapi
+// gambarnya kosong/gagal diambil, dashboard meminta upload manual sebelum infografis dibuat.
+// Siklon, Kelvin, Rossby: sengaja tanpa URL — gambar diunggah manual saat infografis dibuat
+// (keputusan pemilik project, 2026-12-11).
+const SIGNIFICANT_PHENOMENA = [
+  { id: 'siklon', label: 'Siklon / Bibit Siklon Tropis', keywords: ['bibit siklon', 'siklon', 'tropical cyclone', 'badai tropis'], image: { url: '' } },
+  { id: 'mjo', label: 'Madden-Julian Oscillation (MJO)', keywords: ['madden-julian', 'madden julian', 'mjo'], image: { asset: 'mjo' } },
+  { id: 'kelvin', label: 'Gelombang Kelvin', keywords: ['kelvin'], image: { url: '' } },
+  { id: 'rossby', label: 'Gelombang Rossby', keywords: ['rossby'], image: { url: '' } },
 ];
 
 const INFOGRAPHIC_FORMS = [
@@ -127,12 +142,24 @@ const INFOGRAPHIC_FORMS = [
       { key: 'data.day3_awas', label: 'Hari 3 - Awas', group: 'input' },
       { key: 'data.day3_angin', label: 'Hari 3 - Angin Kencang', group: 'input' },
       { key: 'data.status_qc', label: 'Status QC', group: 'input' },
+      { key: 'data.raw_checkboxes', label: 'Input Mentah Checkbox (h1_waspada, ...)', group: 'input' },
 
+      { key: 'computed.source', label: 'Sumber Olahan (raw_checkboxes / text_fallback)', group: 'computed' },
       { key: 'computed.periode_label', label: 'Periode H+0 s.d H+2 (Otomatis)', group: 'computed' },
+      { key: 'computed.periode_label_title', label: 'Periode H+0 s.d H+2 (Huruf Judul)', group: 'computed' },
+      { key: 'computed.days', label: 'Array 3 Hari (index, hari, label_upper, levels, affected_count)', group: 'computed' },
+      { key: 'computed.days[0].levels.waspada.text', label: 'Teks Kab/Kota H1 Waspada ("A, B dan C")', group: 'computed' },
+      { key: 'computed.days[0].levels.waspada.count', label: 'Jumlah Kab/Kota H1 Waspada (dari raw)', group: 'computed' },
+      { key: 'computed.days[0].levels.waspada.is_all', label: 'H1 Waspada Seluruh NTT? (22 Kab/Kota)', group: 'computed' },
+      { key: 'computed.days[0].max_rain_level', label: 'Level Hujan Tertinggi H1', group: 'computed' },
+      { key: 'computed.level_defs', label: 'Definisi Level (label, ambang, potensi dampak)', group: 'computed' },
+      { key: 'computed.level_order', label: 'Urutan Level (waspada, siaga, awas, angin)', group: 'computed' },
+      { key: 'computed.any_warning', label: 'Ada Peringatan dalam 3 Hari?', group: 'computed' },
       { key: 'computed.hari_1_label', label: 'Label Tanggal Hari 1 (H+0)', group: 'computed' },
       { key: 'computed.hari_2_label', label: 'Label Tanggal Hari 2 (H+1)', group: 'computed' },
       { key: 'computed.hari_3_label', label: 'Label Tanggal Hari 3 (H+2)', group: 'computed' },
       { key: 'computed.dinamika_list', label: 'Array Poin Dinamika Atmosfer', group: 'computed' },
+      { key: 'computed.dinamika_pages', label: 'Halaman Berita Atmosfer (maks. 5) + gambar fenomena', group: 'computed' },
       { key: 'computed.himbauan_list', label: 'Array Poin Himbauan', group: 'computed' },
       { key: 'computed.stats.day1.waspada_count', label: 'Jml Kab/Kota H1 Waspada', group: 'computed' },
       { key: 'computed.stats.day1.siaga_count', label: 'Jml Kab/Kota H1 Siaga', group: 'computed' },
@@ -157,7 +184,7 @@ const INFOGRAPHIC_FORMS = [
       tgl_id: '2026-12-03',
       forecaster: 'Budi Santoso, S.Tr',
       nip: '19900101 201501 1 001',
-      dinamika_atmosfer: 'Terpantau daerah belokan angin di wilayah NTT|||Kelembaban udara lapisan 850-700 mb berkisar 70-90%',
+      dinamika_atmosfer: 'Terpantau daerah belokan angin di wilayah NTT|||Aktivitas Madden-Julian Oscillation (MJO) fase 4 mendukung pertumbuhan awan hujan di wilayah Indonesia bagian selatan termasuk NTT|||Kelembaban udara lapisan 850-700 mb berkisar 70-90%',
       himbauan: 'Masyarakat dihimbau waspada terhadap potensi hujan lebat disertai petir dan angin kencang berdurasi singkat.',
       day1_waspada: 'Kota Kupang, Kab. Kupang, TTS',
       day1_siaga: 'Manggarai, Manggarai Barat',
@@ -171,11 +198,26 @@ const INFOGRAPHIC_FORMS = [
       day3_siaga: '-',
       day3_awas: '-',
       day3_angin: '-',
+      raw_checkboxes: {
+        h1_waspada: ['Kota Kupang', 'Kabupaten Kupang', 'TTS'],
+        h1_siaga: ['Manggarai', 'Manggarai Barat'],
+        h1_awas: [],
+        h1_angin: ['Rote Ndao', 'Sabu Raijua'],
+        h2_waspada: ['Belu', 'Malaka', 'TTU'],
+        h2_siaga: [],
+        h2_awas: [],
+        h2_angin: ['Kota Kupang', 'Rote Ndao'],
+        h3_waspada: ['Sumba Timur', 'Sumba Barat'],
+        h3_siaga: [],
+        h3_awas: [],
+        h3_angin: [],
+      },
       status_qc: 'APPROVED',
       custom_images: {
         peta_utama: '',
       },
     },
+    phenomenonImages: SIGNIFICANT_PHENOMENA,
   },
   {
     id: 'mingguan',
@@ -208,6 +250,25 @@ const INFOGRAPHIC_FORMS = [
       { key: 'computed.tgl_akhir_label', label: 'Tanggal Akhir (Indo)', group: 'computed' },
       { key: 'computed.pantauan_list', label: 'Array Poin Pantauan', group: 'computed' },
       { key: 'computed.peringatan_list', label: 'Array Poin Peringatan', group: 'computed' },
+      { key: 'data.raw_json', label: 'Input mentah form (weatherData, pantauanData)', group: 'input' },
+      { key: 'computed.source', label: 'Sumber olahan (raw_json / text_fallback)', group: 'computed' },
+      { key: 'computed.periode_label_title', label: 'Periode (huruf kapital awal)', group: 'computed' },
+      { key: 'computed.forecaster', label: 'Forecaster on Duty', group: 'computed' },
+      { key: 'computed.nip', label: 'NIP Forecaster', group: 'computed' },
+      { key: 'computed.periods', label: 'Array 2 periode (p1: H..H+3, p2: H+4..H+6)', group: 'computed' },
+      { key: 'computed.periods[0].label', label: 'Label Periode I', group: 'computed' },
+      { key: 'computed.periods[0].islands', label: 'Array 7 pulau (urutan tetap)', group: 'computed' },
+      { key: 'computed.periods[0].islands[0].umumnya', label: 'Pulau: "Umumnya ..."', group: 'computed' },
+      { key: 'computed.periods[0].islands[0].potensi', label: 'Pulau: "Berpotensi ..." / "Tidak Berpotensi Hujan"', group: 'computed' },
+      { key: 'computed.periods[0].islands[0].rain_level', label: 'Pulau: level hujan 0-4', group: 'computed' },
+      { key: 'computed.periods[0].islands[0].icon', label: 'Pulau: ikon cuaca', group: 'computed' },
+      { key: 'computed.periods[0].rain_islands_count', label: 'Jumlah pulau berpotensi hujan', group: 'computed' },
+      { key: 'computed.any_rain', label: 'Ada potensi hujan dalam seminggu', group: 'computed' },
+      { key: 'computed.dinamika_list', label: 'Array poin dinamika (dari pantauanData)', group: 'computed' },
+      { key: 'computed.dinamika_pages', label: 'Halaman dinamika (maks. 5) + gambar fenomena', group: 'computed' },
+      { key: 'computed.dinamika_page_count', label: 'Jumlah halaman dinamika', group: 'computed' },
+      { key: 'computed.catatan_hujan', label: 'Kelas intensitas hujan', group: 'computed' },
+      { key: 'computed.kontak', label: 'Kontak & media sosial (slide penutup)', group: 'computed' },
 
       ...COMMON_ASSET_FIELDS,
     ],
@@ -230,11 +291,191 @@ const INFOGRAPHIC_FORMS = [
       alpan_p2: 'Hujan Ringan',
       sumba_p1: 'Cerah Berawan',
       sumba_p2: 'Hujan Sedang',
-      peringatan: 'Waspadai potensi banjir bandang dan tanah longsor di wilayah pegunungan Flores dan Timor.',
+      peringatan: 'Waspadai dampak Hujan Sedang - Lebat yang disertai Petir/Kilat dan Angin Kencang berdurasi singkat yang dapat menyebabkan bencana Hidrometeorologi.',
+      raw_json: {
+        weatherData: {
+          PTimor: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            }
+          },
+          PRote: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Sedang',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Sedang',
+              petir: true,
+              angin: false
+            }
+          },
+          PSabu: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: '-',
+              petir: false,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: false,
+              rainA: '-',
+              rainB: '-',
+              petir: false,
+              angin: false
+            }
+          },
+          PSumba: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: true
+            }
+          },
+          PFlores: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Sedang',
+              rainB: 'Hujan Sangat Lebat',
+              petir: true,
+              angin: true
+            }
+          },
+          PAdsole: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan Tebal',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            }
+          },
+          PAlpan: {
+            p1: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            },
+            p2: {
+              genA: 'Cerah Berawan',
+              genB: 'Berawan',
+              rainOn: true,
+              rainA: 'Hujan Ringan',
+              rainB: 'Hujan Lebat',
+              petir: true,
+              angin: false
+            }
+          }
+        },
+        pantauanData: {
+          musim: 'Angin Monsoon Timur mulai melemah sehingga sebagian wilayah Kabupaten di Pulau Flores telah memasuki musim hujan, sedangkan wilayah NTT lainnya masih berada dalam masa Pancaroba dari musim kemarau ke musim hujan.',
+          regional: 'Terpantau adanya daerah belokan, perlambatan, dan pertemuan angin di wilayah NTT yang didukung oleh aktivitas dinamika atmosfer skala regional berupa Madden-Julian Oscillation (MJO). Kondisi ini berpotensi meningkatkan pertumbuhan awan hujan dengan intensitas sedang hingga lebat.',
+          sigWeather: [
+            'Terpantau Bibit Siklon Tropis 91S di Samudra Hindia selatan NTB yang berpotensi meningkatkan kecepatan angin dan gelombang tinggi di perairan selatan NTT.'
+          ],
+          suhuLaut: {
+            min: '28',
+            max: '32',
+            anomaliMin: '-0.5',
+            anomaliMax: '+2.0'
+          },
+          tekanan: {
+            indoMin: '1008',
+            indoMax: '1012',
+            asiaMin: '1016',
+            asiaMax: '1033',
+            ausMin: '1008',
+            ausMax: '1022'
+          },
+          general: {
+            cuacaA: 'Cerah Berawan',
+            cuacaB: 'Berawan Tebal',
+            potensiOn: true,
+            potensiA: 'Hujan Ringan',
+            potensiB: 'Hujan Lebat',
+            petir: true,
+            angin: true,
+            lokasi: 'Wilayah NTT',
+            suhuMin: '16',
+            suhuMax: '35',
+            lembapMin: '50',
+            lembapMax: '95'
+          }
+        }
+      },
       custom_images: {
         peta_utama: '',
       },
     },
+    phenomenonImages: SIGNIFICANT_PHENOMENA,
   },
   {
     id: 'bandara',
@@ -245,32 +486,31 @@ const INFOGRAPHIC_FORMS = [
       { key: 'data.tgl_id', label: 'Tanggal ID', group: 'input' },
       { key: 'data.forecaster', label: 'Nama Forecaster', group: 'input' },
       { key: 'data.nip', label: 'NIP Forecaster', group: 'input' },
-      { key: 'data.peringatan', label: 'Peringatan Bandara', group: 'input' },
-      { key: 'data.raw_json.periods', label: 'Array Periode Cuaca Bandara', group: 'input' },
+      { key: 'data.peringatan', label: 'Peringatan Dini (poin dipisah |||)', group: 'input' },
+      { key: 'data.raw_json', label: 'Isian per periode {pagi, siang, malam, dinihari}', group: 'input' },
       { key: 'data.status_qc', label: 'Status QC', group: 'input' },
 
-      { key: 'computed.tgl_label', label: 'Label Tanggal (Indo)', group: 'computed' },
-      { key: 'computed.periods', label: 'Array Periode (Otomatis)', group: 'computed' },
-      { key: 'computed.periods_count', label: 'Jumlah Periode Bandara', group: 'computed' },
-      { key: 'computed.peringatan_list', label: 'Array Poin Peringatan', group: 'computed' },
+      { key: 'computed.tgl_label', label: 'Hari & tanggal ("Sabtu, 12 Desember 2026")', group: 'computed' },
+      { key: 'computed.forecaster', label: 'Forecaster on Duty', group: 'computed' },
+      { key: 'computed.periods', label: 'Array 4 periode: label, jam, suhu_text, cuaca_text, hujan_text (NOSIG bila tanpa hujan), has_rain, angin_text, vis_text, awan_text, awan_long, icon, is_empty', group: 'computed' },
+      { key: 'computed.any_rain', label: 'Ada potensi hujan di salah satu periode', group: 'computed' },
+      { key: 'computed.peringatan_list', label: 'Array Poin Peringatan Dini', group: 'computed' },
+      { key: 'computed.peringatan_long', label: 'Peringatan panjang (font dikecilkan)', group: 'computed' },
+      { key: 'assets.foto_bandara', label: 'Foto background (server/templates/infographics/bandara/assets/background.jpg)', group: 'asset' },
 
       ...COMMON_ASSET_FIELDS,
     ],
     sampleData: {
-      tgl_id: '2026-12-03',
+      tgl_id: '2026-12-12',
       forecaster: 'Andi Wijaya, S.Tr',
       nip: '19940815 201902 1 003',
-      peringatan: 'Waspada angin permukaan mencapai 22 knot dari arah Tenggara pada pukul 12.00 - 17.00 WITA.',
-      status_qc: 'APPROVED',
+      peringatan: 'Waspada potensi Hujan yang dapat disertai petir dan angin kencang.',
+      status_qc: 'NEED QC',
       raw_json: {
-        periods: [
-          { waktu: '08.00 - 12.00 WITA', cuaca: 'Cerah Berawan', angin: '120° / 12 kt', visibilitas: '10 km' },
-          { waktu: '12.00 - 18.00 WITA', cuaca: 'Berawan / Hujan Ringan', angin: '140° / 22 kt', visibilitas: '7 km' },
-          { waktu: '18.00 - 00.00 WITA', cuaca: 'Berawan', angin: '130° / 10 kt', visibilitas: '9 km' },
-        ],
-      },
-      custom_images: {
-        peta_utama: '',
+        pagi: { suhu_min: '28', suhu_max: '32', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '15', arah_min: '80', arah_max: '160', awan: 'FEW 1800 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
+        siang: { suhu_min: '30', suhu_max: '35', vis_val: '7', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan Tebal', angin_min: '5', angin_max: '20', arah_min: '180', arah_max: '320', awan: 'SCT 1700 FT - FEW CB 1300 FT BKN 1400 FT', rainOn: true, rainA: 'Hujan Ringan', rainB: 'Hujan Sedang', petir: true, angin: false },
+        malam: { suhu_min: '25', suhu_max: '28', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '15', arah_min: '100', arah_max: '200', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
+        dinihari: { suhu_min: '25', suhu_max: '27', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '5', arah_min: '80', arah_max: '140', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
       },
     },
   },

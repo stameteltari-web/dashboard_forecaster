@@ -1,8 +1,10 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+/* Font dimuat di index.html: Poppins (judul/label/tombol), Nunito (isi), JetBrains Mono (sandi). Key visual BMKG. */
 
 @theme {
-  --font-sans: "Inter", sans-serif;
+  --font-sans: "Nunito", "Segoe UI", Arial, sans-serif;
+  --font-display: "Poppins", "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --text-xs: calc(0.75rem + 1px);
   --text-sm: calc(0.875rem + 1px);
   --text-base: calc(1rem + 1px);
@@ -32,7 +34,8 @@
 :root {
     --base-font-size: 15px;
     --font-mono: 'JetBrains Mono', monospace;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Nunito', 'Segoe UI', Arial, sans-serif;
+    --font-display: 'Poppins', 'Segoe UI', Arial, sans-serif;
     --bmkg-navy: #182168;
     --bmkg-royal: #1A499A;
     --bmkg-sky: #4D99D3;
@@ -60,6 +63,11 @@ body {
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     @apply transition-colors duration-300;
+}
+
+/* Poppins untuk judul, label, dan tombol (skill bmkg-form-ui). */
+h1, h2, h3, h4, label, button {
+    font-family: var(--font-display);
 }
 
 html.dark body {

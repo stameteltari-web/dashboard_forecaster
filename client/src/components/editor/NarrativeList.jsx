@@ -30,7 +30,7 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
   const colors = {
     blue: { dot: 'bg-blue-500', btn: 'text-blue-600', template: 'bg-blue-600' },
     amber: { dot: 'bg-amber-500', btn: 'text-amber-600', template: 'bg-amber-500' },
-    indigo: { dot: 'bg-indigo-500', btn: 'text-indigo-600', template: 'bg-indigo-600' },
+    indigo: { dot: 'bg-[#1A499A]', btn: 'text-[#1A499A]', template: 'bg-[#1A499A]' },
     red: { dot: 'bg-red-500', btn: 'text-red-600', template: 'bg-red-600' },
   };
 
@@ -38,7 +38,7 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
 
   return (
     <div>
-      <ul className="space-y-2 p-3 bg-slate-50 rounded-xl min-h-[80px]">
+      <ul className="space-y-2 p-3 bg-[#F5F7FA] rounded-xl min-h-[80px]">
         {points.length === 0 && (
           <li className="text-xs text-slate-300 italic p-2">Belum ada poin. Klik "+ Tambah Poin" atau "CARI TEMPLATE".</li>
         )}
@@ -74,7 +74,7 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
           type="button"
           onClick={() => addPoint()}
           disabled={disabled}
-          className={`text-[10px] ${c.btn} font-bold disabled:opacity-50 hover:underline`}
+          className={`text-xs ${c.btn} font-bold disabled:opacity-50 hover:underline`}
         >
           + Tambah Poin
         </button>
@@ -83,7 +83,7 @@ export default function NarrativeList({ points, onChange, disabled, accentColor 
             type="button"
             onClick={onOpenTemplate}
             disabled={disabled}
-            className={`${c.template} text-white px-3 py-1 rounded-lg text-[10px] font-bold shadow-md disabled:opacity-50 hover:opacity-90 transition`}
+            className={`${c.template} text-white px-3 py-1 rounded-lg text-xs font-bold shadow-md disabled:opacity-50 hover:opacity-90 transition`}
           >
             CARI TEMPLATE
           </button>

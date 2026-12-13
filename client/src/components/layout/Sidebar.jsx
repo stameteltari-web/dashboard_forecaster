@@ -12,10 +12,13 @@ import {
   LogIn,
   Layers,
   Grid,
+  Database,
 } from 'lucide-react';
 import {
   DASHBOARD_NAV,
+  PERFORMA_NAV,
   MAIN_PRODUCTS,
+  DATABASE_NAV,
   OTHER_PRODUCTS,
   ADMIN_NAV,
 } from './navConfig';
@@ -105,9 +108,11 @@ export default function Sidebar({
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isDatabaseRoute = DATABASE_NAV.some((p) => p.path === location.pathname);
   const isOtherProductRoute = OTHER_PRODUCTS.some((p) => p.path === location.pathname);
 
   const [mainOpen, setMainOpen] = useState(true);
+  const [databaseOpen, setDatabaseOpen] = useState(true);
   const [otherOpen, setOtherOpen] = useState(isOtherProductRoute);
   const [adminOpen, setAdminOpen] = useState(isAdminRoute);
   const [hoveredTooltip, setHoveredTooltip] = useState(null);
@@ -126,6 +131,10 @@ export default function Sidebar({
   useEffect(() => {
     if (isOtherProductRoute) setOtherOpen(true);
   }, [isOtherProductRoute]);
+
+  useEffect(() => {
+    if (isDatabaseRoute) setDatabaseOpen(true);
+  }, [isDatabaseRoute]);
 
   const handleMouseEnter = (e, label) => {
     if (!collapsed) return;
@@ -291,9 +300,10 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav className="relative z-10 flex-1 overflow-y-auto py-4 space-y-1 custom-scrollbar">
-        {/* Dashboard always visible */}
+        {/* Dashboard & Performa (Standalone) */}
         <div className="space-y-1">
           {renderNavLink(DASHBOARD_NAV)}
+          {isAuthenticated && renderNavLink(PERFORMA_NAV)}
         </div>
 
         {/* Authenticated Operational Groups */}
@@ -328,6 +338,37 @@ export default function Sidebar({
               /* Collapsed: all 6 Produk Utama icons directly on sidebar */
               <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
                 {MAIN_PRODUCTS.map((item) => renderNavLink(item, true))}
+              </div>
+            )}
+
+            {/* Database (Grup Tersendiri) */}
+            {!collapsed ? (
+              <div className="pt-2 mt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setDatabaseOpen((prev) => !prev)}
+                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#4D99D3] hover:text-white transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Database size={13} />
+                    Database
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 ${
+                      databaseOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {databaseOpen && (
+                  <div className="mt-1 space-y-0.5">
+                    {DATABASE_NAV.map((item) => renderNavLink(item, true))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
+                {DATABASE_NAV.map((item) => renderNavLink(item, true))}
               </div>
             )}
 

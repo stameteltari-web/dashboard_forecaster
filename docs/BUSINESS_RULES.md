@@ -1,0 +1,151 @@
+# Business Rules
+
+Hanya aturan yang **ditemukan di kode**. Label: **[FAKTA]** (dengan rujukan file) · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
+Jangan mengubah aturan di bawah tanpa persetujuan pemilik project.
+
+## 1. Aturan umum produk (Harian, Mingguan, Bandara)
+
+- **Satu record per tanggal**: `tgl_id` UNIQUE; simpan = upsert (`ON CONFLICT (tgl_id) DO UPDATE`). Menyimpan ulang menimpa record tanggal tersebut, termasuk `status_qc` dan `status_sosmed` yang dikirim client **[FAKTA]** (`routes/daily.js`, `weekly.js`, `bandara.js`).
+- Tanggal wajib format `YYYY-MM-DD` (`requireDate`) **[FAKTA]**.
+- Narasi disanitasi: hanya tag `b, strong, i, em, u, br, p, ul, ol, li`; atribut dibuang **[FAKTA]** (`utils/security.js`).
+- Nilai default status: `status_qc = 'NEED QC'`, `status_sosmed = 'Belum Terkirim'` **[FAKTA]**.
+- Endpoint `recall` (GET) **tidak memerlukan login** **[FAKTA]**.
+- Recall Harian & Mingguan mengembalikan **array berurutan** (meniru format GAS), bukan objek; client bergantung pada indeks (mis. `data[18]` = status sosmed harian, `data[19]` mingguan) **[FAKTA]** (`SosmedQCModal.jsx`). Mengubah urutan kolom akan merusak client.
+
+## 2. Status QC
+
+```mermaid
+stateDiagram-v2
+  [*] --> NEED_QC: save (default)
+  NEED_QC --> QC_PASS: POST /api/qc/approve
+  NEED_QC --> REJECTED: POST /api/qc/update
+  NEED_QC --> REVISION: POST /api/qc/update
+  QC_PASS --> NEED_QC: save ulang / qc/update
+```
+- Nilai valid: `NEED QC`, `QC PASS`, `REJECTED`, `REVISION` **[FAKTA]**.
+- `qc/approve` & `qc/update` hanya butuh login — **tidak ada pembatasan role atau larangan self-approve di server** **[FAKTA]**.
+- **QC mandiri adalah keputusan desain**: semua user login boleh memberi QC PASS, termasuk pembuat produk, agar produksi tidak tertunda menunggu verifikator (pemilik project, 2026-12-11). Jangan menambah pembatasan role QC tanpa persetujuan.
+- **Bandara memakai self QC** (pemilik project, 2026-12-13): form menyimpan dengan `statusQC = 'QC PASS'`, jadi tidak perlu menekan QC PASS di dashboard. Menyimpan ulang tetap QC PASS. Harian & Mingguan tidak berubah (default `NEED QC`).
+- UI: tombol cetak/kirim sosmed untuk produk tertentu hanya aktif bila `QC PASS` (`ArsipTable.jsx`); dashboard menganggap produk "selesai" bila `QC PASS` **dan** `Terkirim` **[FAKTA]** (`DashboardPage.jsx`).
+- Preview PNG diberi watermark sesuai status QC **[FAKTA]** (`pdfService.js`).
+
+## 3. Distribusi sosial media / WhatsApp (via n8n)
+
+### 3a. Alur aktif (2026-12-13, keputusan pemilik project)
+n8n tidak lagi mengirim balik gambar preview. Alurnya:
+1. Dashboard → tombol kirim → **preview infografis** (slide aktif produk).
+2. Tombol **Kirim ke Sosmed** → `POST /api/sosmed/publish` (produk harian/mingguan/bandara, harus `QC PASS`, `sosmedEnabled` tidak false).
+3. Server membuat **caption**: AI (Gemini, `aiCaptionEnabled` default aktif) dulu; bila gagal → salah satu caption manual dipilih **acak**. Bila admin belum mengisi caption manual, dipakai 3 caption contoh bawaan.
+4. Status `Sending`; di background slide dirender ke PNG, diunggah ke R2/`uploads/public`, lalu payload `{ produk, produk_label, tanggal, links[], caption, caption_source }` dikirim ke webhook.
+5. Status ditentukan dari **response** n8n (keputusan pemilik project, 2026-12-13; workflow < 90 detik), ditunggu maks. **90 detik**. Workflow n8n perlu node **Respond to Webhook** di akhir:
+   - `{ "status": "Terkirim" }` → `Terkirim`;
+   - `{ "status": "ERROR", "pesan": "..." }`, HTTP 4xx/5xx, atau webhook tidak terjangkau → `ERROR` (kirim ulang dari dashboard);
+   - timeout, HTTP 502/503/504/522/524, atau balasan tanpa field `status` (mis. mode respond "Immediately") → tetap `Sending` dan **menunggu callback** (lihat di bawah). Bila callback tidak tersedia/tidak datang → **`Belum Dikonfirmasi`**: ikon oranye di dashboard "cek akun sosmed, kirim ulang, atau hubungi admin" (klik → preview → Kirim ulang);
+   - gagal render/unggah → `ERROR`.
+   - `Sending` tanpa proses kirim aktif (mis. server restart di tengah pengiriman; pelacak in-memory `services/sosmedDispatchTracker.js`) ditampilkan sebagai `Belum Dikonfirmasi` di dashboard, dan boleh dikirim ulang.
+6. **Callback n8n** (2026-12-13, keputusan pemilik project: workflow bisa > 90 detik). Payload publish juga berisi `send_id`, `callback_url`, `callback_token`. Di akhir workflow n8n memanggil `POST callback_url` dengan `{ "send_id": "...", "token": "<callback_token>", "status": "Terkirim" | "ERROR", "pesan": "..." }`.
+   - Token = HMAC-SHA256(`send_id`) dengan kunci turunan `JWT_SECRET`; berlaku 24 jam, hanya untuk produk + tanggal + pengiriman itu. **Tanpa tabel baru / migration.**
+   - Batas tunggu `SOSMED_CALLBACK_WAIT_MINUTES` (default 5 menit); lewat batas → `Belum Dikonfirmasi`. Callback yang terlambat tetap diterima dan mengganti status.
+   - Callback dari pengiriman lama setelah ada kirim ulang ditolak (409). Selama menunggu callback, kirim ulang ditolak (409).
+   - `callback_url` = `SOSMED_CALLBACK_URL` atau `PUBLIC_BASE_URL` + `/api/sosmed/publish-callback`; bila kosong/localhost/IP privat → `null` (n8n tidak bisa callback; status dari response saja).
+   - Rekomendasi workflow: Webhook node respond **Immediately**, lalu HTTP Request ke `callback_url` di akhir (cabang sukses & gagal).
+- Webhook: `productSettings[type].webhookUrl` (Admin → Produk Dashboard) → tabel `webhooks` n8n aktif → env `N8N_WEBHOOK_URL`.
+- Caption WhatsApp (`waCaption`, satu template) disimpan tetapi **tidak** dikirim ke sosmed; disiapkan untuk tombol Kirim ke WA.
+- Key caption `{{...}}`: umum `produk`, `tanggal`, `forecaster`; Harian `periode`, `ringkasan_peringatan`, `dinamika`, `himbauan`; Mingguan `periode`, `periode_1`, `periode_2`, `ringkasan_cuaca`, `dinamika`, `peringatan`; Bandara `ringkasan_periode`, `peringatan`.
+
+### 3b. Alur lama (tidak dipakai UI sejak 2026-12-13; endpoint dipertahankan)
+
+```mermaid
+sequenceDiagram
+  participant UI as SosmedQCModal
+  participant BE as Backend
+  participant N as n8n
+  UI->>BE: POST /api/sosmed/status (Sending)
+  UI->>BE: POST /api/sosmed/send {tglId,type}
+  BE->>BE: status_sosmed = On Process
+  BE->>BE: render PNG infografis → R2 / uploads publik [background]
+  BE-)N: payload (pdf_url, converted_images, infographic_images, narasi) [background]
+  N->>BE: POST /api/sosmed/callback (secret) → previews, resumeUrl, Ready for QC
+  UI->>BE: POST /api/sosmed/resume (pilihan slide)
+  BE-)N: resumeUrl
+  N->>BE: POST /api/sosmed/finalize (secret) → Terkirim / ERROR
+```
+- URL webhook diambil dari tabel `webhooks` (`name ILIKE '%n8n%' AND status='active'`), fallback `N8N_WEBHOOK_URL` **[FAKTA]**.
+- **Infografis ke n8n** (2026-12-11, permintaan pemilik project). Bila produk punya slide infografis aktif, `/send` merender semua slide ke PNG di background, mengunggahnya ke penyimpanan publik, lalu menambahkan `infographic_images: [{ order, slide_id, slide_name, url }]` dan `infographic_storage` (`r2`/`local`) ke payload. Field lama (`pdf_url`, `converted_images`) tetap dikirim; workflow n8n memilih field mana yang dipakai.
+  - Penyimpanan: Cloudflare R2 bila env `R2_*` lengkap; bila tidak, `server/uploads/public/` + `PUBLIC_BASE_URL`. Bila keduanya tidak tersedia, atau `PUBLIC_BASE_URL` menunjuk localhost/IP privat, `/send` **ditolak** dengan pesan, dan status sosmed tidak diubah.
+  - Gagal render/upload → status `ERROR`, sama seperti kegagalan n8n.
+  - Gambar fenomena yang belum diunggah tidak menghalangi: slide terkirim tanpa gambar itu.
+  - URL diberi `?v=<timestamp>`; file ditimpa per tanggal (`infografis/<type>/<tgl>/NN-<slide>.png`).
+- Sesi QC harian dipulihkan bila `status_sosmed='On Process'` dan `resume_url`+`previews_json` ada **[FAKTA]**.
+- Slide wajib/default per tipe diatur di `sosmed_configs` **[FAKTA]**.
+- Status sosmed valid: `Belum Terkirim`, `On Process`, `Ready for QC`, `Sending`, `Terkirim`, `ERROR`, `Belum Dikonfirmasi` (sejak 2026-12-13) **[FAKTA]**. Client juga mengirim `'Gagal'` (`SosmedQCModal.jsx`) bila pengiriman ke n8n gagal. Ini **disengaja**: workflow n8n tidak punya node error, jadi status gagal ditandai dari sisi portal (pemilik project, 2026-12-11). Namun `'Gagal'` belum ada di whitelist `STATUS_SOSMED` (`server/utils/security.js`), sehingga request tersebut saat ini **ditolak server (400)** dan status tidak tersimpan **[FAKTA]**.
+- `api.finalizeSosmed` (`client/src/api/client.js`) memanggil `/api/sosmed/finalize` yang memerlukan secret webhook → panggilan dari browser akan 401 **[FAKTA]**; **[BELUM DIKETAHUI]** apakah masih dipakai.
+
+## 4. Aerodrome Warning (AD_WRNG / WS_WRNG)
+- `seqNo` wajib bilangan bulat ≥ 1; `validFrom` & `validTo` wajib **[FAKTA]** (`routes/aerodrome.js`).
+- Aksi `ISSUE` → status `ACTIVE`. Aksi `CANCEL` → record baru dengan status `ENDED` dan `ended_at` diisi; bila `cancelledTargetId` ada, warning target diubah ke `CANCELLED` (dalam transaksi) **[FAKTA]**.
+- `POST /:id/end` → status `ENDED` (komentar: "BAB V PerBMKG 1/2021") **[FAKTA]**.
+- Nomor urut berikutnya disarankan via `GET /next-seq?tglUtc&type` **[FAKTA]**.
+- Default stasiun `WATT`; jam operasional default produk 22:00–14:00 UTC (`opsConfig` di `dashboardProductsService.js`) **[FAKTA]**.
+
+## 5. Flight Document
+- `doc_key` unik per dokumen; dokumen per tanggal + jam UTC (termasuk jam kustom hingga 10 karakter) **[FAKTA]**.
+- Saat simpan: bila dokumen sudah ada dan **seluruh aset sudah OK, aset dikunci**; bila belum semua OK, aset boleh diperbarui **[FAKTA]** (komentar `routes/flightDoc.js` ~L350).
+- Pengambilan aset: HTTP langsung (beberapa strategi header), fallback webhook n8n aset bila dikonfigurasi **[FAKTA]**.
+- Upload aset manual maks 2 MB **[FAKTA]**.
+- URL webhook: `flight_doc_settings` → pengaturan produk dashboard (`flight`) → tabel `webhooks` lama **[FAKTA]**.
+
+## 6. Verifikasi TAF (SOP/024/DM/X/2025)
+Sumber: `services/tafVerificationEngine.js` **[FAKTA]**.
+- Membandingkan TAF dengan METAR/SPECI pada **12 jam pertama**, 6 parameter: arah angin, kecepatan angin, visibilitas, presipitasi sedang/lebat, jumlah awan, tinggi awan.
+- Arah angin benar bila selisih ≤ 60° atau kecepatan observasi < 10 kt; aturan khusus `VRB`.
+- Kecepatan benar bila selisih ≤ 10 kt **dan** keberadaan gust sama.
+- Visibilitas dibandingkan per kelas: <800, <1500, <3000, ≤5000, >5000 m.
+- Jumlah awan: kelas (SKC/FEW/SCT/NSC/CAVOK/NCD) vs (BKN/OVC); otomatis benar bila NCD/CAVOK/NSC/SKC atau dasar awan > 5000 ft.
+- Tinggi awan: benar bila keduanya ≥ 5000 ft; jika TAF < 1000 ft toleransi ±100 ft, selain itu ±30%. NCD dianggap 5000 ft.
+- Grup BECMG: nilai di antara kondisi lama dan baru dianggap benar.
+- Jam TAF valid: `00`, `06`, `12`, `18`; `taf_key = YYYY-MM-DD_HH` **[FAKTA]** (`routes/tafDatabase.js`, migration 028).
+- `POST /api/taf-verification/run` dengan `resetAll=true` tanpa `date`/`month` **menghapus seluruh** `taf_verification_results` sebelum menghitung ulang **[FAKTA]**.
+- Rekapitulasi 5 tabel: kinerja per forecaster, skill Wx & gust, change group, blindspot per 3 jam UTC, safety & severity log.
+
+## 7. TAF / METAR database
+- Assign forecaster (TAF) / observer (METAR): bila sudah ter-assign, **hanya admin/superadmin** yang boleh mengganti (403 untuk lainnya) **[FAKTA]**.
+- Sync TAF dari n8n mempertahankan `forecaster_id/name` yang sudah di-assign **[FAKTA]** (`tafSyncService.js`).
+- **Slot TAF** (sejak 2026-12-13, sync n8n & import CSV): `tanggal_utc` + `jam_utc` diambil dari **awal masa berlaku** di sandi (`DDHH/DDHH`), bukan dari jam terbit. Contoh `TAF WATT 112300Z 1200/1300` → `2026-12-12_00`. TAF AMD yang berlaku di tengah slot masuk ke slot 6-jam yang memuatnya. Versi COR/AMD/CCA diproses setelah versi asli sehingga **versi terakhir menimpa** sandi; forecaster yang sudah di-assign tetap. Sebelumnya jam terbit (`05:00`, `11:00`, `17:00`, `23:00`) dipakai langsung sehingga semua TAF n8n dilewati ("0 TAF baru").
+- TAF yang belum di-assign tetap diverifikasi dan direkap sebagai **`Belum Di-assign`**; assign forecaster setelahnya ikut memperbarui `taf_verification_results.forecaster_name` **[FAKTA]**.
+- Auto-assign TAF berdasarkan jadwal dinas: hook ada tetapi **selalu mengembalikan null** (sengaja dinonaktifkan) **[FAKTA]**.
+- Auto-sync METAR: jam 00/06/12/18 UTC, menit `offset..offset+4` (default offset 2), sekali per slot **[FAKTA]**.
+
+## 8. Jadwal dinas
+- Satu jadwal per (bulan, tahun); status `DRAFT → PUBLISHED → ARCHIVED`. Jadwal ARCHIVED tidak dapat dipublikasikan ulang **[FAKTA]** (`routes/schedules.js`).
+- SOP harian user diambil dari jadwal **PUBLISHED** untuk shift hari ini; fallback ke `config_sop` berdasarkan jam WITA (Pagi/Siang/Malam) **[FAKTA]** (`routes/sop.js`).
+- Daftar personel jadwal: user dengan role operasional `forecaster/observer/teknisi` **[FAKTA]**.
+
+## 9. Tukar shift
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING_PEER: requester mengajukan
+  PENDING_PEER --> PENDING_ADMIN: target APPROVE
+  PENDING_PEER --> REJECTED_PEER: target REJECT
+  PENDING_ADMIN --> APPROVED: admin APPROVE (entri jadwal ditukar)
+  PENDING_ADMIN --> REJECTED_ADMIN: admin REJECT
+  PENDING_PEER --> CANCELLED: requester cancel
+  PENDING_ADMIN --> CANCELLED: requester cancel
+```
+- Hanya target yang dapat merespons tahap peer; hanya pengaju yang dapat membatalkan; hanya status pending yang bisa dibatalkan **[FAKTA]** (`routes/shiftSwaps.js`).
+- Setiap aksi dicatat di `shift_swap_logs` **[FAKTA]**.
+- Persetujuan admin meng-update `schedule_entries.shift_code` kedua user (pertukaran kode shift) **[FAKTA]** (`routes/shiftSwaps.js` ~L280–290).
+
+## 10. Pengguna & role
+- Role valid: `admin`, `superadmin`, `forecaster`, `observer`, `teknisi`; user dapat memiliki banyak role (`roles[]`) **[FAKTA]**.
+- Hanya superadmin yang dapat memberi role superadmin; admin (non-super) hanya dapat menghapus akun forecaster **[FAKTA]** (`routes/users.js`).
+- Divisi default diturunkan dari role (teknisi→TEKNISI, observer→OBSERVASI, forecaster→FORECAST, lainnya→MANAJEMEN); akun operasional otomatis ditambahkan ke `forecasters` **[FAKTA]**.
+- **Catatan**: migration 014 mengubah semua role `observer` menjadi `forecaster` **[FAKTA]**. Dulu terulang setiap migrate; dengan pencatat `schema_migrations` (setelah baseline) tidak lagi.
+
+## 11. Konten admin (SOP, template, auto-format)
+- Pengelolaan SOP, template narasi, dan auto-format rules dimaksudkan **khusus admin** (pemilik project, 2026-12-11). UI-nya hanya ada di `/admin/*`.
+- Di server, endpoint mutasinya (`POST/PUT/DELETE /api/sop`, `/api/templates`, `/api/auto-format`) baru memeriksa **login**, belum role admin **[FAKTA]** — lihat [AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md) §5.
+
+## 12. Hal yang belum dapat diverifikasi
+- Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

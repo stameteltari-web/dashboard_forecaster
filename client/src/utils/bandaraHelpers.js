@@ -71,7 +71,7 @@ export function buildBandaraPayload({ date, forecaster, periods, points, statusQ
     peringatan: peringatanHtml,
     raw_json: periods,
     statusQC: statusQC || 'NEED QC',
-    statusSosmed: statusSosmed || '-',
+    statusSosmed: statusSosmed || 'Belum Terkirim',
     nip: nip || ''
   };
 
@@ -82,9 +82,21 @@ export function buildBandaraPayload({ date, forecaster, periods, points, statusQ
 
 /** Parse the returned DB structure into frontend form state */
 export function parseBandaraRecallData(data) {
-  const periods = data.raw_json && Object.keys(data.raw_json).length > 0
-    ? data.raw_json
-    : createEmptyBandaraState();
+  // Gabungkan tiap periode dengan state kosong agar raw_json yang tidak lengkap
+  // atau rusak (mis. {"test":true}) tidak merusak form.
+  let raw = data.raw_json;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch (_e) { raw = null; }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+  const periods = {};
+  for (const p of BANDARA_PERIODS) {
+    const src = raw[p.id];
+    periods[p.id] = {
+      ...createEmptyPeriodState(),
+      ...(src && typeof src === 'object' && !Array.isArray(src) ? src : {}),
+    };
+  }
 
   // Rebuild narrative list points
   let points = [];

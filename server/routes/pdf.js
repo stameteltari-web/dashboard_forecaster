@@ -7,6 +7,12 @@ const { execFile } = require('child_process');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { requireDate } = require('../utils/security');
+const {
+  parsePgOrJsonArray,
+  cleanNarrativeLine,
+  formatPantauanFromData,
+  formatPeriodWeatherCell,
+} = require('../utils/mingguanFormat');
 
 async function lookupForecasterInfo(name) {
   if (!name || name === '-') return { nip: '', ttd_path: '' };
@@ -559,122 +565,6 @@ router.post('/generate-puppeteer', requireAuth, async (req, res) => {
     res.json({ status: 'error', message: err.toString() });
   }
 });
-
-function parsePgOrJsonArray(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
-  const s = String(val).trim();
-  if (!s) return [];
-  // JSON array
-  if (s.startsWith('[') && s.endsWith(']')) {
-    try {
-      const arr = JSON.parse(s);
-      if (Array.isArray(arr)) return arr.map(v => String(v || '').trim()).filter(Boolean);
-    } catch (_) {}
-  }
-  // PostgreSQL array literal {"item 1","item 2"}
-  if (s.startsWith('{') && s.endsWith('}')) {
-    const inner = s.slice(1, -1).trim();
-    if (!inner) return [];
-    const items = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < inner.length; i++) {
-      const ch = inner[i];
-      if (ch === '\\' && i + 1 < inner.length) {
-        cur += inner[++i];
-      } else if (ch === '"') {
-        inQuotes = !inQuotes;
-      } else if (ch === ',' && !inQuotes) {
-        if (cur.trim()) items.push(cur.trim());
-        cur = '';
-      } else {
-        cur += ch;
-      }
-    }
-    if (cur.trim()) items.push(cur.trim());
-    return items;
-  }
-  return s.split(/\|\|\||\n/).map(v => v.trim()).filter(Boolean);
-}
-
-function cleanNarrativeLine(txt) {
-  if (!txt) return '';
-  return String(txt)
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<(?!\/?(?:b|strong)(?=>|\s))[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/^[\u2022•\-]\s*/, '')
-    .trim();
-}
-
-function formatPantauanFromData(d) {
-  if (!d) return [];
-  const items = [];
-  if (d.musim) items.push(cleanNarrativeLine(d.musim));
-  if (d.regional) items.push(cleanNarrativeLine(d.regional));
-  if (Array.isArray(d.sigWeather) && d.sigWeather.length > 0) {
-    items.push(d.sigWeather.map(pt => cleanNarrativeLine(pt)).filter(Boolean).join('\n'));
-  }
-  if (d.kelembaban) items.push(cleanNarrativeLine(d.kelembaban));
-
-  // D. Suhu Muka Laut — text mode vs parameter mode
-  if (d.suhuLautMode === 'text') {
-    if (d.suhuLautText) items.push(cleanNarrativeLine(d.suhuLautText));
-  } else if (d.suhuLaut && (d.suhuLaut.min || d.suhuLaut.max)) {
-    items.push(`Suhu muka laut di wilayah NTT umumnya berkisar antara ${d.suhuLaut.min}°C – ${d.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${d.suhuLaut.anomaliMin}°C hingga ${d.suhuLaut.anomaliMax}°C.`);
-  }
-
-  // E. Tekanan Udara — text mode vs parameter mode
-  if (d.tekananMode === 'text') {
-    if (d.tekananText) items.push(cleanNarrativeLine(d.tekananText));
-  } else if (d.tekanan && (d.tekanan.indoMin || d.tekanan.indoMax)) {
-    items.push(`Tekanan udara di wilayah Indonesia pada umumnya berkisar antara ${d.tekanan.indoMin} – ${d.tekanan.indoMax} hPa. Tekanan udara di wilayah Asia berkisar antara ${d.tekanan.asiaMin} – ${d.tekanan.asiaMax} hPa, sedangkan di wilayah Australia berkisar antara ${d.tekanan.ausMin} hPa – ${d.tekanan.ausMax} hPa.`);
-  }
-
-  // F. General Condition — text mode vs parameter mode
-  if (d.generalMode === 'text') {
-    if (d.generalText) items.push(cleanNarrativeLine(d.generalText));
-  } else if (d.general) {
-    const genCuaca = (d.general.cuacaA && d.general.cuacaA !== '-')
-      ? (d.general.cuacaB && d.general.cuacaB !== '-' ? `${d.general.cuacaA} – ${d.general.cuacaB}` : d.general.cuacaA)
-      : '-';
-    let genPotensi = '';
-    if (d.general.potensiOn) {
-      const pRange = (d.general.potensiA && d.general.potensiA !== '-')
-        ? (d.general.potensiB && d.general.potensiB !== '-' ? `${d.general.potensiA} – ${d.general.potensiB}` : d.general.potensiA)
-        : '';
-      const ex = [];
-      if (d.general.petir) ex.push('petir');
-      if (d.general.angin) ex.push('angin kencang');
-      const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-      const lokasi = d.general.lokasi || 'seluruh wilayah NTT';
-      if (pRange) genPotensi = ` dan ada potensi ${pRange} di ${lokasi}${ekstra}`;
-    }
-    items.push(`Kondisi cuaca secara umum ${genCuaca}${genPotensi}. Suhu udara berkisar dari ${d.general.suhuMin} – ${d.general.suhuMax}°C, kelembaban udara berkisar antara ${d.general.lembapMin} – ${d.general.lembapMax}%.`);
-  }
-  return items.filter(Boolean);
-}
-
-function formatPeriodWeatherCell(p) {
-  if (!p || Object.keys(p).length === 0) return null;
-  const cuaca = (p.genA && p.genA !== '-')
-    ? (p.genB && p.genB !== '-' ? `${p.genA} – ${p.genB}` : p.genA)
-    : '-';
-  let hujanText = '';
-  if (p.rainOn) {
-    const stripHujan = (s) => String(s || '').replace(/^Hujan\s+/i, '').trim();
-    const rA = (p.rainA && p.rainA !== '-') ? stripHujan(p.rainA) : '';
-    const rB = (p.rainB && p.rainB !== '-') ? stripHujan(p.rainB) : '';
-    const hujanRange = rA ? (rB && rB !== rA ? `${rA} – ${rB}` : rA) : '';
-    const ex = [];
-    if (p.petir) ex.push('Petir');
-    if (p.angin) ex.push('Angin Kencang');
-    const ekstra = ex.length > 0 ? ` disertai ${ex.join(' dan ')}` : '';
-    if (hujanRange) hujanText = `\nBerpotensi Hujan ${hujanRange}${ekstra}.`;
-  }
-  return `Umumnya ${cuaca}.${hujanText}`;
-}
 
 function buildMingguanPuppeteerPayload(tglId, { rawJson = {}, dbRow = {}, forecaster = '-', nip = '-', ttdUrl = '' }) {
   const d1 = new Date(tglId);

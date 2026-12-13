@@ -1,0 +1,69 @@
+# Authorization Matrix
+
+Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
+
+## 1. Mekanisme autentikasi
+- Login `POST /api/auth/login` → bcrypt compare → JWT (payload: `id, username, role, roles, division, team_role, display_name`, berlaku 24 jam) disimpan di cookie **HttpOnly** `token`, `sameSite=strict`, `secure` mengikuti `COOKIE_SECURE` atau deteksi HTTPS **[FAKTA]**.
+- CSRF double-submit: cookie `csrfToken` (bukan HttpOnly) harus sama dengan header `X-CSRF-Token` untuk method non-GET/HEAD/OPTIONS **bila cookie `token` ada** **[FAKTA]** (`middleware/csrfProtection.js`).
+  - Path dikecualikan: `/api/auth/login`, `/api/webhook/callback`, `/api/sosmed/callback`, `/api/sosmed/finalize`, `/api/sosmed/publish-callback`, `/api/taf-db/webhook`, `/api/metar-db/webhook`.
+- `requireAuth` memverifikasi JWT; role diambil dari **payload token**, bukan DB → perubahan role baru berlaku setelah login ulang **[FAKTA]**.
+- `requireRole(...roles)`: lolos bila user punya salah satu role yang diminta, atau `superadmin` **[FAKTA]**.
+- Tidak ada lock akun / MFA; rate limit login 10 percobaan / 15 menit per IP **[FAKTA]**.
+
+## 2. Role
+| Role | Keterangan |
+|---|---|
+| `superadmin` | Akses penuh; satu-satunya yang dapat hapus history produk, kelola `webhooks_admin`, memberi role superadmin |
+| `admin` | Panel admin, konfigurasi, jadwal, user (terbatas) |
+| `forecaster` | Akun operasional prakirawan |
+| `observer` | Akun operasional observasi (catatan: migration 014 mengonversi `observer` → `forecaster`; dengan pencatat migration hal ini tidak terulang setelah baseline) |
+| `teknisi` | Akun operasional teknisi |
+
+`team_role` (mis. KETUA_TIM_FCT, KOORBID, KEPALA_STASIUN) dan `division` dipakai untuk jadwal/verifikator; **tidak** dipakai untuk otorisasi API **[FAKTA]** (tidak ada middleware yang memeriksanya).
+
+## 3. Matriks akses API (ringkas)
+
+`✔` diizinkan · `—` ditolak · `P` publik (tanpa login).
+
+| Kelompok endpoint | Publik | forecaster/observer/teknisi | admin | superadmin |
+|---|---|---|---|---|
+| Recall produk (GET daily/weekly/bandara recall), dashboard arsip, ticker, quick links, logbook GET, assets GET & proxy, display GET, nowcasting GET, forecasters GET, templates GET, auto-format GET, sop GET, sosmed config GET, aerodrome list/pdf, dashboard-products GET, taf performance | P | ✔ | ✔ | ✔ |
+| Simpan produk (daily/weekly/bandara/aerodrome/flight-doc/nowcasting), muat data Bandara terakhir (`GET /bandara/latest`), preview infografis Bandara (`POST /bandara/preview-infographic`), PDF, QC approve/update, sosmed send/publish/status/resume/whatsapp, logbook POST, AI analyze, render & ekspor PNG/ZIP infografis arsip, upload gambar fenomena | — | ✔ | ✔ | ✔ |
+| Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
+| TAF/METAR DB CRUD, sync, verifikasi run, cek cetak & ringkasan rekap verifikasi | — | ✔ | ✔ | ✔ |
+| Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |
+| Re-assign TAF/METAR yang sudah ter-assign | — | — | ✔ | ✔ |
+| Jadwal: `my`, `today-sop`, archives, PDF, shift-codes GET; tukar shift (ajukan, respon peer, batal) | — | ✔ | ✔ | ✔ |
+| Jadwal: kelola bulanan, publish/arsip, OCR, team leaders, SOP shift code; respon admin tukar shift | — | — | ✔ | ✔ |
+| Users (CRUD) | — | — | ✔ (hapus hanya forecaster; tidak dapat memberi superadmin) | ✔ |
+| Forecasters PUT/DELETE/TTD, quicklinks/ticker/display/sosmed config & caption-keys/caption-preview/dashboard-products/flight-doc defaults/infographics/database-webhooks-admin | — | — | ✔ | ✔ |
+| Nowcasting upload-map & map-config | — | — | — (bug, lihat §5) | ✔ |
+| Hapus history produk (`DELETE /dashboard/:type/:tglId`), `webhooks_admin` | — | — | — | ✔ |
+| Webhook n8n (`sosmed/callback`, `sosmed/finalize`, `webhook/callback`, `taf-db/webhook`, `metar-db/webhook`) | Shared secret | | | |
+| Callback kirim sosmed (`sosmed/publish-callback`) | Token HMAC per pengiriman (tanpa login) | | | |
+
+## 4. Matriks akses UI (frontend)
+| Area | Penjaga | Perilaku |
+|---|---|---|
+| `/` Dashboard | tidak ada | Publik; aksi tertentu memerlukan login (401 → `GlobalLoginModal`) |
+| Halaman produk & database & profil | `ProtectedRoute` | Belum login → `/forecaster-login` |
+| `/admin/*` | `AdminLayout` | Belum login → `/login`; tanpa role admin/superadmin → `/` |
+| Menu admin di sidebar | `Sidebar.jsx` | Hanya tampil untuk admin/superadmin |
+| Menu profil | `Sidebar.jsx`/`TopNavbar.jsx` | Memeriksa `user.role === 'forecaster'` (role utama saja) |
+
+Penjagaan UI hanya kosmetik; otorisasi sebenarnya ada di server.
+
+## 5. Temuan otorisasi & keputusan pemilik project (2026-12-11)
+
+| # | Temuan | Keputusan / status |
+|---|---|---|
+| 1 | **Nowcasting map**: `requireRole([...])` dengan array → hanya superadmin lolos (`routes/nowcasting.js` L38, L60) | Nowcasting sementara Under Construction; bug dibiarkan sampai modul diaktifkan lagi |
+| 2 | **CRUD SOP/templates/auto-format & `POST /assets`** hanya memerlukan login | Dimaksudkan khusus admin; **server belum menegakkan** (hanya UI yang membatasi) |
+| 3 | **QC approve** oleh user login mana pun | **Disengaja** — QC mandiri |
+| 4 | **Recall produk & `/dashboard` publik** | Belum dibahas |
+| 5 | **`/uploads` publik** | TTD kini disimpan sebagai base64 di DB (`admin_users.ttd_path`, `forecasters.ttd_path`), bukan file — risiko TTD via `/uploads` berkurang. PDF/PNG/avatar tetap publik |
+| 6 | **`POST /api/webhook/callback`** lolos bila `N8N_SECRET_KEY` kosong | **Diterima selama development** (n8n belum mengirim key). Wajib diaktifkan sebelum produksi |
+| 7 | **`taf-db`/`metar-db` webhook** tanpa secret bila DB & env kosong | Sama dengan #6 |
+| 8 | `GET /api/auth/forecasters` publik (dropdown login) | Belum dibahas |
+
+Perubahan perilaku akses tetap **memerlukan persetujuan pemilik project**.

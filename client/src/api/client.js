@@ -36,6 +36,33 @@ async function fetchWithError(url, options = {}) {
   return res.json();
 }
 
+// POST JSON → file biner (PNG/ZIP). Nama file diambil dari Content-Disposition.
+async function postForFile(url, payload, fallbackName) {
+  const res = await fetch(
+    url,
+    withSecurityHeaders({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+  );
+  if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event('unauthorized'));
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
+  }
+  const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+  return { blob: await res.blob(), fileName: match ? match[1] : fallbackName };
+}
+
+// GET → file biner (PDF). Nama file dari Content-Disposition.
+async function getForFile(url, fallbackName) {
+  const res = await fetch(url, withSecurityHeaders({ method: 'GET' }));
+  if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event('unauthorized'));
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
+  }
+  const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+  return { blob: await res.blob(), fileName: match ? match[1] : fallbackName };
+}
+
 function postJSON(url, payload) {
   return fetchWithError(url, {
     method: 'POST',
@@ -77,10 +104,30 @@ const api = {
   saveBandaraData: (payload) => postJSON(`${API_BASE}/bandara/save`, payload),
   recallBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
   getBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
+  getLatestBandara: () => fetchWithError(`${API_BASE}/bandara/latest`),
+  // Preview infografis dari isian form (belum disimpan) → { slides }
+  previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
+
+  // Sosmed (alur baru: preview infografis → Kirim). Payload n8n: produk, links, caption.
+  publishSosmed: ({ type, tglId }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId }),
+  getSosmedCaptionKeys: () => fetchWithError(`${API_BASE}/sosmed/caption-keys`),
+  previewSosmedCaption: ({ type, template }) => postJSON(`${API_BASE}/sosmed/caption-preview`, { type, template }),
 
   // Dashboard
   getDashboardData: () => fetchWithError(`${API_BASE}/dashboard`),
   renderArchiveInfographic: (payload) => postJSON(`${API_BASE}/dashboard/render-infographic`, payload),
+  // Ekspor PNG dirender server (Chromium) agar identik dengan preview. payload: { type, tglId, recordId, slideId }
+  downloadInfographicPng: (payload) => postForFile(`${API_BASE}/dashboard/infographic-png`, payload, 'infografis.png'),
+  // Semua slide aktif sebagai ZIP. payload: { type, tglId, recordId }
+  downloadInfographicZip: (payload) => postForFile(`${API_BASE}/dashboard/infographic-zip`, payload, 'infografis.zip'),
+  uploadInfographicImage: ({ type, tglId, phenomenonId, file }) => {
+    const formData = new FormData();
+    formData.append('type', type);
+    formData.append('tglId', tglId);
+    formData.append('phenomenonId', phenomenonId);
+    formData.append('image', file);
+    return fetchWithError(`${API_BASE}/dashboard/infographic-image`, { method: 'POST', body: formData });
+  },
 
   // QC
   approveQC: (tglId, type) => postJSON(`${API_BASE}/qc/approve`, { tglId, type }),
@@ -311,6 +358,84 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+
+  // Database TAF
+  getTafDb: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.date) qs.set('date', params.date);
+    if (params.month) qs.set('month', params.month);
+    if (params.unassignedOnly) qs.set('unassignedOnly', 'true');
+    if (params.search) qs.set('search', params.search);
+    const q = qs.toString();
+    return fetchWithError(`${API_BASE}/taf-db${q ? `?${q}` : ''}`);
+  },
+  saveTafDb: (payload) => postJSON(`${API_BASE}/taf-db`, payload),
+  syncTafFromN8n: () => postJSON(`${API_BASE}/taf-db/sync`, {}),
+  importTafCsv: (csv, fileName) => postJSON(`${API_BASE}/taf-db/import-csv`, { csv, fileName }),
+  assignTafForecaster: (id, payload) =>
+    fetchWithError(`${API_BASE}/taf-db/${id}/assign`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteTafDb: (id) => fetchWithError(`${API_BASE}/taf-db/${id}`, { method: 'DELETE' }),
+
+  // Database METAR
+  getMetarDb: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.date) qs.set('date', params.date);
+    if (params.month) qs.set('month', params.month);
+    if (params.unassignedOnly) qs.set('unassignedOnly', 'true');
+    if (params.search) qs.set('search', params.search);
+    const q = qs.toString();
+    return fetchWithError(`${API_BASE}/metar-db${q ? `?${q}` : ''}`);
+  },
+  syncMetarFromN8n: () => postJSON(`${API_BASE}/metar-db/sync`, {}),
+  importMetarCsv: (csv, fileName) => postJSON(`${API_BASE}/metar-db/import-csv`, { csv, fileName }),
+  saveMetarManual: (payload) => postJSON(`${API_BASE}/metar-db`, payload),
+  assignMetarObserver: (id, payload) =>
+    fetchWithError(`${API_BASE}/metar-db/${id}/assign`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  assignMetarObserverBulk: (payload) => postJSON(`${API_BASE}/metar-db/assign-bulk`, payload),
+  deleteMetarDb: (id) => fetchWithError(`${API_BASE}/metar-db/${id}`, { method: 'DELETE' }),
+
+  // TAF Verification & Performa
+  runTafVerification: (payload = {}) => postJSON(`${API_BASE}/taf-verification/run`, payload),
+  getTafVerificationResults: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.date) qs.set('date', params.date);
+    if (params.month) qs.set('month', params.month);
+    if (params.forecaster) qs.set('forecaster', params.forecaster);
+    const q = qs.toString();
+    return fetchWithError(`${API_BASE}/taf-verification/results${q ? `?${q}` : ''}`);
+  },
+  getTafPerformance: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.year) qs.set('year', params.year);
+    if (params.month) qs.set('month', params.month);
+    if (params.forecaster) qs.set('forecaster', params.forecaster);
+    const q = qs.toString();
+    return fetchWithError(`${API_BASE}/taf-verification/performance${q ? `?${q}` : ''}`);
+  },
+  getTafReportPdfUrl: (date) => `${API_BASE}/taf-verification/report-pdf?date=${encodeURIComponent(date)}`,
+  checkTafReport: (date) => fetchWithError(`${API_BASE}/taf-verification/report-check?date=${encodeURIComponent(date)}`),
+  downloadTafReportPdf: (date) =>
+    getForFile(`${API_BASE}/taf-verification/report-pdf?date=${encodeURIComponent(date)}`, `Laporan_Verifikasi_TAFOR_${date}.pdf`),
+  summarizeTafRecap: (recap, period) => postJSON(`${API_BASE}/taf-verification/ai-summary`, { recap, period }),
+
+  // Admin Database Webhooks (TAF & METAR)
+  getDatabaseWebhooksAdmin: () => fetchWithError(`${API_BASE}/database-webhooks-admin`),
+  updateDatabaseWebhooksAdmin: (payload) =>
+    fetchWithError(`${API_BASE}/database-webhooks-admin`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  testDatabaseMetarWebhook: () => postJSON(`${API_BASE}/database-webhooks-admin/test-metar`, {}),
+  testDatabaseTafWebhook: () => postJSON(`${API_BASE}/database-webhooks-admin/test-taf`, {}),
 };
 
 export default api;

@@ -6,6 +6,8 @@ import api from '../api/client';
 import html2canvas from 'html2canvas';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
+import { useFormSession } from '../hooks/useFormSession';
+import { FormCard, SegmentedTabs, PANEL_CLASS } from '../components/form';
 
 import { getWeeklyPeriods, islandGroups, weatherOptions, rainOptions, parseRecalledWeeklyData, initPantauanData, formatDateID } from '../utils/wilayahHelpers';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
@@ -120,6 +122,34 @@ export default function MingguanPage() {
   const [recallModal, setRecallModal] = useState({ open: false, data: null });
   const [statusModal, setStatusModal] = useState({ open: false, title: '', message: '', showRedirect: false });
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // ========== SESI FORM (draf di browser, lanjut saat pindah menu) ==========
+  const autoStartState = location.state?.autoStart ? location.state : null;
+  const formSession = useFormSession({
+    formId: 'mingguan',
+    enabled: !isLocked,
+    snapshot: { date, forecaster, weatherData, pantauanData, peringatanPts, activeLeftTab, activeRightTab, viewMode, activePeriod, isDirty },
+    onRestore: (d) => {
+      if (d.date) setDate(d.date);
+      if (d.forecaster) setForecaster(d.forecaster);
+      if (d.weatherData) setWeatherData(d.weatherData);
+      if (d.pantauanData) setPantauanData({ ...initPantauanData, ...d.pantauanData });
+      setPeringatanPts(Array.isArray(d.peringatanPts) ? d.peringatanPts : []);
+      if (d.activeLeftTab) setActiveLeftTab(d.activeLeftTab);
+      if (d.activeRightTab) setActiveRightTab(d.activeRightTab);
+      if (d.viewMode) setViewMode(d.viewMode);
+      if (d.activePeriod) setActivePeriod(d.activePeriod);
+      setIsDirty(Boolean(d.isDirty));
+      setIsLocked(false);
+    },
+    shouldRestore: (d) => !autoStartState || autoStartState.tglId === d.date,
+  });
+
+  const handleSessionReset = () => {
+    formSession.clearSession();
+    resetForm();
+    setIsLocked(true);
+  };
 
   // ========== SHARED PAYLOAD BUILDER ==========
   const buildPayload = useCallback(() => {
@@ -541,10 +571,10 @@ export default function MingguanPage() {
   const renderIslandCard = (group, opts = {}) => {
     const { compact = false, showLabel = true, periodFilter = null } = opts;
     return (
-      <div key={group.id} className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+      <div key={group.id} className="bg-white p-3 rounded-xl border border-[#E6E7E8]">
         {showLabel && (
-          <h4 className="text-[10px] font-black text-slate-700 uppercase tracking-widest mb-2 pb-1.5 border-b flex items-center gap-1.5">
-            <i className="fas fa-map-marker-alt text-blue-500" /> {group.short}
+          <h4 className="font-display text-sm font-semibold text-[#182168] mb-2 pb-1.5 border-b border-[#E6E7E8] flex items-center gap-1.5">
+            <i className="fas fa-map-marker-alt text-[#1A499A]" /> {group.short}
           </h4>
         )}
         <IslandWeatherCard
@@ -564,14 +594,14 @@ export default function MingguanPage() {
   const renderTabPanel = (tabId, onTabChange, groups, sideLabel) => {
     const group = groups.find(g => g.id === tabId) || groups[0];
     return (
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#E6E7E8] overflow-hidden">
         <IslandTabs activeTab={tabId} onTabChange={onTabChange} groups={groups} compact />
-        <div className="p-3 bg-slate-50/40">
-          <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-200/70">
-            <h4 className="text-[10px] font-black text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
-              <i className="fas fa-map-marker-alt text-blue-500" /> {group.label}
+        <div className="p-3">
+          <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-[#E6E7E8]">
+            <h4 className="font-display text-sm font-semibold text-[#182168] flex items-center gap-1.5">
+              <i className="fas fa-map-marker-alt text-[#1A499A]" /> {group.label}
             </h4>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{sideLabel}</span>
+            <span className="text-xs font-semibold text-slate-500">{sideLabel}</span>
           </div>
           <IslandWeatherCard
             islandId={group.id}
@@ -598,38 +628,36 @@ export default function MingguanPage() {
         onStartWork={handleStartWork}
         isLocked={isLocked}
         autoSave={autoSave}
+        session={{ restoredAt: formSession.restoredAt, label: date ? `Tanggal ${date}` : '', onReset: handleSessionReset }}
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
         fullWidth
         compact
       >
         {/* ===== INPUT WILAYAH — FIRST ===== */}
-        <div className="bg-white rounded-xl border shadow-sm mb-4 overflow-hidden">
-          <div className="bg-slate-50 px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[11px] font-black text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
-              <i className="fas fa-map-marked-alt text-blue-500" /> Input Wilayah
-            </h2>
-            <div className="flex bg-slate-200 p-0.5 rounded-lg gap-0.5">
-              {[
-                { id: '1', icon: 'list-ul', label: 'Tabs' },
-                { id: '2', icon: 'calendar-alt', label: 'Period' },
-                { id: '3', icon: 'columns', label: 'All' }
-              ].map(opt => (
-                <button
-                  key={opt.id}
-                  onClick={() => setViewMode(opt.id)}
-                  className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase flex items-center gap-1 transition ${viewMode === opt.id ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  <i className={`fas fa-${opt.icon}`} /> {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          
+        <FormCard
+          className="mb-6 overflow-hidden"
+          padding="p-0"
+          title="Input Wilayah"
+          subtitle={`Periode I: ${periodLabels.p1.label} · Periode II: ${periodLabels.p2.label}`}
+          icon="fas fa-map-marked-alt"
+          actions={
+            <SegmentedTabs
+              size="sm"
+              value={viewMode}
+              onChange={setViewMode}
+              items={[
+                { id: '1', label: 'Tab', icon: 'fas fa-list-ul' },
+                { id: '2', label: 'Per Periode', icon: 'fas fa-calendar-alt' },
+                { id: '3', label: 'Semua', icon: 'fas fa-columns' },
+              ]}
+            />
+          }
+        >
           <div className="p-0">
             {/* VIEW 1: Tabs — kiri (Timor, Rote, Sabu, Sumba) & kanan (Flores, Adsole, Alpan), tampil 4 kolom */}
             {viewMode === '1' && (
-              <div className="p-3 bg-slate-50/50 grid grid-cols-1 xl:grid-cols-2 gap-3">
+              <div className={`p-3 m-3 ${PANEL_CLASS} grid grid-cols-1 xl:grid-cols-2 gap-3`}>
                 {renderTabPanel(activeLeftTab, setActiveLeftTab, LEFT_TAB_GROUPS, 'Tab Kiri')}
                 {renderTabPanel(activeRightTab, setActiveRightTab, RIGHT_TAB_GROUPS, 'Tab Kanan')}
               </div>
@@ -637,17 +665,14 @@ export default function MingguanPage() {
 
             {/* VIEW 2: Period — tab per period, 4 cards per row */}
             {viewMode === '2' && (
-              <div className="bg-slate-50/50 flex flex-col">
-                <div className="flex border-b bg-white">
-                  {['p1', 'p2'].map(p => (
-                    <button
-                      key={p}
-                      onClick={() => setActivePeriod(p)}
-                      className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest transition ${activePeriod === p ? 'text-blue-600 border-b-3 border-blue-600 bg-blue-50/30' : 'text-slate-400 border-b-3 border-transparent'}`}
-                    >
-                      {p === 'p1' ? 'Periode I' : 'Periode II'} ({periodLabels[p].label})
-                    </button>
-                  ))}
+              <div className="flex flex-col">
+                <div className="px-3 pt-3">
+                  <SegmentedTabs
+                    fullWidth
+                    value={activePeriod}
+                    onChange={setActivePeriod}
+                    items={['p1', 'p2'].map((p) => ({ id: p, label: p === 'p1' ? 'Periode I' : 'Periode II', hint: periodLabels[p].label }))}
+                  />
                 </div>
                 <div className="p-3 grid grid-cols-2 xl:grid-cols-4 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar">
                   {islandGroups.map(group => renderIslandCard(group, { compact: true, periodFilter: activePeriod }))}
@@ -657,18 +682,15 @@ export default function MingguanPage() {
 
             {/* VIEW 3: All — full grid */}
             {viewMode === '3' && (
-              <div className="p-3 bg-slate-50/50 grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar">
+              <div className={`p-3 m-3 ${PANEL_CLASS} grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar`}>
                 {islandGroups.map(group => renderIslandCard(group))}
               </div>
             )}
           </div>
-        </div>
+        </FormCard>
 
         {/* ===== PANTAUAN / DINAMIKA ATMOSFER — SECOND ===== */}
-        <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
-          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-1.5 mb-2 border-b pb-1.5">
-            <i className="fas fa-satellite text-blue-500" /> Pantauan Dinamika Atmosfer
-          </label>
+        <FormCard className="mb-6" title="Pantauan Dinamika Atmosfer" icon="fas fa-satellite" tone="info">
           <PantauanSection
             data={pantauanData}
             onChange={(newData) => { setPantauanData(newData); setIsDirty(true); }}
@@ -677,13 +699,10 @@ export default function MingguanPage() {
               setTemplateModal({ open: true, category: cat, target: 'pantauanData', field, index: idx });
             }}
           />
-        </div>
+        </FormCard>
 
         {/* ===== PERINGATAN DINI — THIRD ===== */}
-        <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
-          <label className="font-black text-slate-500 uppercase text-[10px] tracking-widest flex items-center gap-1.5 mb-2 border-b pb-1.5">
-            <i className="fas fa-exclamation-triangle text-amber-500" /> Peringatan Dini Wilayah NTT
-          </label>
+        <FormCard className="mb-6" title="Peringatan Dini Wilayah NTT" icon="fas fa-exclamation-triangle" tone="warning">
           <NarrativeList
             points={peringatanPts}
             onChange={v => { setPeringatanPts(v); setIsDirty(true); }}
@@ -691,7 +710,7 @@ export default function MingguanPage() {
             accentColor="amber"
             onOpenTemplate={() => setTemplateModal({ open: true, category: 'Peringatan Dini', target: 'peringatan' })}
           />
-        </div>
+        </FormCard>
 
       </ProductFormLayout>
 

@@ -4,12 +4,27 @@
  * passing into EJS templates.
  */
 
+const fs = require('fs');
+const path = require('path');
+const INFOGRAPHIC_CONTACT = require('../config/infographicContact');
+const {
+  parsePgOrJsonArray,
+  cleanNarrativeLine,
+  formatPantauanFromData,
+  describeIslandPeriod,
+} = require('./mingguanFormat');
+
 const BULAN_INDO = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
 function parseDateSafe(tglId) {
+  if (tglId instanceof Date) {
+    return Number.isNaN(tglId.getTime())
+      ? null
+      : new Date(tglId.getFullYear(), tglId.getMonth(), tglId.getDate());
+  }
   if (!tglId || typeof tglId !== 'string') return null;
   const match = tglId.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
@@ -48,101 +63,504 @@ function formatIndoRange(startDate, endDate, uppercaseMonth = true) {
   return `${startDate.getDate()} ${formatM(m1)} ${startDate.getFullYear()} - ${endDate.getDate()} ${formatM(m2)} ${endDate.getFullYear()}`;
 }
 
+// Master 22 kabupaten/kota NTT, urutan sama dengan client/src/utils/wilayahHelpers.js (allKabupaten).
+const NTT_KABUPATEN = [
+  'Kabupaten Kupang', 'Kota Kupang', 'TTS', 'TTU', 'Belu', 'Malaka',
+  'Rote Ndao', 'Sabu Raijua',
+  'Manggarai Barat', 'Manggarai', 'Manggarai Timur', 'Ngada', 'Nagekeo', 'Ende', 'Sikka',
+  'Flores Timur', 'Lembata', 'Alor',
+  'Sumba Timur', 'Sumba Tengah', 'Sumba Barat', 'Sumba Barat Daya',
+];
+const SELURUH_NTT_TEXT = 'Seluruh Kabupaten dan Kota di Wilayah NTT';
+const SHORT_NAMES = { 'Kabupaten Kupang': 'Kab. Kupang' };
+
+// Definisi level peringatan (konten tetap infografis PD3; sumber: contoh infografis Humas Stamet El Tari).
+const LEVEL_DEFS = {
+  waspada: {
+    id: 'waspada', label: 'WASPADA', sublabel: 'Hujan Sedang-Lebat', threshold: '20-50 mm/hari',
+    dampak: 'Potensi dampak bencana hidrometeorologi berupa: genangan, luapan air sungai, dan longsor yang dapat mengganggu aktivitas masyarakat.',
+  },
+  siaga: {
+    id: 'siaga', label: 'SIAGA', sublabel: 'Hujan Lebat-Sangat Lebat', threshold: '50-100 mm/hari',
+    dampak: 'Potensi dampak bencana hidrometeorologi berupa: banjir, banjir bandang, dan longsor yang berdampak signifikan terhadap aktivitas masyarakat, layanan publik dan infrastruktur.',
+  },
+  awas: {
+    id: 'awas', label: 'AWAS', sublabel: 'Hujan Sangat Lebat-Ekstrem', threshold: '>100 mm/hari',
+    dampak: 'Potensi dampak bencana hidrometeorologi meluas berupa: banjir, banjir bandang, dan longsor yang menyebabkan terhentinya layanan publik, kerusakan signifikan infrastruktur, serta berisiko terhadap keselamatan.',
+  },
+  angin: {
+    id: 'angin', label: 'PERINGATAN ANGIN KENCANG', sublabel: '', threshold: '>30 km/jam',
+    dampak: '',
+  },
+};
+const LEVEL_ORDER = ['waspada', 'siaga', 'awas', 'angin'];
+const RAIN_LEVELS = ['waspada', 'siaga', 'awas'];
+
+const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function sortByMaster(list) {
+  const known = NTT_KABUPATEN.filter((k) => list.includes(k));
+  const unknown = list.filter((k) => !NTT_KABUPATEN.includes(k));
+  return [...known, ...unknown];
+}
+
+// Fallback untuk data lama tanpa raw_checkboxes: teks agregat "A, B dan C" / "Seluruh ... NTT".
 function splitRegions(value) {
   if (!value || typeof value !== 'string') return [];
   const trimmed = value.trim();
   if (!trimmed || trimmed === '-') return [];
+  if (trimmed.toLowerCase().startsWith('seluruh')) return [...NTT_KABUPATEN];
   return trimmed
-    .split(',')
+    .split(/,|\s+dan\s+/i)
     .map((item) => item.trim())
     .filter((item) => item && item !== '-');
+}
+
+function parseRawCheckboxes(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  return typeof raw === 'object' ? raw : null;
+}
+
+function joinIndo(items) {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0];
+  return `${items.slice(0, -1).join(', ')} dan ${items[items.length - 1]}`;
+}
+
+function buildLevel(levelId, list) {
+  const sorted = sortByMaster(Array.from(new Set(list.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim()))));
+  const shortList = sorted.map((k) => SHORT_NAMES[k] || k);
+  const isAll = sorted.length === NTT_KABUPATEN.length;
+  return {
+    ...LEVEL_DEFS[levelId],
+    list: sorted,
+    short_list: shortList,
+    count: sorted.length,
+    active: sorted.length > 0,
+    is_all: isAll,
+    text: isAll ? SELURUH_NTT_TEXT : joinIndo(shortList),
+  };
+}
+
+function stripHtml(value) {
+  return String(value)
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>?/gm, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function splitNarrativePoints(value) {
   if (!value) return [];
   if (Array.isArray(value)) {
-    return value.map((v) => String(v).replace(/<[^>]*>?/gm, '').trim()).filter(Boolean);
+    return value.map(stripHtml).filter(Boolean);
   }
   if (typeof value !== 'string') return [];
   return value
     .split('|||')
-    .map((p) => p.replace(/<[^>]*>?/gm, '').trim())
+    .map(stripHtml)
     .filter(Boolean);
 }
 
-function computeHarian(data) {
+function computeHarian(data, options = {}) {
   const baseDate = parseDateSafe(data.tgl_id) || new Date();
-  const d1 = baseDate;
-  const d2 = addDays(baseDate, 1);
-  const d3 = addDays(baseDate, 2);
+  const dates = [baseDate, addDays(baseDate, 1), addDays(baseDate, 2)];
+  const raw = parseRawCheckboxes(data.raw_checkboxes);
+  const source = raw ? 'raw_checkboxes' : 'text_fallback';
 
-  const buildDayStats = (prefix) => {
-    const waspadaList = splitRegions(data[`${prefix}_waspada`]);
-    const siagaList = splitRegions(data[`${prefix}_siaga`]);
-    const awasList = splitRegions(data[`${prefix}_awas`]);
-    const anginList = splitRegions(data[`${prefix}_angin`]);
-    return {
-      waspada_list: waspadaList,
-      siaga_list: siagaList,
-      awas_list: awasList,
-      angin_list: anginList,
-      waspada_count: waspadaList.length,
-      siaga_count: siagaList.length,
-      awas_count: awasList.length,
-      angin_count: anginList.length,
-      total_count: waspadaList.length + siagaList.length + awasList.length + anginList.length,
-    };
+  // Olahan utama: diambil dari input mentah form (raw_checkboxes h{hari}_{level}),
+  // bukan dari teks agregat kolom dayN_* (teks itu hanya fallback untuk data lama).
+  const readLevel = (dayNum, levelId) => {
+    if (raw) return Array.isArray(raw[`h${dayNum}_${levelId}`]) ? raw[`h${dayNum}_${levelId}`] : [];
+    return splitRegions(data[`day${dayNum}_${levelId}`]);
   };
 
-  const day1 = buildDayStats('day1');
-  const day2 = buildDayStats('day2');
-  const day3 = buildDayStats('day3');
+  const days = dates.map((date, idx) => {
+    const dayNum = idx + 1;
+    const levels = {};
+    LEVEL_ORDER.forEach((levelId) => { levels[levelId] = buildLevel(levelId, readLevel(dayNum, levelId)); });
+    const maxRain = [...RAIN_LEVELS].reverse().find((id) => levels[id].active) || null;
+    const affected = new Set(LEVEL_ORDER.flatMap((id) => levels[id].list));
+    return {
+      index: dayNum,
+      tgl: toIsoDate(date),
+      hari: HARI_INDO[date.getDay()],
+      label: formatIndoDate(date),
+      label_upper: formatIndoDate(date).toUpperCase(),
+      levels,
+      max_rain_level: maxRain,
+      has_warning: affected.size > 0,
+      affected_count: affected.size,
+    };
+  });
+
+  const legacyStats = (day) => ({
+    waspada_list: day.levels.waspada.list,
+    siaga_list: day.levels.siaga.list,
+    awas_list: day.levels.awas.list,
+    angin_list: day.levels.angin.list,
+    waspada_count: day.levels.waspada.count,
+    siaga_count: day.levels.siaga.count,
+    awas_count: day.levels.awas.count,
+    angin_count: day.levels.angin.count,
+    total_count: day.levels.waspada.count + day.levels.siaga.count + day.levels.awas.count + day.levels.angin.count,
+    affected_count: day.affected_count,
+  });
+  const [day1, day2, day3] = days.map(legacyStats);
+  const sum = (key) => day1[key] + day2[key] + day3[key];
+  const dinamikaList = splitNarrativePoints(data.dinamika_atmosfer);
 
   return {
-    periode_label: formatIndoRange(d1, d3, true),
-    hari_1_tgl: toIsoDate(d1),
-    hari_2_tgl: toIsoDate(d2),
-    hari_3_tgl: toIsoDate(d3),
-    hari_1_label: formatIndoDate(d1),
-    hari_2_label: formatIndoDate(d2),
-    hari_3_label: formatIndoDate(d3),
-    dinamika_list: splitNarrativePoints(data.dinamika_atmosfer),
+    source,
+    periode_label: formatIndoRange(dates[0], dates[2], true),
+    periode_label_title: formatIndoRange(dates[0], dates[2], false),
+    hari_1_tgl: days[0].tgl,
+    hari_2_tgl: days[1].tgl,
+    hari_3_tgl: days[2].tgl,
+    hari_1_label: days[0].label,
+    hari_2_label: days[1].label,
+    hari_3_label: days[2].label,
+    days,
+    level_defs: LEVEL_DEFS,
+    level_order: LEVEL_ORDER,
+    dinamika_list: dinamikaList,
+    dinamika_pages: buildDinamikaPages(
+      dinamikaList,
+      Array.isArray(options.phenomenonRules) ? options.phenomenonRules : [],
+      options.phenomenonImages && typeof options.phenomenonImages === 'object' ? options.phenomenonImages : {},
+      DINAMIKA_LAYOUT_HARIAN,
+    ),
     himbauan_list: splitNarrativePoints(data.himbauan),
+    any_warning: days.some((d) => d.has_warning),
     stats: {
       day1,
       day2,
       day3,
-      total_waspada: day1.waspada_count + day2.waspada_count + day3.waspada_count,
-      total_siaga: day1.siaga_count + day2.siaga_count + day3.siaga_count,
-      total_awas: day1.awas_count + day2.awas_count + day3.awas_count,
-      total_angin: day1.angin_count + day2.angin_count + day3.angin_count,
-      total_all: day1.total_count + day2.total_count + day3.total_count,
+      total_waspada: sum('waspada_count'),
+      total_siaga: sum('siaga_count'),
+      total_awas: sum('awas_count'),
+      total_angin: sum('angin_count'),
+      total_all: sum('total_count'),
     },
   };
 }
 
-function computeMingguan(data) {
+// ---------------------------------------------------------------------------
+// Prospek Cuaca Mingguan
+// ---------------------------------------------------------------------------
+const MINGGUAN_ISLANDS = [
+  { id: 'PTimor', col: 'timor', label: 'P. Timor', label_long: 'Pulau Timor' },
+  { id: 'PRote', col: 'rote', label: 'P. Rote', label_long: 'Pulau Rote' },
+  { id: 'PSabu', col: 'sabu', label: 'P. Sabu', label_long: 'Pulau Sabu' },
+  { id: 'PSumba', col: 'sumba', label: 'P. Sumba', label_long: 'Pulau Sumba' },
+  { id: 'PFlores', col: 'flores', label: 'P. Flores', label_long: 'Pulau Flores' },
+  { id: 'PAdsole', col: 'adsole', label: 'P. Adonara, Solor, dan Lembata', label_long: 'Pulau Adonara, Pulau Solor, dan Pulau Lembata' },
+  { id: 'PAlpan', col: 'alpan', label: 'P. Alor dan Pantar', label_long: 'Pulau Alor dan Pulau Pantar' },
+];
+
+// Kelas intensitas hujan (catatan & keterangan pada PDF Prospek Mingguan).
+const CATATAN_HUJAN = [
+  { label: 'Hujan Ringan', jam: '1,0 – 5,0 mm/jam', hari: '0,5 – 20 mm/hari' },
+  { label: 'Hujan Sedang', jam: '5,0 – 10,0 mm/jam', hari: '20 – 50 mm/hari' },
+  { label: 'Hujan Lebat', jam: '10 – 20 mm/jam', hari: '50 – 100 mm/hari' },
+  { label: 'Hujan Sangat Lebat', jam: '> 20 mm/jam', hari: '100 – 150 mm/hari' },
+  { label: 'Hujan Ekstrem', jam: '> 50 mm/jam', hari: '> 150 mm/hari' },
+];
+
+// Estimasi tata letak slide Dinamika (1080×1350, area isi ±940 px).
+const DINAMIKA_LAYOUT = {
+  maxPages: 5,
+  capacity: 930,
+  charsPerLine: 62,
+  lineHeight: 44,
+  itemGap: 40,
+  imageBlock: 390,
+};
+
+// Harian: poin berada di kartu putih (top 268, bottom 112) di bawah judul besar → area lebih sempit.
+const DINAMIKA_LAYOUT_HARIAN = {
+  ...DINAMIKA_LAYOUT,
+  capacity: 820,
+  charsPerLine: 56,
+};
+
+function parseJsonObject(value) {
+  if (!value) return {};
+  if (typeof value === 'object') return value;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function cleanPoint(text) {
+  return stripHtml(String(text || '').replace(/<br\s*\/?>/gi, '\n'));
+}
+
+/**
+ * Cocokkan setiap poin dinamika dengan aturan fenomena (urutan aturan = prioritas).
+ * Hasil: [{ text, matches: [ruleId, ...] }]
+ */
+function matchPhenomena(points, rules = []) {
+  return (points || []).map((text) => {
+    const lower = String(text || '').toLowerCase();
+    const matches = (rules || [])
+      .filter((rule) => (rule.keywords || []).some((kw) => kw && lower.includes(String(kw).toLowerCase())))
+      .map((rule) => rule.id);
+    return { text, matches };
+  });
+}
+
+function estimateItemHeight(text, withImage, layout = DINAMIKA_LAYOUT) {
+  const lines = Math.max(1, Math.ceil(String(text || '').length / layout.charsPerLine));
+  return lines * layout.lineHeight + layout.itemGap + (withImage ? layout.imageBlock : 0);
+}
+
+/**
+ * Bagi poin dinamika ke halaman (maks. 5 slide). Gambar fenomena dipasang pada poin pertama
+ * yang menyebut fenomena tersebut (gambar yang sama tidak diulang).
+ * images: { [ruleId]: url } — hanya fenomena yang gambarnya tersedia.
+ */
+function buildDinamikaPages(points, rules = [], images = {}, layout = DINAMIKA_LAYOUT) {
+  const ruleById = Object.fromEntries((rules || []).map((r) => [r.id, r]));
+  const usedImages = new Set();
+  const items = matchPhenomena(points, rules).map((entry, idx) => {
+    const ruleId = entry.matches.find((id) => images[id] && !usedImages.has(id));
+    let phenomenon = null;
+    if (ruleId) {
+      usedImages.add(ruleId);
+      phenomenon = { id: ruleId, label: ruleById[ruleId]?.label || ruleId, image_url: images[ruleId] };
+    }
+    return { no: idx + 1, text: entry.text, phenomena_ids: entry.matches, phenomenon };
+  });
+
+  const pages = [];
+  let current = [];
+  let used = 0;
+  items.forEach((item) => {
+    const h = estimateItemHeight(item.text, Boolean(item.phenomenon), layout);
+    if (current.length && used + h > layout.capacity) {
+      pages.push(current);
+      current = [];
+      used = 0;
+    }
+    current.push(item);
+    used += h;
+  });
+  if (current.length) pages.push(current);
+
+  // Lebih dari 5 halaman: halaman ke-5 menampung sisanya dalam mode ringkas tanpa gambar.
+  if (pages.length > layout.maxPages) {
+    const head = pages.slice(0, layout.maxPages - 1);
+    const rest = pages.slice(layout.maxPages - 1).flat()
+      .map((item) => ({ ...item, phenomenon: null }));
+    pages.length = 0;
+    pages.push(...head, rest);
+  }
+
+  const total = pages.length;
+  return pages.map((pageItems, i) => {
+    const textLen = pageItems.reduce((sum, it) => sum + it.text.length, 0);
+    const images_count = pageItems.filter((it) => it.phenomenon).length;
+    const load = pageItems.reduce((sum, it) => sum + estimateItemHeight(it.text, Boolean(it.phenomenon), layout), 0);
+    return {
+      index: i + 1,
+      total,
+      items: pageItems,
+      images_count,
+      text_length: textLen,
+      compact: load > layout.capacity,
+      // Tinggi teks ~ kuadrat ukuran font → skala = akar(kapasitas/beban). Template: font dasar × font_scale.
+      font_scale: load > layout.capacity ? Math.max(0.55, Math.round(Math.sqrt(layout.capacity / load) * 100) / 100) : 1,
+    };
+  });
+}
+
+function computeMingguan(data, options = {}) {
   const baseDate = parseDateSafe(data.tgl_id) || new Date();
   const endDate = addDays(baseDate, 6);
+  const raw = parseJsonObject(data.raw_json);
+  const weatherData = parseJsonObject(raw.weatherData);
+  const hasRaw = Object.keys(weatherData).length > 0;
+
+  const periodDefs = [
+    { id: 'p1', start: baseDate, end: addDays(baseDate, 3) },
+    { id: 'p2', start: addDays(baseDate, 4), end: endDate },
+  ];
+
+  const periods = periodDefs.map((pd, i) => {
+    const islands = MINGGUAN_ISLANDS.map((isl) => {
+      const group = weatherData[isl.id] || weatherData[isl.col] || {};
+      const info = describeIslandPeriod(group[pd.id], data[`${isl.col}_${pd.id}`]);
+      return { id: isl.id, label: isl.label, label_long: isl.label_long, ...info };
+    });
+    const maxRain = islands.reduce((m, it) => Math.max(m, it.rain_level), 0);
+    return {
+      id: pd.id,
+      index: i + 1,
+      label: formatIndoRange(pd.start, pd.end, false),
+      label_upper: formatIndoRange(pd.start, pd.end, true),
+      islands,
+      max_rain_level: maxRain,
+      rain_islands_count: islands.filter((it) => it.berpotensi).length,
+      petir_islands_count: islands.filter((it) => it.petir).length,
+    };
+  });
+
+  let dinamika = formatPantauanFromData(raw.pantauanData);
+  if (!dinamika.length) dinamika = parsePgOrJsonArray(data.pantauan);
+  const dinamikaList = dinamika
+    .flatMap((line) => String(line).split('\n'))
+    .map(cleanPoint)
+    .filter((t) => t && t !== '-');
+
+  const peringatanList = parsePgOrJsonArray(data.peringatan)
+    .map(cleanNarrativeLine)
+    .map(cleanPoint)
+    .filter((t) => t && t !== '-');
+
+  const rules = Array.isArray(options.phenomenonRules) ? options.phenomenonRules : [];
+  const images = options.phenomenonImages && typeof options.phenomenonImages === 'object' ? options.phenomenonImages : {};
+  const dinamikaPages = buildDinamikaPages(dinamikaList, rules, images);
 
   return {
+    source: hasRaw ? 'raw_json' : 'text_fallback',
     periode_label: formatIndoRange(baseDate, endDate, true),
+    periode_label_title: formatIndoRange(baseDate, endDate, false),
     tgl_mulai_label: formatIndoDate(baseDate),
     tgl_akhir_label: formatIndoDate(endDate),
-    pantauan_list: splitNarrativePoints(data.pantauan),
-    peringatan_list: splitNarrativePoints(data.peringatan),
+    forecaster: data.forecaster || '',
+    nip: data.nip || '',
+    periods,
+    islands_order: MINGGUAN_ISLANDS.map((i) => i.id),
+    max_rain_level_per_period: periods.map((p) => p.max_rain_level),
+    any_rain: periods.some((p) => p.max_rain_level > 0),
+    dinamika_list: dinamikaList,
+    pantauan_list: dinamikaList,
+    dinamika_pages: dinamikaPages,
+    dinamika_page_count: dinamikaPages.length,
+    peringatan_list: peringatanList,
+    catatan_hujan: CATATAN_HUJAN,
   };
+}
+
+const BANDARA_PERIODS = [
+  { id: 'pagi', label: 'PAGI', jam: '06-12' },
+  { id: 'siang', label: 'SIANG', jam: '12-18' },
+  { id: 'malam', label: 'MALAM', jam: '18-00' },
+  { id: 'dinihari', label: 'DINI HARI', jam: '00-06' },
+];
+
+// Bobot kondisi cuaca (sama dengan weatherOptions di client).
+const CUACA_WEIGHT = {
+  'Cerah': 1, 'Cerah Berawan': 2, 'Berawan': 3, 'Berawan Tebal': 4,
+  'Kabut': 5, 'Kabur': 6, 'Hujan Ringan': 7, 'Hujan Sedang': 8, 'Hujan Lebat': 9, 'Hujan Petir': 10,
+};
+
+function pickValue(v) {
+  const s = v === undefined || v === null ? '' : String(v).trim();
+  return s === '-' ? '' : s;
+}
+
+function formatRange(min, max, suffix = '') {
+  const a = pickValue(min);
+  const b = pickValue(max);
+  if (!a && !b) return '';
+  if (!a || !b || a === b) return `${a || b}${suffix}`;
+  return `${a}-${b}${suffix}`;
+}
+
+// Sama dengan buildHujanTeks di client/src/utils/bandaraHelpers.js.
+function buildBandaraHujanText(d) {
+  const rainA = pickValue(d.rainA);
+  if (!d.rainOn || !rainA) return '';
+  const intensitas = (v) => v.replace(/^Hujan\s+/i, '');
+  let kalimat = `Berpotensi Hujan ${intensitas(rainA)}`;
+  const rainB = pickValue(d.rainB);
+  if (rainB) kalimat += ` hingga ${intensitas(rainB)}`;
+  const parts = [];
+  if (d.petir) parts.push('Petir/Kilat');
+  if (d.angin) parts.push('Angin Kencang');
+  if (parts.length) kalimat += ` disertai ${parts.join(' dan ')}`;
+  return kalimat;
+}
+
+function bandaraIcon(d, hasRain) {
+  const cuaca = [pickValue(d.genA), pickValue(d.genB)].filter(Boolean);
+  const heaviest = cuaca.sort((x, y) => (CUACA_WEIGHT[y] || 0) - (CUACA_WEIGHT[x] || 0))[0] || '';
+  if (heaviest === 'Hujan Petir' || (hasRain && d.petir)) return 'petir';
+  if (hasRain || /^Hujan/.test(heaviest)) return 'hujan';
+  if (heaviest === 'Kabut' || heaviest === 'Kabur') return 'kabut';
+  if (heaviest === 'Berawan' || heaviest === 'Berawan Tebal') return 'berawan';
+  if (heaviest === 'Cerah') return 'cerah';
+  return 'cerah-berawan';
+}
+
+function computeBandaraPeriod(def, raw) {
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const hujan = buildBandaraHujanText(d);
+  const hasRain = Boolean(hujan);
+  const cuacaParts = [pickValue(d.genA), pickValue(d.genB)].filter(Boolean);
+  const angin = formatRange(d.angin_min, d.angin_max, 'KT');
+  const arah = formatRange(d.arah_min, d.arah_max, '°');
+  const vis = pickValue(d.vis_val);
+  const awan = pickValue(d.awan).toUpperCase().replace(/\s+/g, ' ');
+  const suhu = formatRange(d.suhu_min, d.suhu_max, '°C');
+  const period = {
+    id: def.id,
+    label: def.label,
+    jam: def.jam,
+    suhu_text: suhu,
+    cuaca_text: cuacaParts.join(' - '),
+    hujan_text: hasRain ? hujan : 'NOSIG',
+    has_rain: hasRain,
+    angin_text: [angin, arah ? `(${arah})` : ''].filter(Boolean).join(' '),
+    vis_text: vis ? `${vis} ${pickValue(d.vis_unit) || 'Km'}` : '',
+    awan_text: awan,
+    awan_long: awan.length > 30,
+    icon: bandaraIcon(d, hasRain),
+  };
+  period.is_empty = !suhu && !period.cuaca_text && !angin && !vis && !awan && !hasRain;
+  return period;
 }
 
 function computeBandara(data) {
   const baseDate = parseDateSafe(data.tgl_id) || new Date();
-  const periods = Array.isArray(data?.raw_json?.periods) ? data.raw_json.periods : [];
+  const raw = parseJsonObject(data.raw_json);
+  const peringatanList = splitNarrativePoints(data.peringatan);
+  const common = {
+    tgl_label: `${HARI_INDO[baseDate.getDay()]}, ${formatIndoDate(baseDate)}`,
+    tgl_iso: toIsoDate(baseDate),
+    forecaster: data.forecaster || '',
+    nip: data.nip || '',
+    peringatan_list: peringatanList,
+    peringatan_long: peringatanList.join(' ').length > 110 || peringatanList.length > 2,
+    peringatan_xlong: peringatanList.join(' ').length > 220 || peringatanList.length > 3,
+  };
 
+  // Bentuk lama (array raw_json.periods) diteruskan apa adanya.
+  if (Array.isArray(raw.periods)) {
+    return { ...common, periods: raw.periods, periods_count: raw.periods.length, legacy: true };
+  }
+
+  const periods = BANDARA_PERIODS.map((def) => computeBandaraPeriod(def, raw[def.id]));
   return {
-    tgl_label: formatIndoDate(baseDate),
+    ...common,
     periods,
     periods_count: periods.length,
-    peringatan_list: splitNarrativePoints(data.peringatan),
+    any_rain: periods.some((p) => p.has_rain),
+    all_empty: periods.every((p) => p.is_empty),
   };
 }
 
@@ -150,7 +568,7 @@ function computeNowcasting(data) {
   const peringatan = Array.isArray(data.peringatan_json) ? data.peringatan_json : [];
   const meluas = Array.isArray(data.meluas_json) ? data.meluas_json : [];
   return {
-    tgl_label: formatTanggalIndo(data.tgl_id),
+    tgl_label: parseDateSafe(data.tgl_id) ? formatIndoDate(parseDateSafe(data.tgl_id)) : "",
     mode_label: data.product_mode === 'UPDATE' ? 'UPDATE Peringatan Dini Cuaca' : 'Peringatan Dini Cuaca',
     waktu_berlaku: `${data.jam_berlaku || '00:00'} - ${data.jam_berakhir || '03:00'} ${data.zona_waktu || 'WITA'}`,
     peringatan_count: peringatan.reduce((sum, g) => sum + (g.kecamatan?.length || 0), 0),
@@ -158,24 +576,75 @@ function computeNowcasting(data) {
   };
 }
 
-function enrichInfographicData(formId, rawData = {}) {
+function enrichInfographicData(formId, rawData = {}, options = {}) {
   const data = rawData && typeof rawData === 'object' ? rawData : {};
+  const withKontak = (computed) => ({ ...computed, kontak: INFOGRAPHIC_CONTACT });
 
   if (formId === 'harian') {
-    return computeHarian(data);
+    return withKontak(computeHarian(data, options));
   }
   if (formId === 'mingguan') {
-    return computeMingguan(data);
+    return withKontak(computeMingguan(data, options));
   }
   if (formId === 'bandara') {
-    return computeBandara(data);
+    return withKontak(computeBandara(data));
   }
   if (formId === 'nowcasting') {
-    return computeNowcasting(data);
+    return withKontak(computeNowcasting(data));
   }
   return {};
 }
 
+/**
+ * Susun objek `assets` untuk template EJS. Dipakai preview editor admin dan render arsip
+ * dashboard agar kedua konteks identik.
+ */
+// Foto background opsional slide Bandara: letakkan file di folder ini (jpg/png/webp).
+const BANDARA_PHOTO_DIR = path.join(__dirname, '..', 'templates', 'infographics', 'bandara', 'assets');
+const PHOTO_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+let bandaraPhotoCache = null;
+
+function loadBandaraPhoto() {
+  try {
+    const name = ['background.jpg', 'background.jpeg', 'background.png', 'background.webp']
+      .find((n) => fs.existsSync(path.join(BANDARA_PHOTO_DIR, n)));
+    if (!name) return '';
+    const file = path.join(BANDARA_PHOTO_DIR, name);
+    const mtime = fs.statSync(file).mtimeMs;
+    if (bandaraPhotoCache && bandaraPhotoCache.file === file && bandaraPhotoCache.mtime === mtime) {
+      return bandaraPhotoCache.uri;
+    }
+    const uri = `data:${PHOTO_MIME[path.extname(name).toLowerCase()]};base64,${fs.readFileSync(file).toString('base64')}`;
+    bandaraPhotoCache = { file, mtime, uri };
+    return uri;
+  } catch {
+    return '';
+  }
+}
+
+function buildInfographicAssets({ assetRow = {}, logoDataUri = '', baseUrl = '', overrides = {} } = {}) {
+  const row = assetRow || {};
+  return {
+    bmkgLogo: logoDataUri,
+    baseUrl,
+    angin_3000ft: row.angin_3000ft || '',
+    angin_3000ft_h1: row.angin_3000ft_h1 || '',
+    mjo: row.mjo || '',
+    olr: row.olr || '',
+    sst_analysis: row.sst_analysis || '',
+    tekanan_udara: row.tekanan_udara || '',
+    items: Array.isArray(row.items) ? row.items : [],
+    foto_bandara: loadBandaraPhoto(),
+    ...(overrides && typeof overrides === 'object' ? overrides : {}),
+  };
+}
+
 module.exports = {
   enrichInfographicData,
+  buildInfographicAssets,
+  matchPhenomena,
+  NTT_KABUPATEN,
+  LEVEL_DEFS,
+  MINGGUAN_ISLANDS,
+  BANDARA_PERIODS,
 };

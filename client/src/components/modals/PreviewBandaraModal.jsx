@@ -102,7 +102,7 @@ export default function PreviewBandaraModal({
               const d = periods[p.id];
               return (
                 <td key={p.id} className="p-2" style={{ border: '1px solid #000000' }}>
-                  {d.cuaca_1}{d.cuaca_2 !== d.cuaca_1 ? ` – ${d.cuaca_2}` : ''}
+                  {[d.genA, d.genB].filter(v => v && v !== '-').join(' – ') || '-'}
                 </td>
               );
             })}

@@ -63,6 +63,8 @@ app.use(cors({
 }));
 app.use('/api/pdf', express.json({ limit: '10mb' }));
 app.use('/api/flight-doc', express.json({ limit: '25mb' }));
+// Import CSV GTS (TAF/METAR) bisa > 1 MB untuk rentang beberapa minggu
+app.use(['/api/taf-db/import-csv', '/api/metar-db/import-csv'], express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
@@ -84,6 +86,7 @@ app.use(express.static(publicDir));
 app.use('/api', generalLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/ai', aiLimiter);
+app.use('/api/taf-verification/ai-summary', aiLimiter);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
@@ -114,6 +117,10 @@ app.use('/api/dashboard-products', require('./routes/dashboardProducts'));
 app.use('/api/profile', require('./routes/profile'));
 app.use('/api/schedules', require('./routes/schedules'));
 app.use('/api/shift-swaps', require('./routes/shiftSwaps'));
+app.use('/api/taf-db', require('./routes/tafDatabase'));
+app.use('/api/metar-db', require('./routes/metarDatabase'));
+app.use('/api/taf-verification', require('./routes/tafVerification'));
+app.use('/api/database-webhooks-admin', require('./routes/databaseWebhooksAdmin'));
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -134,7 +141,10 @@ app.use((err, req, res, next) => {
   });
 });
 
+const { startMetarScheduler } = require('./services/metarSyncService');
+
 app.listen(PORT, () => {
   console.log(`🚀 Portal Forecaster API running on http://localhost:${PORT}`);
   console.log(`📡 Health check: http://localhost:${PORT}/api/health`);
+  startMetarScheduler();
 });

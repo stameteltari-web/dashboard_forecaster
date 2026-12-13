@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../api/client';
 import PreviewFlightDocModal from '../components/modals/PreviewFlightDocModal';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
+import { useFormSession } from '../hooks/useFormSession';
+import { SessionBanner } from '../components/form';
 
 const UTC_HOURS = ['00', '03', '06', '21'];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB
@@ -210,6 +212,44 @@ export default function FlightDocPage() {
   const [zoomAsset, setZoomAsset] = useState(null);
 
   const isDateTimeSelected = Boolean(tglId && jamUtc);
+
+  // ─── Sesi form (draf di browser, lanjut saat pindah menu) ─────────
+  // Aset (gambar/base64) tidak disimpan: dimuat ulang dari recall/konfigurasi.
+  // Field teks dipasang lagi SETELAH recall tanggal/jam selesai agar tidak tertimpa.
+  const pendingRestoreRef = useRef(null);
+  const applyRestoredFields = (d) => {
+    setFlightNumber(d.flightNumber || '');
+    setRouteFrom(d.routeFrom || '');
+    setShiftLeader(d.shiftLeader || '');
+    if (d.forecaster) setForecaster(d.forecaster);
+    setTafBarat(d.tafBarat || '');
+    setTafTimur(d.tafTimur || '');
+    setMetarBarat(d.metarBarat || '');
+    setMetarTimur(d.metarTimur || '');
+    setSigmet(d.sigmet || '');
+    if (d.tafBarat || d.tafTimur || d.metarBarat || d.metarTimur || d.sigmet) setHasFetchedData(true);
+  };
+  const formSession = useFormSession({
+    formId: 'flight-doc',
+    enabled: isDateTimeSelected,
+    snapshot: {
+      tglId, jamUtc, isCustomJam, customHour, customMinute,
+      flightNumber, routeFrom, shiftLeader, forecaster,
+      tafBarat, tafTimur, metarBarat, metarTimur, sigmet,
+    },
+    onRestore: (d) => {
+      setIsCustomJam(Boolean(d.isCustomJam));
+      if (d.customHour) setCustomHour(d.customHour);
+      if (d.customMinute) setCustomMinute(d.customMinute);
+      if (d.tglId && d.jamUtc) {
+        pendingRestoreRef.current = d;
+        setTglId(d.tglId);
+        setJamUtc(d.jamUtc);
+      } else {
+        applyRestoredFields(d);
+      }
+    },
+  });
   const isFormDisabled = !isDateTimeSelected || isEditLocked;
   const hasIncompleteAssets = assets.length === 0 || assets.some((a) => a.status !== 'ok');
   const canModifyAssets = !isEditLocked && (!isEditMode || hasIncompleteAssets);
@@ -291,7 +331,11 @@ export default function FlightDocPage() {
 
   useEffect(() => {
     if (tglId && jamUtc) {
-      loadRecallForDateTime(tglId, jamUtc);
+      loadRecallForDateTime(tglId, jamUtc).then(() => {
+        const p = pendingRestoreRef.current;
+        if (p && p.tglId === tglId && p.jamUtc === jamUtc) applyRestoredFields(p);
+        pendingRestoreRef.current = null;
+      });
     } else {
       setIsEditMode(false);
       setDocCreatedAt(null);
@@ -598,6 +642,7 @@ export default function FlightDocPage() {
   };
 
   const handleResetToNewForm = () => {
+    formSession.clearSession();
     setTglId('');
     setJamUtc('');
     setFlightNumber('');
@@ -621,17 +666,17 @@ export default function FlightDocPage() {
   const assetOkCount = assets.filter((a) => a.status === 'ok').length;
 
   return (
-    <main className="container mx-auto mt-4 mb-16 px-4 max-w-6xl animate-fade-in-up">
+    <main className="w-full px-3 sm:px-4 mt-4 mb-16 animate-fade-in-up">
       {/* Floating / Sticky Header Banner */}
-      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md rounded-3xl border border-[#E6E7E8] shadow-md p-5 mb-6 overflow-hidden">
+      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-[#E6E7E8] shadow-md p-5 mb-6 overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#182168] via-[#4D99D3] to-[#60A945]"></div>
         <SupergraphicPattern position="bottom-right" size="sm" variant="light" opacity={0.04} />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#182168]/10 text-[#182168] text-[10px] font-black uppercase tracking-wider mb-1.5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#182168]/10 text-[#182168] text-xs font-display font-bold uppercase tracking-wide mb-1.5">
               <i className="fas fa-plane-departure"></i> Aviation Weather Briefing
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-[#182168] uppercase tracking-tight">
+            <h1 className="font-display text-xl font-semibold text-[#182168]">
               Flight Document Generator
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -646,7 +691,7 @@ export default function FlightDocPage() {
               type="button"
               onClick={handleSave}
               disabled={saving || isFormDisabled}
-              className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-[#F5F7FA] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
               <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-save'} text-[#4D99D3]`}></i>
               Simpan
@@ -688,6 +733,12 @@ export default function FlightDocPage() {
         </div>
       </div>
 
+      <SessionBanner
+        restoredAt={formSession.restoredAt}
+        label={isDateTimeSelected ? `${tglId} · ${jamUtc} UTC` : ''}
+        onReset={handleResetToNewForm}
+      />
+
       {/* Status Banner: Belum pilih tanggal/jam atau Mode Edit / Lock */}
       {!isDateTimeSelected && (
         <div className="mb-6 px-5 py-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#182168] flex items-center gap-3">
@@ -700,8 +751,8 @@ export default function FlightDocPage() {
         <div
           className={`mb-6 px-5 py-3.5 rounded-2xl border text-xs font-bold flex flex-wrap items-center justify-between gap-3 ${
             isEditLocked
-              ? 'bg-rose-50 border-rose-200 text-rose-800'
-              : 'bg-amber-50 border-amber-200 text-amber-800'
+              ? 'bg-[#DD101A]/10 border-[#DD101A]/30 text-[#9b0b12]'
+              : 'bg-[#FAC016]/20 border-[#FAC016]/50 text-[#6b4f00]'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -717,7 +768,7 @@ export default function FlightDocPage() {
           <button
             type="button"
             onClick={handleResetToNewForm}
-            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
+            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold hover:bg-[#F5F7FA]"
           >
             Keluar Mode Edit
           </button>
@@ -726,14 +777,14 @@ export default function FlightDocPage() {
 
       {/* Section 1 & 2: Waktu, Validitas & Info Penerbangan */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6">
-          <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider mb-4 flex items-center gap-2">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
+          <h2 className="font-display text-base font-semibold text-[#182168] mb-4 flex items-center gap-2">
             <i className="fas fa-clock text-[#4D99D3]"></i> 1. Tanggal, Jam UTC & Validitas
           </h2>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tanggal</label>
+              <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
               <div className="flex gap-2">
                 <input
                   type="date"
@@ -750,7 +801,7 @@ export default function FlightDocPage() {
                 <button
                   type="button"
                   onClick={handleSetNow}
-                  className="px-4 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-black hover:opacity-90 shrink-0 flex items-center gap-1.5 shadow-xs"
+                  className="px-4 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-display font-bold hover:opacity-90 shrink-0 flex items-center gap-1.5 shadow-xs"
                   title="Set tanggal hari ini (UTC) & jam terdekat (±1 jam)"
                 >
                   <i className="fas fa-clock"></i>
@@ -760,8 +811,8 @@ export default function FlightDocPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">
-                Jam (UTC) <span className="font-normal text-slate-400 normal-case">• Slot preset aktif dalam rentang ±1 jam</span>
+              <label className="font-display block text-xs font-semibold text-slate-600 mb-1.5">
+                Jam (UTC) <span className="font-normal text-slate-500 normal-case">• Slot preset aktif dalam rentang ±1 jam</span>
               </label>
               <div className="grid grid-cols-5 gap-2">
                 {UTC_HOURS.map((h) => {
@@ -777,17 +828,17 @@ export default function FlightDocPage() {
                         setJamUtc(h);
                       }}
                       title={slot.label}
-                      className={`py-2 px-1 rounded-xl text-xs font-black border transition flex flex-col items-center justify-center ${
+                      className={`py-2 px-1 rounded-xl text-xs font-display font-bold border transition flex flex-col items-center justify-center ${
                         isSelected
                           ? 'bg-[#182168] text-white border-[#182168] shadow-sm'
                           : slot.allowed
-                          ? 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                          : 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
+                          ? 'bg-[#F5F7FA] text-slate-700 border-[#E6E7E8] hover:bg-slate-100'
+                          : 'bg-slate-100 text-slate-500 border-[#E6E7E8] opacity-60 cursor-not-allowed'
                       }`}
                     >
                       <span>{h}.00</span>
                       {!slot.allowed && tglId && (
-                        <span className="text-[9px] font-semibold leading-tight mt-0.5">
+                        <span className="text-[11px] font-semibold leading-tight mt-0.5">
                           {slot.reason === 'expired' ? 'Lewat' : 'Belum'}
                         </span>
                       )}
@@ -802,14 +853,14 @@ export default function FlightDocPage() {
                     setIsCustomJam(true);
                     setJamUtc(`${customHour}:${customMinute}`);
                   }}
-                  className={`py-2 px-1 rounded-xl text-xs font-black border transition flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`py-2 px-1 rounded-xl text-xs font-display font-bold border transition flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
                     isCustomJam
                       ? 'bg-[#4D99D3] text-white border-[#4D99D3] shadow-sm'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      : 'bg-[#F5F7FA] text-slate-700 border-[#E6E7E8] hover:bg-slate-100'
                   }`}
                 >
                   <span>Custom</span>
-                  <span className="text-[9px] font-semibold leading-tight mt-0.5">Jam:Mnt</span>
+                  <span className="text-[11px] font-semibold leading-tight mt-0.5">Jam:Mnt</span>
                 </button>
               </div>
 
@@ -829,7 +880,7 @@ export default function FlightDocPage() {
                       <option key={`ch-${hh}`} value={hh}>{hh}</option>
                     ))}
                   </select>
-                  <span className="font-black text-slate-500">:</span>
+                  <span className="font-display font-bold text-slate-500">:</span>
                   <select
                     value={customMinute}
                     onChange={(e) => {
@@ -850,34 +901,34 @@ export default function FlightDocPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
                   Valid For Departure (+3 Jam)
                 </label>
                 <input
                   type="text"
                   value={validity.validDeparture}
                   disabled
-                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-500 cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-[#E6E7E8] text-xs font-bold text-slate-500 cursor-not-allowed"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
                   For Arrival (+1 s/d +4 Jam)
                 </label>
                 <input
                   type="text"
                   value={validity.validArrival}
                   disabled
-                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-500 cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-[#E6E7E8] text-xs font-bold text-slate-500 cursor-not-allowed"
                 />
               </div>
             </div>
           </div>
         </div>
 
-        <div className={`lg:col-span-7 bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 ${isFormDisabled ? 'opacity-70' : ''}`}>
+        <div className={`lg:col-span-7 bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6 ${isFormDisabled ? 'opacity-70' : ''}`}>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <i className="fas fa-route text-[#60A945]"></i> 2. Flight Number, Route & Petugas
             </h2>
             <button
@@ -896,7 +947,7 @@ export default function FlightDocPage() {
 
           <div className="space-y-3.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Flight Number</label>
+              <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Flight Number</label>
               <textarea
                 rows={2}
                 value={flightNumber}
@@ -908,7 +959,7 @@ export default function FlightDocPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Route From</label>
+              <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Route From</label>
               <input
                 type="text"
                 value={routeFrom}
@@ -921,7 +972,7 @@ export default function FlightDocPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Shift Leader On Duty</label>
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Shift Leader On Duty</label>
                 <select
                   value={shiftLeader}
                   disabled={isFormDisabled}
@@ -935,7 +986,7 @@ export default function FlightDocPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Forecaster On Duty</label>
+                <label className="font-display block text-xs font-semibold text-slate-600 mb-1">Forecaster On Duty</label>
                 <select
                   value={forecaster}
                   disabled={isFormDisabled}
@@ -954,10 +1005,10 @@ export default function FlightDocPage() {
       </div>
 
       {/* Section 3: TAF, METAR, SIGMET (Otomatis via tombol Get Data, field disabled) */}
-      <div className={`bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
+      <div className={`bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <i className="fas fa-cloud-sun-rain text-[#4D99D3]"></i> 3. Data TAF, METAR & SIGMET (Otomatis)
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -968,7 +1019,7 @@ export default function FlightDocPage() {
             type="button"
             onClick={handleGetAllData}
             disabled={loadingAllData || isFormDisabled}
-            className="px-5 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-black hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm shrink-0"
+            className="px-5 py-2.5 rounded-xl bg-[#182168] text-white text-xs font-display font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm shrink-0"
           >
             <i className={`fas ${loadingAllData ? 'fa-spinner fa-spin' : 'fa-cloud-download-alt'}`}></i>
             {loadingAllData ? 'Mengambil Semua Data...' : 'Get Data'}
@@ -988,7 +1039,7 @@ export default function FlightDocPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+            <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
               Aerodrome Forecast (TAF) Barat
             </label>
             <textarea
@@ -996,11 +1047,11 @@ export default function FlightDocPage() {
               value={tafBarat}
               disabled
               placeholder="Otomatis terisi setelah klik Get Data..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E7E8] bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+            <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
               Aerodrome Forecast (TAF) Timur
             </label>
             <textarea
@@ -1008,11 +1059,11 @@ export default function FlightDocPage() {
               value={tafTimur}
               disabled
               placeholder="Otomatis terisi setelah klik Get Data..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E7E8] bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+            <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
               METAR Barat
             </label>
             <textarea
@@ -1020,11 +1071,11 @@ export default function FlightDocPage() {
               value={metarBarat}
               disabled
               placeholder="Otomatis terisi setelah klik Get Data..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E7E8] bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+            <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
               METAR Timur
             </label>
             <textarea
@@ -1032,13 +1083,13 @@ export default function FlightDocPage() {
               value={metarTimur}
               disabled
               placeholder="Otomatis terisi setelah klik Get Data..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E7E8] bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+          <label className="font-display block text-xs font-semibold text-slate-600 mb-1">
             SIGMET
           </label>
           <textarea
@@ -1046,16 +1097,16 @@ export default function FlightDocPage() {
             value={sigmet}
             disabled
             placeholder="Otomatis terisi setelah klik Get Data..."
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
+            className="w-full px-3 py-2 rounded-xl border border-[#E6E7E8] bg-slate-100 text-[11px] font-mono text-slate-600 cursor-not-allowed"
           />
         </div>
       </div>
 
       {/* Section 4: Asset Citra & Chart */}
-      <div className={`bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
+      <div className={`bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6 mb-6 ${!isDateTimeSelected ? 'opacity-70' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <i className="fas fa-images text-[#60A945]"></i> 4. Asset Citra & Chart ({assetOkCount}/{assets.length} Siap)
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1067,7 +1118,7 @@ export default function FlightDocPage() {
         </div>
 
         {assets.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+          <div className="py-10 text-center text-xs text-slate-500 border border-dashed border-[#E6E7E8] rounded-2xl">
             Pilih Tanggal & Jam UTC untuk memuat daftar Asset.
           </div>
         ) : (
@@ -1101,17 +1152,17 @@ export default function FlightDocPage() {
                 className={`rounded-2xl border p-3 flex flex-col gap-2 transition ${
                   isDragOver
                     ? 'border-2 border-dashed border-rose-500 bg-rose-50 shadow-sm'
-                    : 'border-slate-200 bg-slate-50/70'
+                    : 'border-[#E6E7E8] bg-slate-50/70'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black text-[#182168] uppercase truncate">
+                  <span className="text-[11px] font-display font-bold text-[#182168] uppercase truncate">
                     {idx + 1}. {asset.label}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-display font-bold uppercase ${
                       asset.status === 'ok'
-                        ? 'bg-emerald-100 text-emerald-700'
+                        ? 'bg-[#8DC341]/20 text-[#3f7a2c]'
                         : asset.status === 'error'
                         ? 'bg-rose-100 text-rose-700'
                         : 'bg-slate-200 text-slate-600'
@@ -1126,7 +1177,7 @@ export default function FlightDocPage() {
                   className={`h-32 rounded-xl bg-white border flex items-center justify-center overflow-hidden ${
                     isDragOver
                       ? 'border-rose-400 bg-rose-50/60'
-                      : 'border-slate-200'
+                      : 'border-[#E6E7E8]'
                   } ${asset.cachedUrl ? 'cursor-zoom-in hover:border-[#4D99D3]' : ''}`}
                 >
                   {asset.cachedUrl ? (
@@ -1134,7 +1185,7 @@ export default function FlightDocPage() {
                   ) : (
                     <div className="text-center px-3">
                       <i className={`fas ${isDragOver ? 'fa-cloud-upload-alt text-rose-500 animate-bounce' : asset.status === 'error' ? 'fa-exclamation-circle text-rose-400' : 'fa-image text-slate-300'} text-xl mb-1`}></i>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {isDragOver
                           ? 'Lepaskan gambar di sini...'
                           : asset.status === 'error'
@@ -1149,7 +1200,7 @@ export default function FlightDocPage() {
                   type="text"
                   value={asset.url}
                   disabled
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-[10px] font-mono text-slate-500 cursor-not-allowed"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E7E8] bg-slate-100 text-xs font-mono text-slate-500 cursor-not-allowed"
                 />
 
                 {asset.status === 'error' && (
@@ -1166,7 +1217,7 @@ export default function FlightDocPage() {
                       </a>
                     )}
                     {canModifyAssets && isDateTimeSelected && (
-                      <label className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                      <label className="font-display w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
                         <i className={`fas ${uploadingAssetKey === asset.key ? 'fa-spinner fa-spin' : 'fa-upload'}`}></i>
                         {uploadingAssetKey === asset.key ? 'Mengunggah...' : 'Drop / Upload Pengganti (Max 2MB)'}
                         <input
@@ -1193,12 +1244,12 @@ export default function FlightDocPage() {
 
       {/* Recent Saved Docs: Klik kartu langsung buka PDF, tombol Edit terpisah */}
       {recentDocs.length > 0 && (
-        <div className="bg-white rounded-3xl border border-[#E6E7E8] shadow-sm p-6">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
-              <i className="fas fa-history text-slate-400"></i> Riwayat Flight Document Tersimpan
+            <h2 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
+              <i className="fas fa-history text-slate-500"></i> Riwayat Flight Document Tersimpan
             </h2>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-500">
               Klik dokumen untuk melihat PDF • Tekan Edit untuk mengubah (maks +1 jam)
             </span>
           </div>
@@ -1210,14 +1261,14 @@ export default function FlightDocPage() {
                   setDirectPdfDoc({ docKey: doc.doc_key, tglId: doc.tgl_id, jamUtc: doc.jam_utc });
                   setIsPreviewOpen(true);
                 }}
-                className="px-3.5 py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-blue-50/70 hover:border-[#4D99D3] cursor-pointer transition flex items-center justify-between gap-2"
+                className="px-3.5 py-3 rounded-2xl border border-[#E6E7E8] bg-[#F5F7FA] hover:bg-blue-50/70 hover:border-[#4D99D3] cursor-pointer transition flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-black text-[#182168] flex items-center gap-1.5">
+                  <div className="text-xs font-display font-bold text-[#182168] flex items-center gap-1.5">
                     <i className="fas fa-file-pdf text-rose-500"></i>
                     <span>{doc.tgl_id} • {String(doc.jam_utc || '').includes(':') ? doc.jam_utc : `${doc.jam_utc}.00`} UTC</span>
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                  <div className="text-xs text-slate-500 truncate mt-0.5">
                     {doc.forecaster || '-'} {doc.has_pdf ? '• PDF Ready' : ''}
                   </div>
                 </div>
@@ -1238,14 +1289,14 @@ export default function FlightDocPage() {
                         setJamUtc(doc.jam_utc);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-black uppercase flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-display font-bold uppercase flex items-center gap-1"
                       title="Edit dokumen (Asset tidak dapat diubah)"
                     >
                       <i className="fas fa-edit"></i> Edit
                     </button>
                   ) : (
                     <span
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-200 text-slate-500 text-[10px] font-bold uppercase flex items-center gap-1 cursor-not-allowed"
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-200 text-slate-500 text-xs font-bold uppercase flex items-center gap-1 cursor-not-allowed"
                       title="Dokumen terkunci karena sudah lebih dari 1 jam"
                     >
                       <i className="fas fa-lock"></i> Terkunci
@@ -1277,7 +1328,7 @@ export default function FlightDocPage() {
         >
           <div className="bg-white rounded-2xl p-4 max-w-5xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-[#182168] uppercase">{zoomAsset.label}</span>
+              <span className="text-xs font-display font-bold text-[#182168] uppercase">{zoomAsset.label}</span>
               <button type="button" onClick={() => setZoomAsset(null)} className="text-slate-500 hover:text-slate-800">
                 <i className="fas fa-times"></i>
               </button>

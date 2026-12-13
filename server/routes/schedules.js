@@ -650,12 +650,13 @@ router.get('/monthly/:id/pdf', requireAuth, async (req, res) => {
     });
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: 'networkidle0' });
-    const pdfBuffer = await page.pdf({
+    // Puppeteer >= 22 mengembalikan Uint8Array; res.send() akan mengirimnya sebagai JSON (PDF rusak) bila tidak dijadikan Buffer.
+      const pdfBuffer = Buffer.from(await page.pdf({
       format: 'A4',
       landscape: true,
       printBackground: true,
       margin: { top: '8mm', right: '8mm', bottom: '8mm', left: '8mm' },
-    });
+    }));
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(

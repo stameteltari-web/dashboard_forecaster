@@ -120,14 +120,21 @@ export function useCheckboxExclusivity(checkboxState, setCheckboxState) {
 
     if (activeIn) {
       // Kabupaten exists in another rain category - show switcher
-      const mouseX = e?.clientX || 200;
-      const mouseY = e?.clientY || 200;
+      // Event change checkbox tidak membawa koordinat; ambil dari klik aslinya.
+      // Bila lewat keyboard (koordinat 0), pakai posisi elemen checkbox.
+      const native = e?.nativeEvent || e;
+      let anchorX = native?.clientX;
+      let anchorY = native?.clientY;
+      if (!anchorX && !anchorY && e?.target?.getBoundingClientRect) {
+        const r = e.target.getBoundingClientRect();
+        anchorX = r.left + r.width / 2;
+        anchorY = r.top;
+      }
 
       setSwitcher({
         isOpen: true,
-        // x: mouseX - 28 centers the arrow (which is at left-5 (20px) + 8px half-width)
-        // y: mouseY - 145 positions the box above the cursor (assuming ~140px height)
-        position: { x: mouseX - 28, y: mouseY - 145 },
+        // Titik jangkar = posisi kursor; MiniSwitcher menempatkan kotak di atas/bawahnya.
+        position: { x: anchorX || 200, y: anchorY || 200 },
         message: `${kab} ada di ${activeIn.toUpperCase()}. Pindah ke ${cat.toUpperCase()}?`,
         kabupaten: kab,
         fromCat: activeIn,

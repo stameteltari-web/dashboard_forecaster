@@ -9,7 +9,7 @@ export default function UnderConstructionPage({
   iconBgClass = 'bg-[#1A499A]/10 border-[#1A499A]/20 text-[#1A499A]',
 }) {
   return (
-    <main className="container mx-auto mt-8 px-4 animate-fade-in-up">
+    <main className="w-full px-3 sm:px-4 mt-4 animate-fade-in-up">
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="bg-white p-12 rounded-[2.5rem] border border-[#E6E7E8] shadow-lg text-center max-w-lg w-full relative overflow-hidden">
           <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${accentGradient}`}></div>

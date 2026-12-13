@@ -10,6 +10,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
+const { runMigrations, parseMigrationArgs } = require('./utils/migrationRunner');
 
 async function setup() {
   const pool = new Pool({
@@ -21,18 +22,13 @@ async function setup() {
     const client = await pool.connect();
     console.log('✅ Connected successfully!\n');
 
-    // Run all migrations
+    // Run pending migrations (dicatat di schema_migrations; DB lama wajib --baseline)
     console.log('📦 Running migrations...');
-    const migrationDir = path.join(__dirname, 'migrations');
-    const migrationFiles = fs.readdirSync(migrationDir)
-      .filter(f => f.endsWith('.sql'))
-      .sort();
-
-    for (const file of migrationFiles) {
-      console.log(`   📄 Running ${file}...`);
-      const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
-      await client.query(sql);
-    }
+    await runMigrations(client, {
+      ...parseMigrationArgs(),
+      statusOnly: false,
+      log: (msg) => console.log(`   📄 ${msg}`),
+    });
     console.log('✅ All migrations completed!\n');
 
     // Run seed

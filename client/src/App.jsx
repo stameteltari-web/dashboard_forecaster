@@ -12,7 +12,12 @@ const MingguanPage = lazy(() => import('@/pages/MingguanPage'));
 const BandaraPage = lazy(() => import('@/pages/BandaraPage'));
 const AerodromePage = lazy(() => import('@/pages/AerodromePage'));
 const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
-const NowcastingPage = lazy(() => import('@/pages/NowcastingPage'));
+// Nowcasting sementara tidak dipakai (kembali Under Construction). Halaman & API tetap dipertahankan.
+// const NowcastingPage = lazy(() => import('@/pages/NowcastingPage'));
+const DatabaseTafPage = lazy(() => import('@/pages/DatabaseTafPage'));
+const DatabaseMetarPage = lazy(() => import('@/pages/DatabaseMetarPage'));
+const TafVerificationPage = lazy(() => import('@/pages/TafVerificationPage'));
+const PerformaPage = lazy(() => import('@/pages/PerformaPage'));
 const UnderConstructionPage = lazy(() => import('@/pages/UnderConstructionPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const ForecasterLoginPage = lazy(() => import('@/pages/ForecasterLoginPage'));
@@ -36,6 +41,7 @@ const AdminQuickLinks = lazy(() => import('@/pages/admin/AdminQuickLinks'));
 const AdminDisplay = lazy(() => import('@/pages/admin/AdminDisplay'));
 const AdminDashboardProducts = lazy(() => import('@/pages/admin/AdminDashboardProducts'));
 const AdminInfographics = lazy(() => import('@/pages/admin/AdminInfographics'));
+const AdminDatabaseWebhooks = lazy(() => import('@/pages/admin/AdminDatabaseWebhooks'));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen bg-[#F3F5F8]">
@@ -66,12 +72,16 @@ export default function App() {
             <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />
             <Route path="/aerodrome" element={<ProtectedRoute><MainShell><AerodromePage /></MainShell></ProtectedRoute>} />
             <Route path="/flight-doc" element={<ProtectedRoute><MainShell><FlightDocPage /></MainShell></ProtectedRoute>} />
-            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} />
+            {/* <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} /> */}
+            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><UnderConstructionPage title="NOWCASTING" subtitle="Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)" iconClass="fas fa-bolt" /></MainShell></ProtectedRoute>} />
             <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
             <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />
             <Route path="/taf-validator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Taf Validator" subtitle="Validasi Format & Sandi Terminal Aerodrome Forecast (TAF)" iconClass="fas fa-check-square" /></MainShell></ProtectedRoute>} />
-            <Route path="/taf-verification" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Taf Verification" subtitle="Verifikasi Akurasi Prakiraan TAF terhadap METAR" iconClass="fas fa-chart-bar" /></MainShell></ProtectedRoute>} />
+            <Route path="/taf-verification" element={<ProtectedRoute><MainShell><TafVerificationPage /></MainShell></ProtectedRoute>} />
+            <Route path="/database/taf" element={<ProtectedRoute><MainShell><DatabaseTafPage /></MainShell></ProtectedRoute>} />
+            <Route path="/database/metar" element={<ProtectedRoute><MainShell><DatabaseMetarPage /></MainShell></ProtectedRoute>} />
+            <Route path="/performa" element={<ProtectedRoute><MainShell><PerformaPage /></MainShell></ProtectedRoute>} />
             <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakicu Verifikator" subtitle="Verifikasi Akurasi Prakiraan Cuaca" iconClass="fas fa-shield-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/acs" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ACS" subtitle="Aviation Climatological Summary" iconClass="fas fa-file-excel" /></MainShell></ProtectedRoute>} />
             <Route path="/met-report" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Met Report Doc Generate" subtitle="Generator Dokumen Laporan Meteorologi" iconClass="fas fa-file-code" /></MainShell></ProtectedRoute>} />
@@ -104,6 +114,7 @@ export default function App() {
               <Route path="quick-links" element={<AdminQuickLinks />} />
               <Route path="display" element={<AdminDisplay />} />
               <Route path="dashboard-products" element={<AdminDashboardProducts />} />
+              <Route path="database-webhooks" element={<AdminDatabaseWebhooks />} />
             </Route>
           </Routes>
         </Suspense>

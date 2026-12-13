@@ -10,11 +10,11 @@ export default function WeatherPills({ selectedA, selectedB, onChange, isRain = 
   };
 
   const getPillColor = (val, isSelected) => {
-    if (!isSelected) return 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100 hover:text-slate-600';
+    if (!isSelected) return 'bg-[#F5F7FA] text-slate-500 border-[#E6E7E8] hover:bg-slate-100 hover:text-slate-600';
     
     // Light Blue for standard weather, vibrant Green for rain
     return isRain
-      ? 'bg-emerald-500 text-white border-emerald-600 shadow-md transform scale-105'
+      ? 'bg-[#60A945] text-white border-[#60A945] shadow-md transform scale-105'
       : 'bg-blue-500 text-white border-blue-600 shadow-md transform scale-105';
   };
 
@@ -31,7 +31,7 @@ export default function WeatherPills({ selectedA, selectedB, onChange, isRain = 
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5 p-3 bg-slate-50 border border-slate-100 rounded-xl">
+      <div className="flex flex-wrap gap-1.5 p-3 bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl">
         {options.map(opt => {
           const selected = isPillSelected(opt.value);
           return (
@@ -40,16 +40,16 @@ export default function WeatherPills({ selectedA, selectedB, onChange, isRain = 
               type="button"
               disabled={disabled}
               onClick={() => handlePillClick(opt.value)}
-              className={`px-3 py-1.5 rounded-full text-[10px] font-black tracking-tight border transition-all duration-200 ${getPillColor(opt.value, selected)} disabled:opacity-50 disabled:cursor-not-allowed`}
+              className={`px-3 py-1.5 rounded-full text-xs font-display font-bold tracking-tight border transition-all duration-200 ${getPillColor(opt.value, selected)} disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {opt.value}
             </button>
           );
         })}
       </div>
-      <div className="px-3 py-1 bg-white border border-slate-100 rounded-lg inline-block">
-        <span className="text-[10px] font-bold text-slate-400 mr-2 uppercase tracking-widest">Selected:</span>
-        <span className={`text-[10px] font-black ${isRain ? 'text-emerald-600' : 'text-blue-600'}`}>{getSelectionText()}</span>
+      <div className="px-3 py-1 bg-white border border-[#E6E7E8] rounded-lg inline-block">
+        <span className="text-xs font-bold text-slate-500 mr-2 uppercase tracking-wide">Selected:</span>
+        <span className={`text-xs font-display font-bold ${isRain ? 'text-[#60A945]' : 'text-blue-600'}`}>{getSelectionText()}</span>
       </div>
     </div>
   );

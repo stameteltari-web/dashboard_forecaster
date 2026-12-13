@@ -29,6 +29,9 @@ import {
   Monitor,
   LayoutGrid,
   CalendarDays,
+  Award,
+  PlaneTakeoff,
+  CloudRain,
 } from 'lucide-react';
 
 export const DASHBOARD_NAV = {
@@ -39,6 +42,38 @@ export const DASHBOARD_NAV = {
   icon: LayoutDashboard,
   exact: true,
 };
+
+export const PERFORMA_NAV = {
+  id: 'performa',
+  path: '/performa',
+  label: 'Performa',
+  subtitle: 'Evaluasi Kinerja & Akurasi Verifikasi TAF Forecaster',
+  icon: Award,
+  exact: true,
+};
+
+export const DATABASE_NAV = [
+  {
+    id: 'database-taf',
+    path: '/database/taf',
+    label: 'Data TAF',
+    subtitle: 'Database Sandi TAF (Otomatis n8n & Input Manual) + Assign Forecaster',
+    shortSubtitle: 'TAFOR',
+    icon: PlaneTakeoff,
+    accentColor: 'sky',
+    implemented: true,
+  },
+  {
+    id: 'database-metar',
+    path: '/database/metar',
+    label: 'Data METAR',
+    subtitle: 'Database Sandi METAR/SPECI (Otomatis 6 Jam UTC & Get Manual) + Assign Observer',
+    shortSubtitle: 'METAR/SPECI',
+    icon: CloudRain,
+    accentColor: 'emerald',
+    implemented: true,
+  },
+];
 
 export const MAIN_PRODUCTS = [
   {
@@ -107,10 +142,10 @@ export const MAIN_PRODUCTS = [
     path: '/nowcasting',
     label: 'NOWCASTING',
     subtitle: 'Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)',
-    shortSubtitle: 'PERBAN 9 / 2022',
+    shortSubtitle: 'UNDER CONSTRUCTION',
     icon: Zap,
     accentColor: 'orange',
-    implemented: true,
+    implemented: false, // sementara tidak dipakai
   },
 ];
 
@@ -159,11 +194,11 @@ export const OTHER_PRODUCTS = [
     id: 'taf-verification',
     path: '/taf-verification',
     label: 'Taf Verification',
-    subtitle: 'Verifikasi Akurasi Prakiraan TAF terhadap METAR',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    subtitle: 'Verifikasi Akurasi Prakiraan TAF terhadap METAR (SOP/024/DM/X/2025)',
+    shortSubtitle: 'SOP 024/2025',
     icon: BarChart3,
     accentColor: 'blue',
-    implemented: false,
+    implemented: true,
   },
   {
     id: 'prakicu-verifikator',
@@ -221,7 +256,9 @@ export const ALL_PRODUCTS = [...MAIN_PRODUCTS, ...OTHER_PRODUCTS];
 
 export const OPERATIONAL_NAV = [
   DASHBOARD_NAV,
+  PERFORMA_NAV,
   ...MAIN_PRODUCTS,
+  ...DATABASE_NAV,
   ...OTHER_PRODUCTS,
 ];
 
@@ -292,6 +329,12 @@ export const ADMIN_NAV = [
     subtitle: 'Pengaturan Tata Letak Layar Digital Signage',
     icon: Monitor,
   },
+  {
+    path: '/admin/database-webhooks',
+    label: 'Webhook Database',
+    subtitle: 'Konfigurasi Webhook n8n & Scheduler Database TAF/METAR',
+    icon: Webhook,
+  },
 ];
 
 export function getActiveRouteMeta(pathname) {
@@ -320,6 +363,6 @@ export function getActiveRouteMeta(pathname) {
   return {
     path: pathname,
     label: 'Portal Forecaster BMKG',
-    subtitle: 'Stasiun Meteorologi Kelas II El Tari Kupang',
+    subtitle: 'Stasiun Meteorologi Kelas I El Tari Kupang',
   };
 }

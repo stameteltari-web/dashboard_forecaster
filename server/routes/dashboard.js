@@ -1,25 +1,46 @@
 const router = require('express').Router();
+const dispatchTracker = require('../services/sosmedDispatchTracker');
 const pool = require('../db');
-const ejs = require('ejs');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
 const { getTableForType } = require('../utils/tableHelper');
-const { enrichInfographicData } = require('../utils/infographicDataEnricher');
+const {
+  getPhenomenonRules,
+  getUploadDir,
+  removeUploadedImages,
+} = require('../utils/infographicPhenomena');
+const { requireDate, handleRouteError } = require('../utils/security');
 const fs = require('fs');
 const path = require('path');
+const multer = require('multer');
+const PizZip = require('pizzip');
+const {
+  httpError,
+  renderArchiveSlides,
+  renderSlidesToPng,
+  slideFileName,
+} = require('../services/infographicRenderService');
 
-let cachedLogoDataUri = null;
-function getBmkgLogoDataUri() {
-  if (cachedLogoDataUri !== null) return cachedLogoDataUri;
-  const logoPath = path.join(__dirname, '..', 'templates', 'bmkg-logo.png');
-  if (fs.existsSync(logoPath)) {
-    cachedLogoDataUri = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
-  } else {
-    cachedLogoDataUri = '';
-  }
-  return cachedLogoDataUri;
-}
+const PHENOMENON_IMAGE_MIME = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+};
+const uploadPhenomenonImage = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (PHENOMENON_IMAGE_MIME[(file.mimetype || '').toLowerCase()]) {
+      cb(null, true);
+    } else {
+      const err = new Error('Format gambar harus PNG, JPG, atau WEBP');
+      err.statusCode = 400;
+      cb(err);
+    }
+  },
+});
 
 // GET /api/dashboard - Unified Archive across all 5 operational products
 router.get('/', async (req, res) => {
@@ -156,7 +177,10 @@ router.get('/', async (req, res) => {
       verifikator: '',
       summary: r.type === 'harian' ? 'Peringatan Dini 3 Hari' : r.type === 'mingguan' ? 'Prospek Cuaca 7 Hari' : 'Prakiraan Cuaca Bandara El Tari',
       statusQC: r.statusQC || 'NEED QC',
-      statusSosmed: r.statusSosmed || 'Belum Terkirim',
+      // 'Sending' tanpa proses kirim yang aktif (mis. server restart) → tampil sebagai Belum Dikonfirmasi.
+      statusSosmed: r.statusSosmed === 'Sending' && !dispatchTracker.isActive(r.type, r.tglId)
+        ? 'Belum Dikonfirmasi'
+        : (r.statusSosmed || 'Belum Terkirim'),
       lifecycleStatus: r.statusQC || 'NEED QC',
       previewsJson: r.previewsJson,
       resumeUrl: r.resumeUrl,
@@ -240,56 +264,103 @@ router.get('/', async (req, res) => {
 // POST /api/dashboard/render-infographic - Render active EJS infographic slides for any archive row
 router.post('/render-infographic', requireAuth, async (req, res) => {
   try {
-    const { type, recordId, tglId } = req.body || {};
-    const table = getTableForType(type);
-
-    const { rows: slides } = await pool.query(
-      `SELECT id, slide_name, ejs_content
-       FROM infographic_templates
-       WHERE form_id = $1 AND is_active = TRUE
-       ORDER BY slide_order ASC, id ASC`,
-      [type]
-    );
-
-    if (slides.length === 0) {
-      return res.status(404).json({
-        status: 'error',
-        error: `Belum ada slide Infografis EJS aktif untuk produk "${type}". Atur di Admin > Produk Dashboard.`,
-      });
-    }
-
-    let rowData = null;
-    if (type === 'aerodrome' || type === 'flight' || type === 'nowcasting') {
-      const { rows } = await pool.query(`SELECT * FROM ${table} WHERE id = $1 LIMIT 1`, [recordId]);
-      rowData = rows[0] || null;
-    } else {
-      const { rows } = await pool.query(`SELECT * FROM ${table} WHERE DATE(tgl_id) = $1 LIMIT 1`, [tglId || recordId]);
-      rowData = rows[0] || null;
-    }
-
-    if (!rowData) {
-      return res.status(404).json({ status: 'error', error: 'Data arsip tidak ditemukan.' });
-    }
-
-    const enriched = enrichInfographicData(type, rowData);
-    const logoUrl = getBmkgLogoDataUri();
-
-    const rendered = slides.map((slide) => {
-      const html = ejs.render(slide.ejs_content, {
-        ...enriched,
-        LOGO_URL: logoUrl,
-      });
-      return {
-        id: slide.id,
-        slideName: slide.slide_name,
-        html,
-      };
-    });
-
-    res.json({ status: 'success', slides: rendered });
+    const result = await renderArchiveSlides(req.body, { baseUrl: `${req.protocol}://${req.get('host')}` });
+    res.json({ status: 'success', ...result });
   } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ status: 'error', error: err.message });
     console.error('Error rendering archive infographic:', err);
     res.status(500).json({ status: 'error', error: err.message });
+  }
+});
+
+// POST /api/dashboard/infographic-png - Ekspor satu slide ke PNG 1080×1350 dengan Chromium (Puppeteer).
+// Slide dirender ulang di server dari data DB (bukan HTML kiriman client), sehingga hasil = preview.
+router.post('/infographic-png', requireAuth, async (req, res) => {
+  try {
+    const slideId = Number(req.body?.slideId);
+    if (!Number.isInteger(slideId) || slideId < 1) throw httpError(400, 'slideId wajib diisi.');
+    const result = await renderArchiveSlides(req.body, { baseUrl: `${req.protocol}://${req.get('host')}` });
+    const idx = result.slides.findIndex((s) => s.id === slideId);
+    if (idx < 0) throw httpError(404, 'Slide tidak ditemukan atau kosong untuk data ini.');
+
+    const [out] = await renderSlidesToPng([result.slides[idx]]);
+    auditLog(req, 'infographic.png_export', { type: req.body?.type, tglId: result.tglId, slideId });
+    const fileName = slideFileName(idx, `${out.slideName}_${result.tglId || ''}`);
+    res.set({ 'Content-Type': 'image/png', 'Content-Disposition': `attachment; filename="${fileName}"`, 'Cache-Control': 'no-store' });
+    res.send(out.png);
+  } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ status: 'error', error: err.message });
+    handleRouteError(res, err, 'Gagal mengekspor PNG infografis');
+  }
+});
+
+// POST /api/dashboard/infographic-zip - Unduh semua slide aktif (yang tidak kosong) sebagai ZIP berisi PNG.
+router.post('/infographic-zip', requireAuth, async (req, res) => {
+  try {
+    const result = await renderArchiveSlides(req.body, { baseUrl: `${req.protocol}://${req.get('host')}` });
+    if (!result.slides.length) throw httpError(404, 'Tidak ada slide untuk diunduh.');
+    const pngs = await renderSlidesToPng(result.slides);
+    const zip = new PizZip();
+    pngs.forEach((p, i) => zip.file(slideFileName(i, p.slideName), p.png));
+    const buffer = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
+    auditLog(req, 'infographic.zip_export', { type: req.body?.type, tglId: result.tglId, slides: pngs.length });
+    const type = String(req.body?.type || 'infografis').replace(/[^A-Za-z0-9_-]+/g, '');
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="Infografis_${type}_${result.tglId || ''}.zip"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(buffer);
+  } catch (err) {
+    if (err.status && err.status < 500) return res.status(err.status).json({ status: 'error', error: err.message });
+    handleRouteError(res, err, 'Gagal mengunduh semua infografis');
+  }
+});
+
+// POST /api/dashboard/infographic-image - Upload manual gambar fenomena (multipart: type, tglId, phenomenonId, image)
+// Dipakai bila gambar fenomena dari konfigurasi kosong/gagal diambil, sebelum infografis dibuat.
+router.post('/infographic-image', requireAuth, (req, res, next) => {
+  uploadPhenomenonImage.single('image')(req, res, (err) => {
+    if (err) {
+      const status = err.code === 'LIMIT_FILE_SIZE' ? 400 : (err.statusCode || 400);
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran gambar maksimal 2 MB' : err.message;
+      return res.status(status).json({ status: 'error', error: message });
+    }
+    return next();
+  });
+}, async (req, res) => {
+  try {
+    const { type, tglId, phenomenonId } = req.body || {};
+    const rules = getPhenomenonRules(type);
+    if (!rules.length) {
+      return res.status(400).json({ status: 'error', error: 'Produk ini tidak memakai gambar fenomena' });
+    }
+    requireDate(tglId);
+    const rule = rules.find((r) => r.id === phenomenonId);
+    if (!rule) {
+      return res.status(400).json({ status: 'error', error: 'Fenomena tidak dikenal' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ status: 'error', error: 'File gambar wajib diunggah' });
+    }
+
+    const ext = PHENOMENON_IMAGE_MIME[(req.file.mimetype || '').toLowerCase()];
+    const dir = getUploadDir(type, tglId);
+    fs.mkdirSync(dir, { recursive: true });
+    removeUploadedImages(type, tglId, rule.id);
+    fs.writeFileSync(path.join(dir, `${rule.id}${ext}`), req.file.buffer);
+
+    await auditLog(req, 'infographic.image_upload', {
+      type,
+      tglId,
+      phenomenonId: rule.id,
+      size: req.file.size,
+      mimetype: req.file.mimetype,
+    });
+
+    res.json({ status: 'success', phenomenonId: rule.id, label: rule.label });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal mengunggah gambar fenomena');
   }
 });
 

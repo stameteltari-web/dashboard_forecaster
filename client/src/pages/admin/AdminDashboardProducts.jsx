@@ -23,6 +23,7 @@ import { MAIN_PRODUCTS, OTHER_PRODUCTS } from '../../components/layout/navConfig
 import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
 import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
+import SosmedCaptionSettings from '../../components/admin/SosmedCaptionSettings';
 
 const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
 
@@ -881,6 +882,16 @@ export default function AdminDashboardProducts() {
                 />
               </div>
             </div>
+
+            {['harian', 'mingguan', 'bandara'].includes(selectedProduct) && (
+              <SosmedCaptionSettings
+                key={selectedProduct}
+                productId={selectedProduct}
+                productLabel={activeFormMeta.label}
+                setting={currentSetting}
+                onChange={updateProductSetting}
+              />
+            )}
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
               <h4 className="text-xs font-black text-[#182168] uppercase tracking-wider">
