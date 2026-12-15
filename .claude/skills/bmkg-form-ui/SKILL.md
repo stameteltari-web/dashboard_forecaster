@@ -43,7 +43,7 @@ Import: `import { FormCard, Field, Button, Badge, SegmentedTabs, SessionBanner, 
 | `<Badge tone icon>` | Status QC/sosmed/warning, penanda kecil |
 | `<SegmentedTabs items value onChange>` | Tab hari, pulau, periode, mode tampilan |
 | `<SessionBanner restoredAt label onReset>` | Banner "Sesi sebelumnya dipulihkan" + **Mulai Baru** |
-| `ProductFormLayout` (`components/shared/`) | Kerangka form produk bertanggal: header (tanggal + forecaster + Mulai Kerja), banner sesi, auto-save, isi, bar aksi |
+| `ProductFormLayout` (`components/shared/`) | Kerangka form produk bertanggal: header sticky ringkas (`FormHeader`: tanggal + forecaster + Mulai Kerja + status + auto-save + slot `headerExtra` + tombol Preview/Simpan), banner sesi, isi. Tidak ada bar aksi di bawah form |
 
 Ikon: Font Awesome (`"fas fa-..."`) atau lucide (`icon={Save}`) — komponen menerima keduanya. Pertahankan ikon yang sudah dipakai halaman.
 
@@ -66,6 +66,8 @@ Ikon: Font Awesome (`"fas fa-..."`) atau lucide (`icon={Save}`) — komponen men
   </div>
 </ProductFormLayout>
 ```
+- **Header sticky ringkas** (2026-12-15): satu bar `sticky top-2 z-30`, semua kontrol `size="sm"`, label tanggal/forecaster berupa ikon + `aria-label`/`title`. Tab navigasi yang perlu terlihat saat scroll (Hari 1-2-3, pilihan tampilan/periode) dikirim lewat `headerExtra`, bukan bar sticky kedua; di layar < 2xl slot ini turun ke baris kedua header. Tombol Preview & Simpan hanya di header.
+- **Modal preview produk**: aksi di header modal, tombol `size="sm"` (`components/modals/PreviewActions.jsx`): Kirim Preview, Unduh & Simpan, Simpan, Unduh, Batal. Bila tombol tidak muat satu baris, perlebar modal (`max-w-5xl/6xl`) dan pakai `whitespace-nowrap`, jangan perbesar tombol.
 - Form terkunci: isi dibungkus `opacity-40 pointer-events-none` (sudah di `ProductFormLayout`), badge "Terkunci".
 - Disabled: andalkan `disabled:` dari `fieldClass`/`Button`.
 - Error validasi: `Field error="…"` + `fieldClass({ invalid: true })`.

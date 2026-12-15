@@ -4,6 +4,7 @@ const fs = require('fs');
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
 const { requireDate, handleRouteError } = require('../utils/security');
 const { generateAerodromeWarningPDF } = require('../services/pdfService');
 const dashboardProductsService = require('../services/dashboardProductsService');
@@ -285,6 +286,22 @@ router.post('/save', requireAuth, async (req, res) => {
       seqNo,
       tglUtc: p.tglUtc,
     });
+    await recordActivity(req, {
+      type: 'aerodrome',
+      row: savedRow,
+      activity: p.id ? 'update' : 'create',
+      description: p.id
+        ? 'Isi peringatan diperbarui'
+        : `${actionType === 'CANCEL' ? 'Pembatalan (CNL)' : 'Peringatan'} #${seqNo} diterbitkan`,
+      details: { warningType, actionType, seqNo },
+    });
+    if (!p.id && actionType === 'CANCEL' && p.cancelledTargetId) {
+      await recordActivity(req, {
+        type: 'aerodrome', key: p.cancelledTargetId, activity: 'lifecycle',
+        description: `Dibatalkan oleh CNL #${seqNo}`,
+        details: { to: 'CANCELLED', cancelId: savedRow.id },
+      });
+    }
 
     res.json({
       status: 'success',
@@ -385,6 +402,7 @@ router.post('/:id/generate-pdf', requireAuth, async (req, res) => {
     }
 
     const { relPdfPath, fileName } = await buildAerodromePdf(rows[0]);
+    await recordActivity(req, { type: 'aerodrome', key: id, activity: 'pdf', description: 'PDF dibuat' });
 
     res.json({
       status: 'success',
@@ -446,6 +464,10 @@ router.post('/:id/end', requireAuth, async (req, res) => {
     }
 
     await auditLog(req, 'aerodrome.end', { id });
+    await recordActivity(req, {
+      type: 'aerodrome', key: id, activity: 'lifecycle',
+      description: 'Peringatan diakhiri (ENDED)', details: { to: 'ENDED' },
+    });
     res.json({ status: 'success', message: 'Peringatan diakhiri (ENDED)', item: mapRow(rows[0]) });
   } catch (err) {
     handleRouteError(res, err);
@@ -467,6 +489,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
       return res.status(404).json({ status: 'error', error: 'Data tidak ditemukan' });
     }
     await auditLog(req, 'aerodrome.delete', { id });
+    await recordActivity(req, { type: 'aerodrome', key: id, activity: 'delete', description: 'Data peringatan dihapus' });
     res.json({ status: 'success', message: 'Data peringatan dihapus' });
   } catch (err) {
     handleRouteError(res, err);

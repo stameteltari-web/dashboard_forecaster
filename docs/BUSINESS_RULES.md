@@ -108,6 +108,23 @@ Sumber: `services/tafVerificationEngine.js` **[FAKTA]**.
 - `POST /api/taf-verification/run` dengan `resetAll=true` tanpa `date`/`month` **menghapus seluruh** `taf_verification_results` sebelum menghitung ulang **[FAKTA]**.
 - Rekapitulasi 5 tabel: kinerja per forecaster, skill Wx & gust, change group, blindspot per 3 jam UTC, safety & severity log.
 
+## 6b. TAF Validator (SOP TAF BMKG 2025, 2026-12-15)
+Sumber: `server/utils/tafValidator.js` **[FAKTA]**. Validator hanya **memeriksa**; tidak mengubah alur Data TAF maupun verifikasi.
+- Tingkat temuan: **galat** (format/aturan wajib), **peringatan** (anjuran SOP, perlu dicek forecaster), **info**. Galat tidak memblokir salin/simpan, tetapi meminta konfirmasi.
+- **Identifikasi** (12.a): `TAF`/`TAF AMD`/`TAF COR`, ICAO harus bandara tanggung jawab El Tari (Lampiran 22: WATT FTID33; WATA, WATW, WATC, WATE, WATG, WATB, WATL, WATM, WATO, WATR, WATS, WATU, WATK FTID40; semua 24 jam), `YYGGggZ`, `NIL`/`CNL` tanpa kelompok sesudahnya, diakhiri `=` (15.c.3).
+- **Validitas**: TAF biasa 24 jam mulai 00/06/12/18 (11.e, Tabel I); akhir jam 24.00 disandi tanggal berikutnya + 00 (12.h.1). AMD/COR: maks. 24 jam, awal tidak sebelum jam terbit; bila TAF slot itu ada di Data TAF, akhir periode harus sama dan awal di dalam periodenya (11.k, 11.n).
+- **Angin** (12.b): `dddff(Gfmfm)KT`, ddd kelipatan 10, `00000KT` untuk tenang, P99 untuk ≥100 kt, gust ≥ ff + 10 kt; VRB dengan ff ≥3 kt → peringatan.
+- **Visibilitas** (12.c): ≤800 m kelipatan 50, 800–5.000 m kelipatan 100, 5.000–9.999 m kelipatan 1.000, ≥10 km = 9999.
+- **Urutan** angin → visibilitas → cuaca → awan (Template TAF; contoh TAF 5 "RA 4000" salah).
+- **Cuaca** (12.d, Tabel 4678): kombinasi intensitas/deskriptor/fenomena valid, maks. 3 kelompok, `NSW` hanya di kelompok perubahan. Konsistensi FG <1.000 m, BR 1.000–5.000 m, HZ/FU/DU/SA ≤5.000 m → peringatan (Lampiran 21).
+- **Awan** (12.e): `FEW/SCT/BKN/OVC hhh(CB/TCU)`, `VVhhh`, `NSC`; maks. 3 lapisan + CB/TCU, urut naik; lapisan II ≥SCT, III ≥BKN (peringatan); TS tanpa CB → peringatan. `SKC/NCD` tidak dipakai di TAF.
+- **CAVOK** (12.f) tidak boleh bersama visibilitas/cuaca/awan.
+- **Kelompok perubahan** (12.h): BECMG/TEMPO/FM/PROB30-40 [TEMPO]; periode di dalam validitas; BECMG 1–4 jam; PROB tidak dengan BECMG/FM; FM wajib memuat angin, visibilitas/CAVOK, dan awan/NSC; >5 kelompok (11.l), tumpang tindih BECMG/FM, atau urutan waktu mundur → peringatan.
+- **Kriteria signifikan** (12.i): tiap kelompok dibandingkan dengan kondisi sebelumnya (TEMPO/PROB tidak mengubah kondisi dasar; BECMG menggabungkan; FM mengganti). Bila tidak ada kriteria yang terpenuhi (angin ≥60° dengan ≥10 kt, Δ ≥10 kt, gust; visibilitas melewati 150/350/600/800/1.500/3.000/5.000 m; mulai/akhir TS, presipitasi sedang/lebat, FZ, SQ, FC, DR/BL DU/SA, FG; ceiling/dasar awan melewati 100/200/500/1.000/1.500 ft; BKN/OVC <1.500 ft muncul/hilang; CB/TCU muncul/hilang) → peringatan. Ambang angin operasional runway (12.i.1.d) dan local minima (12.i.4.d) **[BELUM DIKETAHUI]** — belum diperiksa.
+- **Waktu** (11.d, 15.c.4): terbit >1 jam sebelum validitas → peringatan; jendela kirim 60–45 menit sebelum validitas (mis. TAF 00Z 23.00–23.15 UTC); lewat → peringatan + saran BBB `RRA`.
+- **Bulan sandi**: `DDHHmm` dibaca pada bulan terdekat ke hari ini, atau ke tanggal acuan `refDate` bila forecaster memilih tanggal slot sendiri (cek TAF terdahulu).
+- **METAR** (11.d, hanya WATT): METAR/SPECI terakhir yang diamati **pada atau sebelum jam terbit** TAF (mis. TAF 00Z terbit 2300Z → METAR ≤ 2300Z), paling lama 3 jam sebelumnya, dibandingkan dengan grup awal memakai kriteria 12.i; berbeda signifikan → peringatan.
+
 ## 7. TAF / METAR database
 - Assign forecaster (TAF) / observer (METAR): bila sudah ter-assign, **hanya admin/superadmin** yang boleh mengganti (403 untuk lainnya) **[FAKTA]**.
 - Sync TAF dari n8n mempertahankan `forecaster_id/name` yang sudah di-assign **[FAKTA]** (`tafSyncService.js`).
@@ -146,6 +163,11 @@ stateDiagram-v2
 ## 11. Konten admin (SOP, template, auto-format)
 - Pengelolaan SOP, template narasi, dan auto-format rules dimaksudkan **khusus admin** (pemilik project, 2026-12-11). UI-nya hanya ada di `/admin/*`.
 - Di server, endpoint mutasinya (`POST/PUT/DELETE /api/sop`, `/api/templates`, `/api/auto-format`) baru memeriksa **login**, belum role admin **[FAKTA]** — lihat [AUTHORIZATION_MATRIX.md](AUTHORIZATION_MATRIX.md) §5.
+
+## 11b. Riwayat arsip (2026-12-15)
+- Riwayat (`product_activity_logs`) hanya **mencatat**; tidak mengubah upsert per `tgl_id`, alur QC, maupun alur sosmed **[FAKTA]**.
+- "Dibuat Oleh" = akun (`req.user`) yang menyimpan pertama kali dan tidak berubah saat diedit orang lain; "Terakhir Diedit" = akun terakhir yang menyimpan ulang isi. Status QC, sosmed, PDF, dan unduhan dicatat sebagai aktivitas terpisah dan **tidak** dihitung sebagai edit (permintaan pengguna: bedakan konten, status QC, dan unduhan).
+- Versi = snapshot isi tiap simpan; simpan beruntun oleh akun sama ≤ 10 menit (mis. auto-save) digabung. File PDF/PNG tidak berversi.
 
 ## 12. Hal yang belum dapat diverifikasi
 - Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/api/client';
-import { ALL_PRODUCTS } from '@/components/layout/navConfig';
+import { ALL_PRODUCTS, DATABASE_NAV } from '@/components/layout/navConfig';
 
 import LogbookSopCard from '@/components/dashboard/LogbookSopCard';
 import ForecasterPerformanceCard from '@/components/dashboard/ForecasterPerformanceCard';
@@ -23,70 +23,17 @@ import PreviewHarianModal from '@/components/modals/PreviewHarianModal';
 import PreviewMingguanModal from '@/components/modals/PreviewMingguanModal';
 import PreviewBandaraModal from '@/components/modals/PreviewBandaraModal';
 import ArchiveInfographicModal from '@/components/modals/ArchiveInfographicModal';
-import ProductionTile from '@/components/dashboard/ProductionTile';
+import ProductionTile, { ModuleTile } from '@/components/dashboard/ProductionTile';
+import ArchiveHistoryDrawer from '@/components/dashboard/ArchiveHistoryDrawer';
 import { useToast } from '@/context/ToastContext';
 import ArsipTable from '@/components/dashboard/ArsipTable';
 import AtmosferCarousel from '@/components/dashboard/AtmosferCarousel';
 import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
 
 /* ── Login Required Card (shown to guests) ── */
-function LoginRequiredCard({ title, icon: Icon, description }) {
+// Prop `icon` masih dikirim pemanggil tetapi tidak dipakai (kartu selalu menampilkan ikon gembok).
+function LoginRequiredCard({ title, description }) {
   const navigate = useNavigate();
-  const { showToast } = useToast();
-  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false });
-
-  const handleOpenInfographic = async (row) => {
-    setInfoModal({
-      open: true,
-      title: `${row.subType || row.type} (${row.tglId})`,
-      slides: [],
-      loading: true,
-    });
-    try {
-      const res = await api.renderArchiveInfographic({
-        type: row.type,
-        recordId: row.recordId,
-        tglId: row.tglId,
-      });
-      setInfoModal((prev) => ({ ...prev, slides: res.slides || [], loading: false }));
-    } catch (err) {
-      setInfoModal({ open: false, title: '', slides: [], loading: false });
-      showToast(err.message || 'Gagal memuat infografis arsip', 'error');
-    }
-  };
-
-  const handleArchivePreview = (row) => {
-    if (row.type === 'nowcasting') {
-      navigate(`/nowcasting?id=${row.recordId}&tab=infographic`);
-      return;
-    }
-    if (row.type === 'aerodrome' || row.type === 'flight') {
-      if (row.pdfUrl) {
-        window.open(row.pdfUrl, '_blank', 'noopener,noreferrer');
-      } else {
-        showToast('PDF belum tersedia untuk arsip ini', 'info');
-      }
-      return;
-    }
-    return handlePreview(row);
-  };
-
-  const handleArchivePrint = (row) => {
-    if (row.type === 'aerodrome' || row.type === 'flight') {
-      if (row.pdfUrl) {
-        const link = document.createElement('a');
-        link.href = row.pdfUrl;
-        link.setAttribute('download', '');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else {
-        showToast('PDF belum tersedia untuk diunduh', 'info');
-      }
-      return;
-    }
-    return handlePrintPuppeteer(row);
-  };
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center justify-center text-center space-y-3 relative overflow-hidden">
       <SupergraphicPattern position="bottom-right" size="xs" variant="light" opacity={0.04} />
@@ -207,7 +154,7 @@ export default function DashboardPage() {
   const {
     data, loading, refreshData, confirmModal, setConfirmModal,
     previewHarian, setPreviewHarian, previewMingguan, setPreviewMingguan, previewBandara, setPreviewBandara,
-    executeApproveQC, handlePrintDoc, handlePreview, handleDownload, handleSendWhatsapp,
+    executeApproveQC, handlePreview, handleDownload, handleSendWhatsapp,
     handleNavHarian, handleNavMingguan, handleNavBandara, handlePrintPuppeteer,
   } = useDashboard();
 
@@ -229,9 +176,6 @@ export default function DashboardPage() {
       .catch(() => setMyTodayShift(null));
   }, [isAuthenticated]);
 
-  // Dashboard Products Visibility Config
-  const [visibleProductIds, setVisibleProductIds] = useState(['harian', 'mingguan', 'bandara', 'flight']);
-
   // Time State
   const [time, setTime] = useState(new Date());
 
@@ -245,73 +189,31 @@ export default function DashboardPage() {
     return d.toLocaleTimeString('en-GB', { hour12: false });
   };
 
-  // Status computation logic
-  const now = new Date();
-  const todayStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Makassar',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-  const dayOfWeekStr = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Makassar',
-    weekday: 'short',
-  }).format(now);
-  const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  const currentDayOfWeek = dayMap[dayOfWeekStr];
-
-  const tomorrow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Makassar' }));
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Makassar',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(tomorrow);
-
-  const harianToday = data.find((d) => d.type === 'harian' && d.tglId === todayStr);
-  const getHarianStatus = () => {
-    if (!harianToday) return { code: 'A', text: 'Produk harian belum dibuat' };
-    if (harianToday.statusQC === 'QC PASS' && harianToday.statusSosmed === 'Terkirim') {
-      return { code: 'C', text: 'Selesai!' };
-    }
-    return { code: 'B', text: 'In Progress' };
-  };
-
-  const mingguanToday = data.find((d) => d.type === 'mingguan' && d.tglId === todayStr);
-  const getMingguanStatus = () => {
-    if (currentDayOfWeek !== 2 && currentDayOfWeek !== 5) {
-      return { code: 'A', text: 'Jadwal: Tue/Fri', disabled: true };
-    }
-    if (!mingguanToday) return { code: 'B', text: 'Belum dibuat', disabled: false };
-    if (mingguanToday.statusQC === 'QC PASS' && mingguanToday.statusSosmed === 'Terkirim') {
-      return { code: 'D', text: 'Prospek OK!' };
-    }
-    return { code: 'B', text: 'In Progress', disabled: false };
-  };
-
-  const bandaraTomorrow = data.find((d) => d.type === 'bandara' && d.tglId === tomorrowStr);
-  const getBandaraStatus = () => {
-    if (!bandaraTomorrow) return { code: 'A', text: 'Produk belum dibuat' };
-    if (bandaraTomorrow.statusQC === 'QC PASS' && bandaraTomorrow.statusSosmed === 'Terkirim') {
-      return { code: 'C', text: 'Selesai!' };
-    }
-    return { code: 'B', text: 'In Progress' };
-  };
+  // Prioritas & Status Produk: status dihitung di server (GET /api/dashboard/production-status).
+  // Dimuat ulang tiap 60 detik dan setiap kali data arsip berubah (setelah QC/kirim sosmed).
+  const [prodStatus, setProdStatus] = useState({ loading: true, cards: [], others: [], summary: null, error: '' });
+  const [historyRow, setHistoryRow] = useState(null);
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let alive = true;
+    const load = () => api.getProductionStatus()
+      .then((res) => alive && setProdStatus({ loading: false, cards: res.cards || [], others: res.others || [], summary: res.summary || null, error: '' }))
+      .catch((err) => alive && setProdStatus((prev) => ({ ...prev, loading: false, error: err.message || 'Gagal memuat status produk' })));
+    load();
+    const interval = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(interval); };
+  }, [isAuthenticated, data]);
 
   useEffect(() => {
     const fetchAuxiliaryData = async () => {
       try {
-        const [logsRes, linksRes, dashProdRes] = await Promise.all([
+        // Produk yang tampil (visibleIds) kini dibaca server di /api/dashboard/production-status.
+        const [logsRes, linksRes] = await Promise.all([
           api.getLogbook(),
           api.getQuickLinks(),
-          api.getDashboardProducts().catch(() => null),
         ]);
         setLogNotes(logsRes);
         setQuickLinks(linksRes);
-        if (dashProdRes?.data?.visibleIds) {
-          setVisibleProductIds(dashProdRes.data.visibleIds);
-        }
       } catch (err) {
         console.error('Failed fetching aux data', err);
       }
@@ -333,107 +235,110 @@ export default function DashboardPage() {
     }
   };
 
-  const operationalTiles = {
-    harian: {
-      id: 'harian',
-      title: 'Peringatan Dini Harian',
-      subtitle: 'DAILY',
-      type: 'harian',
-      status: getHarianStatus(),
-      todayData: harianToday,
-      onNav: handleNavHarian,
-      accentColor: 'emerald',
-      visible: visibleProductIds.includes('harian'),
-    },
-    mingguan: {
-      id: 'mingguan',
-      title: 'Prospek Mingguan',
-      subtitle: 'SEL / JUM',
-      type: 'mingguan',
-      status: getMingguanStatus(),
-      todayData: mingguanToday,
-      onNav: handleNavMingguan,
-      accentColor: 'blue',
-      visible:
-        visibleProductIds.includes('mingguan') &&
-        (currentDayOfWeek === 2 || currentDayOfWeek === 5 || Boolean(mingguanToday)),
-    },
-    bandara: {
-      id: 'bandara',
-      title: 'Peringatan Bandara',
-      subtitle: 'BESOK (H+1)',
-      type: 'bandara',
-      status: getBandaraStatus(),
-      todayData: bandaraTomorrow,
-      onNav: handleNavBandara,
-      accentColor: 'sky',
-      visible: visibleProductIds.includes('bandara'),
-    },
+  const PRODUCT_META = Object.fromEntries([...ALL_PRODUCTS, ...DATABASE_NAV].map((p) => [p.id, p]));
+  const NAV_BY_CARD = {
+    harian: (row) => handleNavHarian(row),
+    mingguan: (row) => handleNavMingguan(row),
+    bandara: (row) => handleNavBandara(row),
+    aerodrome: () => navigate('/aerodrome'),
+    flight: () => navigate('/flight-doc'),
+    // Kartu TAF Hari Ini: params.validator → buka TAF Validator pada slot itu (sandi lewat state, bukan URL).
+    'database-taf': (_row, params) => (params?.validator
+      ? navigate('/taf-validator', { state: { tafSlot: { tanggal: params.tanggal, jam: params.jam }, sandi: params.sandi || '' } })
+      : navigate('/database/taf')),
+    'database-metar': () => navigate('/database/metar'),
   };
 
-  const placeholderTiles = ALL_PRODUCTS
-    .filter((p) => !['harian', 'mingguan', 'bandara'].includes(p.id) && visibleProductIds.includes(p.id))
-    .map((p) => ({
-      id: p.id,
-      title: p.label,
-      subtitle: p.shortSubtitle || 'UNDER CONSTRUCTION',
-      isPlaceholder: true,
-      accentColor: p.accentColor || 'slate',
-      onNav: () => navigate(p.path),
-      visible: true,
-    }));
+  // Baris arsip untuk aksi Harian/Mingguan/Bandara (QC, preview, unduh, sosmed). Cadangan dari kartu bila arsip belum dimuat.
+  const rowForCard = (card) => {
+    if (!card.rowRef) return null;
+    const { type, tglId } = card.rowRef;
+    const found = data.find((d) => d.type === type && d.tglId === tglId);
+    return found || {
+      id: `${type}_${tglId}`, type, tglId, recordId: tglId, recordKey: tglId, subType: card.label,
+      forecaster: card.meta?.forecaster || '-', statusQC: card.meta?.statusQC, statusSosmed: card.meta?.statusSosmed,
+    };
+  };
 
-  const productionTiles = [
-    operationalTiles.harian,
-    operationalTiles.mingguan,
-    operationalTiles.bandara,
-    ...placeholderTiles,
-  ]
-    .filter((t) => t.visible !== false)
-    .sort((a, b) => {
-      const getPriority = (tile) => {
-        if (tile.isPlaceholder) return 3;
-        if (tile.status?.code === 'C' || tile.status?.code === 'D') return 2;
-        if (tile.status?.code === 'A') return 1;
-        return 0;
-      };
-      return getPriority(a) - getPriority(b);
-    });
+  const otherTiles = (prodStatus.others || [])
+    .map((id) => PRODUCT_META[id])
+    .filter(Boolean);
 
   return (
     <div className="min-h-full bg-[#F3F5F8] text-slate-900 font-sans selection:bg-[#4D99D3]/20 pb-8">
       <main className="w-full p-3 space-y-3 animate-fade-in-up">
         {/* SPLIT FOCUS MAIN GRID (uniform 12px outer padding & inter-card gap) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          {/* BAGIAN KIRI (8/9 KOLOM): DINAMIKA ATMOSFER -> STATUS PRODUK (4 PER BARIS) -> ARSIP */}
+          {/* BAGIAN KIRI (8/9 KOLOM): DINAMIKA ATMOSFER -> STATUS PRODUK (4 PER BARIS) */}
           <div className="lg:col-span-8 2xl:col-span-9 space-y-3 min-w-0">
             {/* 1. Dinamika Atmosfer */}
             <AtmosferCarousel />
 
-            {/* 2. Prioritas & Status Produk (Mini Grid: 4 per baris) */}
+            {/* 2. Prioritas & Status Produk (maks. 3 kartu per baris) */}
             {isAuthenticated ? (
-            <section className="space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-[15px] font-black text-[#182168] uppercase tracking-[0.18em] flex items-center gap-1.5">
-                  <Zap size={14} className="text-[#FAC016] fill-[#FAC016]" /> Prioritas & Status Produk
-                </h2>
-                <span className="text-[10px] font-bold text-slate-400">
-                  {productionTiles.length} Modul
-                </span>
+            <section className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm">
+              <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-500 shrink-0">
+                    <Zap size={16} className="fill-amber-400" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm sm:text-base font-extrabold tracking-wide text-[#182168] uppercase">
+                      Prioritas & Status Produk
+                    </h2>
+                    <p className="text-xs text-slate-400">Monitoring kelengkapan dokumen & jadwal operasional harian</p>
+                  </div>
+                </div>
+                {prodStatus.summary && (
+                  <div className="self-start flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-medium bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/60 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5 text-amber-700 font-semibold">
+                      <span className={`w-2 h-2 rounded-full bg-amber-500 ${prodStatus.summary.action ? 'animate-pulse' : ''}`} />
+                      {prodStatus.summary.action} perlu tindakan
+                    </span>
+                    <span className="text-slate-300">|</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#1A499A]">
+                      <span className="w-2 h-2 rounded-full bg-[#4D99D3]" />
+                      {prodStatus.summary.progress} proses
+                    </span>
+                    <span className="text-slate-300">|</span>
+                    <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      {prodStatus.summary.done} selesai
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {productionTiles.map((tile) => (
-                  <ProductionTile
-                    key={tile.id}
-                    {...tile}
-                    onPreview={handlePreview}
-                    onPrint={handlePrintDoc}
-                    onPrintPuppeteer={handlePrintPuppeteer}
-                    onSosmed={(row) => handleOpenInfographic(row, { send: true })}
-                    onWhatsapp={handleSendWhatsapp}
-                    onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
-                  />
+              {prodStatus.error && (
+                <p className="mt-3 text-xs font-semibold text-red-600">{prodStatus.error}</p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">
+                {prodStatus.loading && prodStatus.cards.length === 0 && [0, 1, 2].map((i) => (
+                  <div key={i} className="h-[210px] rounded-2xl border border-slate-200 bg-slate-50 animate-pulse" />
+                ))}
+                {prodStatus.cards.map((card) => {
+                  const row = rowForCard(card);
+                  const nav = NAV_BY_CARD[card.id] || (() => PRODUCT_META[card.id] && navigate(PRODUCT_META[card.id].path));
+                  return (
+                    <ProductionTile
+                      key={card.id}
+                      card={card}
+                      row={row}
+                      Icon={PRODUCT_META[card.id]?.icon}
+                      busy={loading && !!row}
+                      onCreate={() => nav(null)}
+                      onEdit={(r) => nav(r)}
+                      onQc={(r) => setConfirmModal({ isOpen: true, row: r })}
+                      onSend={(r) => handleOpenInfographic(r, { send: true })}
+                      onPreview={handlePreview}
+                      onDownload={handlePrintPuppeteer}
+                      onHistory={(r) => setHistoryRow({ ...r, recordKey: r.recordKey || r.tglId })}
+                      onOpen={(params) => nav(row, params)}
+                    />
+                  );
+                })}
+                {otherTiles.map((p) => (
+                  <ModuleTile key={p.id} title={p.label} subtitle={p.shortSubtitle || p.subtitle || ''} Icon={p.icon} onNav={() => navigate(p.path)} />
                 ))}
               </div>
             </section>
@@ -444,33 +349,6 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* 3. Arsip Produk (Paginasi 10 / 25 / 50) */}
-            {isAuthenticated ? (
-            <ArsipTable
-              data={data}
-              loading={loading}
-              onRefresh={refreshData}
-              onPreview={handleArchivePreview}
-              onPrint={handleArchivePrint}
-              onInfographic={handleOpenInfographic}
-              onNav={(row) => {
-                if (row.type === 'harian') return handleNavHarian(row);
-                if (row.type === 'mingguan') return handleNavMingguan(row);
-                if (row.type === 'bandara') return handleNavBandara(row);
-                if (row.type === 'aerodrome') return navigate('/aerodrome');
-                if (row.type === 'flight') return navigate('/flight-doc');
-                if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
-              }}
-              onSosmed={(row) => handleOpenInfographic(row, { send: true })}
-              onWhatsapp={handleSendWhatsapp}
-              onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
-            />
-            ) : (
-              <LoginRequiredCard
-                title="Arsip Produk"
-                description="Login untuk melihat riwayat dan arsip produk cuaca"
-              />
-            )}
           </div>
 
           {/* BAGIAN KANAN (4/3 KOLOM): JAM + QUICK LINKS + PERFORMA + LOGBOOK/SOP TAB */}
@@ -630,6 +508,34 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+
+        {/* ARSIP PRODUK — lebar penuh di bawah grid (Paginasi 10 / 25 / 50) */}
+        {isAuthenticated ? (
+        <ArsipTable
+          data={data}
+          loading={loading}
+          onRefresh={refreshData}
+          onPreview={handleArchivePreview}
+          onPrint={handleArchivePrint}
+          onInfographic={handleOpenInfographic}
+          onNav={(row) => {
+            if (row.type === 'harian') return handleNavHarian(row);
+            if (row.type === 'mingguan') return handleNavMingguan(row);
+            if (row.type === 'bandara') return handleNavBandara(row);
+            if (row.type === 'aerodrome') return navigate('/aerodrome');
+            if (row.type === 'flight') return navigate('/flight-doc');
+            if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
+          }}
+          onSosmed={(row) => handleOpenInfographic(row, { send: true })}
+          onWhatsapp={handleSendWhatsapp}
+          onApproveQC={(row) => setConfirmModal({ isOpen: true, row })}
+        />
+        ) : (
+          <LoginRequiredCard
+            title="Arsip Produk"
+            description="Login untuk melihat riwayat dan arsip produk cuaca"
+          />
+        )}
       </main>
 
       {/* MODALS */}
@@ -672,6 +578,8 @@ export default function DashboardPage() {
           periods={previewBandara.data.raw_json}
         />
       )}
+
+      {historyRow && <ArchiveHistoryDrawer row={historyRow} onClose={() => setHistoryRow(null)} />}
 
       <ArchiveInfographicModal
         isOpen={infoModal.open}

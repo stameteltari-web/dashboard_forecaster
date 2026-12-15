@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–031), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–032), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -108,6 +108,7 @@ Status standar (divalidasi di `utils/security.js`):
 | `webhooks` | Nama/URL/status webhook (dipakai sosmed `ILIKE '%n8n%'`, WhatsApp, fallback flight doc) |
 | `sosmed_configs` | `type` UNIQUE, `mandatory_indices`, `default_indices` (slide yang wajib/default dikirim) |
 | `dashboard_logbook`, `dashboard_quick_links`, `dashboard_ticker` | Konten dashboard |
+| `product_activity_logs` (migration 032; DB lokal sudah dijalankan + backfill 2026-12-15, produksi belum) | Riwayat arsip per record produk: `product_type`, `record_key` (tgl `YYYY-MM-DD` untuk Harian/Mingguan/Bandara, `id` untuk lainnya — tanpa FK karena lintas 6 tabel), `activity` (create/update/qc/sosmed/pdf/download/lifecycle/delete), `user_id` → `admin_users` (SET NULL), `user_name` (salinan nama), `description`, `details JSONB`, `snapshot JSONB` + `version_no` (hanya create/update; kolom `*_base64`/`previews_json` tidak disalin), `source` (`app`/`audit_log`), `source_audit_id` UNIQUE. Tabel produk tidak diubah; "Dibuat Oleh"/"Terakhir Diedit" diturunkan dari tabel ini. Isi awal dari `audit_logs`: `npm run activity:backfill` (rencana) → `-- --jalankan` |
 
 Konfigurasi yang **tidak** di database **[FAKTA]**: `server/data_dashboard_products.json` (pengaturan produk: template PDF, mode verifikator, webhook, sosmed enabled, aset form, jam operasional aerodrome) dan `server/data_display_config.json`.
 

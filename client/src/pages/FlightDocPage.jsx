@@ -7,10 +7,10 @@ import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 import { useFormSession } from '../hooks/useFormSession';
 import { SessionBanner } from '../components/form';
+// Slot jam & jendela ±1 jam dipakai bersama dengan kartu status dashboard.
+import { UTC_HOURS, ONE_HOUR_MS, getHourSlotStatus } from '../utils/flightDocSlots';
 
-const UTC_HOURS = ['00', '03', '06', '21'];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB
-const ONE_HOUR_MS = 60 * 60 * 1000;
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -40,22 +40,6 @@ function resolveChartSlotHour(jamUtc) {
   if (hour >= 5 && hour < 15) return '06';
   if (hour >= 15 && hour < 23) return '21';
   return '00';
-}
-
-function getHourSlotStatus(dateStr, hourStr) {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return { allowed: false, reason: 'no_date', label: 'Pilih tanggal dulu' };
-  }
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const slotMs = Date.UTC(y, m - 1, d, parseInt(hourStr, 10), 0, 0);
-  const diffMs = Date.now() - slotMs;
-  if (diffMs > ONE_HOUR_MS) {
-    return { allowed: false, reason: 'expired', label: 'Lewat +1 jam' };
-  }
-  if (diffMs < -ONE_HOUR_MS) {
-    return { allowed: false, reason: 'too_early', label: 'Belum waktunya (-1 jam)' };
-  }
-  return { allowed: true, reason: 'ok', diffAbs: Math.abs(diffMs), label: 'Tersedia' };
 }
 
 function computeValidity(jamUtc) {

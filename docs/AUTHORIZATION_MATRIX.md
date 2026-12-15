@@ -28,9 +28,9 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Kelompok endpoint | Publik | forecaster/observer/teknisi | admin | superadmin |
 |---|---|---|---|---|
 | Recall produk (GET daily/weekly/bandara recall), dashboard arsip, ticker, quick links, logbook GET, assets GET & proxy, display GET, nowcasting GET, forecasters GET, templates GET, auto-format GET, sop GET, sosmed config GET, aerodrome list/pdf, dashboard-products GET, taf performance | P | ✔ | ✔ | ✔ |
-| Simpan produk (daily/weekly/bandara/aerodrome/flight-doc/nowcasting), muat data Bandara terakhir (`GET /bandara/latest`), preview infografis Bandara (`POST /bandara/preview-infographic`), PDF, QC approve/update, sosmed send/publish/status/resume/whatsapp, logbook POST, AI analyze, render & ekspor PNG/ZIP infografis arsip, upload gambar fenomena | — | ✔ | ✔ | ✔ |
+| Simpan produk (daily/weekly/bandara/aerodrome/flight-doc/nowcasting), muat data Bandara terakhir (`GET /bandara/latest`), input terakhir Cari Template (`GET /daily|weekly|bandara/recent`), preview infografis Bandara (`POST /bandara/preview-infographic`), PDF, QC approve/update, sosmed send/publish/status/resume/whatsapp, logbook POST, AI analyze, render & ekspor PNG/ZIP infografis arsip, upload gambar fenomena, arsip terpaginasi/riwayat/versi/ekspor CSV & catat unduhan (`/dashboard/archive*`), status produksi dashboard (`GET /dashboard/production-status`) | — | ✔ | ✔ | ✔ |
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
-| TAF/METAR DB CRUD, sync, verifikasi run, cek cetak & ringkasan rekap verifikasi | — | ✔ | ✔ | ✔ |
+| TAF/METAR DB CRUD, sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca) | — | ✔ | ✔ | ✔ |
 | Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |
 | Re-assign TAF/METAR yang sudah ter-assign | — | — | ✔ | ✔ |
 | Jadwal: `my`, `today-sop`, archives, PDF, shift-codes GET; tukar shift (ajukan, respon peer, batal) | — | ✔ | ✔ | ✔ |

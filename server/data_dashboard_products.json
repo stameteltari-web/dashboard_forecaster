@@ -4,7 +4,9 @@
     "mingguan",
     "bandara",
     "flight",
-    "nowcasting"
+    "database-taf",
+    "database-metar",
+    "aerodrome"
   ],
   "productSettings": {
     "harian": {

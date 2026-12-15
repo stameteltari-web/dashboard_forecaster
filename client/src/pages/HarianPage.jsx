@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import html2canvas from 'html2canvas';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -7,7 +6,7 @@ import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useFormSession } from '../hooks/useFormSession';
-import { FormCard, SegmentedTabs } from '../components/form';
+import { FormCard, SegmentedTabs, Button } from '../components/form';
 
 import DayTabs from '../components/harian/DayTabs';
 import WarningCategoryGrid from '../components/harian/WarningCategoryGrid';
@@ -283,57 +282,6 @@ export default function HarianPage() {
     }
   };
 
-  const handleDownload = async () => {
-    if (!isAuthenticated) {
-      window.dispatchEvent(new Event('unauthorized'));
-      return;
-    }
-    // 1. Silent Save first
-    const fc = forecasters.find(f => f.name === forecaster);
-    const nip = fc?.nip || '';
-    const payload = buildDailySavePayload({ date, forecaster, nip, checkboxState, dinamikaPoints, himbauanPoints });
-
-    setLoading(true);
-    try {
-      await api.saveDailyData(payload);
-      setIsDirty(false);
-
-      // 2. Wait for UI to settle
-      await new Promise(r => setTimeout(r, 600));
-
-      const element = document.getElementById('doc_render_area');
-      if (!element) throw new Error('Preview area not found!');
-
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false
-      });
-
-      const link = document.createElement('a');
-      link.download = `Peringatan_Harian_${date || 'Draft'}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-
-      // 3. Close preview and show final redirect modal
-      setPreviewOpen(false);
-      setStatusModal({
-        open: true,
-        title: 'Berhasil!',
-        message: 'Laporan berhasil disimpan dan didownload.',
-        showRedirect: true
-      });
-
-    } catch (err) {
-      if (err.status === 401 || err.isUnauthorized) return;
-      console.error('Download error:', err);
-      setStatusModal({ open: true, title: 'Error', message: 'Gagal download: ' + err.message, showRedirect: false });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleAddFromTemplate = (html) => {
     const newPoint = {
       id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -400,43 +348,42 @@ export default function HarianPage() {
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
         fullWidth
-        compact
+        headerExtra={
+          <DayTabs
+            activeDay={activeDay}
+            onDayChange={setActiveDay}
+            date={date}
+            checkboxState={checkboxState}
+          />
+        }
       >
-          {/* Day Tabs (Sticky below header on scroll) */}
-          <div className="sticky top-2 z-30 mb-4 flex items-center gap-2 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#E6E7E8] shadow-sm">
-            <button
-              type="button"
-              onClick={() => setBulkModalOpen(true)}
-              className="w-9 h-9 rounded-xl bg-white border border-[#E6E7E8] flex items-center justify-center text-slate-500 hover:text-[#1A499A] hover:border-[#1A499A]/30 hover:bg-[#1A499A]/5 transition-all opacity-60 hover:opacity-100 active:scale-95 shrink-0"
-              title="Input massal"
-            >
-              <i className="fas fa-keyboard text-sm" />
-            </button>
-            <div className="flex-1">
-              <DayTabs
-                activeDay={activeDay}
-                onDayChange={setActiveDay}
-                date={date}
-                checkboxState={checkboxState}
-              />
-            </div>
-          </div>
-
           {/* Layout Toggle */}
           <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
             <h3 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <i className="fas fa-layer-group text-[#1A499A]" /> Pilihan Kategori Peringatan
             </h3>
-            <SegmentedTabs
-              size="sm"
-              value={viewMode}
-              onChange={setViewMode}
-              items={[
-                { id: 'full', label: 'Lebar Penuh', icon: 'fas fa-bars' },
-                { id: 'grid', label: 'Grid 2×2', icon: 'fas fa-th-large' },
-                { id: 'row', label: 'Grid 4×1', icon: 'fas fa-th' },
-              ]}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="fas fa-keyboard"
+                onClick={() => setBulkModalOpen(true)}
+                disabled={isLocked}
+                title="Input massal wilayah per tingkat atau tempel narasi"
+              >
+                Input Cepat
+              </Button>
+              <SegmentedTabs
+                size="sm"
+                value={viewMode}
+                onChange={setViewMode}
+                items={[
+                  { id: 'full', label: 'Lebar Penuh', icon: 'fas fa-bars' },
+                  { id: 'grid', label: 'Grid 2×2', icon: 'fas fa-th-large' },
+                  { id: 'row', label: 'Grid 4×1', icon: 'fas fa-th' },
+                ]}
+              />
+            </div>
           </div>
 
           {/* Warning Category Grid */}
@@ -480,6 +427,11 @@ export default function HarianPage() {
         onClose={() => setTemplateModal({ open: false, category: '', target: '' })}
         category={templateModal.category}
         onSelect={handleAddFromTemplate}
+        recent={{
+          product: 'daily',
+          field: templateModal.target === 'Himbauan' ? 'himbauan' : 'dinamika',
+          excludeDate: date,
+        }}
       />
 
       {/* Recall Modal */}
@@ -512,7 +464,7 @@ export default function HarianPage() {
       <PreviewHarianModal
         isOpen={previewOpen}
         onClose={() => setPreviewOpen(false)}
-        onDownload={handleDownload}
+        onSave={handleSave}
         date={date}
         forecaster={forecaster}
         checkboxState={checkboxState}

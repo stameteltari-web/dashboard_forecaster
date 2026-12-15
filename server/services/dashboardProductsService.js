@@ -8,6 +8,7 @@ const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flig
 const DEFAULT_PRODUCT_SETTINGS = {
   harian: {
     pdfTemplate: 'harian.ejs',
+    recentInputCount: 3, // poin dari 0–3 input terakhir di modal Cari Template
     verifikatorMode: 'katim',
     verifikatorUsername: '',
     webhookUrl: '',
@@ -17,6 +18,7 @@ const DEFAULT_PRODUCT_SETTINGS = {
   },
   mingguan: {
     pdfTemplate: 'mingguan.ejs',
+    recentInputCount: 3, // poin dari 0–3 input terakhir di modal Cari Template
     verifikatorMode: 'katim',
     verifikatorUsername: '',
     webhookUrl: '',
@@ -26,6 +28,7 @@ const DEFAULT_PRODUCT_SETTINGS = {
   },
   bandara: {
     pdfTemplate: '',
+    recentInputCount: 3,
     verifikatorMode: 'katim',
     verifikatorUsername: '',
     webhookUrl: '',

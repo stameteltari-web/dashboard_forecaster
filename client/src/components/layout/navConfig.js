@@ -185,10 +185,10 @@ export const OTHER_PRODUCTS = [
     path: '/taf-validator',
     label: 'Taf Validator',
     subtitle: 'Validasi Format & Sandi Terminal Aerodrome Forecast (TAF)',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    shortSubtitle: 'VALIDASI SOP TAF 2025',
     icon: CheckSquare,
     accentColor: 'emerald',
-    implemented: false,
+    implemented: true,
   },
   {
     id: 'taf-verification',

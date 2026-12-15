@@ -177,13 +177,19 @@ function renderSlidesToPng(slides) {
         defaultViewport: { width: 1080, height: 1350, deviceScaleFactor: 1 },
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
       });
-      const page = await browser.newPage();
       const out = [];
       for (const slide of slides) {
-        await page.setContent(withSelfBase(slide.html), { waitUntil: 'networkidle0', timeout: 30000 });
-        await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
-        const png = Buffer.from(await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 1080, height: 1350 } }));
-        out.push({ id: slide.id, slideName: slide.slideName, png });
+        // Tab baru per slide: pada Chromium Alpine (Docker), setContent kedua di tab yang sama
+        // tidak pernah memicu networkidle0 → "Navigation timeout" untuk slide ke-2 dst.
+        const page = await browser.newPage();
+        try {
+          await page.setContent(withSelfBase(slide.html), { waitUntil: 'networkidle0', timeout: 30000 });
+          await page.evaluate(() => (document.fonts ? document.fonts.ready : null));
+          const png = Buffer.from(await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 1080, height: 1350 } }));
+          out.push({ id: slide.id, slideName: slide.slideName, png });
+        } finally {
+          await page.close().catch(() => {});
+        }
       }
       return out;
     } finally {

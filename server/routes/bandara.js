@@ -2,6 +2,8 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
+const { recentHandler } = require('../utils/recentInputs');
 const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/bandara/save
@@ -24,6 +26,7 @@ router.post('/save', requireAuth, async (req, res) => {
         status_sosmed = EXCLUDED.status_sosmed,
         nip = EXCLUDED.nip,
         updated_at = NOW()
+      RETURNING *, (xmax = 0) AS inserted
     `;
 
     const values = [
@@ -36,8 +39,16 @@ router.post('/save', requireAuth, async (req, res) => {
       p.nip || ''
     ];
 
-    await pool.query(query, values);
+    const result = await pool.query(query, values);
     await auditLog(req, 'bandara.save', { tglId: p.tglId });
+    const savedRow = result.rows[0];
+    await recordActivity(req, {
+      type: 'bandara',
+      row: savedRow,
+      activity: savedRow?.inserted ? 'create' : 'update',
+      description: savedRow?.inserted ? 'Dokumen dibuat (self QC)' : 'Isi dokumen diperbarui (self QC)',
+      details: { statusQC: savedRow?.status_qc, forecaster: savedRow?.forecaster },
+    });
     res.json({ status: 'success', message: 'Sukses Simpan Data Bandara' });
   } catch (err) {
     console.error('Error saving bandara data:', err);
@@ -105,6 +116,15 @@ router.get('/latest', requireAuth, async (req, res) => {
     handleRouteError(res, err);
   }
 });
+
+// GET /api/bandara/recent?exclude=YYYY-MM-DD — poin Peringatan dari 1–3 input terakhir
+// untuk modal Cari Template (jumlah: productSettings.bandara.recentInputCount).
+router.get('/recent', requireAuth, recentHandler({
+  productId: 'bandara',
+  table: 'database_bandara',
+  columns: 'peringatan',
+  extract: (r) => ({ peringatan: r.peringatan }),
+}));
 
 // GET /api/bandara/recall?tglId=YYYY-MM-DD
 router.get('/recall', async (req, res) => {

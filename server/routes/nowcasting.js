@@ -7,6 +7,7 @@ const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
 const { handleRouteError, requireDate } = require('../utils/security');
 const {
   parseUploadedMapFile,
@@ -198,6 +199,7 @@ router.post('/', requireAuth, async (req, res) => {
     );
 
     await auditLog(req, 'nowcasting.create', { id: rows[0].id, tgl_id: body.tgl_id, product_mode, fenomena });
+    await recordActivity(req, { type: 'nowcasting', row: rows[0], activity: 'create', description: 'Dokumen dibuat' });
     res.json({ status: 'success', data: rows[0] });
   } catch (err) {
     console.error('Error saving nowcasting:', err);
@@ -279,6 +281,7 @@ router.put('/:id', requireAuth, async (req, res) => {
 
     if (rows.length === 0) return res.status(404).json({ error: 'Data nowcasting tidak ditemukan' });
     await auditLog(req, 'nowcasting.update', { id, tgl_id: body.tgl_id, product_mode, fenomena });
+    await recordActivity(req, { type: 'nowcasting', row: rows[0], activity: 'update', description: 'Isi dokumen diperbarui' });
     res.json({ status: 'success', data: rows[0] });
   } catch (err) {
     console.error('Error updating nowcasting:', err);

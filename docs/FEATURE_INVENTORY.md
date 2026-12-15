@@ -21,7 +21,8 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Performa | `/performa` | Aktif (belum di-commit) | `PerformaPage.jsx` |
 | Profil | `/profile` | Aktif | `ForecasterProfilePage.jsx` |
 | Jadwal Dinas & Tukar Shift (user) | `/jadwal-dinas` | **Disembunyikan** (route & nav dikomentari); API tetap aktif | `JadwalDinasPage.jsx` |
-| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Taf Validator, Prakicu Verifikator, ACS, Met Report, ME45 GET, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
+| TAF Validator | `/taf-validator` | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
+| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, Met Report, ME45 GET, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
 | Login admin / login forecaster | `/login`, `/forecaster-login` | Aktif | `LoginPage.jsx`, `ForecasterLoginPage.jsx` |
 
 ## 2. Produk operasional
@@ -29,7 +30,14 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 ### 2.1 Peringatan Dini Harian
 - **Form**: tanggal, forecaster (NIP diambil dari daftar forecaster), checkbox kategori peringatan per hari (Waspada/Siaga/Awas/Angin untuk Day 1–3, `WarningCategoryGrid`, `BulkInputModal`), poin Dinamika Atmosfer & Himbauan (`NarrativeList` + `RichTextEditor`, template dari `/api/templates`, auto-format).
 - **Validasi UI**: tanggal & forecaster wajib. **Server**: `ID_Tanggal` format `YYYY-MM-DD`, sanitasi HTML untuk narasi, status QC/sosmed harus nilai valid.
+- **Input Massal** (tombol **Input Cepat** di samping pilihan tampilan Lebar Penuh / Grid, `BulkInputModal` + `utils/bulkWilayahParser.js`, 2026-12-14):
+  - Ada 2 mode, dipilih per hari: **Per Tingkat** (4 kotak Waspada/Siaga/Awas/Angin) dan **Tempel Narasi** (tingkat dibaca dari kata kunci sebelum nama wilayah).
+  - Kode pulau + nomor, urut sesuai grid: `PT` P. Timor (0 Kab. Kupang, 1 Kota Kupang, 2 TTS, 3 TTU, 4 Belu, 5 Malaka); `PL` (0 Rote Ndao, 1 Sabu Raijua); `PF` (0 Manggarai Barat, 1 Manggarai, 2 Manggarai Timur, 3 Ngada, 4 Nagekeo, 5 Ende, 6 Sikka, 7 Flores Timur, 8 Lembata, 9 Alor); `PS` (0 Sumba Timur, 1 Sumba Tengah, 2 Sumba Barat, 3 Sumba Barat Daya). Kode tanpa nomor berarti satu pulau, dan `semua` berarti 22 kab/kota.
+  - Nama dicocokkan utuh, dengan nama terpanjang didahulukan. "Kupang" saja dibaca sebagai Kabupaten Kupang.
+  - Terapkan menimpa isian hari yang diisi saja. Wilayah yang diisi di 2 tingkat hujan memakai tingkat tertinggi.
 - **Fitur**: autosave (`useAutoSave`), recall data tanggal yang sama, preview PNG (Puppeteer, watermark status QC), unduh PDF.
+- **Header ringkas** (2026-12-15, sama untuk Harian, Mingguan, Bandara): satu bar yang menempel saat di-scroll berisi tanggal, forecaster, Mulai Kerja, status Terkunci/Terbuka, sakelar auto-save, tombol Preview dan Simpan. Tab Hari 1-2-3 ikut di header (baris kedua pada layar < 2xl); tombol Input Cepat tetap di area form.
+- **Modal Preview & Unduh** (2026-12-15): Kirim Preview (nonaktif, segera tersedia), Unduh & Simpan, Simpan, Unduh (PNG preview), Batal.
 - **API**: `POST /api/daily/save`, `GET /api/daily/recall`, `/api/pdf/*`, `/api/qc/*`, `/api/sosmed/*`.
 - **Tabel**: `database_harian` (1 baris per tanggal, upsert).
 - **Infografis EJS** (background biru): slide Berita Atmosfer maks. 5 halaman dengan gambar fenomena signifikan (siklon/MJO/Kelvin/Rossby); upload manual bila gambar tidak tersedia. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §3–4.
@@ -40,11 +48,13 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **Tabel**: `database_prospek`. Catatan mapping server: field `Dinamika_Atmosfer` → kolom `pantauan`, `Himbauan` → kolom `peringatan` **[FAKTA]** (`routes/weekly.js`).
 - Sub-judul nav: "SEL / JUM" → **[ASUMSI]** diproduksi Selasa & Jumat.
 - **Infografis EJS** (background putih, slide penutup Contact Person): diolah dari `raw_json`; gambar fenomena (siklon/MJO/Kelvin/Rossby) di slide Dinamika dengan upload manual bila gambar tidak tersedia. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4b–4c.
+- **Header & preview** (2026-12-15): header ringkas menempel seperti Harian; pilihan tampilan (Tab / Per Periode / Semua) dan tab Periode I/II (mode Per Periode) ada di header. Modal preview sama dengan Harian (Kirim Preview nonaktif, Unduh & Simpan, Simpan, Unduh, Batal).
 
 ### 2.3 Peringatan Bandara
 - **Form**: periode-periode (`PeriodCard`) dengan pilihan cuaca/rentang (`RangeWarningModal`), teks peringatan; produk untuk H+1.
 - **Input cepat** (2026-12-12): tombol **Muat Data Terakhir** (aktif setelah form dibuka) mengisi 4 periode + poin peringatan dari baris `database_bandara` terbaru; tanggal & forecaster tidak berubah, konfirmasi bila form sudah berisi, toast menyebut tanggal sumber. **Pembuat sandi awan** (`CloudCodeBuilder`) di bawah "Kondisi Awan": chip FEW/SCT/BKN/OVC + tinggi (ft) + CB/TCU opsional → ditambahkan ke teks, mis. `FEW 1800 FT - SCT CB 1700 FT`; teks tetap bisa diedit manual. Format simpan tidak berubah.
 - **Preview & simpan** (2026-12-13): tombol **Preview Infografis** merender slide infografis aktif dari isian form (belum disimpan) di server, lalu **Simpan (QC PASS)** dari preview. Simpan langsung berstatus `QC PASS` (self QC).
+- **Header & modal** (2026-12-15): header ringkas menempel (tanpa tab tambahan); tombol Preview Infografis & Simpan di header. Modal preview berisi **Unduh & Simpan** (simpan QC PASS lalu unduh ZIP semua slide dari data tersimpan), **Simpan (QC PASS)**, **Batal**. Tidak ada Unduh tanpa simpan.
 - **API**: `POST /api/bandara/save`, `GET /api/bandara/recall`, `GET /api/bandara/latest`, `POST /api/bandara/preview-infographic` (login).
 - **Tabel**: `database_bandara` (payload utuh di `raw_json`). Recall menggabungkan tiap periode dengan state kosong sehingga `raw_json` tidak lengkap/rusak tidak merusak form.
 - **Infografis EJS** (background biru, 2026-12-12): 4 kartu periode (suhu, cuaca, hujan atau NOSIG, angin, visibilitas, awan) + kotak Peringatan Dini + slide Contact Person; foto background opsional. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4e.
@@ -78,10 +88,44 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **Ringkasan Rekapitulasi** (2026-12-13): tombol **Buat Ringkasan AI** di tab Rekapitulasi & Analitik mengirim 5 tabel rekap yang tampil ke Gemini. Bila AI gagal / kunci tidak ada, server membuat **ringkasan sistem** berbasis aturan dari angka yang sama (`services/tafRecapSummary.js`). Label sumber ditampilkan; ringkasan hilang saat filter berubah dan tidak disimpan.
 - Performa: ringkasan kinerja per forecaster dari `taf_verification_results`.
 
+### 2.9 TAF Validator (2026-12-15)
+- Memvalidasi sandi TAF **sebelum** dikirim ke GTS/BMKGsatu; pengiriman tetap di luar portal. Acuan: SOP Penyediaan, Penyebaran, dan Verifikasi TAF BMKG 2025. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6b.
+- **Header**: bandara (WATT + 13 bandara tanggung jawab El Tari, Lampiran 22 SOP), jenis TAF/AMD/COR, slot 00/06/12/18 + tanggal UTC, jam UTC, dan jendela kirim slot (mis. 11.00–11.15 UTC untuk TAF 12Z).
+- **Editor**: sandi dinormalkan ke huruf besar; heading GTS (`FTID33 …`) diabaikan. Token bersorot: merah = galat, kuning = peringatan, biru = waktu, oranye = kelompok perubahan. Tombol **Template slot** (TAF/AMD/COR, periode 24 jam), **Rapikan**, **Kosongkan**. Draf disimpan di `useFormSession` (`taf-validator`).
+- **Hasil validasi**: daftar galat/peringatan/info dengan kode aturan + butir SOP, tombol **Lihat di sandi** (menyorot token), **Perbaiki otomatis** untuk pembulatan visibilitas, tanda `=`, dan spasi di dalam periode. Daftar aturan yang lolos dapat dibuka.
+- **Struktur & garis waktu**: grup awal + BECMG/TEMPO/FM/PROB pada sumbu waktu validitas.
+- **Cek TAF terdahulu**: mengubah **Tanggal slot** secara manual menjadikan tanggal itu acuan bulan untuk `DDHHmm` di sandi (tanpa acuan, bulan terdekat ke hari ini). Banner "Cek TAF terdahulu" tampil bila acuan > 1,5 hari dari sekarang; METAR & TAF pembanding diambil dari masa itu; jendela kirim tidak dinilai. Tombol **Kembali ke hari ini** menghapus acuan.
+- **Dari dashboard**: kartu TAF Hari Ini membuka Validator dengan slot terpilih (dan sandi tersimpan bila ada); draf lama hanya dipulihkan bila untuk slot yang sama.
+- **Header mengikuti sandi**: setelah sandi terbaca, pilihan bandara (bila ada di daftar), jenis TAF/AMD/COR, slot, dan tanggal slot otomatis disesuaikan dengan sandi.
+- **Konteks** (WATT saja): METAR/SPECI terakhir pada/sebelum jam terbit (paling lama 3 jam sebelumnya) dari Data METAR dibandingkan dengan kondisi awal TAF; TAF slot yang sama dan slot sebelumnya dari Data TAF (dapat dimuat ke editor; untuk COR ditampilkan perbedaannya).
+- **Terjemahan** bahasa Indonesia.
+- **Siap kirim**: buletin `FTID33 WATT DDHHmm [BBB]` + TAF (FTID40 untuk bandara lain); BBB disarankan otomatis (AMD → AAA, COR → CCA, terlambat → RRA) dan dapat diubah. Tombol **Salin TAF**, **Salin Buletin**, **Simpan ke Data TAF** (memakai `POST /api/taf-db` yang sudah ada, slot dari periode validitas, forecaster = akun login, konfirmasi bila slot sudah terisi). Bila masih ada galat, salin/simpan meminta konfirmasi.
+- Simpan hanya untuk **WATT**: `database_taf.taf_key` unik per tanggal+jam tanpa ICAO, sehingga TAF bandara lain akan menimpa slot WATT.
+- **API**: `POST /api/taf-validator/validate`, `GET /api/taf-validator/aerodromes` (login, hanya baca). Logika: `server/utils/tafValidator.js` (parser TAF lengkap, terpisah dari engine verifikasi); route `server/routes/tafValidator.js`.
+
 ## 3. Dashboard & statistik
-- Arsip terpadu produk (harian, mingguan, bandara, aerodrome, flight, nowcasting) dari `GET /api/dashboard` (`ArsipTable`), status QC & sosmed, aksi QC PASS, render infografis arsip.
+- **Arsip Seluruh Produk** (`ArsipTable`, sejak 2026-12-15 mengambil `GET /api/dashboard/archive`; perlu login):
+  - Kolom: Produk | Tanggal | Ringkasan (+ forecaster on duty) | Dibuat Oleh | Terakhir Diedit | Status (QC & dokumen terpisah) | Aksi. Tampil selebar halaman di bawah grid Dashboard. Status sosmed berupa satu pill (ikon + teks) yang sekaligus tombol kirim/kirim ulang (aktif bila QC PASS, ERROR, atau Belum Dikonfirmasi).
+  - Pencarian (produk, tanggal, ringkasan/isi, petugas, pembuat, pengedit), chip kategori dengan jumlah aktual, filter lanjutan (`ArchiveFilterPanel`), sort tanggal & terakhir diedit, paginasi 10/25/50 di server, Ekspor CSV.
+  - Aksi: Preview, Edit (terkunci bila QC PASS untuk Harian/Mingguan/Bandara), Riwayat, Unduh PDF, Lainnya (Infografis, QC PASS, Kirim/Ulang Sosmed, Salin info). QC PASS & tombol sosmed juga tetap di kolom Status.
+  - **Riwayat** (`ArchiveHistoryDrawer`): Revision History (Konten, QC, Sosmed, PDF, Unduhan, status warning, hapus) dan Version History (snapshot isi tiap simpan, v1..vN, Latest, penanda field berubah). Simpan beruntun oleh akun yang sama ≤ 10 menit digabung jadi satu versi.
+  - "Dibuat Oleh" = akun pertama yang menyimpan; "Terakhir Diedit" = akun terakhir yang menyimpan ulang. Data lama tanpa riwayat: nama forecaster + `created_at` bertanda "data lama", dan "Belum pernah diedit".
+  - File PDF/PNG lama tidak disimpan per versi (PDF Harian/Mingguan bernama tetap per tanggal; infografis dirender dari data terbaru).
 - **Kirim sosmed** (2026-12-13): tombol kirim membuka preview infografis dengan tombol **Kirim ke Sosmed** (`POST /api/sosmed/publish`; caption AI → manual acak). Lihat [BUSINESS_RULES.md](BUSINESS_RULES.md) §3a.
-- Tile produksi hari ini (`ProductionTile`), jam (`ClockWidget`), carousel citra atmosfer (`AtmosferCarousel`, via proxy aset & analisis AI), logbook 24 jam + SOP shift hari ini (`LogbookSopCard`), quick links, ticker, kartu performa forecaster (`ForecasterPerformanceCard`).
+- **Prioritas & Status Produk** (2026-12-15, `ProductionTile` + `GET /api/dashboard/production-status`, perlu login). Status dihitung di server (`services/productionStatusService.js`), satu kartu per produk yang dicentang di Admin → Produk Dashboard (`visibleIds`; grup baru **Database TAF & METAR** agar kartu Data TAF/METAR bisa ditampilkan):
+  - **Harian** (target hari ini WITA), **Mingguan** (Selasa/Jumat; hari lain "Libur"), **Bandara** (H+1, QC otomatis): langkah Simpan → QC → Sosmed. Peringatan isi: Dinamika Atmosfer / Himbauan belum diisi (Harian), field wajib Mingguan (A. Musim, D. Suhu Muka Laut, E. Tekanan Udara, F. General Condition — sama dengan validasi form), periode Bandara yang belum diisi. "Selesai" tetap = QC PASS + sosmed Terkirim.
+  - **Aerodrome**: jumlah AD/WS WRNG aktif (nomor, fenomena, berlaku s/d) dan jam operasional dari `opsConfig`.
+  - **Flight Doc**: slot 00/03/06/21 UTC dengan jendela ±1 jam yang sama dengan form (`utils/flightDocSlots.js` di server & client): ✓ tersimpan/PDF, ◐ jendela ±1 jam ("Siapkan"), ○ belum waktunya, ✕ terlewat tanpa dokumen; hitung mundur ke jendela berikutnya.
+  - **TAF Hari Ini** (id `database-taf`, gabungan Data TAF + TAF Validator, 2026-12-15): 4 slot 00/06/12/18 UTC hari ini. Slot terisi divalidasi ulang dengan TAF Validator (✓ lolos & di-assign, ● peringatan SOP / belum di-assign, ✕ galat SOP); slot kosong: ◐ 90 menit sebelum validitas ("Siapkan"), ✕ lewat tanpa TAF, ○ belum waktunya. Info jendela kirim slot berikutnya (termasuk 00Z besok, 23.00–23.15 UTC) + jumlah TAF lolos SOP. Tombol utama: **Validasi TAF HHZ** (slot berikutnya / terlewat), **Cek TAF HHZ** (membuka Validator dengan sandi tersimpan), **Assign Forecaster**, atau **Buka Data TAF**; menu ⋯: Buka TAF Validator, Buka Data TAF. Sandi dikirim ke Validator lewat state navigasi, bukan URL. Sejak 90 menit sebelum validitas slot berikutnya sampai TAF-nya tersimpan, kartu ditandai `urgent`: tampil **paling depan** (di atas urutan severity) dengan bingkai kuning (merah bila terlambat). **Data METAR**: sync terakhir (gagal / lebih dari 7 jam), jumlah METAR hari ini.
+  - Kartu `urgent` (tenggat dekat; saat ini hanya TAF Hari Ini) selalu paling depan. Selebihnya urutan kartu menurut severity: merah (sosmed ERROR, slot terlewat, AD aktif, sync METAR gagal) → kuning (perlu QC, siap kirim, Belum Dikonfirmasi, isian wajib kosong, jendela Flight Doc) → biru (proses) → hijau (selesai) → abu (libur). Tanpa jam tenggat.
+  - Satu tombol aksi utama (Buat / QC PASS / Kirim Sosmed / Kirim Ulang / Buat Dokumen … UTC / Assign Forecaster) + menu ⋯ (Lanjutkan edit, Preview, Unduh PDF, Kirim Ulang Sosmed, Riwayat). Tombol "Cetak via GAS" dihapus dari kartu. Kartu dimuat ulang tiap 60 detik.
+  - Produk lain yang dicentang tampil sebagai kartu modul sederhana (tanpa status).
+  - **Tampilan** (revisi 2026-12-15, dari contoh desain pengguna): seksi berbingkai putih dengan ringkasan "perlu tindakan | proses | selesai"; grid **maksimal 3 kartu per baris** (1 di HP, 2 di tablet). Kartu 4 zona:
+    1. ikon + badge status (pill);
+    2. judul utuh (maks. 2 baris, tidak terpotong) + target/jadwal;
+    3. isi: alur publikasi "Tahap n/3" dengan bar 3 segmen, slot berbentuk pill 4 kolom, peringatan, atau kotak ringkasan;
+    4. tombol berbobot sesuai urgensi + menu ⋯. Merah solid hanya untuk kondisi kritis, biru lembut untuk tindakan rutin, outline untuk kondisi normal atau buka halaman.
+- Jam (`ClockWidget`), carousel citra atmosfer (`AtmosferCarousel`, via proxy aset & analisis AI), logbook 24 jam + SOP shift hari ini (`LogbookSopCard`), quick links, ticker, kartu performa forecaster (`ForecasterPerformanceCard`).
 
 ## 4. Administrasi (`/admin/*`)
 
@@ -89,7 +133,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 |---|---|---|
 | `users` | CRUD akun, multi-role, divisi, team role, NIP | Ya |
 | `forecasters` | Data forecaster & upload TTD | Ya |
-| `dashboard-products` | Pengaturan per produk (template EJS PDF, verifikator, webhook, sosmed, **caption sosmed (min. 3) + caption WA + AI generate** untuk Harian/Mingguan/Bandara, aset, flight doc defaults) | Ya |
+| `dashboard-products` | Pengaturan per produk (template EJS PDF, verifikator, webhook, sosmed, **caption sosmed (min. 3) + caption WA + AI generate** dan **jumlah Input Terakhir di Cari Template (0–3)** untuk Harian/Mingguan/Bandara, aset, flight doc defaults) | Ya |
 | `sop` | SOP per shift & SOP per shift code | Ya |
 | `schedules` | Matriks jadwal bulanan, import (sheet/OCR Gemini), publish/arsip, PDF, persetujuan tukar shift | Ya |
 | `assets` | Sumber citra atmosfer | Ya |
@@ -107,6 +151,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 ## 5. Editor & konten
 - `RichTextEditor` + `NarrativeList` untuk narasi poin; HTML disanitasi di server (tag diizinkan: b, strong, i, em, u, br, p, ul, ol, li) dan di client (`utils/sanitizeHtml.js`).
 - Template narasi per produk (`templates.product_id`), auto-format rules per form.
+- **Input Terakhir di Cari Template** (2026-12-14): modal Cari Template di Harian (Dinamika, Himbauan), Mingguan (Musim, Regional, Kelembaban, Significant Weather, Peringatan), dan Bandara (Peringatan) menampilkan poin field yang sama dari 1–3 input tersimpan sebelumnya (tanggal form yang sedang dibuka dikecualikan), dikelompokkan per tanggal + forecaster. Poin yang sama hanya tampil sekali, di input paling baru. Jumlah diatur per form di Admin → Produk Dashboard → Umum (`recentInputCount` 0–3, default 3, di `data_dashboard_products.json`). API: `GET /api/{daily,weekly,bandara}/recent`.
 - Editor EJS (CodeMirror) untuk infografis & template PDF produk, dengan preview. Alur olahan data & template infografis: [INFOGRAPHICS.md](INFOGRAPHICS.md).
 
 ## 6. Aplikasi display (`client-display/`)

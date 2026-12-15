@@ -120,6 +120,7 @@ app.use('/api/shift-swaps', require('./routes/shiftSwaps'));
 app.use('/api/taf-db', require('./routes/tafDatabase'));
 app.use('/api/metar-db', require('./routes/metarDatabase'));
 app.use('/api/taf-verification', require('./routes/tafVerification'));
+app.use('/api/taf-validator', require('./routes/tafValidator'));
 app.use('/api/database-webhooks-admin', require('./routes/databaseWebhooksAdmin'));
 
 // Health check

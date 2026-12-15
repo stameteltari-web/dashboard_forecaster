@@ -2,6 +2,8 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
+const { recentHandler, parseJson } = require('../utils/recentInputs');
 const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/weekly/save - replaces GAS saveWeeklyFlat(payload)
@@ -47,6 +49,7 @@ router.post('/save', requireAuth, async (req, res) => {
         status_qc = EXCLUDED.status_qc,
         status_sosmed = EXCLUDED.status_sosmed,
         nip = EXCLUDED.nip
+      RETURNING *, (xmax = 0) AS inserted
     `;
 
     // Map payload object to values array
@@ -63,14 +66,40 @@ router.post('/save', requireAuth, async (req, res) => {
       p.NIP || ''
     ];
 
-    await pool.query(query, values);
+    const result = await pool.query(query, values);
     await auditLog(req, 'weekly.save', { tglId: p.ID_Tanggal });
+    const savedRow = result.rows[0];
+    await recordActivity(req, {
+      type: 'mingguan',
+      row: savedRow,
+      activity: savedRow?.inserted ? 'create' : 'update',
+      description: savedRow?.inserted ? 'Dokumen dibuat' : 'Isi dokumen diperbarui',
+      details: { statusQC: savedRow?.status_qc, forecaster: savedRow?.forecaster },
+    });
     res.json({ status: 'success', message: 'Sukses Simpan Data Mingguan' });
   } catch (err) {
     console.error('Error saving weekly data:', err);
     handleRouteError(res, err);
   }
 });
+
+// GET /api/weekly/recent?exclude=YYYY-MM-DD — isian pantauan & peringatan dari 1–3 input
+// terakhir untuk modal Cari Template (jumlah: productSettings.mingguan.recentInputCount).
+router.get('/recent', requireAuth, recentHandler({
+  productId: 'mingguan',
+  table: 'database_prospek',
+  columns: 'peringatan, raw_json',
+  extract: (r) => {
+    const pd = parseJson(r.raw_json).pantauanData || {};
+    return {
+      musim: pd.musim || '',
+      regional: pd.regional || '',
+      kelembaban: pd.kelembaban || '',
+      sigWeather: Array.isArray(pd.sigWeather) ? pd.sigWeather : [],
+      peringatan: r.peringatan,
+    };
+  },
+}));
 
 // GET /api/weekly/recall?tglId=YYYY-MM-DD
 router.get('/recall', async (req, res) => {

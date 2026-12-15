@@ -4,6 +4,10 @@ const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
+const archiveService = require('../services/archiveService');
+const { getProductionStatus } = require('../services/productionStatusService');
+const { getConfig: getProductsConfig } = require('../services/dashboardProductsService');
 const { getTableForType } = require('../utils/tableHelper');
 const {
   getPhenomenonRules,
@@ -262,6 +266,91 @@ router.get('/', async (req, res) => {
   }
 });
 
+// ── Prioritas & Status Produk (butuh login, hanya baca) ───────────────────────
+// GET /api/dashboard/production-status — kartu status per produk yang tampil (visibleIds Admin → Produk Dashboard),
+// diurutkan menurut severity. Lihat services/productionStatusService.js.
+router.get('/production-status', requireAuth, async (req, res) => {
+  try {
+    const { visibleIds } = getProductsConfig();
+    res.json({ status: 'success', ...(await getProductionStatus({ visibleIds })) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat status produk');
+  }
+});
+
+// ── Arsip Seluruh Produk (butuh login) ────────────────────────────────────────
+// GET /api/dashboard/archive — daftar terpaginasi + filter/sort di server, jumlah per kategori, daftar user.
+router.get('/archive', requireAuth, async (req, res) => {
+  try {
+    res.json({ status: 'success', ...(await archiveService.listArchive(req.query)) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat arsip');
+  }
+});
+
+// GET /api/dashboard/archive/export.csv — filter sama dengan daftar (maks. 5.000 baris).
+router.get('/archive/export.csv', requireAuth, async (req, res) => {
+  try {
+    const result = await archiveService.listArchive(req.query, { limitOverride: 5000 });
+    await auditLog(req, 'archive.export', { total: result.items.length, filters: req.query });
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="Arsip_Produk_${stamp}.csv"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(archiveService.toCsv(result.items));
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal mengekspor arsip');
+  }
+});
+
+// GET /api/dashboard/archive/:type/:key/history — riwayat aktivitas + daftar versi.
+router.get('/archive/:type/:key/history', requireAuth, async (req, res) => {
+  try {
+    res.json({ status: 'success', ...(await archiveService.getHistory(req.params.type, req.params.key)) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat riwayat');
+  }
+});
+
+// GET /api/dashboard/archive/:type/:key/versions/:versionNo — isi snapshot satu versi (read-only).
+router.get('/archive/:type/:key/versions/:versionNo', requireAuth, async (req, res) => {
+  try {
+    const version = await archiveService.getVersion(req.params.type, req.params.key, Number(req.params.versionNo));
+    res.json({ status: 'success', version });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat versi');
+  }
+});
+
+// POST /api/dashboard/archive/:type/:key/activity — catat unduhan yang tidak lewat endpoint ber-login
+// (mis. PDF Aerodrome/Flight Doc via tautan GET). Hanya 'download'; identitas dari req.user.
+const CLIENT_DOWNLOAD_FORMATS = ['pdf', 'png', 'zip', 'docx'];
+router.post('/archive/:type/:key/activity', requireAuth, async (req, res) => {
+  try {
+    const { type, key } = req.params;
+    const format = String(req.body?.format || '').toLowerCase();
+    if (req.body?.activity !== 'download' || !CLIENT_DOWNLOAD_FORMATS.includes(format)) {
+      return res.status(400).json({ status: 'error', error: 'Aktivitas tidak dikenal' });
+    }
+    if (!(await archiveService.recordExists(type, key))) {
+      return res.status(404).json({ status: 'error', error: 'Data arsip tidak ditemukan' });
+    }
+    await recordActivity(req, { type, key, activity: 'download', description: `${format.toUpperCase()} diunduh`, details: { format } });
+    res.json({ status: 'success' });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal mencatat aktivitas');
+  }
+});
+
+// Kunci riwayat untuk ekspor infografis: tglId (Harian/Mingguan/Bandara) atau recordId.
+function infographicActivityKey(body, tglId) {
+  const type = body?.type;
+  if (type === 'harian' || type === 'mingguan' || type === 'bandara') return tglId || body?.tglId;
+  return body?.recordId;
+}
+
 // POST /api/dashboard/render-infographic - Render active EJS infographic slides for any archive row
 router.post('/render-infographic', requireAuth, async (req, res) => {
   try {
@@ -286,6 +375,10 @@ router.post('/infographic-png', requireAuth, async (req, res) => {
 
     const [out] = await renderSlidesToPng([result.slides[idx]]);
     auditLog(req, 'infographic.png_export', { type: req.body?.type, tglId: result.tglId, slideId });
+    recordActivity(req, {
+      type: req.body?.type, key: infographicActivityKey(req.body, result.tglId), activity: 'download',
+      description: `PNG infografis diunduh (${out.slideName})`, details: { format: 'png', slideId },
+    });
     const fileName = slideFileName(idx, `${out.slideName}_${result.tglId || ''}`);
     res.set({ 'Content-Type': 'image/png', 'Content-Disposition': `attachment; filename="${fileName}"`, 'Cache-Control': 'no-store' });
     res.send(out.png);
@@ -305,6 +398,10 @@ router.post('/infographic-zip', requireAuth, async (req, res) => {
     pngs.forEach((p, i) => zip.file(slideFileName(i, p.slideName), p.png));
     const buffer = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
     auditLog(req, 'infographic.zip_export', { type: req.body?.type, tglId: result.tglId, slides: pngs.length });
+    recordActivity(req, {
+      type: req.body?.type, key: infographicActivityKey(req.body, result.tglId), activity: 'download',
+      description: `ZIP infografis diunduh (${pngs.length} slide)`, details: { format: 'zip', slides: pngs.length },
+    });
     const type = String(req.body?.type || 'infografis').replace(/[^A-Za-z0-9_-]+/g, '');
     res.set({
       'Content-Type': 'application/zip',
@@ -401,6 +498,7 @@ router.delete('/:type/:tglId', requireAuth, requireRole('superadmin'), async (re
     }
 
     await auditLog(req, 'history.delete', { type, tglId });
+    await recordActivity(req, { type, key: tglId, activity: 'delete', description: 'Record dihapus dari riwayat produk' });
     res.json({ message: `History ${type} (${tglId}) berhasil dihapus.` });
   } catch (err) {
     console.error('Error deleting history:', err);

@@ -2,6 +2,8 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
+const { recentHandler } = require('../utils/recentInputs');
 const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/daily/save - replaces GAS saveData(p)
@@ -44,7 +46,7 @@ router.post('/save', requireAuth, async (req, res) => {
         status_sosmed = EXCLUDED.status_sosmed,
         raw_checkboxes = EXCLUDED.raw_checkboxes,
         nip = EXCLUDED.nip
-      RETURNING id
+      RETURNING *, (xmax = 0) AS inserted
     `;
 
     const values = [
@@ -61,6 +63,14 @@ router.post('/save', requireAuth, async (req, res) => {
     const result = await pool.query(query, values);
     const isUpdate = result.rows[0] ? true : false;
     await auditLog(req, 'daily.save', { tglId: p.ID_Tanggal });
+    const savedRow = result.rows[0];
+    await recordActivity(req, {
+      type: 'harian',
+      row: savedRow,
+      activity: savedRow?.inserted ? 'create' : 'update',
+      description: savedRow?.inserted ? 'Dokumen dibuat' : 'Isi dokumen diperbarui',
+      details: { statusQC: savedRow?.status_qc, forecaster: savedRow?.forecaster },
+    });
     res.json({
       status: 'success',
       message: isUpdate ? 'Data Revisi Berhasil Disimpan!' : 'Data Baru Berhasil Ditambahkan!'
@@ -70,6 +80,15 @@ router.post('/save', requireAuth, async (req, res) => {
     handleRouteError(res, err);
   }
 });
+
+// GET /api/daily/recent?exclude=YYYY-MM-DD — poin Dinamika & Himbauan dari 1–3 input
+// terakhir untuk modal Cari Template (jumlah: productSettings.harian.recentInputCount).
+router.get('/recent', requireAuth, recentHandler({
+  productId: 'harian',
+  table: 'database_harian',
+  columns: 'dinamika_atmosfer, himbauan',
+  extract: (r) => ({ dinamika: r.dinamika_atmosfer, himbauan: r.himbauan }),
+}));
 
 // GET /api/daily/recall?tglId=YYYY-MM-DD - replaces GAS recallData(tglId, 'Database')
 router.get('/recall', async (req, res) => {

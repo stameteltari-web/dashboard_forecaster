@@ -130,6 +130,8 @@ export default function ArchiveInfographicModal({
   previewOnly = false,
   // primaryAction: { label, onClick, busy, busyLabel, icon, tone } — mis. Simpan (Bandara) atau Kirim (sosmed).
   primaryAction = null,
+  // secondaryAction: bentuk sama dengan primaryAction, tampil sebelum primaryAction (mis. Unduh & Simpan Bandara).
+  secondaryAction = null,
   subtitle = 'Resolusi 1080×1350px',
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
@@ -180,9 +182,9 @@ export default function ArchiveInfographicModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div className={`bg-white rounded-3xl shadow-2xl ${secondaryAction ? 'max-w-5xl' : 'max-w-4xl'} w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200`}>
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#182168] text-white">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-[#182168] text-white">
           <div className="flex items-center gap-2.5">
             <Sparkles size={16} className="text-[#FAC016]" />
             <div>
@@ -191,13 +193,24 @@ export default function ArchiveInfographicModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            {secondaryAction && currentSlide && !showMissingPanel && (
+              <button
+                type="button"
+                disabled={secondaryAction.busy || secondaryAction.disabled || primaryAction?.busy}
+                onClick={secondaryAction.onClick}
+                className="px-3 py-1.5 rounded-lg bg-[#60A945] hover:bg-[#4e8f37] text-white text-xs font-semibold font-display flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+              >
+                {secondaryAction.icon}
+                {secondaryAction.busy ? (secondaryAction.busyLabel || 'Memproses...') : secondaryAction.label}
+              </button>
+            )}
             {primaryAction && currentSlide && !showMissingPanel && (
               <button
                 type="button"
                 disabled={primaryAction.busy || primaryAction.disabled}
                 onClick={primaryAction.onClick}
-                className={`px-3.5 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 ${
+                className={`px-3.5 py-1.5 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${
                   primaryAction.tone === 'send' ? 'bg-[#F36821] hover:bg-orange-600' : 'bg-[#1A499A] hover:bg-[#182168] ring-1 ring-white/30'
                 }`}
               >
@@ -226,13 +239,23 @@ export default function ArchiveInfographicModal({
                 <Archive size={13} /> {downloadingAll ? 'Menyiapkan ZIP...' : `Unduh Semua (${slides.length})`}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white"
-            >
-              <X size={18} />
-            </button>
+            {secondaryAction ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 hover:text-white text-xs font-semibold font-display flex items-center gap-1.5"
+              >
+                <X size={14} /> Batal
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
         </div>
 

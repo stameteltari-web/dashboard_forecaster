@@ -3,6 +3,7 @@ const pool = require('../db');
 const { getTableForType } = require('../utils/tableHelper');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity, currentQcStatus } = require('../utils/productActivity');
 const { requireDate, normalizeStatus, STATUS_QC, handleRouteError } = require('../utils/security');
 
 // POST /api/qc/approve - replaces GAS quickQCPass(tglId)
@@ -13,6 +14,7 @@ router.post('/approve', requireAuth, async (req, res) => {
     requireDate(tglId);
 
     const table = getTableForType(type || 'harian');
+    const prevStatus = await currentQcStatus(type || 'harian', tglId);
     const result = await pool.query(
       `UPDATE ${table} SET status_qc = 'QC PASS' WHERE tgl_id = $1 RETURNING id`,
       [tglId]
@@ -23,6 +25,11 @@ router.post('/approve', requireAuth, async (req, res) => {
     }
 
     await auditLog(req, 'qc.approve', { tglId, type: type || 'harian' });
+    await recordActivity(req, {
+      type: type || 'harian', key: tglId, activity: 'qc',
+      description: `Status QC: ${prevStatus || '-'} → QC PASS`,
+      details: { from: prevStatus, to: 'QC PASS' },
+    });
     res.json({ status: 'success', message: 'Sukses mengunci data ' + tglId });
   } catch (err) {
     console.error('Error approving QC:', err);
@@ -37,6 +44,7 @@ router.post('/update', requireAuth, async (req, res) => {
     requireDate(tglId);
     const nextStatus = normalizeStatus(status, STATUS_QC, 'NEED QC', 'status');
     const table = getTableForType(type || 'harian');
+    const prevStatus = await currentQcStatus(type || 'harian', tglId);
 
     const result = await pool.query(
       `UPDATE ${table} SET status_qc = $1 WHERE tgl_id = $2 RETURNING id`,
@@ -48,6 +56,11 @@ router.post('/update', requireAuth, async (req, res) => {
     }
 
     await auditLog(req, 'qc.update', { tglId, type: type || 'harian', status: nextStatus });
+    await recordActivity(req, {
+      type: type || 'harian', key: tglId, activity: 'qc',
+      description: `Status QC: ${prevStatus || '-'} → ${nextStatus}`,
+      details: { from: prevStatus, to: nextStatus },
+    });
     res.json({ status: 'success', message: 'Status diperbarui ke ' + nextStatus });
   } catch (err) {
     console.error('Error updating QC:', err);

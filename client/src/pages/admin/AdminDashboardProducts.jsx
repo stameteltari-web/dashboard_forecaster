@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
-import { MAIN_PRODUCTS, OTHER_PRODUCTS } from '../../components/layout/navConfig';
+import { MAIN_PRODUCTS, OTHER_PRODUCTS, DATABASE_NAV } from '../../components/layout/navConfig';
 import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
 import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
@@ -461,6 +461,7 @@ export default function AdminDashboardProducts() {
         <>
           {renderGroup('Produk Utama (Dashboard)', 'bg-[#60A945]', MAIN_PRODUCTS)}
           {renderGroup('Produk & Modul Lainnya', 'bg-[#FAC016]', OTHER_PRODUCTS)}
+          {renderGroup('Database TAF & METAR', 'bg-[#4D99D3]', DATABASE_NAV)}
         </>
       ) : (
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-5">
@@ -550,6 +551,28 @@ export default function AdminDashboardProducts() {
                   </option>
                 ))}
               </select>
+            )}
+
+            {['harian', 'mingguan', 'bandara'].includes(selectedProduct) && (
+              <div className="mt-4 pt-4 border-t border-slate-200 space-y-2">
+                <label htmlFor="recentInputCount" className="block font-display text-xs font-semibold text-slate-600">
+                  Input terakhir di Cari Template
+                </label>
+                <select
+                  id="recentInputCount"
+                  value={String(currentSetting.recentInputCount ?? 3)}
+                  onChange={(e) => updateProductSetting('recentInputCount', Number(e.target.value))}
+                  className="w-full sm:w-64 px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                >
+                  <option value="0">Nonaktif</option>
+                  <option value="1">1 input terakhir</option>
+                  <option value="2">2 input terakhir</option>
+                  <option value="3">3 input terakhir (default)</option>
+                </select>
+                <p className="text-xs text-slate-500">
+                  Poin narasi dari input tersimpan sebelumnya tampil di atas daftar template saat menekan Cari Template di form {activeFormMeta.label}. Poin yang sama hanya tampil sekali.
+                </p>
+              </div>
             )}
 
             {selectedProduct === 'aerodrome' && (

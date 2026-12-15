@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
-import html2canvas from 'html2canvas';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useFormSession } from '../hooks/useFormSession';
@@ -313,47 +312,6 @@ export default function MingguanPage() {
     storageKey: 'autosave-mingguan',
   });
 
-  const handleDownload = async () => {
-    if (!isAuthenticated) {
-      window.dispatchEvent(new Event('unauthorized'));
-      return;
-    }
-    const payload = buildPayload();
-
-    setLoading(true);
-    try {
-      await api.saveWeeklyData(payload);
-      setIsDirty(false);
-
-      // Wait for UI to settle for screenshot
-      await new Promise(r => setTimeout(r, 600));
-
-      const element = document.getElementById('doc_render_area');
-      if (!element) throw new Error('Preview area not found!');
-
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false
-      });
-
-      const link = document.createElement('a');
-      link.download = `Prospek_Mingguan_${date || 'Draft'}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-
-      setPreviewOpen(false);
-      setStatusModal({ open: true, title: 'Berhasil!', message: 'Data mingguan disimpan dan didownload.', showRedirect: true });
-    } catch (err) {
-      if (err.status === 401 || err.isUnauthorized) return;
-      console.error('Download error:', err);
-      setStatusModal({ open: true, title: 'Error', message: 'Gagal download: ' + err.message, showRedirect: false });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // ========== AUTO START LOGIC ==========
   useEffect(() => {
     const s = location.state;
@@ -632,16 +590,8 @@ export default function MingguanPage() {
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
         fullWidth
-        compact
-      >
-        {/* ===== INPUT WILAYAH — FIRST ===== */}
-        <FormCard
-          className="mb-6 overflow-hidden"
-          padding="p-0"
-          title="Input Wilayah"
-          subtitle={`Periode I: ${periodLabels.p1.label} · Periode II: ${periodLabels.p2.label}`}
-          icon="fas fa-map-marked-alt"
-          actions={
+        headerExtra={
+          <div className="flex flex-wrap items-center gap-2">
             <SegmentedTabs
               size="sm"
               value={viewMode}
@@ -652,7 +602,24 @@ export default function MingguanPage() {
                 { id: '3', label: 'Semua', icon: 'fas fa-columns' },
               ]}
             />
-          }
+            {viewMode === '2' && (
+              <SegmentedTabs
+                size="sm"
+                value={activePeriod}
+                onChange={setActivePeriod}
+                items={['p1', 'p2'].map((p) => ({ id: p, label: `${p === 'p1' ? 'Periode I' : 'Periode II'} · ${periodLabels[p].label}` }))}
+              />
+            )}
+          </div>
+        }
+      >
+        {/* ===== INPUT WILAYAH — FIRST ===== */}
+        <FormCard
+          className="mb-6 overflow-hidden"
+          padding="p-0"
+          title="Input Wilayah"
+          subtitle={`Periode I: ${periodLabels.p1.label} · Periode II: ${periodLabels.p2.label}`}
+          icon="fas fa-map-marked-alt"
         >
           <div className="p-0">
             {/* VIEW 1: Tabs — kiri (Timor, Rote, Sabu, Sumba) & kanan (Flores, Adsole, Alpan), tampil 4 kolom */}
@@ -666,14 +633,6 @@ export default function MingguanPage() {
             {/* VIEW 2: Period — tab per period, 4 cards per row */}
             {viewMode === '2' && (
               <div className="flex flex-col">
-                <div className="px-3 pt-3">
-                  <SegmentedTabs
-                    fullWidth
-                    value={activePeriod}
-                    onChange={setActivePeriod}
-                    items={['p1', 'p2'].map((p) => ({ id: p, label: p === 'p1' ? 'Periode I' : 'Periode II', hint: periodLabels[p].label }))}
-                  />
-                </div>
                 <div className="p-3 grid grid-cols-2 xl:grid-cols-4 gap-3 max-h-[700px] overflow-y-auto custom-scrollbar">
                   {islandGroups.map(group => renderIslandCard(group, { compact: true, periodFilter: activePeriod }))}
                 </div>
@@ -719,6 +678,11 @@ export default function MingguanPage() {
         isOpen={templateModal.open}
         onClose={() => setTemplateModal({ open: false, category: '', target: '', field: null, index: null })}
         category={templateModal.category}
+        recent={{
+          product: 'weekly',
+          field: templateModal.target === 'peringatan' ? 'peringatan' : templateModal.field,
+          excludeDate: date,
+        }}
         onSelect={(html) => {
           if (templateModal.target === 'peringatan') {
             const pt = { id: `pt_${Date.now()}`, html };
@@ -764,7 +728,7 @@ export default function MingguanPage() {
       <PreviewMingguanModal
         isOpen={previewOpen}
         onClose={() => setPreviewOpen(false)}
-        onDownload={handleDownload}
+        onSave={handleSave}
         date={date}
         forecaster={forecaster}
         weatherData={weatherData}

@@ -7,6 +7,7 @@ const { getTableForType } = require('../utils/tableHelper');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
 const { requireDate, normalizeStatus, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 const { publishArchiveInfographics } = require('../services/infographicRenderService');
 const { getPublicStorageStatus } = require('../services/publicStorage');
@@ -139,6 +140,15 @@ router.post('/publish', requireAuth, async (req, res) => {
     const { caption, source, aiError } = await buildSosmedCaption(type, row, productSettings);
     await pool.query(`UPDATE ${table} SET status_sosmed = 'Sending' WHERE tgl_id = $1`, [tglId]);
     await auditLog(req, 'sosmed.publish', { tglId, type, caption_source: source });
+    await recordActivity(req, {
+      type, key: tglId, activity: 'sosmed',
+      description: `Kirim ke sosmed dimulai (caption ${source === 'ai' ? 'AI' : 'manual'})`,
+      details: { to: 'Sending', caption_source: source },
+    });
+    const logSosmedResult = (status) => recordActivity(null, {
+      type, key: tglId, activity: 'sosmed', actorName: 'Sistem (n8n)',
+      description: `Status sosmed: ${status}`, details: { to: status },
+    });
 
     const baseUrl = `${req.protocol}://${req.get('host')}`;
     const sendId = dispatchTracker.createSendId(type, tglId);
@@ -148,6 +158,7 @@ router.post('/publish', requireAuth, async (req, res) => {
     const isCurrent = () => dispatchTracker.current(type, tglId)?.sendId === sendId;
     const setStatus = (status) => (isCurrent()
       ? pool.query(`UPDATE ${table} SET status_sosmed = $1 WHERE tgl_id = $2`, [status, tglId])
+        .then(() => logSosmedResult(status))
       : Promise.resolve());
     let waitingCallback = false;
     (async () => {
@@ -186,7 +197,10 @@ router.post('/publish', requireAuth, async (req, res) => {
           if (!cur || cur.sendId !== sendId || cur.done) return;
           dispatchTracker.finish(type, tglId, sendId);
           pool.query(`UPDATE ${table} SET status_sosmed = 'Belum Dikonfirmasi' WHERE tgl_id = $1 AND status_sosmed = 'Sending'`, [tglId])
-            .then(() => console.log(`[SOSMED] publish ${type} ${tglId}: callback tidak datang → Belum Dikonfirmasi`))
+            .then(() => {
+              console.log(`[SOSMED] publish ${type} ${tglId}: callback tidak datang → Belum Dikonfirmasi`);
+              return logSosmedResult('Belum Dikonfirmasi');
+            })
             .catch((err) => console.error('[SOSMED] gagal set Belum Dikonfirmasi:', err.message));
         }, CALLBACK_WAIT_MS).unref();
         return;
@@ -237,6 +251,10 @@ router.post('/publish-callback', async (req, res) => {
     dispatchTracker.finish(check.type, check.tglId, sendId);
     const pesan = body.pesan || body.message ? String(body.pesan || body.message).slice(0, 300) : null;
     await auditLog(req, 'sosmed.callback', { type: check.type, tglId: check.tglId, status, pesan, sendId });
+    await recordActivity(null, {
+      type: check.type, key: check.tglId, activity: 'sosmed', actorName: 'Sistem (n8n)',
+      description: `Status sosmed: ${status}${pesan ? ` — ${pesan}` : ''}`, details: { to: status, pesan },
+    });
     console.log(`[SOSMED] callback ${check.type} ${check.tglId}: ${status}${pesan ? ` (${pesan})` : ''}`);
     res.json({ status: 'success', produk: check.type, tanggal: check.tglId, status_sosmed: status });
   } catch (err) {

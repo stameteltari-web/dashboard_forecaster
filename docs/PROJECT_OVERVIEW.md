@@ -72,7 +72,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Prakiraan Kemudahan Kebakaran | `/kemudahan-kebakaran` | UC | Prakiraan tingkat kemudahan terjadi kebakaran hutan & lahan |
 | CLIMAT | `/climat` | UC | Pelaporan & pengolahan data klimatologi bulanan |
 | Siaran Pers | `/siaran-pers` | UC | Penyusunan & publikasi siaran pers cuaca |
-| Taf Validator | `/taf-validator` | UC | Validasi format & sandi TAF |
+| Taf Validator | `/taf-validator` | Aktif | Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu (sejak 2026-12-15) |
 | Taf Verification | `/taf-verification` | Aktif | Verifikasi akurasi TAF terhadap METAR (SOP/024/DM/X/2025) |
 | Prakicu Verifikator | `/prakicu-verifikator` | UC | Verifikasi akurasi prakiraan cuaca |
 | ACS | `/acs` | UC | Aviation Climatological Summary |

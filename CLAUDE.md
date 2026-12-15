@@ -17,7 +17,7 @@ Nowcasting & banyak menu "Produk Lainnya" berstatus Under Construction — peta 
 ```
 client/            SPA utama: src/{api,components/<modul>,context,hooks,pages,pages/admin,utils}
 client-display/    Aplikasi display/signage (polling /api/display/settings)
-server/            index.js, db.js, middleware/, routes/ (33 router), services/, utils/,
+server/            index.js, db.js, middleware/, routes/ (34 router), services/, utils/,
                    config/, migrations/ (SQL), seeds/, templates/ (EJS/DOCX/gambar), scripts/, uploads/
 docs/              Dokumentasi project (sumber kebenaran detail)
 docker-compose.yaml  (ekstensi .yaml)

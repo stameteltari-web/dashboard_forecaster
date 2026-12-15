@@ -305,7 +305,9 @@ export default function BandaraPage() {
   });
 
   // ─── Simpan (Save to DB) ──────────────────────────────────────────
-  const handleSimpan = async () => {
+  // opts.download: setelah tersimpan, unduh semua slide infografis (ZIP, dirender server dari data tersimpan).
+  const handleSimpan = async (opts = {}) => {
+    const download = opts.download === true;
     if (!isAuthenticated) {
       window.dispatchEvent(new Event('unauthorized'));
       return;
@@ -317,12 +319,29 @@ export default function BandaraPage() {
     }
 
     setLoading(true);
-    setSaving(true);
+    setSaving(download ? 'download' : 'save');
     try {
       await api.saveBandaraData(buildCurrentPayload());
-      setInfoPreview({ open: false, loading: false, slides: [] });
       setIsDirty(false);
-      setStatusModal({ open: true, title: 'Berhasil!', message: 'Prakiraan cuaca bandara berhasil disimpan.', showRedirect: true });
+      let message = 'Prakiraan cuaca bandara berhasil disimpan.';
+      if (download) {
+        try {
+          const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: date });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName || `Infografis_bandara_${date}.zip`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          message = 'Prakiraan cuaca bandara berhasil disimpan dan infografis diunduh.';
+        } catch (dlErr) {
+          message = `Data tersimpan, tetapi unduh infografis gagal: ${dlErr.message}. Unduh ulang dari arsip dashboard.`;
+        }
+      }
+      setInfoPreview({ open: false, loading: false, slides: [] });
+      setStatusModal({ open: true, title: 'Berhasil!', message, showRedirect: true });
     } catch (err) {
       if (err.status === 401 || err.isUnauthorized) return;
       console.error('Submit error:', err);
@@ -374,7 +393,7 @@ export default function BandaraPage() {
           label: date ? `Tanggal ${date}` : '',
           onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         }}
-        onSave={handleSimpan}
+        onSave={() => handleSimpan()}
         onPreview={handlePreview}
         previewLabel="Preview Infografis"
         lockedClassName="opacity-40 pointer-events-none grayscale-[20%]"
@@ -439,6 +458,7 @@ export default function BandaraPage() {
         isOpen={templateModalOpen}
         onClose={() => setTemplateModalOpen(false)}
         category="Peringatan Dini Bandara"
+        recent={{ product: 'bandara', field: 'peringatan', excludeDate: date }}
         onSelect={(html) => {
            setPoints(prev => [...prev, { id: `pt_${Date.now()}`, html }]);
            setIsDirty(true);
@@ -462,12 +482,21 @@ export default function BandaraPage() {
         productType="bandara"
         tglId={date}
         previewOnly
+        secondaryAction={{
+          label: 'Unduh & Simpan',
+          busyLabel: 'Menyimpan & mengunduh...',
+          busy: saving === 'download',
+          disabled: Boolean(saving),
+          icon: <i className="fas fa-file-download" />,
+          onClick: () => handleSimpan({ download: true }),
+        }}
         primaryAction={{
           label: 'Simpan (QC PASS)',
           busyLabel: 'Menyimpan...',
-          busy: saving,
+          busy: saving === 'save',
+          disabled: Boolean(saving),
           icon: <i className="fas fa-save" />,
-          onClick: handleSimpan,
+          onClick: () => handleSimpan(),
         }}
       />
 

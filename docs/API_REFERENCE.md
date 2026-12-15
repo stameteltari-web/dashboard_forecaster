@@ -37,6 +37,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/daily/recall?tglId=` | — | 〃 |
 | POST | `/weekly/save` | Auth | `database_prospek` |
 | GET | `/weekly/recall?tglId=` | — | 〃 |
+| GET | `/daily/recent`, `/weekly/recent`, `/bandara/recent` (`?exclude=YYYY-MM-DD`) | Auth | Hanya baca. Poin narasi dari N input terakhir (N = `productSettings.<harian/mingguan/bandara>.recentInputCount`, 0–3, default 3), tanggal `exclude` dilewati. Respons `{ count, items: [{ tglId, forecaster, fields: { <field>: [html] } }] }`; poin yang sama hanya muncul di input paling baru. Field: Harian `dinamika`, `himbauan`; Mingguan `musim`, `regional`, `kelembaban`, `sigWeather`, `peringatan`; Bandara `peringatan`. `api.getRecentInputs` |
 | POST | `/bandara/save` | Auth | `database_bandara` |
 | GET | `/bandara/recall?tglId=` | — | 〃 |
 | POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; mengembalikan `{ slides }`. `api.previewBandaraInfographic` |
@@ -77,7 +78,13 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 ## Dashboard & konten
 | Method | Path | Auth |
 |---|---|---|
-| GET | `/dashboard` | — (arsip terpadu semua produk) |
+| GET | `/dashboard` | — (arsip terpadu semua produk; dipakai tile produksi — bentuk tidak diubah) |
+| GET | `/dashboard/production-status` | Auth, hanya baca. Kartu "Prioritas & Status Produk" untuk produk di `visibleIds`: `{ generatedAt, today, cards[{ id, label, type, target, targetLabel, stage, stageLabel, severity (danger/warn/info/ok/off), steps[{key,label,state}], alerts[], info[], primaryAction{key,label}, rowRef{type,tglId}|null, meta{slots[], forecaster, statusQC, statusSosmed,…} }], others[], summary{action,progress,done} }`. Adapter: harian, mingguan, bandara, aerodrome, flight, database-taf (kartu "TAF Hari Ini": slot berisi `state` valid/warning/error/unassigned/missing/window/upcoming, `errors`, `warnings`; kartu boleh berisi `menu[{label, params}]` dan `urgent: true` — kartu urgent diurutkan paling depan), database-metar. `api.getProductionStatus` |
+| GET | `/dashboard/archive` | Auth. Arsip terpaginasi. Query: `type`, `q`, `from`, `to` (YYYY-MM-DD), `createdBy`, `editedBy` (id akun), `forecaster`, `qc`, `doc`, `sort` (`tgl_desc`/`tgl_asc`/`edited_desc`/`edited_asc`), `page`, `pageSize` (≤ 100). Respons `{ items, total, page, pageSize, counts{Semua,…}, users[{id,name}], forecasters[], historyEnabled }`. Item berbentuk sama dengan `/dashboard` + `recordKey`, `typeLabel`, `summaryFull`, `docStatus`, `createdBy{name,at,legacy}`, `lastEdited{name,at}|null`. `api.getArchive` |
+| GET | `/dashboard/archive/export.csv` | Auth. Filter sama, maks. 5.000 baris, CSV UTF-8 BOM pemisah `;`. Dicatat `archive.export`. `api.exportArchiveCsv` |
+| GET | `/dashboard/archive/:type/:key/history` | Auth. `{ activities[], versions[{versionNo,isLatest,hasSnapshot,…}], historyEnabled }`. `key` = tgl (Harian/Mingguan/Bandara) atau id. `api.getArchiveHistory` |
+| GET | `/dashboard/archive/:type/:key/versions/:versionNo` | Auth. Snapshot isi satu versi (read-only). `api.getArchiveVersion` |
+| POST | `/dashboard/archive/:type/:key/activity` | Auth + CSRF. `{ activity: 'download', format: pdf/png/zip/docx }` — catat unduhan yang tidak lewat endpoint ber-login (PDF Aerodrome/Flight). `api.logArchiveActivity` |
 | POST | `/dashboard/render-infographic` | Auth (mengembalikan `slides`, `missingImages`, `tglId`; slide kosong dilewati) |
 | POST | `/dashboard/infographic-image` | Auth (multipart `type`, `tglId`, `phenomenonId`, `image` ≤2 MB PNG/JPG/WEBP; upload manual gambar fenomena) |
 | POST | `/dashboard/infographic-zip` | Auth (`type`, `tglId`/`recordId`; semua slide tidak kosong → ZIP berisi `NN-<slide>.png`) |
@@ -138,6 +145,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/taf-verification/report-check?date=` | Auth. Cek sebelum cetak: `{ total, running[{ tafKey, jam, forecaster, statusLabel }] }` (TAF < 12 jam). `api.checkTafReport` |
 | POST | `/taf-verification/ai-summary` | Auth, rate limit AI 5/menit. Body `{ recap, period }` (5 tabel rekap yang tampil). Gemini → cadangan ringkasan sistem. Respons `{ summary, source: ai/system, aiError }`. Dicatat `taf.recap_summary`. `api.summarizeTafRecap` |
 | GET | `/taf-verification/performance` | — |
+| POST | `/taf-validator/validate` | Auth, hanya baca. Body `{ sandi, icao?, jenis?: TAF/AMD/COR, refDate?: YYYY-MM-DD (acuan bulan untuk cek TAF terdahulu) }` (sandi maks. 2.000 karakter). Respons `{ issues[{level: error/warning/info, rule, ref, message, tokens[], suggestion?}], passed[], summary, tokens[{i,text,start,end,role,level}], parsed{jenis,icao,nil,cnl,issueIso,startIso,endIso,slot{tanggal,jam},header}, groups[], normalized, translation, bulletin{heading,ttaaii,time,bbb,suggestedBbb,text}, context{metar, slotTaf, previousSlotTaf} }`. Konteks METAR/TAF dari DB hanya untuk WATT. `api.validateTaf` |
+| GET | `/taf-validator/aerodromes` | Auth. Daftar bandara Lampiran 22 SOP (ICAO, nama, heading, validitas). `api.getTafAerodromes` |
 | GET/PUT | `/database-webhooks-admin` | Admin |
 | POST | `/database-webhooks-admin/test-metar`, `/test-taf` | Admin |
 

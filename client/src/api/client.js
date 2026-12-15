@@ -105,6 +105,10 @@ const api = {
   recallBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
   getBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
   getLatestBandara: () => fetchWithError(`${API_BASE}/bandara/latest`),
+  // Input terakhir untuk modal Cari Template. product: 'daily' | 'weekly' | 'bandara'.
+  getRecentInputs: (product, excludeDate) => fetchWithError(
+    `${API_BASE}/${product}/recent${excludeDate ? `?exclude=${encodeURIComponent(excludeDate)}` : ''}`
+  ),
   // Preview infografis dari isian form (belum disimpan) → { slides }
   previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
 
@@ -116,6 +120,23 @@ const api = {
   // Dashboard
   getDashboardData: () => fetchWithError(`${API_BASE}/dashboard`),
   renderArchiveInfographic: (payload) => postJSON(`${API_BASE}/dashboard/render-infographic`, payload),
+  // Arsip Seluruh Produk: daftar terpaginasi + filter server, riwayat, versi, catat unduhan, ekspor CSV.
+  // Kartu "Prioritas & Status Produk" (hanya baca, butuh login).
+  getProductionStatus: () => fetchWithError(`${API_BASE}/dashboard/production-status`),
+  getArchive: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
+    return fetchWithError(`${API_BASE}/dashboard/archive${qs ? `?${qs}` : ''}`);
+  },
+  getArchiveHistory: (type, key) =>
+    fetchWithError(`${API_BASE}/dashboard/archive/${encodeURIComponent(type)}/${encodeURIComponent(key)}/history`),
+  getArchiveVersion: (type, key, versionNo) =>
+    fetchWithError(`${API_BASE}/dashboard/archive/${encodeURIComponent(type)}/${encodeURIComponent(key)}/versions/${versionNo}`),
+  logArchiveActivity: (type, key, payload) =>
+    postJSON(`${API_BASE}/dashboard/archive/${encodeURIComponent(type)}/${encodeURIComponent(key)}/activity`, payload),
+  exportArchiveCsv: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
+    return getForFile(`${API_BASE}/dashboard/archive/export.csv${qs ? `?${qs}` : ''}`, 'Arsip_Produk.csv');
+  },
   // Ekspor PNG dirender server (Chromium) agar identik dengan preview. payload: { type, tglId, recordId, slideId }
   downloadInfographicPng: (payload) => postForFile(`${API_BASE}/dashboard/infographic-png`, payload, 'infografis.png'),
   // Semua slide aktif sebagai ZIP. payload: { type, tglId, recordId }
@@ -370,6 +391,9 @@ const api = {
     return fetchWithError(`${API_BASE}/taf-db${q ? `?${q}` : ''}`);
   },
   saveTafDb: (payload) => postJSON(`${API_BASE}/taf-db`, payload),
+  // TAF Validator (SOP TAF 2025) — hanya baca
+  validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
+  getTafAerodromes: () => fetchWithError(`${API_BASE}/taf-validator/aerodromes`),
   syncTafFromN8n: () => postJSON(`${API_BASE}/taf-db/sync`, {}),
   importTafCsv: (csv, fileName) => postJSON(`${API_BASE}/taf-db/import-csv`, { csv, fileName }),
   assignTafForecaster: (id, payload) =>

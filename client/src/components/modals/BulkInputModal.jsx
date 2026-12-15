@@ -1,261 +1,266 @@
-import React, { useState, useEffect } from 'react';
-import { allKabupaten } from '../../utils/wilayahHelpers';
+import React, { useState, useEffect, useRef } from 'react';
+import { Button, SegmentedTabs, fieldClass, PANEL_CLASS } from '@/components/form';
+import {
+  BULK_CATEGORIES,
+  ISLAND_CODES,
+  parseBulkLevelInputs,
+  parseBulkWarningText,
+} from '../../utils/bulkWilayahParser';
 
-const CATEGORIES = [
-  { id: 'waspada', label: 'WASPADA', color: 'yellow', keywords: ['waspada', 'sedang-lebat', 'sedang hingga lebat'] },
-  { id: 'siaga', label: 'SIAGA', color: 'orange', keywords: ['siaga', 'lebat-sangat lebat', 'lebat hingga sangat lebat'] },
-  { id: 'awas', label: 'AWAS', color: 'red', keywords: ['awas', 'ekstrem', 'sangat lebat-ekstrem'] },
-  { id: 'angin', label: 'ANGIN KENCANG', color: 'indigo', keywords: ['angin kencang', 'angin'] },
-];
+// Warna level mengikuti palet BMKG (skill bmkg-form-ui / bmkg-key-visual).
+const LEVEL_STYLE = {
+  waspada: { dot: '#FAC016', label: 'Waspada', sub: 'Hujan Sedang-Lebat' },
+  siaga: { dot: '#F36821', label: 'Siaga', sub: 'Hujan Lebat-Sangat Lebat' },
+  awas: { dot: '#DD101A', label: 'Awas', sub: 'Hujan Sangat Lebat-Ekstrem' },
+  angin: { dot: '#4D99D3', label: 'Angin Kencang', sub: '' },
+};
+const LEVEL_IDS = BULK_CATEGORIES.map(c => c.id);
+const DAYS = [1, 2, 3];
+
+const emptyLevels = () => ({ waspada: '', siaga: '', awas: '', angin: '' });
+const emptyLevelTexts = () => ({ 1: emptyLevels(), 2: emptyLevels(), 3: emptyLevels() });
+const emptyNarasi = () => ({ 1: '', 2: '', 3: '' });
+
+function KabChips({ kabs }) {
+  if (!kabs?.length) return <span className="text-xs text-slate-500 italic">Belum ada wilayah</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {kabs.map(kab => (
+        <span key={kab} className="px-2 py-0.5 bg-white border border-[#E6E7E8] rounded-full text-xs font-semibold text-[#182168]">
+          {kab}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function BulkInputModal({ isOpen, onClose, onApply, activeDay: defaultDay }) {
-  const [texts, setTexts] = useState({ 1: '', 2: '', 3: '' });
-  const [previews, setPreviews] = useState({ 1: null, 2: null, 3: null });
-  const [activeTab, setActiveTab] = useState(1);
-  const [isProcessing, setIsProcessing] = useState(false);
+  // Mode berlaku per hari: Hari 1 boleh Per Tingkat, Hari 2 Tempel Narasi.
+  const [modes, setModes] = useState({ 1: 'tingkat', 2: 'tingkat', 3: 'tingkat' });
+  const [day, setDay] = useState(1);
+  const [levelTexts, setLevelTexts] = useState(emptyLevelTexts);
+  const [narasiTexts, setNarasiTexts] = useState(emptyNarasi);
+  const [showGuide, setShowGuide] = useState(true);
+  const [focusLevel, setFocusLevel] = useState('waspada');
+  const inputRefs = useRef({});
 
-  // Reset state when modal opens
+  // Reset saat modal dibuka
   useEffect(() => {
     if (isOpen) {
-      setTexts({ 1: '', 2: '', 3: '' });
-      setPreviews({ 1: null, 2: null, 3: null });
-      setActiveTab(defaultDay || 1);
-      setIsProcessing(false);
+      setModes({ 1: 'tingkat', 2: 'tingkat', 3: 'tingkat' });
+      setDay(defaultDay || 1);
+      setLevelTexts(emptyLevelTexts());
+      setNarasiTexts(emptyNarasi());
+      setFocusLevel('waspada');
     }
   }, [isOpen, defaultDay]);
 
   if (!isOpen) return null;
 
-  const handleClearTab = (day) => {
-    setTexts(prev => ({ ...prev, [day]: '' }));
-    setPreviews(prev => ({ ...prev, [day]: null }));
+  const mode = modes[day];
+  const setMode = (m) => setModes(prev => ({ ...prev, [day]: m }));
+  const parseDay = (d) => (modes[d] === 'tingkat' ? parseBulkLevelInputs(levelTexts[d]) : parseBulkWarningText(narasiTexts[d]));
+  const results = { 1: parseDay(1), 2: parseDay(2), 3: parseDay(3) };
+  const current = results[day];
+  const filledDays = DAYS.filter(d => results[d]);
+
+  const setLevel = (level, value) => {
+    setLevelTexts(prev => ({ ...prev, [day]: { ...prev[day], [level]: value } }));
   };
 
-  const processText = (text) => {
-    if (!text.trim()) return null;
-    
-    // Replace newlines with spaces as requested
-    const normalizedText = text.replace(/\n/g, ' ').toLowerCase();
-    const state = {
-      waspada: [],
-      siaga: [],
-      awas: [],
-      angin: []
-    };
-
-    // Find all mentions of each kabupaten
-    const matches = [];
-    allKabupaten.forEach(kab => {
-      const coreName = kab.toLowerCase()
-        .replace('kabupaten ', '')
-        .replace('kota ', '')
-        .trim();
-      
-      let index = normalizedText.indexOf(kab.toLowerCase());
-      if (index === -1) {
-        index = normalizedText.indexOf(coreName);
-      }
-
-      if (index !== -1) {
-        matches.push({ kab, index });
-      }
-    });
-
-    matches.sort((a, b) => a.index - b.index);
-
-    const catPositions = [];
-    CATEGORIES.forEach(cat => {
-      cat.keywords.forEach(keyword => {
-        let pos = normalizedText.indexOf(keyword);
-        while (pos !== -1) {
-          catPositions.push({ id: cat.id, index: pos });
-          pos = normalizedText.indexOf(keyword, pos + 1);
-        }
-      });
-    });
-    catPositions.sort((a, b) => a.index - b.index);
-
-    matches.forEach(match => {
-      const precedingCat = [...catPositions]
-        .reverse()
-        .find(cp => cp.index < match.index);
-      
-      const targetCatId = precedingCat ? precedingCat.id : 'waspada';
-      if (!state[targetCatId].includes(match.kab)) {
-        state[targetCatId].push(match.kab);
-      }
-    });
-
-    return state;
+  // Klik kode di panduan → ditambahkan ke kotak tingkat terakhir yang aktif.
+  const insertCode = (code) => {
+    if (mode !== 'tingkat') return;
+    const cur = levelTexts[day][focusLevel] || '';
+    const sep = cur.trim() ? (/[\s,]$/.test(cur) ? '' : ' ') : '';
+    setLevel(focusLevel, cur + sep + code);
+    inputRefs.current[focusLevel]?.focus();
   };
 
-  const handleProcess = () => {
-    const newPreviews = {};
-    Object.keys(texts).forEach(day => {
-      newPreviews[day] = processText(texts[day]);
-    });
-    setPreviews(newPreviews);
-    setIsProcessing(true);
+  const handleClearDay = () => {
+    if (mode === 'tingkat') setLevelTexts(prev => ({ ...prev, [day]: emptyLevels() }));
+    else setNarasiTexts(prev => ({ ...prev, [day]: '' }));
   };
 
   const handleConfirm = () => {
-    // Only apply days that were actually processed/have text
     const payload = {};
-    Object.keys(previews).forEach(day => {
-      if (previews[day]) {
-        payload[day] = previews[day];
-      }
+    filledDays.forEach(d => {
+      const { waspada, siaga, awas, angin } = results[d];
+      payload[d] = { waspada, siaga, awas, angin };
     });
-    
     if (Object.keys(payload).length > 0) {
       onApply(payload);
       onClose();
     }
   };
 
-  const hasAnyText = Object.values(texts).some(t => t.trim().length > 0);
+  const dayTabs = DAYS.map(d => ({ id: d, label: `Hari ${d}`, dot: results[d] ? '#60A945' : undefined }));
+  const modeTabs = [
+    { id: 'tingkat', label: 'Per Tingkat', icon: 'fas fa-layer-group' },
+    { id: 'narasi', label: 'Tempel Narasi', icon: 'fas fa-paste' },
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <style>{`
-        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
-        .animate-scale-in { animation: scale-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      `}</style>
-      
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden border border-white/20 animate-scale-in">
-        <div className="bg-linear-to-r from-slate-800 to-slate-900 p-6 flex justify-between items-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl overflow-hidden border border-[#E6E7E8] flex flex-col">
+        {/* Header */}
+        <div className="bg-[#182168] px-5 py-4 flex justify-between items-center shrink-0">
           <div>
-            <h2 className="text-white font-display font-bold text-lg tracking-tight flex items-center gap-2">
-              <i className="fas fa-magic text-blue-400" />
-              Smart 3-Day Bulk Input
+            <h2 className="text-white font-display font-semibold text-base flex items-center gap-2">
+              <i className="fas fa-keyboard text-[#4D99D3]" aria-hidden="true" />
+              Input Massal Peringatan Dini 3 Harian
             </h2>
-            <p className="text-slate-500 text-xs uppercase font-bold tracking-wide mt-1">
-              Input narasi untuk Hari 1-3 sekaligus
+            <p className="text-white/70 text-xs mt-0.5">
+              Isi kab/kota per tingkat dengan kode singkat atau nama lengkap, lalu terapkan ke form.
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-white transition">
-            <i className="fas fa-times text-xl" />
+          <button type="button" onClick={onClose} className="text-white/70 hover:text-white transition" aria-label="Tutup">
+            <i className="fas fa-times text-xl" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Tab Header */}
-        <div className="flex bg-slate-100 p-2 gap-2 border-b">
-          {[1, 2, 3].map(day => (
-            <button
-              key={day}
-              onClick={() => setActiveTab(day)}
-              className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wide transition-all ${
-                activeTab === day 
-                  ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-slate-500 hover:bg-white/50 hover:text-slate-600'
-              }`}
-            >
-              Hari {day}
-              {texts[day]?.trim() && <span className="ml-2 w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />}
-            </button>
-          ))}
+        {/* Tab hari & mode */}
+        <div className="flex flex-wrap items-center gap-3 justify-between px-5 py-3 border-b border-[#E6E7E8] shrink-0">
+          <SegmentedTabs items={dayTabs} value={day} onChange={setDay} size="sm" />
+          <SegmentedTabs items={modeTabs} value={mode} onChange={setMode} size="sm" />
         </div>
 
-        <div className="p-6">
-          {!isProcessing ? (
-            <div className="space-y-4">
-              <div className="relative">
-                <textarea
-                  className="w-full h-72 p-6 rounded-2xl border-2 border-[#E6E7E8] focus:border-blue-500 outline-none transition-all text-sm font-medium text-slate-700 bg-[#F5F7FA] shadow-inner resize-none"
-                  placeholder={`Masukkan narasi untuk HARI ${activeTab} di sini...\nContoh: WASPADA Hujan Sedang-Lebat: Kupang, Belu...`}
-                  value={texts[activeTab]}
-                  onChange={(e) => setTexts(prev => ({ ...prev, [activeTab]: e.target.value }))}
-                />
-                <button 
-                  onClick={() => handleClearTab(activeTab)}
-                  className="absolute bottom-4 right-4 bg-white/80 hover:bg-white border text-slate-500 hover:text-red-500 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase transition-all shadow-sm"
-                >
-                  <i className="fas fa-trash-alt mr-1.5" />
-                  Hapus Teks
-                </button>
-                <div className="absolute top-4 right-4 text-xs bg-slate-200/50 px-2 py-1 rounded font-bold text-slate-500 pointer-events-none">
-                   TAB HARI {activeTab}
-                </div>
+        <div className="p-5 overflow-y-auto flex-1 space-y-4">
+          {(mode === 'tingkat' ? narasiTexts[day].trim() : LEVEL_IDS.some(l => levelTexts[day][l].trim())) && (
+            <div className="rounded-xl border border-[#4D99D3]/30 bg-[#4D99D3]/10 p-3 text-xs font-semibold text-[#1A499A]">
+              <i className="fas fa-info-circle mr-1.5" aria-hidden="true" />
+              Hari {day} juga punya isian di mode {mode === 'tingkat' ? 'Tempel Narasi' : 'Per Tingkat'}. Isian itu tidak dipakai; yang diterapkan hanya mode yang sedang dipilih.
+            </div>
+          )}
+          {current?.notes?.length > 0 && (
+            <div className="rounded-xl border border-[#FAC016]/50 bg-[#FAC016]/10 p-3 space-y-1">
+              {current.notes.map(n => (
+                <p key={n} className="text-xs font-semibold text-[#7a5a00]">
+                  <i className="fas fa-exclamation-circle mr-1.5" aria-hidden="true" />{n}
+                </p>
+              ))}
+            </div>
+          )}
+          {mode === 'tingkat' ? (
+            <div className={`grid gap-4 ${showGuide ? 'lg:grid-cols-[1fr_300px]' : ''}`}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
+                {LEVEL_IDS.map(level => {
+                  const st = LEVEL_STYLE[level];
+                  const kabs = current?.[level] || [];
+                  return (
+                    <div key={level} className={`${PANEL_CLASS} p-3 space-y-2 ${focusLevel === level ? 'ring-2 ring-[#1A499A]/20' : ''}`}>
+                      <label htmlFor={`bulk-${level}`} className="flex items-center gap-2 font-display text-xs font-semibold text-slate-600">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: st.dot }} aria-hidden="true" />
+                        <span className="text-[#182168]">{st.label}</span>
+                        {st.sub && <span className="font-medium text-slate-500">{st.sub}</span>}
+                        <span className="ml-auto text-slate-500">{kabs.length}</span>
+                      </label>
+                      <textarea
+                        id={`bulk-${level}`}
+                        ref={el => { inputRefs.current[level] = el; }}
+                        rows={2}
+                        className={fieldClass({ className: 'resize-y' })}
+                        placeholder={level === 'waspada' ? 'Contoh: PT01 PF0 PS3 atau Kota Kupang, Ende' : 'Kode atau nama kab/kota'}
+                        value={levelTexts[day][level]}
+                        onFocus={() => setFocusLevel(level)}
+                        onChange={e => setLevel(level, e.target.value)}
+                      />
+                      <KabChips kabs={kabs} />
+                    </div>
+                  );
+                })}
               </div>
 
-              <button
-                onClick={handleProcess}
-                disabled={!hasAnyText}
-                className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-display font-bold py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-wide text-sm"
-              >
-                <i className="fas fa-microchip" />
-                Proses Semua Hari
-              </button>
+              {showGuide && (
+                <div className={`${PANEL_CLASS} p-3 space-y-3 text-xs self-start`}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-display font-semibold text-[#182168]">Panduan Kode</span>
+                    <button type="button" onClick={() => setShowGuide(false)} className="text-slate-500 hover:text-[#182168]" aria-label="Sembunyikan panduan">
+                      <i className="fas fa-times" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <p className="text-slate-600">
+                    Kode pulau + nomor, mis. <b className="font-mono">PT01</b> = Kab. Kupang &amp; Kota Kupang.
+                    Kode tanpa nomor (<b className="font-mono">PS</b>) = satu pulau, <b className="font-mono">semua</b> = 22 kab/kota.
+                    Klik kode untuk menambahkannya ke kotak <b>{LEVEL_STYLE[focusLevel].label}</b>.
+                  </p>
+                  {ISLAND_CODES.map(isl => (
+                    <div key={isl.code}>
+                      <button
+                        type="button"
+                        onClick={() => insertCode(isl.code)}
+                        className="font-display font-semibold text-[#1A499A] hover:underline"
+                        title={`Tambahkan seluruh ${isl.label}`}
+                      >
+                        <span className="font-mono">{isl.code}</span> · {isl.label}
+                      </button>
+                      <div className="mt-1 grid grid-cols-1 gap-0.5">
+                        {isl.items.map(it => (
+                          <button
+                            key={it.code}
+                            type="button"
+                            onClick={() => insertCode(it.code)}
+                            className="flex items-center gap-2 text-left px-1.5 py-0.5 rounded-lg hover:bg-white"
+                          >
+                            <span className="font-mono font-semibold text-[#182168] w-9">{it.code}</span>
+                            <span className="text-slate-600">{it.kab}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
-            <div className="space-y-6">
-              <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white shadow-md">
-                   <i className="fas fa-search" />
-                </div>
-                <div>
-                   <h4 className="text-xs font-display font-bold text-blue-900 uppercase">Preview Deteksi - HARI {activeTab}</h4>
-                   <p className="text-xs text-blue-600 font-medium italic">Tinjau hasil deteksi sebelum menerapkan data.</p>
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="bulk-narasi" className="block font-display text-xs font-semibold text-slate-600">
+                  Narasi Hari {day}
+                </label>
+                <textarea
+                  id="bulk-narasi"
+                  className={fieldClass({ className: 'h-72 resize-y' })}
+                  placeholder={'Tempel narasi peringatan, mis.\nWASPADA Hujan Sedang-Lebat: Kota Kupang, Manggarai Barat.\nSIAGA: Kabupaten Kupang.\nAngin Kencang: Rote Ndao.'}
+                  value={narasiTexts[day]}
+                  onChange={e => setNarasiTexts(prev => ({ ...prev, [day]: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500">
+                  Tingkat dibaca dari kata kunci (Waspada/Siaga/Awas/Angin) sebelum nama wilayah. Wilayah tanpa kata kunci masuk Waspada.
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-                {previews[activeTab] ? CATEGORIES.map(cat => (
-                  <div key={cat.id} className="bg-[#F5F7FA] p-4 rounded-2xl border border-[#E6E7E8] shadow-xs">
-                    <div className="flex items-center gap-2 mb-3 border-b border-[#E6E7E8] pb-2">
-                      <span className={`w-2 h-2 rounded-full bg-${cat.color}-500 shadow-xs`} />
-                      <span className={`text-xs font-display font-bold uppercase text-${cat.color}-600`}>{cat.label}</span>
-                      <span className="ml-auto text-xs font-bold text-slate-500">{previews[activeTab][cat.id]?.length || 0}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 self-start">
+                {LEVEL_IDS.map(level => (
+                  <div key={level} className={`${PANEL_CLASS} p-3 space-y-2`}>
+                    <div className="flex items-center gap-2 font-display text-xs font-semibold text-[#182168]">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: LEVEL_STYLE[level].dot }} aria-hidden="true" />
+                      {LEVEL_STYLE[level].label}
+                      <span className="ml-auto text-slate-500">{current?.[level]?.length || 0}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {previews[activeTab][cat.id]?.length > 0 ? (
-                        previews[activeTab][cat.id].map(kab => (
-                          <span key={kab} className="px-2 py-1 bg-white border border-[#E6E7E8] rounded-lg text-xs font-bold text-slate-600 shadow-xs">
-                            {kab}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-slate-300 italic font-medium">Tidak ada wilayah</span>
-                      )}
-                    </div>
+                    <KabChips kabs={current?.[level]} />
                   </div>
-                )) : (
-                  <div className="col-span-2 flex flex-col items-center justify-center py-20 text-slate-300 italic font-medium">
-                     <i className="fas fa-ghost text-4xl mb-4 opacity-20" />
-                     Tidak ada teks untuk Hari {activeTab}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setIsProcessing(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-display font-bold py-4 rounded-2xl transition uppercase tracking-wide text-[15px]"
-                >
-                  <i className="fas fa-edit mr-2" />
-                  Edit Teks
-                </button>
-                <button
-                  onClick={handleConfirm}
-                  className="flex-[2] bg-[#60A945] hover:bg-[#3f7a2c] text-white font-display font-bold py-4 rounded-2xl shadow-lg transition transform active:scale-[0.98] uppercase tracking-wide text-[15px] flex items-center justify-center gap-2"
-                >
-                  <i className="fas fa-check-double" />
-                  TERAPKAN KE FORM (OVERWRITE)
-                </button>
+                ))}
               </div>
             </div>
           )}
+
         </div>
 
-        <div className="bg-[#F5F7FA] p-4 border-t border-[#E6E7E8] text-center flex justify-center gap-6">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-            <i className="fas fa-shield-alt mr-1" /> Overwrite Mode Active
+        {/* Bar aksi */}
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-t border-[#E6E7E8] bg-[#F5F7FA] shrink-0">
+          <p className="text-xs text-slate-600 flex-1 min-w-[200px]">
+            {filledDays.length
+              ? <>Akan menimpa isian <b>Hari {filledDays.join(', ')}</b> di form. Hari tanpa isian tidak berubah.</>
+              : 'Belum ada isian.'}
           </p>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wide">
-            <i className="fas fa-bolt mr-1" /> Smart Match V2.0
-          </p>
+          {mode === 'tingkat' && !showGuide && (
+            <Button variant="ghost" size="sm" icon="fas fa-book-open" onClick={() => setShowGuide(true)}>Panduan Kode</Button>
+          )}
+          <Button variant="secondary" size="sm" icon="fas fa-eraser" onClick={handleClearDay}>Kosongkan Hari {day}</Button>
+          <Button variant="secondary" onClick={onClose}>Batal</Button>
+          <Button variant="success" icon="fas fa-check-double" disabled={!filledDays.length} onClick={handleConfirm}>
+            Terapkan ke Form
+          </Button>
         </div>
       </div>
     </div>

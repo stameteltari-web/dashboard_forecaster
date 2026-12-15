@@ -8,6 +8,17 @@ const multer = require('multer');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
+
+// Riwayat arsip memakai id baris sebagai kunci; flight doc dirujuk lewat doc_key.
+async function recordFlightActivity(req, docKey, opts) {
+  try {
+    const { rows } = await pool.query('SELECT id FROM database_flight_doc WHERE doc_key = $1', [docKey]);
+    if (rows[0]) await recordActivity(req, { type: 'flight', key: rows[0].id, ...opts });
+  } catch (err) {
+    console.warn('[activity] flight skipped:', err.message);
+  }
+}
 const { requireDate, handleRouteError } = require('../utils/security');
 const {
   VALID_UTC_HOURS,
@@ -375,7 +386,7 @@ router.post('/save', requireAuth, async (req, res) => {
         shift_leader = EXCLUDED.shift_leader,
         forecaster = EXCLUDED.forecaster,
         updated_at = NOW()
-      RETURNING doc_key, created_at`,
+      RETURNING *, (xmax = 0) AS inserted`,
       [
         docKey,
         b.tglId,
@@ -414,6 +425,13 @@ router.post('/save', requireAuth, async (req, res) => {
     }
 
     await auditLog(req, 'flight_doc.save', { docKey, isEdit: Boolean(existing) });
+    await recordActivity(req, {
+      type: 'flight',
+      row: rows[0],
+      activity: existing ? 'update' : 'create',
+      description: existing ? 'Isi dokumen diperbarui' : 'Dokumen dibuat',
+      details: { docKey },
+    });
     res.json({
       status: 'success',
       message: 'Flight Document berhasil disimpan',
@@ -872,6 +890,7 @@ router.post('/generate-pdf', requireAuth, async (req, res) => {
     );
 
     await auditLog(req, 'flight_doc.generate_pdf', { docKey, fileName });
+    await recordFlightActivity(req, docKey, { activity: 'pdf', description: 'PDF dibuat', details: { fileName } });
     res.json({
       status: 'success',
       message: 'PDF Flight Document berhasil di-generate',
@@ -974,6 +993,7 @@ router.post('/generate-docx', requireAuth, async (req, res) => {
     const fileName = `FLIGHT_DOC_${b.tglId}_${jam.replace(/:/g, '')}UTC.docx`;
 
     await auditLog(req, 'flight_doc.generate_docx', { docKey, fileName });
+    await recordFlightActivity(req, docKey, { activity: 'download', description: 'DOCX diunduh', details: { format: 'docx', fileName } });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     return res.send(docxBuffer);

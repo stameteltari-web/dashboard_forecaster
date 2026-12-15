@@ -65,4 +65,9 @@ module.exports = {
     const entry = sends.get(keyOf(type, tglId));
     return !!entry && !entry.done && Date.now() < entry.deadline;
   },
+  /** Daftar kunci `${type}:${tglId}` yang sedang aktif dikirim (dipakai filter Arsip). */
+  activeKeys() {
+    const now = Date.now();
+    return [...sends.entries()].filter(([, e]) => !e.done && now < e.deadline).map(([k]) => k);
+  },
 };

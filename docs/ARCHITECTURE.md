@@ -50,10 +50,10 @@ Struktur:
 
 | Folder/File | Isi |
 |---|---|
-| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 33 router, `/api/health`, error handler, `startMetarScheduler()` |
+| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 34 router, `/api/health`, error handler, `startMetarScheduler()` |
 | `db.js` | Satu `pg.Pool` dari `DATABASE_URL` |
 | `middleware/` | `requireAuth` (JWT dari cookie `token`), `requireRole(...roles)` (superadmin selalu lolos), `csrfProtection` (double-submit cookie) |
-| `routes/` | 33 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
+| `routes/` | 34 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
 | `services/` | PDF (Puppeteer+EJS), DOCX, job queue in-memory (p-queue), sync METAR/TAF dari n8n, engine verifikasi TAF, config produk & display (file JSON) |
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |

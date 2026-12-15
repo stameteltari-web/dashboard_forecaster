@@ -6,6 +6,7 @@ const axios = require('axios');
 const { execFile } = require('child_process');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { recordActivity } = require('../utils/productActivity');
 const { requireDate } = require('../utils/security');
 const {
   parsePgOrJsonArray,
@@ -180,6 +181,7 @@ router.post('/generate', requireAuth, async (req, res) => {
         ['/uploads/pdfs/' + pdfFileName, tglId]
       );
       await auditLog(req, 'pdf.generate', { type: 'harian', tglId });
+      await recordActivity(req, { type: 'harian', key: tglId, activity: 'pdf', description: 'PDF dibuat (Google Apps Script)' });
 
       res.json({
         status: 'success',
@@ -378,6 +380,7 @@ router.post('/generate-mingguan', requireAuth, async (req, res) => {
         ['/uploads/pdfs/' + pdfFileName, tglId]
       );
       await auditLog(req, 'pdf.generate', { type: 'mingguan', tglId });
+      await recordActivity(req, { type: 'mingguan', key: tglId, activity: 'pdf', description: 'PDF dibuat (Google Apps Script)' });
 
       res.json({
         status: 'success',
@@ -557,6 +560,7 @@ router.post('/generate-puppeteer', requireAuth, async (req, res) => {
       return { url: '/uploads/pdfs/' + pdfFileName, pdfPath: pdfFileName };
     }, { description: `Harian PDF Puppeteer: ${tglId}`, tglId });
     await auditLog(req, 'pdf.generate_puppeteer', { type: 'harian', tglId, jobId });
+    await recordActivity(req, { type: 'harian', key: tglId, activity: 'pdf', description: 'PDF dibuat (Puppeteer)' });
 
     res.json({ status: 'queued', jobId, message: 'PDF sedang di-generate via Puppeteer...' });
 
@@ -736,6 +740,7 @@ router.post('/generate-mingguan-puppeteer', requireAuth, async (req, res) => {
       return { url: '/uploads/pdfs/' + pdfFileName, pdfPath: pdfFileName };
     }, { description: `Mingguan PDF Puppeteer: ${tglId}`, tglId });
     await auditLog(req, 'pdf.generate_puppeteer', { type: 'mingguan', tglId, jobId });
+    await recordActivity(req, { type: 'mingguan', key: tglId, activity: 'pdf', description: 'PDF dibuat (Puppeteer)' });
 
     res.json({ status: 'queued', jobId, message: 'PDF mingguan sedang di-generate via Puppeteer...' });
 
