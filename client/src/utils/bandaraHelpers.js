@@ -17,6 +17,7 @@ export function createEmptyPeriodState() {
     suhu_min: '',
     suhu_max: '',
     vis_val: '',
+    vis_max: '', // opsional: visibilitas rentang (vis_val = min)
     vis_unit: 'Km',
     genA: '-',
     genB: '-', // pill format
@@ -44,6 +45,16 @@ export function createEmptyBandaraState() {
 }
 
 // ── Payload Builders ───────────────────────────────────────────────────
+
+/** Teks visibilitas: "9 Km" atau rentang "6-9 Km" (vis_max opsional, satu satuan). */
+export function formatVis(d) {
+  const clean = (v) => (v === undefined || v === null ? '' : String(v).trim());
+  let a = clean(d?.vis_val);
+  let b = clean(d?.vis_max);
+  if (a && b && Number(a) > Number(b)) [a, b] = [b, a];
+  const range = a && b && a !== b ? `${a}-${b}` : a || b;
+  return range ? `${range} ${d?.vis_unit || 'Km'}` : '';
+}
 
 /** Generate human-readable hujan text for one period based on explicit choices */
 export function buildHujanTeks(d) {

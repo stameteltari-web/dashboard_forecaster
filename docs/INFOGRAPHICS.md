@@ -142,7 +142,7 @@ Field `periods[i]`:
 - `label` (PAGI/SIANG/MALAM/DINI HARI), `jam`;
 - `suhu_text` ("28-32°C"), `cuaca_text` ("Cerah Berawan - Berawan");
 - `hujan_text`: "Berpotensi Hujan Ringan hingga Sedang disertai Petir/Kilat", atau **NOSIG** bila tidak ada potensi hujan (keputusan pemilik project); `has_rain`;
-- `angin_text` ("5-20KT (180-320°)"), `vis_text`;
+- `angin_text` ("5-20KT (180-320°)"), `vis_text` ("8 Km" atau rentang "6-9 Km" dari `vis_val`–`vis_max`, sejak 2026-12-17);
 - `awan_text` (huruf kapital), `awan_long`;
 - `icon` (`cerah`/`cerah-berawan`/`berawan`/`hujan`/`petir`/`kabut`), `is_empty`.
 

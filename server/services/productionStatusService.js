@@ -209,7 +209,7 @@ const BANDARA_PERIODS = [['pagi', 'Pagi'], ['siang', 'Siang'], ['malam', 'Malam'
 function bandaraPeriodEmpty(p) {
   if (!p || typeof p !== 'object') return true;
   const filled = (v) => v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== '-';
-  return !['genA', 'suhu_min', 'suhu_max', 'angin_min', 'angin_max', 'vis_val', 'awan'].some((k) => filled(p[k]));
+  return !['genA', 'suhu_min', 'suhu_max', 'angin_min', 'angin_max', 'vis_val', 'vis_max', 'awan'].some((k) => filled(p[k]));
 }
 async function bandaraCard(today) {
   const tgl = addDays(today, 1);

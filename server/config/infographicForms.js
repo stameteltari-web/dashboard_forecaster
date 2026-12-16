@@ -508,7 +508,7 @@ const INFOGRAPHIC_FORMS = [
       status_qc: 'NEED QC',
       raw_json: {
         pagi: { suhu_min: '28', suhu_max: '32', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '15', arah_min: '80', arah_max: '160', awan: 'FEW 1800 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
-        siang: { suhu_min: '30', suhu_max: '35', vis_val: '7', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan Tebal', angin_min: '5', angin_max: '20', arah_min: '180', arah_max: '320', awan: 'SCT 1700 FT - FEW CB 1300 FT BKN 1400 FT', rainOn: true, rainA: 'Hujan Ringan', rainB: 'Hujan Sedang', petir: true, angin: false },
+        siang: { suhu_min: '30', suhu_max: '35', vis_val: '5', vis_max: '7', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan Tebal', angin_min: '5', angin_max: '20', arah_min: '180', arah_max: '320', awan: 'SCT 1700 FT - FEW CB 1300 FT BKN 1400 FT', rainOn: true, rainA: 'Hujan Ringan', rainB: 'Hujan Sedang', petir: true, angin: false },
         malam: { suhu_min: '25', suhu_max: '28', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '15', arah_min: '100', arah_max: '200', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
         dinihari: { suhu_min: '25', suhu_max: '27', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '5', arah_min: '80', arah_max: '140', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
       },

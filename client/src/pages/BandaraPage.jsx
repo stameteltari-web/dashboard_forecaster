@@ -10,6 +10,8 @@ import { useFormSession } from '../hooks/useFormSession';
 import { FormCard, Button } from '../components/form';
 
 import PeriodCard from '../components/bandara/PeriodCard';
+import BandaraQuickInputModal from '../components/bandara/BandaraQuickInputModal';
+import { PERIOD_IDS, periodLabel, periodIsFilled, copyPeriodTo, syncSection, sectionConflicts } from '../utils/bandaraQuickInput';
 import ArchiveInfographicModal from '../components/modals/ArchiveInfographicModal';
 import { StatusModal } from '../components/Modals';
 import RecallModal from '../components/modals/RecallModal';
@@ -52,6 +54,7 @@ export default function BandaraPage() {
   const [statusModal, setStatusModal] = useState({ open: false, title: '', message: '', showRedirect: false });
   const [rangeWarningModal, setRangeWarningModal] = useState({ open: false, periodId: null, type: null, val: null });
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   // ─── Form Data ────────────────────────────────────────────────────
   const [periods, setPeriods] = useState(createEmptyBandaraState());
@@ -293,6 +296,42 @@ export default function BandaraPage() {
     }
   };
 
+  // ─── Input Cepat: sandi singkat, salin & samakan periode ──────────
+  const applyQuick = (nextPeriods) => {
+    setPeriods(nextPeriods);
+    setIsDirty(true);
+  };
+
+  const handleCopyTo = (fromId, targets) => {
+    if (isLocked) return;
+    const list = targets || PERIOD_IDS.filter(id => id !== fromId);
+    if (!periodIsFilled(periods[fromId])) {
+      showToast(`${periodLabel(fromId)} masih kosong.`, 'info');
+      return;
+    }
+    const filled = list.filter(id => periodIsFilled(periods[id]));
+    if (filled.length && !window.confirm(`Isian ${filled.map(periodLabel).join(', ')} akan diganti dengan isian ${periodLabel(fromId)}. Lanjutkan?`)) return;
+    applyQuick(copyPeriodTo(periods, fromId, list));
+    showToast(`${periodLabel(fromId)} disalin ke ${list.map(periodLabel).join(', ')}.`, 'success');
+  };
+
+  const handleSyncSection = (fromId, section) => {
+    if (isLocked) return;
+    const name = section === 'angin' ? 'Angin & arah' : 'Kondisi awan';
+    const src = periods[fromId] || {};
+    const empty = section === 'angin'
+      ? !['angin_min', 'angin_max', 'arah_min', 'arah_max'].some(k => String(src[k] ?? '').trim())
+      : !String(src.awan ?? '').trim();
+    if (empty) {
+      showToast(`${name} ${periodLabel(fromId)} masih kosong.`, 'info');
+      return;
+    }
+    const conflicts = sectionConflicts(periods, fromId, section);
+    if (conflicts.length && !window.confirm(`${name} di ${conflicts.map(periodLabel).join(', ')} berbeda dan akan diganti. Lanjutkan?`)) return;
+    applyQuick(syncSection(periods, fromId, section));
+    showToast(`${name} ${periodLabel(fromId)} diterapkan ke semua periode.`, 'success');
+  };
+
   // ─── Payload simpan/preview ───────────────────────────────────────
   // Bandara memakai QC mandiri (self QC): disimpan langsung berstatus QC PASS.
   const buildCurrentPayload = () => buildBandaraPayload({
@@ -403,6 +442,17 @@ export default function BandaraPage() {
             <h3 className="font-display text-base font-semibold text-[#182168] flex items-center gap-2">
               <i className="fas fa-plane text-[#1A499A]" /> Input Prakiraan Cuaca per Periode
             </h3>
+            <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              icon="fas fa-bolt"
+              onClick={() => setQuickOpen(true)}
+              disabled={isLocked}
+              title="Isi beberapa periode sekaligus dengan sandi singkat"
+            >
+              Input Cepat
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -413,6 +463,7 @@ export default function BandaraPage() {
             >
               Muat Data Terakhir
             </Button>
+            </div>
           </div>
 
           {/* 2x2 Grid of Period Cards */}
@@ -425,6 +476,8 @@ export default function BandaraPage() {
                 onChange={handlePeriodChange}
                 onPillLogic={handlePillLogic}
                 disabled={isLocked}
+                onCopyTo={handleCopyTo}
+                onSyncSection={handleSyncSection}
               />
             ))}
           </div>
@@ -447,7 +500,15 @@ export default function BandaraPage() {
       </ProductFormLayout>
 
       {/* ── Modals ────────────────────────────────────────── */}
-      <RangeWarningModal 
+      <BandaraQuickInputModal
+        isOpen={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        periods={periods}
+        onApply={applyQuick}
+        showToast={showToast}
+      />
+
+      <RangeWarningModal
         isOpen={rangeWarningModal.open}
         onClose={() => setRangeWarningModal({ open: false, periodId: null, type: null, val: null })}
         newPill={rangeWarningModal.val}

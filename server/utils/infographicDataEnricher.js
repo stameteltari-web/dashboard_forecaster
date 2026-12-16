@@ -481,6 +481,15 @@ function formatRange(min, max, suffix = '') {
   return `${a}-${b}${suffix}`;
 }
 
+// Visibilitas tunggal atau rentang (vis_val = min, vis_max opsional), satu satuan.
+function formatVisRange(min, max, unit) {
+  let a = pickValue(min);
+  let b = pickValue(max);
+  if (a && b && Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && Number(a) > Number(b)) [a, b] = [b, a];
+  const range = formatRange(a, b);
+  return range ? `${range} ${unit}` : '';
+}
+
 // Sama dengan buildHujanTeks di client/src/utils/bandaraHelpers.js.
 function buildBandaraHujanText(d) {
   const rainA = pickValue(d.rainA);
@@ -514,7 +523,7 @@ function computeBandaraPeriod(def, raw) {
   const cuacaParts = [pickValue(d.genA), pickValue(d.genB)].filter(Boolean);
   const angin = formatRange(d.angin_min, d.angin_max, 'KT');
   const arah = formatRange(d.arah_min, d.arah_max, '°');
-  const vis = pickValue(d.vis_val);
+  const vis = formatVisRange(d.vis_val, d.vis_max, pickValue(d.vis_unit) || 'Km');
   const awan = pickValue(d.awan).toUpperCase().replace(/\s+/g, ' ');
   const suhu = formatRange(d.suhu_min, d.suhu_max, '°C');
   const period = {
@@ -526,7 +535,7 @@ function computeBandaraPeriod(def, raw) {
     hujan_text: hasRain ? hujan : 'NOSIG',
     has_rain: hasRain,
     angin_text: [angin, arah ? `(${arah})` : ''].filter(Boolean).join(' '),
-    vis_text: vis ? `${vis} ${pickValue(d.vis_unit) || 'Km'}` : '',
+    vis_text: vis,
     awan_text: awan,
     awan_long: awan.length > 30,
     icon: bandaraIcon(d, hasRain),

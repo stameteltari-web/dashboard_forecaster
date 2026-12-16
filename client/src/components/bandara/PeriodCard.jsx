@@ -1,6 +1,7 @@
 import React from 'react';
 import WeatherPills from '../mingguan/WeatherPills';
 import CloudCodeBuilder from './CloudCodeBuilder';
+import { BANDARA_PERIODS } from '../../utils/bandaraHelpers';
 
 const COLOR_MAP = {
   emerald: {
@@ -32,7 +33,10 @@ const COLOR_MAP = {
 const inputCls =
   'w-full bg-[#F5F7FA] border border-[#E6E7E8] p-2 rounded-xl focus:border-blue-400 outline-none text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed';
 
-export default function PeriodCard({ config, data, onChange, onPillLogic, disabled }) {
+const syncBtnCls =
+  'text-[11px] font-semibold text-[#1A499A] hover:text-[#182168] hover:underline disabled:opacity-40 disabled:no-underline';
+
+export default function PeriodCard({ config, data, onChange, onPillLogic, disabled, onCopyTo, onSyncSection }) {
   const c = COLOR_MAP[config.color] || COLOR_MAP.emerald;
 
   const set = (field, val) => {
@@ -49,13 +53,28 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
         <h3 className={`font-display font-bold uppercase text-xs tracking-wide flex items-center gap-2 ${c.text}`}>
           <i className={`fas ${config.icon || 'fa-clock'}`} /> {config.label}
         </h3>
+        {onCopyTo && !disabled && (
+          <select
+            value=""
+            onChange={e => { if (e.target.value) onCopyTo(config.id, e.target.value === 'all' ? null : [e.target.value]); }}
+            className="text-[11px] font-semibold text-[#1A499A] bg-[#F5F7FA] border border-[#E6E7E8] rounded-lg px-2 py-1 outline-none cursor-pointer hover:border-[#4D99D3]"
+            aria-label={`Salin isian ${config.label} ke periode lain`}
+            title="Salin seluruh isian periode ini ke periode lain"
+          >
+            <option value="">⧉ Salin ke…</option>
+            {BANDARA_PERIODS.filter(p => p.id !== config.id).map(p => (
+              <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+            <option value="all">Semua periode lain</option>
+          </select>
+        )}
       </div>
 
       {/* Body */}
       <div className="px-6 pb-5 space-y-5 relative z-10">
         
         {/* Row 1: Suhu + Visibility */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-display font-semibold text-slate-600 mb-1 ml-1">Suhu (°C)</label>
             <div className="flex gap-2">
@@ -67,9 +86,12 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
           </div>
           <div>
             <label className="block text-xs font-display font-semibold text-slate-600 mb-1 ml-1">Visibility</label>
-            <div className="flex gap-1">
-              <input type="number" placeholder="Val" value={data.vis_val} disabled={disabled}
-                onChange={e => set('vis_val', e.target.value)} className={`${inputCls} flex-1`} />
+            <div className="flex gap-1 items-center">
+              <input type="number" placeholder="Min" value={data.vis_val} disabled={disabled}
+                onChange={e => set('vis_val', e.target.value)} className={`${inputCls} flex-1 min-w-0`} />
+              <span className="text-slate-400 text-xs">–</span>
+              <input type="number" placeholder="Max" title="Kosongkan bila nilai tunggal" value={data.vis_max ?? ''} disabled={disabled}
+                onChange={e => set('vis_max', e.target.value)} className={`${inputCls} flex-1 min-w-0`} />
               <select value={data.vis_unit} onChange={e => set('vis_unit', e.target.value)} disabled={disabled}
                 className="w-16 bg-[#F5F7FA] border border-[#E6E7E8] p-2 rounded-xl outline-none text-xs font-bold disabled:opacity-50">
                 <option value="Km">Km</option>
@@ -94,9 +116,15 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
         </div>
 
         {/* Row 3: Angin + Arah */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-display font-semibold text-slate-600 mb-1 ml-1">Angin (Kt)</label>
+            <div className="flex items-center justify-between mb-1 ml-1">
+              <label className="block text-xs font-display font-semibold text-slate-600">Angin (Kt)</label>
+              {onSyncSection && !disabled && (
+                <button type="button" className={syncBtnCls} onClick={() => onSyncSection(config.id, 'angin')}
+                  title="Samakan angin & arah periode ini ke semua periode">≡ Samakan angin & arah</button>
+              )}
+            </div>
             <div className="flex gap-2">
               <input type="number" placeholder="Min" value={data.angin_min} disabled={disabled}
                 onChange={e => set('angin_min', e.target.value)} className={inputCls} />
@@ -117,7 +145,13 @@ export default function PeriodCard({ config, data, onChange, onPillLogic, disabl
 
         {/* Row 4: Awan */}
         <div>
-          <label className="block text-xs font-display font-semibold text-slate-600 mb-1 ml-1">Kondisi Awan</label>
+          <div className="flex items-center justify-between mb-1 ml-1">
+            <label className="block text-xs font-display font-semibold text-slate-600">Kondisi Awan</label>
+            {onSyncSection && !disabled && (
+              <button type="button" className={syncBtnCls} onClick={() => onSyncSection(config.id, 'awan')}
+                title="Samakan kondisi awan periode ini ke semua periode">≡ Samakan awan</button>
+            )}
+          </div>
           <input type="text" placeholder="Contoh: FEW 1800 FT - SCT 1700 FT" value={data.awan} disabled={disabled}
             onChange={e => set('awan', e.target.value)} className={inputCls} />
           <CloudCodeBuilder value={data.awan} onChange={val => set('awan', val)} disabled={disabled} />

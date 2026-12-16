@@ -1,6 +1,6 @@
 import React from 'react';
 import { PreviewModal } from '../Modals';
-import { BANDARA_PERIODS, buildHujanTeks } from '../../utils/bandaraHelpers';
+import { BANDARA_PERIODS, buildHujanTeks, formatVis } from '../../utils/bandaraHelpers';
 import { formatDateID } from '../../utils/wilayahHelpers';
 
 export default function PreviewBandaraModal({
@@ -87,7 +87,7 @@ export default function PreviewBandaraModal({
               const d = periods[p.id];
               return (
                 <td key={p.id} className="p-2" style={{ border: '1px solid #000000' }}>
-                  {d.vis_val} {d.vis_unit}
+                  {formatVis(d)}
                 </td>
               );
             })}
