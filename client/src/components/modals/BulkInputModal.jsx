@@ -9,8 +9,8 @@ import {
 
 // Warna level mengikuti palet BMKG (skill bmkg-form-ui / bmkg-key-visual).
 const LEVEL_STYLE = {
-  waspada: { dot: '#FAC016', label: 'Waspada', sub: 'Hujan Sedang-Lebat' },
-  siaga: { dot: '#F36821', label: 'Siaga', sub: 'Hujan Lebat-Sangat Lebat' },
+  waspada: { dot: '#FAC016', label: 'Waspada', sub: 'Hujan Sedang' },
+  siaga: { dot: '#F36821', label: 'Siaga', sub: 'Hujan Lebat' },
   awas: { dot: '#DD101A', label: 'Awas', sub: 'Hujan Sangat Lebat-Ekstrem' },
   angin: { dot: '#4D99D3', label: 'Angin Kencang', sub: '' },
 };

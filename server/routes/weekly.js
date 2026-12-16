@@ -101,6 +101,32 @@ router.get('/recent', requireAuth, recentHandler({
   },
 }));
 
+// GET /api/weekly/previous?before=YYYY-MM-DD — isian cuaca per pulau (raw_json.weatherData)
+// dari prospek terakhir sebelum tanggal itu, untuk Input Cepat Mingguan. Hanya baca.
+router.get('/previous', requireAuth, async (req, res) => {
+  try {
+    const before = String(req.query.before || '');
+    requireDate(before, 'before');
+    const { rows } = await pool.query(
+      `SELECT to_char(tgl_id, 'YYYY-MM-DD') AS tgl_id, forecaster, raw_json
+         FROM database_prospek WHERE tgl_id < $1 ORDER BY tgl_id DESC LIMIT 1`,
+      [before]
+    );
+    if (!rows.length) return res.json({ exists: false });
+    const wd = parseJson(rows[0].raw_json).weatherData;
+    res.json({
+      exists: true,
+      data: {
+        tglId: rows[0].tgl_id,
+        forecaster: rows[0].forecaster || '',
+        weatherData: wd && typeof wd === 'object' ? wd : null,
+      },
+    });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat prospek sebelumnya');
+  }
+});
+
 // GET /api/weekly/recall?tglId=YYYY-MM-DD
 router.get('/recall', async (req, res) => {
   try {

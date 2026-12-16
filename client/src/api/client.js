@@ -105,6 +105,7 @@ const api = {
   recallBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
   getBandara: (tglId) => fetchWithError(`${API_BASE}/bandara/recall?tglId=${tglId}`),
   getLatestBandara: () => fetchWithError(`${API_BASE}/bandara/latest`),
+  getPreviousWeekly: (beforeDate) => fetchWithError(`${API_BASE}/weekly/previous?before=${encodeURIComponent(beforeDate)}`),
   // Input terakhir untuk modal Cari Template. product: 'daily' | 'weekly' | 'bandara'.
   getRecentInputs: (product, excludeDate) => fetchWithError(
     `${API_BASE}/${product}/recent${excludeDate ? `?exclude=${encodeURIComponent(excludeDate)}` : ''}`

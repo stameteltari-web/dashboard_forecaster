@@ -6,7 +6,10 @@ import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useFormSession } from '../hooks/useFormSession';
-import { FormCard, SegmentedTabs, PANEL_CLASS } from '../components/form';
+import { FormCard, SegmentedTabs, PANEL_CLASS, Button } from '../components/form';
+import { useToast } from '../context/ToastContext';
+import WeeklyQuickInputModal from '../components/mingguan/WeeklyQuickInputModal';
+import { copyPeriod, isCellFilled } from '../utils/weeklyQuickInput';
 
 import { getWeeklyPeriods, islandGroups, weatherOptions, rainOptions, parseRecalledWeeklyData, initPantauanData, formatDateID } from '../utils/wilayahHelpers';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
@@ -56,6 +59,7 @@ export default function MingguanPage() {
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
   const { user, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
 
   // Form header
   const [date, setDate] = useState('');
@@ -93,6 +97,8 @@ export default function MingguanPage() {
     });
     return init;
   });
+
+  const [quickOpen, setQuickOpen] = useState(false);
 
   // Range warning modal state
   const [warningModal, setWarningModal] = useState({
@@ -477,6 +483,22 @@ export default function MingguanPage() {
     setWarningModal({ open: false, periodId: null, type: null, newPill: null, islandId: null });
   };
 
+  // Input Cepat: ganti seluruh weatherData dari modal (bentuk data sama).
+  const applyQuickWeather = (next) => {
+    setWeatherData(next);
+    setIsDirty(true);
+  };
+
+  // Salin Periode I → II untuk satu pulau.
+  const handleCopyPeriod = (island) => {
+    if (!isCellFilled(weatherData[island]?.p1)) {
+      showToast('Periode I pulau ini masih kosong.', 'info');
+      return;
+    }
+    if (isCellFilled(weatherData[island]?.p2) && !window.confirm('Isian Periode II pulau ini akan diganti dengan isian Periode I. Lanjutkan?')) return;
+    applyQuickWeather(copyPeriod(weatherData, 'p1', 'p2', [island]));
+  };
+
   const updateWeather = (island, periodId, props) => {
     setWeatherData(prev => ({
       ...prev,
@@ -542,6 +564,7 @@ export default function MingguanPage() {
           onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
           onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
           disabled={isLocked}
+          onCopyPeriod={() => handleCopyPeriod(group.id)}
           singlePeriod={periodFilter}
           compact={compact}
         />
@@ -568,6 +591,7 @@ export default function MingguanPage() {
             onChange={(period, key, val) => updateWeather(group.id, period, { [key]: val })}
             onPillLogic={(period, type, val) => handlePillLogic(group.id, period, type, val)}
             disabled={isLocked}
+            onCopyPeriod={() => handleCopyPeriod(group.id)}
             compact
           />
         </div>
@@ -620,6 +644,18 @@ export default function MingguanPage() {
           title="Input Wilayah"
           subtitle={`Periode I: ${periodLabels.p1.label} · Periode II: ${periodLabels.p2.label}`}
           icon="fas fa-map-marked-alt"
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="fas fa-bolt"
+              onClick={() => setQuickOpen(true)}
+              disabled={isLocked}
+              title="Isi cuaca beberapa pulau sekaligus, sandi singkat, atau muat prospek sebelumnya"
+            >
+              Input Cepat
+            </Button>
+          }
         >
           <div className="p-0">
             {/* VIEW 1: Tabs — kiri (Timor, Rote, Sabu, Sumba) & kanan (Flores, Adsole, Alpan), tampil 4 kolom */}
@@ -674,6 +710,15 @@ export default function MingguanPage() {
       </ProductFormLayout>
 
       {/* Modals */}
+      <WeeklyQuickInputModal
+        isOpen={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        weatherData={weatherData}
+        onApply={applyQuickWeather}
+        date={date}
+        periodLabels={periodLabels}
+        showToast={showToast}
+      />
       <TemplatePickerModal
         isOpen={templateModal.open}
         onClose={() => setTemplateModal({ open: false, category: '', target: '', field: null, index: null })}

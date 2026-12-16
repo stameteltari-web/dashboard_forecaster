@@ -44,7 +44,12 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 
 ### 2.2 Prospek Mingguan
 - **Form**: tanggal, forecaster, pantauan atmosfer (mode teks atau parameter: SST, tekanan, kondisi umum), pilihan cuaca per pulau/wilayah (Timor, Rote, Sabu, Flores, Adsole, Alpan, Sumba) untuk 2 periode (`IslandTabs`, `WeatherPills`, `IslandWeatherCard`, `PantauanSection`), peringatan.
-- **API**: `POST /api/weekly/save`, `GET /api/weekly/recall`, PDF Mingguan (GAS & Puppeteer).
+- **Input Cepat** (2026-12-17, tombol di kartu Input Wilayah, `WeeklyQuickInputModal` + `utils/weeklyQuickInput.js`). Hanya mengisi form; simpan tetap lewat tombol Simpan, format `raw_json.weatherData` tidak berubah:
+  - **Per Kondisi**: atur cuaca umumnya (rentang), potensi hujan (rentang) + petir/angin sekali, centang pulau × periode tujuan, Terapkan. Modal tetap terbuka untuk kondisi berikutnya; isian yang sudah diterapkan ditandai ✓. Tombol **Salin semua Periode I → II**.
+  - **Sandi Singkat**: satu baris `PULAU… [1|2] UMUMNYA [+HUJAN] [P] [A]`, mis. `PT 1 CB-BT +HR-HS P`, `ROTE SABU CB-B`, `SEMUA 2 B-BT`. Pulau: `PT` Timor, `PR` Rote, `PB` Sabu, `PF` Flores, `PD` Adsole, `PA` Alpan, `PS` Sumba, `SEMUA`, atau nama (min. 3 huruf). Umumnya: `C` Cerah, `CB`, `B`, `BT`, `KAB` Kabut, `KBR` Kabur, `HR`, `HS`, `HL`, `HP` Hujan Petir. Hujan (diawali `+`): `HR`, `HS`, `HL`, `HSL`. `P` petir & `A` angin hanya bersama hujan. Tanpa 1/2 = kedua periode; rentang diurutkan otomatis; baris bawah menimpa; baris salah ditandai dan tidak diterapkan.
+  - **Prospek Sebelumnya**: isian pulau dari prospek terakhir sebelum tanggal form — **Geser periode** (P II lama → P I, P II kosong) atau **Salin persis**. Pantauan & peringatan tidak ikut. Konfirmasi bila form sudah berisi.
+  - Tombol **Salin ke Periode II →** di Periode I tiap kartu pulau (konfirmasi bila Periode II sudah berisi).
+- **API**: `POST /api/weekly/save`, `GET /api/weekly/recall`, `GET /api/weekly/previous`, PDF Mingguan (GAS & Puppeteer).
 - **Tabel**: `database_prospek`. Catatan mapping server: field `Dinamika_Atmosfer` → kolom `pantauan`, `Himbauan` → kolom `peringatan` **[FAKTA]** (`routes/weekly.js`).
 - Sub-judul nav: "SEL / JUM" → **[ASUMSI]** diproduksi Selasa & Jumat.
 - **Infografis EJS** (background putih, slide penutup Contact Person): diolah dari `raw_json`; gambar fenomena (siklon/MJO/Kelvin/Rossby) di slide Dinamika dengan upload manual bila gambar tidak tersedia. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4b–4c.

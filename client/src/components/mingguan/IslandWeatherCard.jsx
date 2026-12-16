@@ -9,7 +9,8 @@ export default function IslandWeatherCard({
   onPillLogic,
   disabled,
   singlePeriod = null,
-  compact = false
+  compact = false,
+  onCopyPeriod = null
 }) {
   // data shape: { p1: { genA, genB, rainOn, rainA, rainB, petir, angin }, p2: { ... } }
 
@@ -26,6 +27,18 @@ export default function IslandWeatherCard({
             {label}
           </span>
         </h3>
+        {periodId === 'p1' && onCopyPeriod && !disabled && (
+          <div className="flex justify-end mt-1">
+            <button
+              type="button"
+              onClick={onCopyPeriod}
+              className="text-[11px] font-display font-semibold text-[#1A499A] hover:text-[#182168] hover:underline"
+              title="Salin isian Periode I pulau ini ke Periode II"
+            >
+              Salin ke Periode II <i className="fas fa-arrow-right ml-0.5" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
 
         {/* General Weather */}
         <div className={`space-y-1.5 relative z-10 ${compact ? 'mt-2' : 'mt-3'}`}>

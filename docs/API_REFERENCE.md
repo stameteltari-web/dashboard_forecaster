@@ -37,6 +37,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/daily/recall?tglId=` | — | 〃 |
 | POST | `/weekly/save` | Auth | `database_prospek` |
 | GET | `/weekly/recall?tglId=` | — | 〃 |
+| GET | `/weekly/previous?before=YYYY-MM-DD` | Auth | 〃 — hanya baca. Prospek terakhir dengan `tgl_id < before`: `{ exists, data: { tglId, forecaster, weatherData|null } }` (`raw_json.weatherData`; `null` untuk data lama). Untuk Input Cepat Mingguan. `api.getPreviousWeekly` |
 | GET | `/daily/recent`, `/weekly/recent`, `/bandara/recent` (`?exclude=YYYY-MM-DD`) | Auth | Hanya baca. Poin narasi dari N input terakhir (N = `productSettings.<harian/mingguan/bandara>.recentInputCount`, 0–3, default 3), tanggal `exclude` dilewati. Respons `{ count, items: [{ tglId, forecaster, fields: { <field>: [html] } }] }`; poin yang sama hanya muncul di input paling baru. Field: Harian `dinamika`, `himbauan`; Mingguan `musim`, `regional`, `kelembaban`, `sigWeather`, `peringatan`; Bandara `peringatan`. `api.getRecentInputs` |
 | POST | `/bandara/save` | Auth | `database_bandara` |
 | GET | `/bandara/recall?tglId=` | — | 〃 |
