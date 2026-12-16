@@ -40,6 +40,26 @@ function findUploadedImage(formId, tglId, phenomenonId) {
   return `/uploads/infographics/${formId}/${tglId}/${phenomenonId}${best.ext}?v=${Math.round(best.mtimeMs)}`;
 }
 
+const MIME_BY_EXT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+
+/**
+ * Gambar upload manual sebagai data URI. Disematkan langsung ke HTML slide agar tampil di preview
+ * dashboard, ekspor PNG, dan sosmed tanpa bergantung pada rute /uploads (reverse proxy/host lain).
+ * Cadangan: URL /uploads bila file gagal dibaca.
+ */
+function uploadedImageSrc(formId, tglId, phenomenonId) {
+  const url = findUploadedImage(formId, tglId, phenomenonId);
+  if (!url) return '';
+  const rel = url.split('?')[0].replace(/^\/uploads\/infographics\//, '');
+  const file = path.join(UPLOAD_ROOT, ...rel.split('/'));
+  try {
+    const mime = MIME_BY_EXT[path.extname(file).toLowerCase()] || 'image/png';
+    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
+  } catch {
+    return url;
+  }
+}
+
 function removeUploadedImages(formId, tglId, phenomenonId) {
   const dir = getUploadDir(formId, tglId);
   for (const ext of IMAGE_EXTS) {
@@ -103,7 +123,7 @@ async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = 
 
   for (const { id, pointText } of needed) {
     const rule = ruleById[id];
-    const uploaded = findUploadedImage(formId, tglId, id);
+    const uploaded = uploadedImageSrc(formId, tglId, id);
     if (uploaded) {
       images[id] = uploaded;
       continue;
@@ -135,6 +155,7 @@ module.exports = {
   getPhenomenonRules,
   getUploadDir,
   findUploadedImage,
+  uploadedImageSrc,
   removeUploadedImages,
   resolvePhenomenonImages,
 };

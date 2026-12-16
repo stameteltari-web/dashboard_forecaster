@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Perbaikan gambar fenomena infografis** (2026-12-16): gambar yang sudah diunggah (mis. Gelombang Kelvin) tampil rusak di preview pada komputer lain. Gambar upload kini disematkan sebagai data URI di slide (`utils/infographicPhenomena.js`), sehingga tidak bergantung pada rute `/uploads`.
 - **Kartu "TAF Hari Ini"** di Prioritas & Status Produk (2026-12-15, permintaan pengguna; menggantikan kartu Data TAF, id tetap `database-taf`): status isi & assign per slot digabung dengan hasil TAF Validator atas sandi tersimpan, jendela kirim slot berikutnya, tombol Validasi/Cek TAF yang membuka Validator pada slot itu. Mulai 90 menit sebelum validitas slot berikutnya (selama TAF-nya belum tersimpan) kartu diutamakan: paling depan dan berbingkai.
 - `DashboardPage.jsx`: kode mati di `LoginRequiredCard` (memanggil `handlePreview`/`handlePrintPuppeteer` yang tidak ada → 2 galat lint) dihapus; tampilan kartu tidak berubah. Tanpa endpoint & migration baru; validator hanya dijalankan (baca).
 - **TAF Validator** (`/taf-validator`, 2026-12-15, permintaan pengguna) menggantikan halaman Under Construction:
