@@ -77,11 +77,11 @@ const SHORT_NAMES = { 'Kabupaten Kupang': 'Kab. Kupang' };
 // Definisi level peringatan (konten tetap infografis PD3; sumber: contoh infografis Humas Stamet El Tari).
 const LEVEL_DEFS = {
   waspada: {
-    id: 'waspada', label: 'WASPADA', sublabel: 'Hujan Sedang-Lebat', threshold: '20-50 mm/hari',
+    id: 'waspada', label: 'WASPADA', sublabel: 'Hujan Sedang', threshold: '20-50 mm/hari',
     dampak: 'Potensi dampak bencana hidrometeorologi berupa: genangan, luapan air sungai, dan longsor yang dapat mengganggu aktivitas masyarakat.',
   },
   siaga: {
-    id: 'siaga', label: 'SIAGA', sublabel: 'Hujan Lebat-Sangat Lebat', threshold: '50-100 mm/hari',
+    id: 'siaga', label: 'SIAGA', sublabel: 'Hujan Lebat', threshold: '50-100 mm/hari',
     dampak: 'Potensi dampak bencana hidrometeorologi berupa: banjir, banjir bandang, dan longsor yang berdampak signifikan terhadap aktivitas masyarakat, layanan publik dan infrastruktur.',
   },
   awas: {

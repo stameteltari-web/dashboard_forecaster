@@ -44,7 +44,7 @@ Sumber utama adalah **`raw_checkboxes`** (`h{1..3}_{waspada|siaga|awas|angin}` b
 | `periode_label` / `periode_label_title` | "28 - 30 NOVEMBER 2026" / "28 - 30 November 2026" |
 | `days[i]` | `index`, `tgl`, `hari` (Senin…), `label`, `label_upper`, `levels`, `max_rain_level`, `has_warning`, `affected_count` (kab/kota unik) |
 | `days[i].levels.<level>` | Berisi: `list` (urut master 22 kab/kota), `short_list` ("Kab. Kupang"), `count`, `active`, `is_all`, `text`, ditambah semua field dari `level_defs`. `text` berbentuk "A, B dan C", atau "Seluruh Kabupaten dan Kota di Wilayah NTT" bila 22 |
-| `level_defs` | `label`, `sublabel`, `threshold` (20-50 mm/hari, 50-100 mm/hari, >100 mm/hari, >30 km/jam), `dampak` (teks potensi dampak dari contoh infografis Humas) |
+| `level_defs` | `label`, `sublabel` (Waspada "Hujan Sedang", Siaga "Hujan Lebat", Awas "Hujan Sangat Lebat-Ekstrem"; sejak 2026-12-17, keputusan pemilik project — sama dengan dokumen PDF `harian.ejs` dan template DOCX Harian), `threshold` (20-50 mm/hari, 50-100 mm/hari, >100 mm/hari, >30 km/jam), `dampak` (teks potensi dampak dari contoh infografis Humas) |
 | `level_order`, `any_warning` | Urutan level; ada peringatan atau tidak dalam 3 hari |
 | `dinamika_list`, `himbauan_list` | Poin narasi (dipisah `|||`), tag HTML dibuang, entitas di-decode |
 | `dinamika_pages` | Poin dinamika dibagi ke maks. **5 halaman** Berita Atmosfer + gambar fenomena (mekanisme sama dengan Mingguan, §4b; tata letak `DINAMIKA_LAYOUT_HARIAN`) |
