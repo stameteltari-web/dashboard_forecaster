@@ -106,7 +106,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/display/settings` | Admin |
 | GET | `/assets` | — |
 | POST | `/assets` | Auth (komentar kode menyebut "Admin only", tetapi tidak ada `requireRole`) |
-| GET | `/assets/proxy?url=` | — (host dibatasi `ASSET_PROXY_ALLOWED_HOSTS`, ukuran `ASSET_PROXY_MAX_BYTES`, cache di `uploads/atmos_cache`) |
+| GET | `/assets/proxy?url=` | — (host dibatasi `ASSET_PROXY_ALLOWED_HOSTS`, ukuran `ASSET_PROXY_MAX_BYTES` (default 5 MB), cache di `uploads/atmos_cache`). Unduh dengan `fetch` bawaan Node (sejak 2026-12-17; Cloudflare `dataweb.bmkg.go.id` menolak axios). Galat: 400 allowlist/bukan gambar, 413 melebihi batas ukuran, 502 sumber menolak/redirect, 504 timeout; file cache lama tetap disajikan bila unduh gagal |
 | POST | `/ai/analyze` | Auth (Gemini, rate limit 5/menit) |
 | GET | `/templates` | — |
 | GET/POST/PUT/DELETE | `/templates/all`, `/templates[/:id]` | Auth |

@@ -2,7 +2,6 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
-const axios = require('axios');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -88,6 +87,53 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
+/**
+ * Unduh gambar dengan fetch bawaan Node. Batas: tanpa redirect, timeout 20 detik,
+ * ukuran maks. MAX_PROXY_BYTES, Content-Type harus image/*.
+ */
+async function downloadImage(url) {
+  const fail = (message, statusCode) => Object.assign(new Error(message), { statusCode });
+  let response;
+  try {
+    response = await fetch(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+      headers: { 'User-Agent': 'PortalForecaster/1.0', Accept: 'image/*,*/*;q=0.8' },
+    });
+  } catch (err) {
+    throw fail(err.name === 'TimeoutError' ? 'Sumber tidak merespons (timeout 20 detik)' : `Gagal menghubungi sumber: ${err.message}`, 504);
+  }
+  if (response.status >= 300 && response.status < 400) throw fail(`Sumber mengalihkan (HTTP ${response.status}); redirect tidak diizinkan`, 502);
+  if (!response.ok) throw fail(`Sumber menolak permintaan (HTTP ${response.status})`, 502);
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.startsWith('image/')) {
+    response.body?.cancel().catch(() => {});
+    throw fail('Content-Type bukan image', 400);
+  }
+  const tooBig = () => fail(`Ukuran gambar melebihi batas ${MAX_PROXY_BYTES} byte (ASSET_PROXY_MAX_BYTES)`, 413);
+  const declared = Number(response.headers.get('content-length') || 0);
+  if (declared > MAX_PROXY_BYTES) {
+    response.body?.cancel().catch(() => {});
+    throw tooBig();
+  }
+
+  const chunks = [];
+  let total = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_PROXY_BYTES) {
+      reader.cancel().catch(() => {});
+      throw tooBig();
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
 // GET /api/assets/proxy?url=... (Public for dashboard use)
 // Proxies and caches external images locally to save bandwidth
 router.get('/proxy', async (req, res) => {
@@ -123,19 +169,9 @@ router.get('/proxy', async (req, res) => {
     // 3. Download if needed
     if (shouldDownload) {
       console.log(`🌐 Proxy: Downloading ${url}`);
-      const response = await axios.get(url, { 
-        responseType: 'arraybuffer', 
-        timeout: 20000,
-        maxRedirects: 0,
-        maxContentLength: MAX_PROXY_BYTES,
-        headers: { 'User-Agent': 'PortalForecaster/1.0' },
-        validateStatus: status => status >= 200 && status < 300
-      });
-      const contentType = response.headers['content-type'] || '';
-      if (!contentType.startsWith('image/')) {
-        return res.status(400).json({ error: 'Proxy Error', message: 'Content-Type bukan image' });
-      }
-      fs.writeFileSync(filePath, Buffer.from(response.data));
+      // fetch bawaan Node (bukan axios): Cloudflare di dataweb.bmkg.go.id menolak (403) permintaan axios.
+      const buf = await downloadImage(url);
+      fs.writeFileSync(filePath, buf);
     }
 
     // 4. Serve the local file
