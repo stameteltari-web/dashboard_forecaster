@@ -169,12 +169,23 @@
             <td class="name-col"><%= row.display_name %></td>
             <% dayHeaders.forEach(function(dh) {
                  const code = row.cells[dh.dateStr] || '';
+                 const code2 = (row.cells2 && row.cells2[dh.dateStr]) || '';
                  const sc = shiftCodeMap[code];
                  const bg = sc ? sc.color_hex : '#ffffff';
                  const fg = sc ? sc.text_color_hex : '#0f172a';
+                 if (code2) {
+                   // Sel 2 shift (mis. OP/OS): urut jam mulai, latar dibelah 2 warna.
+                   const sc2 = shiftCodeMap[code2];
+                   const pair = [[code, sc], [code2, sc2]].sort(function(a, b) {
+                     return String((a[1] && a[1].start_time) || '99').localeCompare(String((b[1] && b[1].start_time) || '99'));
+                   });
+                   const bg1 = pair[0][1] ? pair[0][1].color_hex : '#ffffff';
+                   const bg2 = pair[1][1] ? pair[1][1].color_hex : '#ffffff';
             %>
+              <td style="background:linear-gradient(135deg, <%= bg1 %> 50%, <%= bg2 %> 50%); color:#0f172a; font-weight:800; font-size:0.8em; line-height:1.05;"><%= pair[0][0] %>/<br><%= pair[1][0] %></td>
+            <% } else { %>
               <td style="background:<%= bg %>; color:<%= fg %>; font-weight:700;"><%= code %></td>
-            <% }); %>
+            <% } }); %>
             <td class="sum-col"><%= row.total_days %></td>
             <td class="sum-col"><%= row.total_hours %></td>
           </tr>

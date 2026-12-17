@@ -69,22 +69,57 @@ function addDays(dateStr, deltaDays) {
 
 /**
  * Menghitung ringkasan jumlah hari dinas dan jumlah jam dinas per user.
+ * Sel dengan shift ke-2 (shift_code_2) dihitung 1 hari dinas, jamnya dijumlahkan.
  */
 function computeUserSummary(entries, shiftCodeMap) {
   let totalDays = 0;
   let totalHours = 0;
   for (const entry of entries) {
     const sc = shiftCodeMap.get(entry.shift_code);
-    if (!sc) continue;
-    if (sc.counts_as_workday) {
+    const sc2 = entry.shift_code_2 ? shiftCodeMap.get(entry.shift_code_2) : null;
+    if (!sc && !sc2) continue;
+    if ((sc && sc.counts_as_workday) || (sc2 && sc2.counts_as_workday)) {
       totalDays += 1;
     }
-    totalHours += Number(sc.duration_hours || 0);
+    totalHours += Number(sc?.duration_hours || 0) + Number(sc2?.duration_hours || 0);
   }
   return {
     total_days: totalDays,
     total_hours: Math.round(totalHours * 10) / 10,
   };
+}
+
+/**
+ * Kode shift sebuah entri, diurutkan menurut jam mulai (mis. ['OP', 'OS']).
+ */
+function entryShiftCodes(entry, shiftCodeMap) {
+  if (!entry) return [];
+  const codes = [entry.shift_code, entry.shift_code_2].filter(Boolean);
+  if (codes.length < 2 || !shiftCodeMap) return codes;
+  const startOf = (c) => parseTimeToMinutes(shiftCodeMap.get(c)?.start_time) ?? 9999;
+  return codes.sort((a, b) => startOf(a) - startOf(b));
+}
+
+/** Label tampilan sebuah entri: "OP" atau "OP/OS". */
+function entryShiftLabel(entry, shiftCodeMap) {
+  return entryShiftCodes(entry, shiftCodeMap).join('/');
+}
+
+/**
+ * Kolom schedule_entries.shift_code_2 (migration 033) sudah ada? Hasil di-cache;
+ * bila belum ada dicek ulang tiap 60 detik agar fitur jadwal tetap jalan sebelum migration.
+ */
+let shiftCode2Cache = { value: null, at: 0 };
+async function hasShiftCode2Column(db) {
+  const now = Date.now();
+  if (shiftCode2Cache.value === true) return true;
+  if (shiftCode2Cache.value === false && now - shiftCode2Cache.at < 60000) return false;
+  const { rows } = await db.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_name = 'schedule_entries' AND column_name = 'shift_code_2' LIMIT 1`
+  );
+  shiftCode2Cache = { value: rows.length > 0, at: now };
+  return shiftCode2Cache.value;
 }
 
 /**
@@ -226,5 +261,8 @@ module.exports = {
   formatDateStr,
   addDays,
   computeUserSummary,
+  entryShiftCodes,
+  entryShiftLabel,
+  hasShiftCode2Column,
   validateShiftSwapRequest,
 };

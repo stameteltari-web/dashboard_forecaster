@@ -144,7 +144,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | `forecasters` | Data forecaster & upload TTD | Ya |
 | `dashboard-products` | Pengaturan per produk (template EJS PDF, verifikator, webhook, sosmed, **caption sosmed (min. 3) + caption WA + AI generate** dan **jumlah Input Terakhir di Cari Template (0–3)** untuk Harian/Mingguan/Bandara, aset, flight doc defaults) | Ya |
 | `sop` | SOP per shift & SOP per shift code | Ya |
-| `schedules` | Matriks jadwal bulanan, import (sheet/OCR Gemini), publish/arsip, PDF, persetujuan tukar shift | Ya |
+| `schedules` | Matriks jadwal bulanan, import (file CSV sheet Jadwal Dinas Operasional / tempel sheet / OCR Gemini), sel 2 shift per hari (popup **Shift utama / + Shift ke-2**, sel bergradasi 2 warna di matriks & PDF), publish/arsip, PDF, persetujuan tukar shift | Ya |
 | `assets` | Sumber citra atmosfer | Ya |
 | `auto-format` | Aturan format kata otomatis | Ya |
 | `quick-links`, `ticker`, `display` | Konten dashboard & signage | Ya |

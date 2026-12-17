@@ -2,7 +2,7 @@ const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
-const { getWitaNow, isTimeInShiftWindow, addDays } = require('../utils/scheduleHelpers');
+const { getWitaNow, isTimeInShiftWindow, addDays, hasShiftCode2Column } = require('../utils/scheduleHelpers');
 
 // GET /api/sop - returns account-scoped SOP from published schedule if available, else fallback to config_sop
 router.get('/', async (req, res) => {
@@ -15,12 +15,20 @@ router.get('/', async (req, res) => {
       try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const yesterdayStr = addDays(wita.dateStr, -1);
+        const has2 = await hasShiftCode2Column(pool);
+        // Shift ke-2 (migration 033) ikut dibaca bila kolomnya sudah ada.
+        const sc2Cols = has2
+          ? `, se.shift_code_2, sc2.name AS shift_name_2, sc2.start_time AS start_time_2, sc2.end_time AS end_time_2,
+                  sc2.color_hex AS color_hex_2, sc2.text_color_hex AS text_color_hex_2`
+          : '';
+        const sc2Join = has2 ? 'LEFT JOIN shift_codes sc2 ON sc2.code = se.shift_code_2' : '';
         const { rows: entries } = await pool.query(
           `SELECT TO_CHAR(se.duty_date, 'YYYY-MM-DD') AS duty_date, se.shift_code,
-                  sc.name AS shift_name, sc.start_time, sc.end_time, sc.color_hex, sc.text_color_hex
+                  sc.name AS shift_name, sc.start_time, sc.end_time, sc.color_hex, sc.text_color_hex${sc2Cols}
            FROM schedule_entries se
            JOIN monthly_schedules ms ON ms.id = se.schedule_id
            JOIN shift_codes sc ON sc.code = se.shift_code
+           ${sc2Join}
            WHERE se.user_id = $1
              AND ms.status IN ('PUBLISHED', 'ARCHIVED')
              AND se.duty_date IN ($2, $3)
@@ -28,11 +36,29 @@ router.get('/', async (req, res) => {
           [decoded.id, wita.dateStr, yesterdayStr]
         );
 
-        let activeEntry = entries.find((e) => e.duty_date === wita.dateStr) || null;
+        // Satu sel bisa berisi 2 shift (mis. OP/OS): pecah menjadi kandidat per shift.
+        const shiftsOf = (e) => {
+          if (!e) return [];
+          const list = [{
+            duty_date: e.duty_date, shift_code: e.shift_code, shift_name: e.shift_name,
+            start_time: e.start_time, end_time: e.end_time, color_hex: e.color_hex, text_color_hex: e.text_color_hex,
+          }];
+          if (e.shift_code_2) {
+            list.push({
+              duty_date: e.duty_date, shift_code: e.shift_code_2, shift_name: e.shift_name_2,
+              start_time: e.start_time_2, end_time: e.end_time_2, color_hex: e.color_hex_2, text_color_hex: e.text_color_hex_2,
+            });
+          }
+          return list;
+        };
+        const inWindow = (x) => isTimeInShiftWindow(x.start_time, x.end_time, wita.timeMinutes);
+
+        const todayShifts = shiftsOf(entries.find((e) => e.duty_date === wita.dateStr));
+        let activeEntry = todayShifts.find(inWindow) || todayShifts[0] || null;
         if (wita.timeMinutes < 7 * 60 + 30) {
-          const yEntry = entries.find((e) => e.duty_date === yesterdayStr);
-          if (yEntry && isTimeInShiftWindow(yEntry.start_time, yEntry.end_time, wita.timeMinutes)) {
-            activeEntry = yEntry;
+          const yShift = shiftsOf(entries.find((e) => e.duty_date === yesterdayStr)).find(inWindow);
+          if (yShift) {
+            activeEntry = yShift;
           }
         }
 

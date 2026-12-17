@@ -269,6 +269,20 @@ export default function AdminSchedules() {
     }
   };
 
+  // Hitung ulang total hari/jam: sel 2 shift = 1 hari, jam dijumlahkan (sama dengan server).
+  const computeTotals = (cells, cells2) => {
+    let totalDays = 0;
+    let totalHours = 0;
+    Object.entries(cells).forEach(([dStr, c]) => {
+      const sc = shiftCodeMap.get(c);
+      const sc2 = cells2?.[dStr] ? shiftCodeMap.get(cells2[dStr]) : null;
+      if (!sc && !sc2) return;
+      if (sc?.counts_as_workday || sc2?.counts_as_workday) totalDays += 1;
+      totalHours += Number(sc?.duration_hours || 0) + Number(sc2?.duration_hours || 0);
+    });
+    return { total_days: totalDays, total_hours: Math.round(totalHours * 10) / 10 };
+  };
+
   const handleApplySelectionCode = async (code) => {
     if (!schedule || isArchived || !selection) return;
     const { userId, minDay, maxDay } = selection;
@@ -276,6 +290,7 @@ export default function AdminSchedules() {
 
     const startDate = `${year}-${String(month).padStart(2, '0')}-${String(minDay).padStart(2, '0')}`;
     const endDate = `${year}-${String(month).padStart(2, '0')}-${String(maxDay).padStart(2, '0')}`;
+    const primaryIsWorkday = !!shiftCodeMap.get(code)?.counts_as_workday;
 
     // Optimistic local update + recalc
     setMatrixData((prev) => {
@@ -283,27 +298,15 @@ export default function AdminSchedules() {
       const nextRows = prev.rows.map((r) => {
         if (r.user_id !== userId) return r;
         const nextCells = { ...r.cells };
+        const nextCells2 = { ...(r.cells2 || {}) };
         for (let d = minDay; d <= maxDay; d++) {
           const dStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           if (code) nextCells[dStr] = code;
           else delete nextCells[dStr];
+          // Shift ke-2 hilang bila sel dikosongkan, diganti non-dinas, atau sama dengan shift utama baru
+          if (!code || !primaryIsWorkday || nextCells2[dStr] === code) delete nextCells2[dStr];
         }
-
-        let totalDays = 0;
-        let totalHours = 0;
-        Object.values(nextCells).forEach((c) => {
-          const sc = shiftCodeMap.get(c);
-          if (sc) {
-            if (sc.counts_as_workday) totalDays += 1;
-            totalHours += Number(sc.duration_hours || 0);
-          }
-        });
-        return {
-          ...r,
-          cells: nextCells,
-          total_days: totalDays,
-          total_hours: Math.round(totalHours * 10) / 10,
-        };
+        return { ...r, cells: nextCells, cells2: nextCells2, ...computeTotals(nextCells, nextCells2) };
       });
       return { ...prev, rows: nextRows };
     });
@@ -328,6 +331,58 @@ export default function AdminSchedules() {
       }
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan perubahan jadwal', 'error');
+      loadMatrix(month, year);
+    }
+  };
+
+  // Shift ke-2 pada sel terpilih (hanya sel yang shift utamanya shift dinas).
+  const handleApplySecondCode = async (code2) => {
+    if (!schedule || isArchived || !selection) return;
+    const { userId, minDay, maxDay } = selection;
+    setSelection(null);
+    const row = matrixData?.rows.find((r) => r.user_id === userId);
+    if (!row) return;
+
+    const targets = [];
+    let skipped = 0;
+    for (let d = minDay; d <= maxDay; d++) {
+      const dStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const primary = row.cells[dStr];
+      if (!code2) {
+        if (row.cells2?.[dStr]) targets.push(dStr);
+        continue;
+      }
+      if (!primary || !shiftCodeMap.get(primary)?.counts_as_workday || primary === code2) {
+        skipped++;
+        continue;
+      }
+      targets.push(dStr);
+    }
+    if (skipped > 0) {
+      showToast(`${skipped} sel dilewati: isi shift utama (shift dinas, berbeda kode) terlebih dahulu.`, 'info');
+    }
+    if (targets.length === 0) return;
+
+    setMatrixData((prev) => {
+      if (!prev) return prev;
+      const nextRows = prev.rows.map((r) => {
+        if (r.user_id !== userId) return r;
+        const nextCells2 = { ...(r.cells2 || {}) };
+        targets.forEach((dStr) => {
+          if (code2) nextCells2[dStr] = code2;
+          else delete nextCells2[dStr];
+        });
+        return { ...r, cells2: nextCells2, ...computeTotals(r.cells, nextCells2) };
+      });
+      return { ...prev, rows: nextRows };
+    });
+
+    try {
+      for (const dStr of targets) {
+        await api.updateScheduleCell(schedule.id, { user_id: userId, duty_date: dStr, shift_code_2: code2 || null });
+      }
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan shift ke-2', 'error');
       loadMatrix(month, year);
     }
   };
@@ -788,6 +843,14 @@ export default function AdminSchedules() {
                                 {dayHeaders.map((dh) => {
                                   const code = row.cells[dh.dateStr] || '';
                                   const sc = shiftCodeMap.get(code);
+                                  const code2 = row.cells2?.[dh.dateStr] || '';
+                                  const sc2 = code2 ? shiftCodeMap.get(code2) : null;
+                                  // Sel 2 shift: urut jam mulai, latar dibelah 2 warna
+                                  const pair = code2
+                                    ? [[code, sc], [code2, sc2]].sort((a, b) =>
+                                        String(a[1]?.start_time || '99').localeCompare(String(b[1]?.start_time || '99'))
+                                      )
+                                    : null;
 
                                   const isInDrag =
                                     dragState?.userId === row.user_id &&
@@ -835,10 +898,17 @@ export default function AdminSchedules() {
                                             : null
                                         );
                                       }}
-                                      style={{
-                                        backgroundColor: sc ? sc.color_hex : '#ffffff',
-                                        color: sc ? sc.text_color_hex : '#64748b',
-                                      }}
+                                      style={
+                                        pair
+                                          ? {
+                                              background: `linear-gradient(135deg, ${pair[0][1]?.color_hex || '#fff'} 50%, ${pair[1][1]?.color_hex || '#fff'} 50%)`,
+                                              color: '#0f172a',
+                                            }
+                                          : {
+                                              backgroundColor: sc ? sc.color_hex : '#ffffff',
+                                              color: sc ? sc.text_color_hex : '#64748b',
+                                            }
+                                      }
                                       className={`relative border border-slate-300 p-0 text-center font-extrabold select-none ${
                                         isArchived
                                           ? 'cursor-default'
@@ -848,11 +918,21 @@ export default function AdminSchedules() {
                                           ? 'ring-2 ring-inset ring-[#182168] brightness-95'
                                           : ''
                                       }`}
-                                      title={sc ? `${sc.code}: ${sc.name}` : 'Klik atau drag mendatar untuk isi shift'}
+                                      title={
+                                        pair
+                                          ? pair.map(([c, m]) => `${c}: ${m?.name || ''}`).join('\n')
+                                          : sc ? `${sc.code}: ${sc.name}` : 'Klik atau drag mendatar untuk isi shift'
+                                      }
                                     >
-                                      <div className="py-1.5 px-0.5 text-[10px] leading-none">
-                                        {code || '·'}
-                                      </div>
+                                      {pair ? (
+                                        <div className="py-0.5 px-0.5 text-[9px] leading-[1.05]">
+                                          {pair[0][0]}/<br />{pair[1][0]}
+                                        </div>
+                                      ) : (
+                                        <div className="py-1.5 px-0.5 text-[10px] leading-none">
+                                          {code || '·'}
+                                        </div>
+                                      )}
                                     </td>
                                   );
                                 })}
@@ -1394,12 +1474,29 @@ export default function AdminSchedules() {
               <X size={12} />
             </button>
           </div>
+          <div className="grid grid-cols-2 gap-1 mb-1.5 p-0.5 rounded-lg bg-slate-100">
+            {[
+              { second: false, label: 'Shift utama' },
+              { second: true, label: '+ Shift ke-2' },
+            ].map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                onClick={() => setSelection((p) => (p ? { ...p, second: t.second } : p))}
+                className={`py-1 rounded-md text-[10px] font-black ${
+                  !!selection.second === t.second ? 'bg-white text-[#182168] shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-3 gap-1 max-h-56 overflow-y-auto">
-            {shiftCodes.map((opt) => (
+            {(selection.second ? shiftCodes.filter((c) => c.counts_as_workday) : shiftCodes).map((opt) => (
               <button
                 key={opt.code}
                 type="button"
-                onClick={() => handleApplySelectionCode(opt.code)}
+                onClick={() => (selection.second ? handleApplySecondCode(opt.code) : handleApplySelectionCode(opt.code))}
                 style={{
                   backgroundColor: opt.color_hex,
                   color: opt.text_color_hex,
@@ -1411,13 +1508,23 @@ export default function AdminSchedules() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => handleApplySelectionCode('')}
-            className="mt-1.5 w-full py-1 rounded bg-red-50 text-red-600 text-[10px] font-bold hover:bg-red-100"
-          >
-            Kosongkan Sel
-          </button>
+          {selection.second ? (
+            <button
+              type="button"
+              onClick={() => handleApplySecondCode(null)}
+              className="mt-1.5 w-full py-1 rounded bg-red-50 text-red-600 text-[10px] font-bold hover:bg-red-100"
+            >
+              Hapus Shift ke-2
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleApplySelectionCode('')}
+              className="mt-1.5 w-full py-1 rounded bg-red-50 text-red-600 text-[10px] font-bold hover:bg-red-100"
+            >
+              Kosongkan Sel
+            </button>
+          )}
         </div>
       )}
 

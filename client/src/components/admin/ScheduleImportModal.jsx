@@ -12,6 +12,12 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import {
+  parseScheduleSheet,
+  parseCellValue,
+  buildCodeInfo,
+  cleanPersonName,
+} from '../../utils/scheduleCsvParser';
 
 function normalizeName(str) {
   return String(str || '')
@@ -22,7 +28,7 @@ function normalizeName(str) {
 }
 
 function findBestEmployeeMatch(sourceName, employees) {
-  const normSource = normalizeName(sourceName);
+  const normSource = normalizeName(cleanPersonName(sourceName));
   if (!normSource) return '';
 
   // 1. Exact match on display_name or username
@@ -55,69 +61,6 @@ function findBestEmployeeMatch(sourceName, employees) {
   }
 
   return bestScore > 0 ? bestId : '';
-}
-
-function detectDelimiter(text) {
-  const firstLine = text.split(/\r?\n/).find((l) => l.trim().length > 0) || '';
-  const tabs = (firstLine.match(/\t/g) || []).length;
-  const semis = (firstLine.match(/;/g) || []).length;
-  const commas = (firstLine.match(/,/g) || []).length;
-  if (tabs >= semis && tabs >= commas && tabs > 0) return '\t';
-  if (semis >= commas && semis > 0) return ';';
-  return ',';
-}
-
-function parseSheetText(rawText, daysInMonth) {
-  const lines = rawText
-    .split(/\r?\n/)
-    .map((l) => l.replace(/\r$/, ''))
-    .filter((l) => l.trim().length > 0);
-
-  if (lines.length === 0) return [];
-
-  const delimiter = detectDelimiter(rawText);
-  const grid = lines.map((line) => line.split(delimiter).map((c) => c.trim()));
-
-  // Detect if first row is header (e.g. "Nama, 1, 2, 3, ...")
-  let dayColumnMap = null; // colIndex -> dayNumber
-  let startRow = 0;
-
-  const firstRow = grid[0];
-  const numericHeaderCols = [];
-  for (let c = 1; c < firstRow.length; c++) {
-    const val = firstRow[c].replace(/[^0-9]/g, '');
-    const num = Number(val);
-    if (val !== '' && Number.isInteger(num) && num >= 1 && num <= daysInMonth) {
-      numericHeaderCols.push({ col: c, day: num });
-    }
-  }
-
-  if (numericHeaderCols.length >= 3 || /nama|pegawai|name/i.test(firstRow[0] || '')) {
-    startRow = 1;
-    if (numericHeaderCols.length >= 3) {
-      dayColumnMap = new Map(numericHeaderCols.map((item) => [item.col, item.day]));
-    }
-  }
-
-  const parsed = [];
-  for (let r = startRow; r < grid.length; r++) {
-    const row = grid[r];
-    const name = (row[0] || '').trim();
-    if (!name || /^(total|jumlah|ket|keterangan)$/i.test(name)) continue;
-
-    const cells = {};
-    for (let c = 1; c < row.length; c++) {
-      const dayNum = dayColumnMap ? dayColumnMap.get(c) : c;
-      if (!dayNum || dayNum < 1 || dayNum > daysInMonth) continue;
-      const val = (row[c] || '').trim();
-      if (val && val !== '-' && val !== '—') {
-        cells[String(dayNum)] = val.toUpperCase();
-      }
-    }
-    parsed.push({ name, cells });
-  }
-
-  return parsed;
 }
 
 export default function ScheduleImportModal({
@@ -188,30 +131,48 @@ export default function ScheduleImportModal({
     return () => window.removeEventListener('paste', handlePaste);
   }, [open, modeTab, showToast]);
 
-  // Summary metrics
+  // Summary metrics (sel sudah dinormalkan menjadi { code, code2? }; kode tak dikenal ada di issues)
   const stats = useMemo(() => {
     let matchedRows = 0;
     let validCells = 0;
+    let doubleCells = 0;
     let unknownCodes = 0;
     for (const r of parsedRows) {
       if (r.matchedUserId) matchedRows++;
-      for (const code of Object.values(r.cells || {})) {
-        if (!code) continue;
-        if (shiftCodeMap.has(String(code).toUpperCase())) validCells++;
-        else unknownCodes++;
+      for (const cell of Object.values(r.cells || {})) {
+        if (!cell?.code) continue;
+        validCells++;
+        if (cell.code2) doubleCells++;
       }
+      unknownCodes += (r.issues || []).length;
     }
-    return { matchedRows, validCells, unknownCodes };
-  }, [parsedRows, shiftCodeMap]);
+    return { matchedRows, validCells, doubleCells, unknownCodes };
+  }, [parsedRows]);
 
   if (!open || !schedule) return null;
 
   const hydrateParsedRows = (rawRows) => {
-    const mapped = rawRows.map((row) => ({
-      sourceName: row.name || '',
-      matchedUserId: findBestEmployeeMatch(row.name, employees),
-      cells: row.cells || {},
-    }));
+    const codeInfo = buildCodeInfo(shiftCodes);
+    const mapped = rawRows.map((row) => {
+      // Hasil OCR berisi string kode; hasil parser CSV sudah { code, code2? }.
+      const cells = {};
+      const issues = [...(row.issues || [])];
+      for (const [day, val] of Object.entries(row.cells || {})) {
+        if (val && typeof val === 'object') {
+          if (val.code) cells[day] = val;
+          continue;
+        }
+        const parsed = parseCellValue(val, codeInfo);
+        if (parsed.error) issues.push({ day: Number(day), raw: val, message: parsed.error });
+        else if (parsed.code) cells[day] = parsed.code2 ? { code: parsed.code, code2: parsed.code2 } : { code: parsed.code };
+      }
+      return {
+        sourceName: row.name || '',
+        matchedUserId: findBestEmployeeMatch(row.name, employees),
+        cells,
+        issues,
+      };
+    });
     setParsedRows(mapped);
   };
 
@@ -220,9 +181,9 @@ export default function ScheduleImportModal({
       showToast('Tempel data tabel dari Excel / Google Sheets terlebih dahulu.', 'error');
       return;
     }
-    const rows = parseSheetText(sheetText, daysInMonth);
+    const rows = parseScheduleSheet(sheetText, daysInMonth, shiftCodes);
     if (rows.length === 0) {
-      showToast('Tidak ada baris jadwal yang terbaca. Pastikan kolom pertama adalah nama pegawai.', 'error');
+      showToast('Tidak ada baris jadwal yang terbaca. Pastikan ada kolom nama dan kolom tanggal 1, 2, 3, …', 'error');
       return;
     }
     hydrateParsedRows(rows);
@@ -236,10 +197,12 @@ export default function ScheduleImportModal({
     reader.onload = (ev) => {
       const text = String(ev.target?.result || '');
       setSheetText(text);
-      const rows = parseSheetText(text, daysInMonth);
+      const rows = parseScheduleSheet(text, daysInMonth, shiftCodes);
       hydrateParsedRows(rows);
       if (rows.length > 0) {
         showToast(`${rows.length} baris dibaca dari ${file.name}`, 'success');
+      } else {
+        showToast(`Tidak ada baris jadwal yang terbaca dari ${file.name}.`, 'error');
       }
     };
     reader.readAsText(file);
@@ -247,9 +210,9 @@ export default function ScheduleImportModal({
   };
 
   const handleDownloadTemplate = () => {
-    const header = ['Nama Pegawai', ...Array.from({ length: daysInMonth }, (_, i) => i + 1)].join(',');
+    const header = ['No.', 'NAMA', ...Array.from({ length: daysInMonth }, (_, i) => i + 1)].join(',');
     const body = employees
-      .map((emp) => `"${(emp.display_name || emp.username || '').replace(/"/g, '""')}"` + ','.repeat(daysInMonth))
+      .map((emp, i) => `${i + 1},"${(emp.display_name || emp.username || '').replace(/"/g, '""')}"` + ','.repeat(daysInMonth))
       .join('\n');
     const blob = new Blob([`${header}\n${body}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -304,7 +267,7 @@ export default function ScheduleImportModal({
         mode: importMode,
       });
       showToast(
-        `Berhasil menerapkan ${res.updatedCount} sel jadwal${res.skippedCount ? ` (${res.skippedCount} dilewati)` : ''}`,
+        `Berhasil menerapkan ${res.updatedCount} sel jadwal${res.doubleCount ? `, ${res.doubleCount} sel 2 shift` : ''}${res.skippedCount ? ` (${res.skippedCount} dilewati)` : ''}`,
         'success'
       );
       if (onImported) await onImported();
@@ -371,7 +334,7 @@ export default function ScheduleImportModal({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-slate-600">
-                  Copy tabel dari <strong>Excel / Google Sheets</strong> (kolom 1 = Nama Pegawai, kolom berikutnya = tanggal 1 s/d {daysInMonth}) lalu tempel di bawah:
+                  Unggah file <strong>CSV</strong> jadwal (format sheet Jadwal Dinas Operasional bisa langsung dipakai) atau tempel tabel dari <strong>Excel / Google Sheets</strong> yang berisi kolom nama dan kolom tanggal 1 s/d {daysInMonth}. Sel 2 shift seperti <code>OPOS</code> / <code>FM2 F3</code> dan sel gabungan <code>CUTI TAHUNAN</code> dikenali otomatis.
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -471,6 +434,11 @@ export default function ScheduleImportModal({
                   <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">
                     {stats.validCells} Sel Shift Valid
                   </span>
+                  {stats.doubleCells > 0 && (
+                    <span className="px-2.5 py-1 rounded-lg bg-yellow-50 text-yellow-800 border border-yellow-200 font-bold">
+                      {stats.doubleCells} Sel 2 Shift
+                    </span>
+                  )}
                   {stats.unknownCodes > 0 && (
                     <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold inline-flex items-center gap-1">
                       <AlertTriangle size={12} /> {stats.unknownCodes} Kode Tidak Dikenal (akan dilewati)
@@ -530,28 +498,41 @@ export default function ScheduleImportModal({
                           <div className="flex flex-wrap gap-1">
                             {Array.from({ length: daysInMonth }, (_, dIdx) => {
                               const d = String(dIdx + 1);
-                              const code = row.cells?.[d];
-                              if (!code) return null;
-                              const meta = shiftCodeMap.get(String(code).toUpperCase());
+                              const cell = row.cells?.[d];
+                              if (!cell?.code) return null;
+                              const meta = shiftCodeMap.get(String(cell.code).toUpperCase());
+                              const meta2 = cell.code2 ? shiftCodeMap.get(String(cell.code2).toUpperCase()) : null;
+                              const label = cell.code2 ? `${cell.code}/${cell.code2}` : cell.code;
+                              const style = meta2
+                                ? {
+                                    background: `linear-gradient(135deg, ${meta?.color_hex || '#fff'} 50%, ${meta2.color_hex} 50%)`,
+                                    color: '#0f172a',
+                                  }
+                                : meta
+                                  ? { backgroundColor: meta.color_hex, color: meta.text_color_hex }
+                                  : undefined;
                               return (
                                 <span
                                   key={d}
-                                  title={`Tgl ${d}: ${code}${meta ? ` (${meta.name})` : ' — Kode tidak dikenal'}`}
-                                  style={
-                                    meta
-                                      ? { backgroundColor: meta.color_hex, color: meta.text_color_hex }
-                                      : undefined
-                                  }
+                                  title={`Tgl ${d}: ${label}${meta ? ` (${meta.name}${meta2 ? ` + ${meta2.name}` : ''})` : ''}`}
+                                  style={style}
                                   className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${
-                                    meta
-                                      ? 'border-slate-300'
-                                      : 'bg-red-100 text-red-700 border-red-300'
+                                    cell.code2 ? 'border-yellow-400 ring-1 ring-yellow-300' : 'border-slate-300'
                                   }`}
                                 >
-                                  {d}:{code}
+                                  {d}:{label}
                                 </span>
                               );
                             })}
+                            {(row.issues || []).map((iss) => (
+                              <span
+                                key={`iss-${iss.day}`}
+                                title={iss.message}
+                                className="px-1.5 py-0.5 rounded text-[10px] font-black border bg-red-100 text-red-700 border-red-300"
+                              >
+                                {iss.day}:{iss.raw} ✕
+                              </span>
+                            ))}
                           </div>
                         </td>
                       </tr>

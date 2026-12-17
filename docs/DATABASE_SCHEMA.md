@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–032), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–033), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -93,7 +93,7 @@ Status standar (divalidasi di `utils/security.js`):
 | `shift_codes` | `code` UNIQUE, nama, divisi, jam mulai/selesai, durasi, warna, `counts_as_workday`, `is_protected_leave` |
 | `shift_code_sops` | Daftar tugas per shift code |
 | `monthly_schedules` | UNIQUE (`month`,`year`), `status` DRAFT/PUBLISHED/ARCHIVED, penanda tangan (default berisi nama pejabat) |
-| `schedule_entries` | UNIQUE (`schedule_id`,`user_id`,`duty_date`), `shift_code` |
+| `schedule_entries` | UNIQUE (`schedule_id`,`user_id`,`duty_date`), `shift_code` (shift utama), `shift_code_2` (shift ke-2 opsional, FK `shift_codes`, migration 033 — mis. OP + OS pada tanggal sama; hanya kode dinas). Sebelum 033 dijalankan, server membaca kolom ini sebagai NULL (`hasShiftCode2Column`) |
 | `schedule_user_divisions` | Divisi user per jadwal bulanan |
 | `shift_swap_requests` / `shift_swap_logs` | Workflow tukar shift (lihat [BUSINESS_RULES.md](BUSINESS_RULES.md)) |
 | `config_sop` | SOP fallback per shift `Pagi`/`Siang`/`Malam` |

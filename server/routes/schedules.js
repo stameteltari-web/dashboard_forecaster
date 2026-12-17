@@ -15,7 +15,16 @@ const {
   formatDateStr,
   addDays,
   computeUserSummary,
+  entryShiftCodes,
+  entryShiftLabel,
+  hasShiftCode2Column,
 } = require('../utils/scheduleHelpers');
+
+// Kolom shift ke-2 (migration 033). Sebelum migration dijalankan, dibaca sebagai NULL.
+async function sc2Select(alias = '') {
+  const prefix = alias ? `${alias}.` : '';
+  return (await hasShiftCode2Column(pool)) ? `${prefix}shift_code_2` : 'NULL::varchar AS shift_code_2';
+}
 
 const MONTH_NAMES_ID = [
   'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
@@ -68,7 +77,7 @@ async function buildMonthlyMatrixPayload(schedule) {
   );
 
   const { rows: entries } = await pool.query(
-    `SELECT id, user_id, TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code, notes
+    `SELECT id, user_id, TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code, ${await sc2Select()}, notes
      FROM schedule_entries
      WHERE schedule_id = $1
      ORDER BY duty_date ASC`,
@@ -87,8 +96,10 @@ async function buildMonthlyMatrixPayload(schedule) {
     const userEntries = entriesByUser.get(emp.id) || [];
     const summary = computeUserSummary(userEntries, shiftCodeMap);
     const cells = {};
+    const cells2 = {};
     for (const e of userEntries) {
       cells[e.duty_date] = e.shift_code;
+      if (e.shift_code_2) cells2[e.duty_date] = e.shift_code_2;
     }
     return {
       user_id: emp.id,
@@ -99,6 +110,7 @@ async function buildMonthlyMatrixPayload(schedule) {
       roles: emp.roles || [emp.role],
       nip: emp.nip || '',
       cells,
+      cells2,
       total_days: summary.total_days,
       total_hours: summary.total_hours,
     };
@@ -201,6 +213,7 @@ async function applyTeamDefaultsForSchedule(client, scheduleId, year, month, ove
   if (leaders.length === 0) return 0;
 
   const daysInMonth = new Date(year, month, 0).getDate();
+  const has2 = await hasShiftCode2Column(client);
   let affected = 0;
 
   for (const leader of leaders) {
@@ -214,7 +227,7 @@ async function applyTeamDefaultsForSchedule(client, scheduleId, year, month, ove
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
       const conflictClause = overwrite
-        ? 'DO UPDATE SET shift_code = EXCLUDED.shift_code, updated_at = NOW()'
+        ? `DO UPDATE SET shift_code = EXCLUDED.shift_code${has2 ? ', shift_code_2 = NULL' : ''}, updated_at = NOW()`
         : 'DO NOTHING';
 
       const res = await client.query(
@@ -422,7 +435,25 @@ router.put('/monthly/:id/user-division', requireAuth, requireRole('superadmin', 
   }
 });
 
+async function getShiftCodeRow(db, code) {
+  const { rows } = await db.query(
+    'SELECT code, counts_as_workday FROM shift_codes WHERE UPPER(code) = UPPER($1)',
+    [String(code || '').trim()]
+  );
+  return rows[0] || null;
+}
+
+// Ekspresi SQL untuk shift_code_2 saat shift utama diganti: dikosongkan bila shift utama
+// bukan shift dinas, atau sama dengan shift ke-2.
+function sc2OnPrimaryChange(primaryIsWorkday) {
+  return primaryIsWorkday
+    ? 'CASE WHEN schedule_entries.shift_code_2 = EXCLUDED.shift_code THEN NULL ELSE schedule_entries.shift_code_2 END'
+    : 'NULL';
+}
+
 // PUT /api/schedules/monthly/:id/cell (Admin)
+// Body { user_id, duty_date, shift_code, notes } mengganti shift utama (kosong = hapus sel).
+// Body { user_id, duty_date, shift_code_2 } hanya mengganti shift ke-2 (null = hapus).
 router.put('/monthly/:id/cell', requireAuth, requireRole('superadmin', 'admin'), async (req, res) => {
   const { id } = req.params;
   const { user_id, duty_date, shift_code, notes } = req.body;
@@ -432,18 +463,57 @@ router.put('/monthly/:id/cell', requireAuth, requireRole('superadmin', 'admin'),
     if (schedRows[0].status === 'ARCHIVED') {
       return res.status(400).json({ error: 'Jadwal sudah berstatus ARCHIVED dan terkunci (read-only).' });
     }
+    const has2 = await hasShiftCode2Column(pool);
 
-    if (!shift_code) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'shift_code_2')) {
+      if (!has2) {
+        return res.status(400).json({ error: 'Shift ke-2 belum tersedia: migration 033 belum dijalankan.' });
+      }
+      const { rows: existing } = await pool.query(
+        `SELECT se.shift_code, sc.counts_as_workday
+         FROM schedule_entries se JOIN shift_codes sc ON sc.code = se.shift_code
+         WHERE se.schedule_id = $1 AND se.user_id = $2 AND se.duty_date = $3`,
+        [id, user_id, duty_date]
+      );
+      const raw2 = req.body.shift_code_2;
+      let code2 = null;
+      if (raw2) {
+        if (existing.length === 0) {
+          return res.status(400).json({ error: 'Isi shift utama terlebih dahulu sebelum menambah shift ke-2.' });
+        }
+        if (!existing[0].counts_as_workday) {
+          return res.status(400).json({ error: `Shift ke-2 tidak dapat ditambahkan pada status ${existing[0].shift_code}.` });
+        }
+        const sc2 = await getShiftCodeRow(pool, raw2);
+        if (!sc2) return res.status(400).json({ error: `Kode shift ${raw2} tidak dikenal.` });
+        if (!sc2.counts_as_workday) {
+          return res.status(400).json({ error: `Kode ${sc2.code} bukan shift dinas dan tidak dapat menjadi shift ke-2.` });
+        }
+        if (sc2.code === existing[0].shift_code) {
+          return res.status(400).json({ error: 'Shift ke-2 tidak boleh sama dengan shift utama.' });
+        }
+        code2 = sc2.code;
+      }
+      if (existing.length > 0) {
+        await pool.query(
+          `UPDATE schedule_entries SET shift_code_2 = $4, updated_at = NOW()
+           WHERE schedule_id = $1 AND user_id = $2 AND duty_date = $3`,
+          [id, user_id, duty_date, code2]
+        );
+      }
+    } else if (!shift_code) {
       await pool.query(
         'DELETE FROM schedule_entries WHERE schedule_id = $1 AND user_id = $2 AND duty_date = $3',
         [id, user_id, duty_date]
       );
     } else {
+      const sc = await getShiftCodeRow(pool, shift_code);
+      const sc2Clause = has2 ? `, shift_code_2 = ${sc2OnPrimaryChange(!!sc?.counts_as_workday)}` : '';
       await pool.query(
         `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, notes, updated_at)
          VALUES ($1, $2, $3, $4, $5, NOW())
          ON CONFLICT (schedule_id, user_id, duty_date)
-         DO UPDATE SET shift_code = EXCLUDED.shift_code, notes = EXCLUDED.notes, updated_at = NOW()`,
+         DO UPDATE SET shift_code = EXCLUDED.shift_code, notes = EXCLUDED.notes${sc2Clause}, updated_at = NOW()`,
         [id, user_id, duty_date, shift_code, notes || null]
       );
     }
@@ -471,6 +541,10 @@ router.put('/monthly/:id/range', requireAuth, requireRole('superadmin', 'admin')
       return res.status(400).json({ error: 'Tanggal akhir tidak boleh lebih kecil dari tanggal awal' });
     }
 
+    const has2 = await hasShiftCode2Column(pool);
+    const rangeSc = await getShiftCodeRow(pool, shift_code);
+    const sc2Clause = has2 ? `, shift_code_2 = ${sc2OnPrimaryChange(!!rangeSc?.counts_as_workday)}` : '';
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -481,7 +555,7 @@ router.put('/monthly/:id/range', requireAuth, requireRole('superadmin', 'admin')
           `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, updated_at)
            VALUES ($1, $2, $3, $4, NOW())
            ON CONFLICT (schedule_id, user_id, duty_date)
-           DO UPDATE SET shift_code = EXCLUDED.shift_code, updated_at = NOW()`,
+           DO UPDATE SET shift_code = EXCLUDED.shift_code${sc2Clause}, updated_at = NOW()`,
           [id, user_id, cur, shift_code]
         );
         cur = addDays(cur, 1);
@@ -700,7 +774,7 @@ router.get('/my', requireAuth, async (req, res) => {
 
     const sched = schedRows[0];
     const { rows: myEntries } = await pool.query(
-      `SELECT TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code, notes
+      `SELECT TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code, ${await sc2Select()}, notes
        FROM schedule_entries
        WHERE schedule_id = $1 AND user_id = $2
        ORDER BY duty_date ASC`,
@@ -720,7 +794,7 @@ router.get('/my', requireAuth, async (req, res) => {
     );
 
     const { rows: peerEntries } = await pool.query(
-      `SELECT user_id, TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code
+      `SELECT user_id, TO_CHAR(duty_date, 'YYYY-MM-DD') AS duty_date, shift_code, ${await sc2Select()}
        FROM schedule_entries
        WHERE schedule_id = $1 AND user_id != $2
        ORDER BY duty_date ASC`,
@@ -757,7 +831,7 @@ router.get('/my/today-sop', requireAuth, async (req, res) => {
     const shiftCodeMap = new Map(shiftCodes.map((c) => [c.code, c]));
 
     const { rows: entries } = await pool.query(
-      `SELECT TO_CHAR(se.duty_date, 'YYYY-MM-DD') AS duty_date, se.shift_code, ms.status AS schedule_status
+      `SELECT TO_CHAR(se.duty_date, 'YYYY-MM-DD') AS duty_date, se.shift_code, ${await sc2Select('se')}, ms.status AS schedule_status
        FROM schedule_entries se
        JOIN monthly_schedules ms ON ms.id = se.schedule_id
        WHERE se.user_id = $1
@@ -768,21 +842,34 @@ router.get('/my/today-sop', requireAuth, async (req, res) => {
       [req.user.id, yesterdayStr]
     );
 
-    const yesterdayEntry = entries.find((e) => e.duty_date === yesterdayStr) || null;
-    const todayEntry = entries.find((e) => e.duty_date === wita.dateStr) || null;
+    const withLabel = (e) => (e ? { ...e, shift_label: entryShiftLabel(e, shiftCodeMap) } : null);
+    const yesterdayEntry = withLabel(entries.find((e) => e.duty_date === yesterdayStr));
+    const todayEntry = withLabel(entries.find((e) => e.duty_date === wita.dateStr));
+    const inWindow = (code) => {
+      const sc = shiftCodeMap.get(code);
+      return !!sc && isTimeInShiftWindow(sc.start_time, sc.end_time, wita.timeMinutes);
+    };
 
+    // Shift aktif: bila sel punya 2 shift (mis. OP/OS), pilih yang sedang berlangsung.
     let activeEntry = todayEntry;
+    let activeCode = null;
+    if (todayEntry) {
+      const codes = entryShiftCodes(todayEntry, shiftCodeMap);
+      activeCode = codes.find(inWindow) || codes[0];
+    }
     // Jika dini hari (00:00-07:29) dan kemarin punya shift malam yang masih berlangsung
     if (wita.timeMinutes < 7 * 60 + 30 && yesterdayEntry) {
-      const ySc = shiftCodeMap.get(yesterdayEntry.shift_code);
-      if (ySc && isTimeInShiftWindow(ySc.start_time, ySc.end_time, wita.timeMinutes)) {
+      const yCode = entryShiftCodes(yesterdayEntry, shiftCodeMap).find(inWindow);
+      if (yCode) {
         activeEntry = yesterdayEntry;
+        activeCode = yCode;
       }
     }
+    if (activeEntry) activeEntry = { ...activeEntry, active_code: activeCode };
 
-    const nextEntry = entries.find((e) => e.duty_date > wita.dateStr) || null;
-    const activeShift = activeEntry ? shiftCodeMap.get(activeEntry.shift_code) || null : null;
-    const nextShift = nextEntry ? shiftCodeMap.get(nextEntry.shift_code) || null : null;
+    const nextEntry = withLabel(entries.find((e) => e.duty_date > wita.dateStr));
+    const activeShift = activeCode ? shiftCodeMap.get(activeCode) || null : null;
+    const nextShift = nextEntry ? shiftCodeMap.get(entryShiftCodes(nextEntry, shiftCodeMap)[0]) || null : null;
 
     res.json({
       witaToday: wita.dateStr,
@@ -928,8 +1015,10 @@ router.put('/monthly/:id/bulk-import', requireAuth, requireRole('superadmin', 'a
     const daysInMonth = new Date(schedule.year, schedule.month, 0).getDate();
     const ymPrefix = `${schedule.year}-${String(schedule.month).padStart(2, '0')}`;
 
-    const { rows: validCodes } = await pool.query('SELECT code FROM shift_codes');
+    const { rows: validCodes } = await pool.query('SELECT code, counts_as_workday FROM shift_codes');
     const validCodeMap = new Map(validCodes.map((c) => [c.code.toUpperCase(), c.code]));
+    const workdayCodes = new Set(validCodes.filter((c) => c.counts_as_workday).map((c) => c.code));
+    const has2 = await hasShiftCode2Column(pool);
 
     const client = await pool.connect();
     try {
@@ -948,15 +1037,19 @@ router.put('/monthly/:id/bulk-import', requireAuth, requireRole('superadmin', 'a
 
       let updatedCount = 0;
       let skippedCount = 0;
+      let doubleCount = 0;
 
       for (const row of rows) {
         const userId = Number(row.user_id);
         if (!userId || !row.cells || typeof row.cells !== 'object') continue;
 
-        for (const [dayKey, rawCode] of Object.entries(row.cells)) {
+        for (const [dayKey, rawCell] of Object.entries(row.cells)) {
           const dayNum = Number(dayKey);
           if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > daysInMonth) continue;
 
+          // Sel: string kode (format lama) atau { code, code2 } (shift ke-2 opsional)
+          const rawCode = rawCell && typeof rawCell === 'object' ? rawCell.code : rawCell;
+          const rawCode2 = rawCell && typeof rawCell === 'object' ? rawCell.code2 : null;
           const trimmed = String(rawCode || '').trim();
           if (!trimmed) continue;
 
@@ -965,6 +1058,17 @@ router.put('/monthly/:id/bulk-import', requireAuth, requireRole('superadmin', 'a
             skippedCount++;
             continue;
           }
+          let code2 = null;
+          if (rawCode2) {
+            const c2 = validCodeMap.get(String(rawCode2).trim().toUpperCase());
+            const valid2 = has2 && c2 && c2 !== canonicalCode
+              && workdayCodes.has(c2) && workdayCodes.has(canonicalCode);
+            if (!valid2) {
+              skippedCount++;
+              continue;
+            }
+            code2 = c2;
+          }
 
           const dutyDate = `${ymPrefix}-${String(dayNum).padStart(2, '0')}`;
           if (mode === 'fill_empty' && existingSet.has(`${userId}|${dutyDate}`)) {
@@ -972,21 +1076,32 @@ router.put('/monthly/:id/bulk-import', requireAuth, requireRole('superadmin', 'a
             continue;
           }
 
-          await client.query(
-            `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, updated_at)
-             VALUES ($1, $2, $3, $4, NOW())
-             ON CONFLICT (schedule_id, user_id, duty_date)
-             DO UPDATE SET shift_code = EXCLUDED.shift_code, updated_at = NOW()`,
-            [id, userId, dutyDate, canonicalCode]
-          );
+          if (has2) {
+            await client.query(
+              `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, shift_code_2, updated_at)
+               VALUES ($1, $2, $3, $4, $5, NOW())
+               ON CONFLICT (schedule_id, user_id, duty_date)
+               DO UPDATE SET shift_code = EXCLUDED.shift_code, shift_code_2 = EXCLUDED.shift_code_2, updated_at = NOW()`,
+              [id, userId, dutyDate, canonicalCode, code2]
+            );
+          } else {
+            await client.query(
+              `INSERT INTO schedule_entries (schedule_id, user_id, duty_date, shift_code, updated_at)
+               VALUES ($1, $2, $3, $4, NOW())
+               ON CONFLICT (schedule_id, user_id, duty_date)
+               DO UPDATE SET shift_code = EXCLUDED.shift_code, updated_at = NOW()`,
+              [id, userId, dutyDate, canonicalCode]
+            );
+          }
           updatedCount++;
+          if (code2) doubleCount++;
         }
       }
 
       await client.query('UPDATE monthly_schedules SET updated_at = NOW() WHERE id = $1', [id]);
       await client.query('COMMIT');
-      await auditLog(req, 'monthly_schedules.bulk_import', { id, mode, updatedCount, skippedCount });
-      res.json({ success: true, updatedCount, skippedCount });
+      await auditLog(req, 'monthly_schedules.bulk_import', { id, mode, updatedCount, skippedCount, doubleCount });
+      res.json({ success: true, updatedCount, skippedCount, doubleCount });
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;

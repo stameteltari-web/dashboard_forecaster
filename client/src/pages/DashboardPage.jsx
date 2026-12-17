@@ -470,7 +470,7 @@ export default function DashboardPage() {
                       </div>
                       {myTodayShift.nextEntry && (
                         <p className="text-[10px] text-slate-500 mt-1">
-                          Berikutnya: <strong>{myTodayShift.nextEntry.duty_date}</strong> ({myTodayShift.nextEntry.shift_code})
+                          Berikutnya: <strong>{myTodayShift.nextEntry.duty_date}</strong> ({myTodayShift.nextEntry.shift_label || myTodayShift.nextEntry.shift_code})
                         </p>
                       )}
                     </div>

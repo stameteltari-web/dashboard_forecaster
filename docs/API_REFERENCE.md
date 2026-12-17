@@ -132,6 +132,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/shift-swaps`, `/:id/peer-respond`, `/:id/cancel` | Auth |
 | POST | `/shift-swaps/:id/admin-respond` | Adm/Sup |
 
+Catatan shift ke-2 (migration 033): `GET /schedules/monthly` → tiap row punya `cells2 { 'YYYY-MM-DD': kode }` selain `cells`. `PUT /cell` dengan `{ user_id, duty_date, shift_code_2 }` hanya mengubah shift ke-2 (`null` = hapus; 400 bila shift utama kosong/non-dinas atau sebelum migration). `PUT /bulk-import`: sel boleh string kode atau `{ code, code2 }`; respons tambah `doubleCount`. `GET /my` & `/my/today-sop` menyertakan `shift_code_2`; today-sop menambah `activeEntry.active_code` dan `shift_label` (`OP/OS`).
+
 ## TAF / METAR / verifikasi (belum di-commit)
 | Method | Path | Auth |
 |---|---|---|

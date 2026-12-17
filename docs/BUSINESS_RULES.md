@@ -137,6 +137,9 @@ Sumber: `server/utils/tafValidator.js` **[FAKTA]**. Validator hanya **memeriksa*
 - Satu jadwal per (bulan, tahun); status `DRAFT → PUBLISHED → ARCHIVED`. Jadwal ARCHIVED tidak dapat dipublikasikan ulang **[FAKTA]** (`routes/schedules.js`).
 - SOP harian user diambil dari jadwal **PUBLISHED** untuk shift hari ini; fallback ke `config_sop` berdasarkan jam WITA (Pagi/Siang/Malam) **[FAKTA]** (`routes/sop.js`).
 - Daftar personel jadwal: user dengan role operasional `forecaster/observer/teknisi` **[FAKTA]**.
+- **2 shift per hari** (2026-12-17, keputusan pemilik project; migration 033): satu sel boleh berisi shift utama + shift ke-2 (`OP/OS`, `FM2/F3`). Kedua kode harus shift dinas (`counts_as_workday`) dan berbeda; mengganti shift utama ke kode non-dinas (L/CUTI/DL/TB/POSMET) atau ke kode yang sama dengan shift ke-2 mengosongkan shift ke-2. Hitungan: **1 hari dinas**, jam = jumlah kedua shift (OP+OS = 12 jam). Catatan: sheet sumber menghitung sel ganda 6 jam, jadi total portal bisa lebih besar.
+- SOP harian untuk sel 2 shift memakai shift yang sedang berlangsung pada jam WITA saat itu (`/api/sop`, `/schedules/my/today-sop`).
+- **Import CSV** (Admin → Jadwal Dinas → Import, `utils/scheduleCsvParser.js`): format sheet "Jadwal Dinas Operasional" dibaca langsung. Header = baris pertama yang berisi tanggal 1..n; kolom nama = `NAMA` atau kolom teks pertama sebelum tanggal; baris divisi/keterangan/tanda tangan dilewati. Teks `CUTI TAHUNAN`/`DINAS LUAR`/`TUGAS BELAJAR`/`DINAS POSMET …` → `CUTI`/`DL`/`TB`/`POSMET` dan diisi-lanjut ke sel kosong sesudahnya (sel gabungan). `PD*` → `PD`. Sel 2 kode (`OPOS`, `F1F2`, `FM2 F3`, `OP/OS`) → shift utama + ke-2. Tanggal surat & penanda tangan tidak diimpor.
 
 ## 9. Tukar shift
 
@@ -152,7 +155,7 @@ stateDiagram-v2
 ```
 - Hanya target yang dapat merespons tahap peer; hanya pengaju yang dapat membatalkan; hanya status pending yang bisa dibatalkan **[FAKTA]** (`routes/shiftSwaps.js`).
 - Setiap aksi dicatat di `shift_swap_logs` **[FAKTA]**.
-- Persetujuan admin meng-update `schedule_entries.shift_code` kedua user (pertukaran kode shift) **[FAKTA]** (`routes/shiftSwaps.js` ~L280–290).
+- Persetujuan admin meng-update `schedule_entries.shift_code` kedua user (pertukaran kode shift) **[FAKTA]** (`routes/shiftSwaps.js` ~L280–290). Sel ditukar **utuh**: shift ke-2 ikut pindah; kode di riwayat pengajuan tersimpan sebagai `OP/OS`. Proteksi cuti tetap memakai shift utama.
 
 ## 10. Pengguna & role
 - Role valid: `admin`, `superadmin`, `forecaster`, `observer`, `teknisi`; user dapat memiliki banyak role (`roles[]`) **[FAKTA]**.

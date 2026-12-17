@@ -4,7 +4,15 @@ const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
 const { handleRouteError } = require('../utils/security');
-const { validateShiftSwapRequest, computeUserSummary } = require('../utils/scheduleHelpers');
+const {
+  validateShiftSwapRequest,
+  computeUserSummary,
+  entryShiftLabel,
+  hasShiftCode2Column,
+} = require('../utils/scheduleHelpers');
+
+// Label sel untuk riwayat tukar dinas: "OP" atau "OP/OS" bila ada shift ke-2.
+const cellLabel = (e) => entryShiftLabel(e) || e.shift_code;
 
 // GET /api/shift-swaps
 router.get('/', requireAuth, async (req, res) => {
@@ -98,8 +106,8 @@ router.post('/', requireAuth, async (req, res) => {
         target_id,
         requester_date,
         target_date,
-        requesterEntry.shift_code,
-        targetEntry.shift_code,
+        cellLabel(requesterEntry),
+        cellLabel(targetEntry),
         reason || null,
       ]
     );
@@ -113,8 +121,8 @@ router.post('/', requireAuth, async (req, res) => {
         JSON.stringify({
           requester_date,
           target_date,
-          requester_shift_code: requesterEntry.shift_code,
-          target_shift_code: targetEntry.shift_code,
+          requester_shift_code: cellLabel(requesterEntry),
+          target_shift_code: cellLabel(targetEntry),
         }),
       ]
     );
@@ -278,14 +286,26 @@ router.post('/:id/admin-respond', requireAuth, requireRole('superadmin', 'admin'
     //       (targetId, targetDate) <- requesterEntry.shift_code
     //     Ini berlaku seragam baik untuk tanggal yang sama maupun berbeda, menjaga total shift tetap seimbang,
     //     dan memicu kalkulasi ulang jam/hari dinas bila durasi shift berbeda!
-    await client.query(
-      `UPDATE schedule_entries SET shift_code = $1, updated_at = NOW() WHERE id = $2`,
-      [targetEntry.shift_code, requesterEntry.id]
-    );
-    await client.query(
-      `UPDATE schedule_entries SET shift_code = $1, updated_at = NOW() WHERE id = $2`,
-      [requesterEntry.shift_code, targetEntry.id]
-    );
+    // Sel ditukar utuh: shift ke-2 (bila ada) ikut pindah bersama shift utama.
+    if (await hasShiftCode2Column(client)) {
+      await client.query(
+        `UPDATE schedule_entries SET shift_code = $1, shift_code_2 = $2, updated_at = NOW() WHERE id = $3`,
+        [targetEntry.shift_code, targetEntry.shift_code_2 || null, requesterEntry.id]
+      );
+      await client.query(
+        `UPDATE schedule_entries SET shift_code = $1, shift_code_2 = $2, updated_at = NOW() WHERE id = $3`,
+        [requesterEntry.shift_code, requesterEntry.shift_code_2 || null, targetEntry.id]
+      );
+    } else {
+      await client.query(
+        `UPDATE schedule_entries SET shift_code = $1, updated_at = NOW() WHERE id = $2`,
+        [targetEntry.shift_code, requesterEntry.id]
+      );
+      await client.query(
+        `UPDATE schedule_entries SET shift_code = $1, updated_at = NOW() WHERE id = $2`,
+        [requesterEntry.shift_code, targetEntry.id]
+      );
+    }
 
     // Hitung ulang ringkasan hari & jam dinas kedua pegawai
     const { rows: codes } = await client.query('SELECT * FROM shift_codes');
@@ -293,7 +313,7 @@ router.post('/:id/admin-respond', requireAuth, requireRole('superadmin', 'admin'
 
     const calcFor = async (schedId, uid) => {
       const { rows: uEntries } = await client.query(
-        'SELECT shift_code FROM schedule_entries WHERE schedule_id = $1 AND user_id = $2',
+        'SELECT * FROM schedule_entries WHERE schedule_id = $1 AND user_id = $2',
         [schedId, uid]
       );
       return computeUserSummary(uEntries, shiftCodeMap);
@@ -317,10 +337,10 @@ router.post('/:id/admin-respond', requireAuth, requireRole('superadmin', 'admin'
         req.user.id,
         JSON.stringify({
           swapped: {
-            requester_old: requesterEntry.shift_code,
-            requester_new: targetEntry.shift_code,
-            target_old: targetEntry.shift_code,
-            target_new: requesterEntry.shift_code,
+            requester_old: cellLabel(requesterEntry),
+            requester_new: cellLabel(targetEntry),
+            target_old: cellLabel(targetEntry),
+            target_new: cellLabel(requesterEntry),
           },
           requesterSummary,
           targetSummary,

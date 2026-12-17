@@ -487,6 +487,7 @@ export default function JadwalDinasPage() {
                           title={d.shiftCode.name}
                         >
                           {d.shiftCode.code}
+                          {d.entry?.shift_code_2 ? `/${d.entry.shift_code_2}` : ''}
                         </span>
                       </div>
                     ) : (
@@ -615,7 +616,7 @@ export default function JadwalDinasPage() {
                   return (
                     <option key={p.id} value={p.id}>
                       {p.display_name || p.username}
-                      {pShift ? ` [Shift ${swapForm.target_date}: ${pShift.shift_code}]` : ''}
+                      {pShift ? ` [Shift ${swapForm.target_date}: ${pShift.shift_code}${pShift.shift_code_2 ? `/${pShift.shift_code_2}` : ''}]` : ''}
                     </option>
                   );
                 })}
