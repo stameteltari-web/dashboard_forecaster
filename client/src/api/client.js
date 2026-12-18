@@ -328,6 +328,9 @@ const api = {
 
   // Info Cuaca Kawasan G. Lewotobi Laki-Laki
   getLewotobiOptions: () => fetchWithError(`${API_BASE}/lewotobi/options`),
+  getLewotobiMap: () => fetchWithError(`${API_BASE}/lewotobi/map`),
+  // GeoJSON batas wilayah NTT (ntt_kabkota / ntt_kecamatan) untuk peta interaktif & infografis
+  getGeoLayer: (layer) => fetchWithError(`${API_BASE}/geo/${encodeURIComponent(layer)}`),
   listLewotobi: (tgl) => fetchWithError(`${API_BASE}/lewotobi/list?tgl=${encodeURIComponent(tgl)}`),
   getLatestLewotobi: () => fetchWithError(`${API_BASE}/lewotobi/latest`),
   getLewotobi: (id) => fetchWithError(`${API_BASE}/lewotobi/${encodeURIComponent(id)}`),

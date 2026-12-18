@@ -125,11 +125,18 @@ Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready
 | GET | `/lewotobi/options` | `{ ready, settings{kecamatanGroups, nearest, normalDefault, rekomendasiNormal, rekomendasiPd}, intensitas[], keterangan[], dampak[], arah[], kecepatan[] }`. `api.getLewotobiOptions` |
 | GET | `/lewotobi/list?tgl=YYYY-MM-DD` | Terbitan pada tanggal itu `{ ready, items[] }`. `api.listLewotobi` |
 | GET | `/lewotobi/latest` | Terbitan terakhir (untuk Pemutakhiran) `{ ready, item|null }`. `api.getLatestLewotobi` |
-| GET | `/lewotobi/:id` | `{ item{ id, tglId, jamMulai, durasiJam, tglBerakhir, jamBerakhir, mode, input, narasi, dampak, rekomendasi[], radarUrl, forecaster, statusQC, pdfUrl } }`. `api.getLewotobi` |
+| GET | `/lewotobi/:id` | `{ item{ id, tglId, jamMulai, durasiJam, tglBerakhir, jamBerakhir, mode, input, narasi, dampak, rekomendasi[], radarUrl, baseUrl, forecaster, statusQC, pdfUrl } }` (`baseUrl` = layer bawah peta, `input.map` = state peta). `api.getLewotobi` |
 | POST | `/lewotobi/preview` | Payload form → `{ image }` (PNG data URL halaman PDF), tanpa simpan. `api.previewLewotobi` |
-| POST | `/lewotobi/save` | `{ id?, tglId, jamMulai 'HH.MM', durasiJam 1–3, mode NORMAL/PD, forecaster, narasi, dampak, rekomendasi[], input{…}, radarImage? }` → insert/update `QC PASS`, simpan radar & buat PDF. Respons `{ item, pdfError? }`. Dicatat `lewotobi.save` + riwayat arsip. `api.saveLewotobi` |
+| POST | `/lewotobi/save` | `{ id?, tglId, jamMulai 'HH.MM', durasiJam 1–3, mode NORMAL/PD, forecaster, narasi, dampak, rekomendasi[], input{…, map{view, base, fillOpacity, showMap, showLabels, annotations[≤20]}}, radarImage? (gambar komposisi), baseImage? (layer bawah baru, ≤ 4 MB), keepBase? }` → insert/update `QC PASS`, simpan radar & buat PDF. Respons `{ item, pdfError? }`. Dicatat `lewotobi.save` + riwayat arsip. `api.saveLewotobi` |
 | GET | `/lewotobi/:id/pdf` | Unduh PDF (dibuat ulang bila hilang). `api.downloadLewotobiPdf` |
-| DELETE | `/lewotobi/:id` | Hapus record + PDF + radar. Dicatat `lewotobi.delete`. `api.deleteLewotobi` |
+| GET | `/lewotobi/map` | Batas wilayah untuk peta: `{ bbox, volcano, kabupaten (FeatureCollection, kab/kota sekitar ± 1,5°; `detail` = ditampilkan kecamatannya), kecamatan (hanya kabupaten `mapKecamatanKab`; `formName` = ejaan di daftar form), kabupatenNtt[], attribution }`. `api.getLewotobiMap` |
+| DELETE | `/lewotobi/:id` | Hapus record + PDF + gambar peta + layer bawah. Dicatat `lewotobi.delete`. `api.deleteLewotobi` |
+
+## Data peta (2026-12-18)
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/geo` | Auth | Daftar layer `{ layers[], source }` |
+| GET | `/geo/:layer` | Auth | GeoJSON apa adanya (`application/geo+json`, cache 1 hari). Layer: `ntt_kabkota` (22), `ntt_kecamatan` (307). Atribut `adm2_pcode`, `adm2_name`, `adm3_pcode`, `adm3_name`. Sumber BPS (HDX COD-AB), CC BY-IGO. Layer lain → 404. `api.getGeoLayer` |
 
 ## Jadwal & tukar shift
 | Method | Path | Auth |

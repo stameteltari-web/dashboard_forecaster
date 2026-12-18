@@ -58,8 +58,16 @@ const REKOMENDASI_PD = [
   'Pemerintah Daerah dan pihak terkait agar segera melakukan upaya mitigasi/pengurangan risiko bencana di lokasi berpotensi terdampak, terutama dengan menyebarluaskan peringatan dini ini ke warga masyarakat, serta dengan menutup sementara lokasi rawan tersebut di atas.',
 ];
 
+// Kabupaten yang batas kecamatannya ditampilkan di peta interaktif (kabupaten lain hanya batas kab/kota).
+const MAP_KECAMATAN_KAB = ['Flores Timur', 'Sikka', 'Lembata'];
+
+// Peta interaktif: titik G. Lewotobi Laki-Laki & area tampilan bawaan [minLon, minLat, maxLon, maxLat] (± 4:3).
+const MAP_VOLCANO = { name: 'G. Lewotobi Laki-Laki', lon: 122.775, lat: -8.542 };
+const MAP_BBOX = [121.9, -9.05, 123.9, -7.55];
+
 const DEFAULT_SETTINGS = {
   kecamatanGroups: KECAMATAN_GROUPS,
+  mapKecamatanKab: MAP_KECAMATAN_KAB,
   nearest: NEAREST,
   normalDefault: NORMAL_DEFAULT,
   rekomendasiNormal: REKOMENDASI_NORMAL,
@@ -73,4 +81,6 @@ module.exports = {
   DAMPAK,
   ARAH,
   KECEPATAN,
+  MAP_VOLCANO,
+  MAP_BBOX,
 };

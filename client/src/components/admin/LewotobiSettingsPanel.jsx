@@ -1,5 +1,6 @@
-import React from 'react';
-import { Mountain, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Map as MapIcon, Mountain, Plus, Trash2 } from 'lucide-react';
+import api from '@/api/client';
 
 // Pengaturan form Info Cuaca Lewotobi: daftar kecamatan per kabupaten, grup "Terdekat",
 // kecamatan bawaan mode Normal, dan rekomendasi bawaan. Disimpan di productSettings.lewotobi.
@@ -12,6 +13,16 @@ const labelClass = 'block font-display text-xs font-semibold text-slate-600 mb-1
 
 export default function LewotobiSettingsPanel({ currentSetting, updateProductSetting }) {
   const groups = Array.isArray(currentSetting.kecamatanGroups) ? currentSetting.kecamatanGroups : [];
+
+  const [kabNtt, setKabNtt] = useState([]);
+  useEffect(() => {
+    api.getLewotobiMap().then((res) => setKabNtt(res.kabupatenNtt || [])).catch(() => setKabNtt([]));
+  }, []);
+  const mapKab = Array.isArray(currentSetting.mapKecamatanKab) ? currentSetting.mapKecamatanKab : [];
+  const toggleMapKab = (name) => updateProductSetting(
+    'mapKecamatanKab',
+    mapKab.includes(name) ? mapKab.filter((k) => k !== name) : [...mapKab, name],
+  );
 
   const setGroups = (next) => updateProductSetting('kecamatanGroups', next);
   const updateGroup = (i, patch) => setGroups(groups.map((g, idx) => (idx === i ? { ...g, ...patch } : g)));
@@ -76,6 +87,26 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
           <textarea id="lw-normal" rows={5} value={toLines(currentSetting.normalDefault)}
             onChange={(e) => updateProductSetting('normalDefault', fromLines(e.target.value))} className={areaClass} />
         </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <p className={`${labelClass} flex items-center gap-1.5`}><MapIcon size={13} /> Peta interaktif: kabupaten yang ditampilkan batas kecamatannya</p>
+        <p className="mb-2 text-xs text-slate-500">Kabupaten lain hanya tampil batas kab/kota. Sumber batas wilayah: BPS (HDX COD-AB).</p>
+        {kabNtt.length === 0 ? (
+          <p className="text-xs text-slate-500">Daftar kabupaten belum termuat.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {kabNtt.map((k) => {
+              const active = mapKab.includes(k);
+              return (
+                <button key={k} type="button" onClick={() => toggleMapKab(k)} aria-pressed={active}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${active ? 'border-[#1A499A] bg-[#1A499A] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[#1A499A]/50'}`}>
+                  {k}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">

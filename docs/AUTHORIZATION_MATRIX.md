@@ -37,7 +37,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Jadwal: kelola bulanan, publish/arsip, OCR, team leaders, SOP shift code; respon admin tukar shift | — | — | ✔ | ✔ |
 | Users (CRUD) | — | — | ✔ (hapus hanya forecaster; tidak dapat memberi superadmin) | ✔ |
 | Forecasters PUT/DELETE/TTD, quicklinks/ticker/display/sosmed config & caption-keys/caption-preview/dashboard-products/flight-doc defaults/infographics/database-webhooks-admin | — | — | ✔ | ✔ |
-| Info Cuaca Lewotobi (`/lewotobi/*`: opsi, daftar, preview, simpan, unduh PDF, hapus) | — | ✔ | ✔ | ✔ |
+| Info Cuaca Lewotobi (`/lewotobi/*`: opsi, data peta, daftar, preview, simpan, unduh PDF, hapus), data batas wilayah (`GET /geo/*`, hanya baca) | — | ✔ | ✔ | ✔ |
 | Nowcasting upload-map & map-config | — | — | — (bug, lihat §5) | ✔ |
 | Hapus history produk (`DELETE /dashboard/:type/:tglId`), `webhooks_admin` | — | — | — | ✔ |
 | Webhook n8n (`sosmed/callback`, `sosmed/finalize`, `webhook/callback`, `taf-db/webhook`, `metar-db/webhook`) | Shared secret | | | |

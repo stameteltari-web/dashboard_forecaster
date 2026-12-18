@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
@@ -7,7 +7,8 @@ import api from '@/api/client';
 import ProductFormLayout from '@/components/shared/ProductFormLayout';
 import { useFormSession } from '@/hooks/useFormSession';
 import { FormCard, Field, Button, Badge, SegmentedTabs, fieldClass } from '@/components/form';
-import RadarCropper from '@/components/lewotobi/RadarCropper';
+import LewotobiMapComposer, { EMPTY_MAP, urlToBaseImage } from '@/components/lewotobi/LewotobiMapComposer';
+import { normalizeName } from '@/utils/geoProject';
 import KecamatanPicker from '@/components/lewotobi/KecamatanPicker';
 import { resolveDefaultForecasterName } from '@/utils/forecasterDefault';
 import {
@@ -66,9 +67,11 @@ export default function LewotobiPage() {
   const [isLocked, setIsLocked] = useState(true);
   const [isDirty, setIsDirty] = useState(false);
 
-  const [radarImage, setRadarImage] = useState(null);
-  const [radarArrow, setRadarArrow] = useState('');
-  const [existingRadarUrl, setExistingRadarUrl] = useState('');
+  // Peta interaktif: state (disimpan di input.map) + layer bawah { src, w, h } (screenshot radar / satelit).
+  const [mapState, setMapState] = useState(EMPTY_MAP);
+  const [baseImg, setBaseImg] = useState(null);
+  const [baseIsNew, setBaseIsNew] = useState(false);
+  const composerRef = useRef(null);
 
   const [todayList, setTodayList] = useState([]);
   const [preview, setPreview] = useState({ open: false, loading: false, image: '' });
@@ -109,6 +112,7 @@ export default function LewotobiPage() {
   const intensitasOpt = opts?.intensitas?.find((x) => x.id === input.intensitas);
   const level = intensitasOpt?.level || '';
   const kecamatan = mode === 'PD' ? input.kecPd : input.kecNormal;
+  const radarArrow = (mapState.annotations || []).some((a) => a.type === 'arrow') ? 'panah' : '';
   const formData = useMemo(() => ({
     mode, tglId: date, jamMulai, durasiJam,
     input: {
@@ -130,7 +134,7 @@ export default function LewotobiPage() {
   const formSession = useFormSession({
     formId: 'lewotobi',
     enabled: !isLocked,
-    snapshot: { date, jamMulai, durasiJam, forecaster, mode, input, narasiManual, dampakManual, rekManual, editId, isDirty },
+    snapshot: { date, jamMulai, durasiJam, forecaster, mode, input, narasiManual, dampakManual, rekManual, editId, isDirty, mapState },
     onRestore: (d) => {
       if (d.date) setDate(d.date);
       if (d.jamMulai) { setJamMulai(d.jamMulai); setJamDraft(d.jamMulai); }
@@ -142,6 +146,8 @@ export default function LewotobiPage() {
       setDampakManual(d.dampakManual ?? null);
       setRekManual(d.rekManual ?? null);
       setEditId(d.editId || null);
+      // Gambar layer bawah tidak disimpan di sesi browser; posisinya tetap.
+      if (d.mapState) setMapState({ ...EMPTY_MAP, ...d.mapState, base: null, fillOpacity: d.mapState.base ? 1 : (d.mapState.fillOpacity ?? 1) });
       setIsDirty(Boolean(d.isDirty));
       setIsLocked(false);
     },
@@ -157,9 +163,9 @@ export default function LewotobiPage() {
     setDampakManual(null);
     setRekManual(null);
     setEditId(null);
-    setRadarImage(null);
-    setRadarArrow('');
-    setExistingRadarUrl('');
+    setMapState(EMPTY_MAP);
+    setBaseImg(null);
+    setBaseIsNew(false);
     setIsDirty(false);
   }, [settings]);
 
@@ -194,15 +200,34 @@ export default function LewotobiPage() {
     setNarasiManual(inp.narasiManual ? item.narasi : null);
     setDampakManual(inp.dampakManual ? item.dampak : null);
     setRekManual(null);
-    setRadarImage(null);
-    setRadarArrow('');
+    setBaseImg(null);
+    setBaseIsNew(false);
+    const savedMap = inp.map && typeof inp.map === 'object' ? inp.map : null;
+    if (asUpdate) {
+      // Pemutakhiran: posisi peta & penanda disalin, layer bawah wajib baru.
+      setMapState(savedMap ? { ...EMPTY_MAP, ...savedMap, base: null, fillOpacity: 1, showMap: true } : EMPTY_MAP);
+    } else if (savedMap) {
+      setMapState({ ...EMPTY_MAP, ...savedMap });
+      if (item.baseUrl) {
+        urlToBaseImage(item.baseUrl)
+          .then((img) => { setBaseImg(img); setBaseIsNew(false); })
+          .catch(() => showToast('Layer bawah tersimpan tidak dapat dimuat; unggah ulang bila perlu.', 'error'));
+      }
+    } else if (item.radarUrl) {
+      // Terbitan lama (sebelum peta interaktif): citra radar dijadikan layer bawah, peta disembunyikan.
+      setMapState({ ...EMPTY_MAP, showMap: false });
+      urlToBaseImage(item.radarUrl)
+        .then((img) => { setBaseImg(img); setBaseIsNew(true); })
+        .catch(() => {});
+    } else {
+      setMapState(EMPTY_MAP);
+    }
     if (asUpdate) {
       setDate(item.tglBerakhir);
       setJamMulai(item.jamBerakhir);
       setJamDraft(item.jamBerakhir);
       setDurasiJam(item.durasiJam || 3);
       setEditId(null);
-      setExistingRadarUrl('');
       setNarasiManual(null);
       setDampakManual(null);
     } else {
@@ -212,11 +237,10 @@ export default function LewotobiPage() {
       setDurasiJam(item.durasiJam || 3);
       setForecaster(item.forecaster || '');
       setEditId(item.id);
-      setExistingRadarUrl(item.radarUrl || '');
     }
     setIsLocked(false);
     setIsDirty(asUpdate);
-  }, [settings]);
+  }, [settings, showToast]);
 
   // ?id= dari Arsip dashboard → buka untuk edit.
   useEffect(() => {
@@ -247,7 +271,7 @@ export default function LewotobiPage() {
       if (!res.item) { showToast('Belum ada terbitan sebelumnya untuk disalin', 'info'); return; }
       if (isDirty && !window.confirm('Isian form akan diganti dengan salinan terbitan terakhir. Lanjutkan?')) return;
       loadRecord(res.item, { asUpdate: true });
-      showToast(`Disalin dari terbitan ${tglDmy(res.item.tglId)} ${res.item.jamMulai}–${res.item.jamBerakhir}. Unggah citra radar terbaru.`, 'success');
+      showToast(`Disalin dari terbitan ${tglDmy(res.item.tglId)} ${res.item.jamMulai}–${res.item.jamBerakhir}. Tempel citra radar/satelit terbaru bila ada.`, 'success');
     } catch (err) {
       showToast(err.message || 'Gagal memuat terbitan terakhir', 'error');
     }
@@ -258,25 +282,34 @@ export default function LewotobiPage() {
     if (j) { setJamMulai(j); setJamDraft(j); setIsDirty(true); } else { setJamDraft(jamMulai); showToast('Jam harus berformat HH.MM, mis. 11.00', 'error'); }
   };
 
-  const buildPayload = () => ({
-    id: editId || undefined,
-    tglId: date,
-    jamMulai,
-    durasiJam,
-    mode,
-    forecaster,
-    narasi,
-    dampak,
-    rekomendasi,
-    radarImage: radarImage || undefined,
-    input: {
-      ...formData.input,
-      kecNormal: undefined,
-      kecPd: undefined,
-      narasiManual: narasiManual != null,
-      dampakManual: dampakManual != null,
-    },
-  });
+  /** Payload simpan/preview. Gambar PDF = ekspor peta interaktif (layer bawah + peta + penanda). */
+  const buildPayload = async () => {
+    if (!composerRef.current?.isReady()) throw new Error('Peta belum selesai dimuat. Coba lagi sebentar.');
+    const image = await composerRef.current.exportImage();
+    const map = mapState;
+    return {
+      id: editId || undefined,
+      tglId: date,
+      jamMulai,
+      durasiJam,
+      mode,
+      forecaster,
+      narasi,
+      dampak,
+      rekomendasi,
+      radarImage: image,
+      baseImage: baseImg && baseIsNew ? baseImg.src : undefined,
+      keepBase: Boolean(baseImg && !baseIsNew),
+      input: {
+        ...formData.input,
+        kecNormal: undefined,
+        kecPd: undefined,
+        narasiManual: narasiManual != null,
+        dampakManual: dampakManual != null,
+        map: { ...map, base: baseImg ? map.base : null },
+      },
+    };
+  };
 
   const validate = () => {
     if (!ready) return 'Tabel belum siap: jalankan migration 034 terlebih dahulu.';
@@ -293,7 +326,8 @@ export default function LewotobiPage() {
     if (msg && ready) { showToast(msg, 'error'); return; }
     setPreview({ open: true, loading: true, image: '' });
     try {
-      const res = await api.previewLewotobi({ ...buildPayload(), id: editId || undefined });
+      const payload = await buildPayload();
+      const res = await api.previewLewotobi({ ...payload, baseImage: undefined });
       setPreview({ open: true, loading: false, image: res.image });
     } catch (err) {
       setPreview({ open: false, loading: false, image: '' });
@@ -316,12 +350,11 @@ export default function LewotobiPage() {
   const handleSave = async ({ download = false } = {}) => {
     const msg = validate();
     if (msg) { showToast(msg, 'error'); return; }
-    if (!radarImage && !existingRadarUrl) { showToast('Unggah atau tempel citra radar terlebih dahulu.', 'error'); return; }
     setSaving(true);
     try {
-      const res = await api.saveLewotobi(buildPayload());
+      const res = await api.saveLewotobi(await buildPayload());
       setEditId(res.item.id);
-      setExistingRadarUrl(res.item.radarUrl || '');
+      setBaseIsNew(false);
       setIsDirty(false);
       showToast(res.message || 'Tersimpan (QC PASS)', 'success');
       if (res.pdfError) showToast(res.pdfError, 'error');
@@ -335,22 +368,31 @@ export default function LewotobiPage() {
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`Hapus terbitan ${item.jamMulai}–${item.jamBerakhir} WITA (${item.mode === 'PD' ? 'PD' : 'Normal'})? PDF dan citra radarnya ikut dihapus.`)) return;
+    if (!window.confirm(`Hapus terbitan ${item.jamMulai}–${item.jamBerakhir} WITA (${item.mode === 'PD' ? 'PD' : 'Normal'})? PDF, gambar peta, dan layer bawahnya ikut dihapus.`)) return;
     try {
       await api.deleteLewotobi(item.id);
       showToast('Terbitan dihapus', 'success');
-      if (editId === item.id) { setEditId(null); setExistingRadarUrl(''); }
+      if (editId === item.id) setEditId(null);
       refreshList(date);
     } catch (err) {
       showToast(err.message || 'Gagal menghapus', 'error');
     }
   };
 
-  const onRadarChange = useCallback((dataUrl, meta) => {
-    setRadarImage(dataUrl);
-    setRadarArrow(meta?.arrow || '');
-    if (dataUrl) setIsDirty(true);
-  }, []);
+  const onMapChange = useCallback((next) => { setMapState(next); setIsDirty(true); }, []);
+  const onBaseImageChange = useCallback((img, { isNew }) => { setBaseImg(img); setBaseIsNew(Boolean(img) && isNew); setIsDirty(true); }, []);
+
+  // Klik kecamatan di peta = pilih/lepas di daftar kecamatan mode aktif (ejaan dicocokkan tanpa spasi/huruf besar).
+  const toggleKecamatanFromMap = useCallback((name) => {
+    if (isLocked) return;
+    const key = mode === 'PD' ? 'kecPd' : 'kecNormal';
+    setInput((prev) => {
+      const list = prev[key] || [];
+      const has = list.some((k) => normalizeName(k) === normalizeName(name));
+      return { ...prev, [key]: has ? list.filter((k) => normalizeName(k) !== normalizeName(name)) : [...list, name] };
+    });
+    setIsDirty(true);
+  }, [isLocked, mode]);
 
   const toggleCuaca = (code) => {
     let { cuacaA: a, cuacaB: b } = input;
@@ -449,16 +491,6 @@ export default function LewotobiPage() {
               />
             </FormCard>
 
-            <FormCard title="Citra Radar" subtitle="Screenshot radar; dipotong 4:3 dan dimuat di PDF" icon="fas fa-satellite-dish">
-              <RadarCropper
-                arah={input.arah}
-                arrowEnabled={mode === 'PD'}
-                existingUrl={existingRadarUrl}
-                disabled={isLocked}
-                onChange={onRadarChange}
-              />
-            </FormCard>
-
             {mode === 'NORMAL' ? (
               <FormCard title="Kondisi Cuaca" icon="fas fa-cloud-sun" tone="info">
                 <div className="space-y-4">
@@ -517,7 +549,7 @@ export default function LewotobiPage() {
                     <input id="lw-rincian" value={input.rincian} onChange={(e) => patch({ rincian: e.target.value })} className={fieldClass()} maxLength={300} />
                   </Field>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Awan hujan bergerak dari" htmlFor="lw-arah" hint="Panah di citra radar mengikuti arah ini.">
+                    <Field label="Awan hujan bergerak dari" htmlFor="lw-arah" hint="Tombol &quot;Panah dari …&quot; di peta membuat panah sesuai arah ini.">
                       <select id="lw-arah" value={input.arah} onChange={(e) => patch({ arah: e.target.value })} className={fieldClass()}>
                         <option value="">— tidak disebut —</option>
                         {(opts?.arah || []).map((a) => <option key={a} value={a}>{a}</option>)}
@@ -554,6 +586,22 @@ export default function LewotobiPage() {
                 </div>
               </FormCard>
             )}
+
+            <FormCard title="Citra & Peta" subtitle="Peta wilayah (klik kecamatan untuk memilih) + layer bawah radar/satelit opsional; gambar ini dimuat di PDF" icon="fas fa-map-marked-alt">
+              <LewotobiMapComposer
+                ref={composerRef}
+                value={mapState}
+                onChange={onMapChange}
+                baseImage={baseImg}
+                onBaseImageChange={onBaseImageChange}
+                selected={kecamatan}
+                onToggleKecamatan={toggleKecamatanFromMap}
+                mode={mode}
+                level={level}
+                arah={input.arah}
+                disabled={isLocked}
+              />
+            </FormCard>
 
             <FormCard title="Teks Dokumen" subtitle="Dirangkai otomatis dari pilihan di atas; bisa diedit manual" icon="fas fa-align-left">
               <div className="space-y-5">
@@ -623,7 +671,8 @@ export default function LewotobiPage() {
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Berlaku</dt><dd className="text-right">{tglDmy(date)} {jamMulai} – {end.tgl !== date ? `${tglDmy(end.tgl)} ` : ''}{end.jam} WITA</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Kondisi</dt><dd>{mode === 'PD' ? `Cuaca Buruk${level ? ` (${level})` : ''}` : 'Normal'}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Kecamatan</dt><dd>{kecamatan.length}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-600">Citra radar</dt><dd>{radarImage ? 'Baru' : existingRadarUrl ? 'Tersimpan' : 'Belum ada'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-600">Layer bawah</dt><dd>{baseImg ? (baseIsNew ? 'Baru' : 'Tersimpan') : 'Tidak ada (peta saja)'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-600">Penanda</dt><dd>{(mapState.annotations || []).length}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">QC</dt><dd>Self QC (QC PASS saat simpan)</dd></div>
               </dl>
             </FormCard>

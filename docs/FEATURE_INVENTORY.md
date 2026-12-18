@@ -87,12 +87,18 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
   - PD: intensitas Sedang–Lebat (Waspada) / Lebat–Sangat Lebat (Siaga) / Sangat Lebat–Ekstrem (Awas), petir, angin kencang, kecamatan terdampak, rincian lokasi (mis. desa), arah datang awan (8 arah) + pergerakan, potensi dampak (Banjir, Tanah Longsor, Jalan Licin, Pohon Tumbang, Banjir Lahar Hujan) dengan lokasi sama / kecamatan lain.
 - **Kecamatan** (`KecamatanPicker`): grup Terdekat + Kab. Flores Timur (19), Sikka (21), Lembata (9), pencarian, tambah kecamatan lain. Daftar diatur admin.
 - **Teks otomatis** (`utils/lewotobiNarrative.js`): narasi, potensi dampak, dan rekomendasi (kata WASPADA/SIAGA/AWAS mengikuti intensitas) dirangkai dari pilihan; bisa diedit manual (penanda "Diedit manual") dan dikembalikan ke otomatis.
-- **Citra radar** (`RadarCropper`, canvas tanpa dependency): tempel Ctrl+V atau unggah screenshot, bingkai potong 4:3 yang bisa digeser/diubah ukurannya, **Pakai potongan terakhir** (posisi bingkai relatif disimpan di localStorage), panah merah arah gerak awan (mode PD) ditaruh dengan klik. Hasil JPEG ≤ 1600 px. Tidak ada overlay ke peta: screenshot sudah berisi peta dasar dan tidak membawa koordinat.
+- **Citra & Peta** (`LewotobiMapComposer`, SVG tanpa library, 2026-12-18 permintaan pemilik project; menggantikan `RadarCropper`):
+  - **Peta interaktif** batas kab/kota sekitar Lewotobi + batas **kecamatan hanya untuk kabupaten terdekat** (bawaan Flores Timur, Sikka, Lembata; diatur admin). Klik kecamatan = pilih/lepas, tersinkron dengan chip `KecamatanPicker` mode aktif; kecamatan terpilih diwarnai level (Waspada/Siaga/Awas) atau biru (Normal). Geser, zoom (roda mouse / tombol), label kecamatan opsional, ▲ G. Lewotobi, mata angin, skala km, legenda, atribusi BPS.
+  - **Layer bawah** opsional: screenshot radar atau citra satelit (tempel Ctrl+V / unggah, diperkecil ≤ 2000 px). Dicocokkan **manual** dengan geser & skala (alat *Atur layer bawah*, roda mouse, tombol ±, panah keyboard), opacity diatur. **Pakai posisi terakhir** (posisi disimpan di localStorage, dipakai otomatis untuk gambar berikutnya) dan **Paskan ke peta**.
+  - Peta di atas layer bawah: **opacity isi** diatur (0–100%), **garis batas selalu 100%**; peta bisa disembunyikan (radar saja).
+  - **Penanda**: panah dan kotak garis putus-putus tanpa isi (sebaran awan/asap), 4 warna, bisa dipindah & dihapus; tombol **Panah dari <arah>** (mode PD) membuat panah ke arah G. Lewotobi.
+  - Tanpa layer bawah, peta itu sendiri menjadi gambar PDF. Hasil komposisi diekspor JPEG 1600×1200 di browser dan disimpan sebagai gambar PDF (`radar_path`); layer bawah disimpan terpisah (`uploads/lewotobi/base-*.jpg`) dan state peta di `input_json.map`, sehingga terbitan bisa diedit ulang. Terbitan lama (sebelum fitur ini) dibuka dengan citra radarnya sebagai layer bawah dan peta disembunyikan.
+  - Data batas wilayah NTT (22 kab/kota, 307 kecamatan; BPS via HDX COD-AB, CC BY-IGO) disimpan di `server/data/geo/` dan tersedia untuk fitur lain lewat `GET /api/geo/:layer`.
 - **Terbitan** per tanggal di panel samping: edit, unduh PDF, hapus. Dari Arsip dashboard: Preview/Unduh PDF, Edit (`/lewotobi?id=`), Riwayat.
-- Self QC: simpan langsung `QC PASS`. Tanpa sosmed. Draf form (tanpa gambar radar) di `useFormSession('lewotobi')`.
-- **Admin → Produk Dashboard → Info Cuaca Lewotobi**: daftar kecamatan per kabupaten, kecamatan terdekat, kecamatan bawaan Normal, rekomendasi bawaan Normal & PD (`productSettings.lewotobi`).
+- Self QC: simpan langsung `QC PASS`. Tanpa sosmed. Draf form + posisi peta & penanda (tanpa gambar layer bawah) di `useFormSession('lewotobi')`.
+- **Admin → Produk Dashboard → Info Cuaca Lewotobi**: kabupaten yang batas kecamatannya tampil di peta (`mapKecamatanKab`), daftar kecamatan per kabupaten, kecamatan terdekat, kecamatan bawaan Normal, rekomendasi bawaan Normal & PD (`productSettings.lewotobi`).
 - **Kartu dashboard** "Info Cuaca Lewotobi" (Prioritas & Status Produk): terbitan terakhir & masa berlakunya (PD berlaku = merah, Normal berlaku = hijau, lewat masa berlaku = kuning "Siapkan pemutakhiran"); sebelum migration: "Migration 034 belum dijalankan".
-- **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); radar di `uploads/lewotobi/`, PDF di `uploads/pdfs/`.
+- **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); gambar peta & layer bawah di `uploads/lewotobi/`, PDF di `uploads/pdfs/`, batas wilayah di `server/data/geo/`.
 
 ### 2.6 Nowcasting (sementara tidak dipakai — Under Construction)
 > Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengembalikan route di `App.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
@@ -169,7 +175,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | `templates`, `infographics`, `webhooks`, `sosmed` | Template narasi, slide EJS infografis, webhook, konfigurasi slide sosmed | **Tidak** — hanya dapat diakses lewat URL langsung **[FAKTA]** |
 
 ## 4b. Sesi form (6 form produk)
-- Harian, Mingguan, Bandara, Aerodrome, Flight Doc, dan Info Cuaca Lewotobi (tanpa gambar radar) menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.
+- Harian, Mingguan, Bandara, Aerodrome, Flight Doc, dan Info Cuaca Lewotobi (tanpa gambar layer bawah) menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.
 - Draf hanya di browser — **bukan** penyimpanan ke server. Simpan ke database tetap lewat tombol Simpan atau auto-save server (`useAutoSave`, default nonaktif).
 - Navigasi dari dashboard dengan tanggal tertentu (autoStart) didahulukan bila tanggalnya berbeda dari draf (Harian). Aerodrome hanya menyimpan draf setelah ada isian; Flight Doc setelah tanggal & jam dipilih dan tanpa aset.
 

@@ -101,7 +101,7 @@ sequenceDiagram
 - Mode `NORMAL` (Template 1) atau `PD` (Template 2). PD wajib intensitas + minimal 1 kecamatan. Level: Sedang–Lebat = WASPADA, Lebat–Sangat Lebat = SIAGA, Sangat Lebat–Ekstrem = AWAS (keterangan di template PD) **[FAKTA]** (`config/lewotobi.js`).
 - Wilayah disebut per **kecamatan** (keputusan pemilik project), bukan desa; desa boleh ditulis di "rincian lokasi".
 - **Self QC**: simpan = `QC PASS`; tidak ada alur sosmed **[FAKTA]**.
-- Citra radar wajib ada (baru atau tersimpan); data URL PNG/JPEG ≤ 3 MB. PDF dibuat ulang setiap simpan; bila gagal, data tetap tersimpan dan pesan `pdfError` dikembalikan **[FAKTA]**.
+- Gambar PDF = komposisi peta interaktif (layer bawah radar/satelit opsional + peta batas wilayah + penanda) yang diekspor di browser; data URL PNG/JPEG ≤ 3 MB. Screenshot radar **tidak lagi wajib**: tanpa layer bawah, peta saja yang dimuat (keputusan pemilik project 2026-12-18). Layer bawah (≤ 4 MB) disimpan terpisah untuk edit ulang; Pemutakhiran menyalin posisi peta & penanda, tetapi tidak menyalin layer bawah. PDF dibuat ulang setiap simpan; bila gagal, data tetap tersimpan dan pesan `pdfError` dikembalikan **[FAKTA]**.
 - Narasi/dampak/rekomendasi disimpan sebagai **teks polos** (tag HTML dibuang).
 
 ## 6. Verifikasi TAF (SOP/024/DM/X/2025)

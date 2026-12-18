@@ -98,6 +98,7 @@ app.use('/api/bandara', require('./routes/bandara'));
 app.use('/api/aerodrome', require('./routes/aerodrome'));
 app.use('/api/flight-doc', require('./routes/flightDoc'));
 app.use('/api/lewotobi', require('./routes/lewotobi'));
+app.use('/api/geo', require('./routes/geo'));
 app.use('/api/nowcasting', require('./routes/nowcasting'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/qc', require('./routes/qc'));

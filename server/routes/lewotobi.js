@@ -3,6 +3,7 @@
 const router = require('express').Router();
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
@@ -10,11 +11,14 @@ const { recordActivity } = require('../utils/productActivity');
 const { requireDate, handleRouteError } = require('../utils/security');
 const { generateLewotobiPDF, generateLewotobiPreview } = require('../services/pdfService');
 const { getConfig, DEFAULT_PRODUCT_SETTINGS } = require('../services/dashboardProductsService');
-const { INTENSITAS, KETERANGAN_LEVEL, DAMPAK, ARAH, KECEPATAN } = require('../config/lewotobi');
+const { INTENSITAS, KETERANGAN_LEVEL, DAMPAK, ARAH, KECEPATAN, MAP_VOLCANO, MAP_BBOX } = require('../config/lewotobi');
+const { loadLayer, normalizeName, featureBbox, bboxIntersects } = require('../utils/geoData');
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'lewotobi');
 const PDF_DIR = path.join(__dirname, '..', 'uploads', 'pdfs');
 const MAX_RADAR_BYTES = 3 * 1024 * 1024;
+const MAX_BASE_BYTES = 4 * 1024 * 1024;
+const ANNOTATION_COLORS = ['#DD101A', '#FFFFFF', '#182168', '#F36821'];
 const JAM_RE = /^([01]\d|2[0-3])\.([0-5]\d)$/;
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -44,6 +48,7 @@ function settings() {
   const list = (v, fb) => (Array.isArray(v) && v.length ? v : fb);
   return {
     kecamatanGroups: list(s.kecamatanGroups, d.kecamatanGroups),
+    mapKecamatanKab: list(s.mapKecamatanKab, d.mapKecamatanKab),
     nearest: list(s.nearest, d.nearest),
     normalDefault: list(s.normalDefault, d.normalDefault),
     rekomendasiNormal: list(s.rekomendasiNormal, d.rekomendasiNormal),
@@ -76,6 +81,47 @@ function plain(v, max = 4000) {
 }
 function plainList(v, maxItems = 10, maxLen = 1000) {
   return (Array.isArray(v) ? v : []).map((x) => plain(x, maxLen)).filter(Boolean).slice(0, maxItems);
+}
+
+const clampNum = (v, min, max, def) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+};
+
+/**
+ * State peta interaktif (untuk edit ulang). Koordinat dalam satuan proyeksi peta (bujur·cos φ, −lintang).
+ * basePath tidak diterima dari client; diisi server saat menyimpan layer bawah.
+ */
+function normalizeMap(m) {
+  if (!m || typeof m !== 'object') return null;
+  const view = m.view && typeof m.view === 'object' ? m.view : {};
+  const base = m.base && typeof m.base === 'object' ? m.base : {};
+  const annotations = (Array.isArray(m.annotations) ? m.annotations : []).slice(0, 20).map((a) => ({
+    type: a && a.type === 'rect' ? 'rect' : 'arrow',
+    x1: clampNum(a?.x1, -1000, 1000, 0),
+    y1: clampNum(a?.y1, -1000, 1000, 0),
+    x2: clampNum(a?.x2, -1000, 1000, 0),
+    y2: clampNum(a?.y2, -1000, 1000, 0),
+    color: ANNOTATION_COLORS.includes(a?.color) ? a.color : '#DD101A',
+  }));
+  return {
+    view: m.view && typeof m.view === 'object'
+      ? { x: clampNum(view.x, -1000, 1000, 0), y: clampNum(view.y, -1000, 1000, 0), s: clampNum(view.s, 10, 100000, 600) }
+      : null,
+    base: m.base && typeof m.base === 'object'
+      ? {
+        x: clampNum(base.x, -1000, 1000, 0),
+        y: clampNum(base.y, -1000, 1000, 0),
+        w: clampNum(base.w, 0.001, 1000, 2),
+        opacity: clampNum(base.opacity, 0, 1, 1),
+      }
+      : null,
+    fillOpacity: clampNum(m.fillOpacity, 0, 1, 1),
+    showMap: m.showMap !== false,
+    showLabels: Boolean(m.showLabels),
+    annotations,
+    basePath: '',
+  };
 }
 
 /** Validasi & normalisasi payload form. Radar tidak termasuk (ditangani terpisah). */
@@ -122,6 +168,7 @@ function normalizePayload(p) {
     narasiManual: Boolean(input.narasiManual),
     dampakManual: Boolean(input.dampakManual),
     radarArrow: plain(input.radarArrow, 20),
+    map: normalizeMap(input.map),
   };
 
   return {
@@ -140,14 +187,15 @@ function normalizePayload(p) {
 }
 
 /** Data URL PNG/JPEG → Buffer (validasi tipe & ukuran). */
-function decodeRadar(dataUrl) {
+function decodeImage(dataUrl, maxBytes, label) {
   const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || ''));
-  if (!m) throw badRequest('Citra radar harus berupa gambar PNG atau JPG');
+  if (!m) throw badRequest(`${label} harus berupa gambar PNG atau JPG`);
   const buf = Buffer.from(m[2], 'base64');
-  if (!buf.length) throw badRequest('Citra radar kosong');
-  if (buf.length > MAX_RADAR_BYTES) throw badRequest('Citra radar melebihi 3 MB');
+  if (!buf.length) throw badRequest(`${label} kosong`);
+  if (buf.length > maxBytes) throw badRequest(`${label} melebihi ${Math.round(maxBytes / 1024 / 1024)} MB`);
   return { buf, ext: m[1] === 'jpeg' ? 'jpg' : 'png' };
 }
+const decodeRadar = (dataUrl) => decodeImage(dataUrl, MAX_RADAR_BYTES, 'Gambar peta/radar');
 
 async function lookupPerson(name) {
   if (!name) return { nip: '', ttd: '' };
@@ -214,6 +262,7 @@ function mapRow(r) {
     dampak: n.dampak,
     rekomendasi: n.rekomendasi,
     radarUrl: r.radar_path || '',
+    baseUrl: n.input?.map?.basePath || '',
     forecaster: n.forecaster,
     statusQC: r.status_qc,
     pdfUrl: r.pdf_file_path ? `/api/lewotobi/${r.id}/pdf` : null,
@@ -289,6 +338,51 @@ router.get('/latest', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/lewotobi/map — batas wilayah untuk peta interaktif: kab/kota sekitar (outline) +
+// kecamatan hanya untuk kabupaten di settings.mapKecamatanKab. formName = nama di daftar form (pencocokan ejaan).
+router.get('/map', requireAuth, (req, res) => {
+  try {
+    const st = settings();
+    const kabSet = new Set(st.mapKecamatanKab.map(normalizeName));
+    const formNames = new Map();
+    st.kecamatanGroups.forEach((g) => (g.kecamatan || []).forEach((k) => formNames.set(normalizeName(k), k)));
+
+    const kabLayer = loadLayer('ntt_kabkota');
+    const kecLayer = loadLayer('ntt_kecamatan');
+    // Kab/kota di sekitar area bawaan (± 1,5°) agar konteks tetap terlihat saat peta digeser.
+    const around = [MAP_BBOX[0] - 1.5, MAP_BBOX[1] - 1.5, MAP_BBOX[2] + 1.5, MAP_BBOX[3] + 1.5];
+    const kabupaten = kabLayer.features
+      .filter((f) => bboxIntersects(featureBbox(f), around))
+      .map((f) => ({
+        type: 'Feature',
+        properties: { name: f.properties.adm2_name, detail: kabSet.has(normalizeName(f.properties.adm2_name)) },
+        geometry: f.geometry,
+      }));
+    const kecamatan = kecLayer.features
+      .filter((f) => kabSet.has(normalizeName(f.properties.adm2_name)))
+      .map((f) => ({
+        type: 'Feature',
+        properties: {
+          name: f.properties.adm3_name,
+          kab: f.properties.adm2_name,
+          formName: formNames.get(normalizeName(f.properties.adm3_name)) || f.properties.adm3_name,
+        },
+        geometry: f.geometry,
+      }));
+    res.set('Cache-Control', 'private, max-age=300');
+    res.json({
+      bbox: MAP_BBOX,
+      volcano: MAP_VOLCANO,
+      kabupaten: { type: 'FeatureCollection', features: kabupaten },
+      kecamatan: { type: 'FeatureCollection', features: kecamatan },
+      kabupatenNtt: kabLayer.features.map((f) => f.properties.adm2_name).sort((a, b) => a.localeCompare(b)),
+      attribution: 'Batas wilayah: BPS (HDX COD-AB)',
+    });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat data peta');
+  }
+});
+
 // POST /api/lewotobi/preview — PNG halaman PDF dari isian form (tanpa menyimpan).
 router.post('/preview', requireAuth, async (req, res) => {
   try {
@@ -339,7 +433,21 @@ router.post('/save', requireAuth, async (req, res) => {
       existing = rows[0];
     }
     const radar = p.radarImage ? decodeRadar(p.radarImage) : null;
-    if (!radar && !existing?.radar_path) throw badRequest('Citra radar wajib diunggah');
+    if (!radar && !existing?.radar_path) throw badRequest('Gambar peta/radar belum dibuat');
+
+    // Layer bawah peta (screenshot radar / citra satelit) disimpan terpisah agar komposisi bisa diedit ulang.
+    const oldBase = existing?.input_json?.map?.basePath || '';
+    let basePath = '';
+    if (p.baseImage && n.input.map) {
+      const base = decodeImage(p.baseImage, MAX_BASE_BYTES, 'Layer bawah peta');
+      if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+      const fileName = `base-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${base.ext}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, fileName), base.buf);
+      basePath = `/uploads/lewotobi/${fileName}`;
+    } else if (p.keepBase && oldBase) {
+      basePath = oldBase;
+    }
+    if (n.input.map) n.input.map.basePath = basePath;
 
     const person = await lookupPerson(n.forecaster);
     const values = [
@@ -373,6 +481,8 @@ router.post('/save', requireAuth, async (req, res) => {
       if (existing?.radar_path && existing.radar_path !== rel) safeUnlink(existing.radar_path);
       row.radar_path = rel;
     }
+
+    if (oldBase && oldBase !== basePath) safeUnlink(oldBase);
 
     // Nama file PDF memuat jam: bila jam/tanggal diedit, file lama dihapus.
     if (existing?.pdf_file_path) safeUnlink(existing.pdf_file_path);
@@ -428,6 +538,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
     if (!rows.length) throw badRequest('Data tidak ditemukan', 404);
     safeUnlink(rows[0].pdf_file_path);
     safeUnlink(rows[0].radar_path);
+    safeUnlink(rows[0].input_json?.map?.basePath);
     await auditLog(req, 'lewotobi.delete', { id });
     await recordActivity(req, { type: 'lewotobi', key: id, activity: 'delete', description: 'Info cuaca dihapus' });
     res.json({ status: 'success', message: 'Info Cuaca Lewotobi dihapus' });
