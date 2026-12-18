@@ -1,6 +1,7 @@
 /**
  * Gambar fenomena signifikan/regional untuk slide Dinamika Atmosfer infografis.
- * Aturan (kata kunci → sumber gambar) ada di config/infographicForms.js (`phenomenonImages`).
+ * Aturan (kata kunci, pengecualian → sumber gambar): bawaan di config/infographicForms.js (`phenomenonImages`),
+ * dapat diganti admin per form (`productSettings.<form>.phenomenonRules`).
  * Urutan sumber per fenomena: upload manual (per form + tanggal) → konfigurasi (aset/URL) → tanpa gambar.
  */
 const fs = require('fs');
@@ -9,14 +10,79 @@ const axios = require('axios');
 const { getInfographicFormById } = require('../config/infographicForms');
 const { matchPhenomena } = require('./infographicDataEnricher');
 const { validateProxyUrl } = require('./assetProxyHelper');
+const { getConfig } = require('../services/dashboardProductsService');
 
 const UPLOAD_ROOT = path.join(__dirname, '../uploads/infographics');
 const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
 const REMOTE_TIMEOUT_MS = 8000;
 
-function getPhenomenonRules(formId) {
+const MAX_RULES = 20;
+const MAX_KEYWORDS = 20;
+const RULE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+function cleanList(list) {
+  const seen = new Set();
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach((item) => {
+    const text = String(item || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const key = text.toLowerCase();
+    if (text && !seen.has(key) && out.length < MAX_KEYWORDS) {
+      seen.add(key);
+      out.push(text);
+    }
+  });
+  return out;
+}
+
+/**
+ * Validasi aturan fenomena dari admin. id dipakai sebagai nama file upload, jadi dibatasi
+ * huruf kecil/angka/-/_. Aturan tanpa kata kunci dibuang. Sumber gambar: aset ATAU url.
+ */
+function normalizePhenomenonRules(list) {
+  if (!Array.isArray(list)) return null;
+  const ids = new Set();
+  const out = [];
+  list.slice(0, MAX_RULES).forEach((raw) => {
+    if (!raw || typeof raw !== 'object') return;
+    const id = String(raw.id || '').trim().toLowerCase();
+    if (!RULE_ID_RE.test(id) || ids.has(id)) return;
+    const keywords = cleanList(raw.keywords);
+    if (!keywords.length) return;
+    ids.add(id);
+    const asset = String(raw.image?.asset || '').trim().slice(0, 60);
+    const url = String(raw.image?.url || '').trim().slice(0, 500);
+    out.push({
+      id,
+      label: String(raw.label || id).replace(/\s+/g, ' ').trim().slice(0, 80) || id,
+      keywords,
+      excludeKeywords: cleanList(raw.excludeKeywords),
+      image: asset ? { asset } : { url: /^https:\/\//i.test(url) ? url : '' },
+      enabled: raw.enabled !== false,
+    });
+  });
+  return out;
+}
+
+/** Aturan bawaan form (config/infographicForms.js). */
+function getDefaultPhenomenonRules(formId) {
   const form = getInfographicFormById(formId);
   return Array.isArray(form?.phenomenonImages) ? form.phenomenonImages : [];
+}
+
+/**
+ * Aturan aktif: pengaturan admin (productSettings.<form>.phenomenonRules) bila ada, selain itu bawaan.
+ * Hanya form yang memang memakai gambar fenomena (punya aturan bawaan) yang bisa diatur.
+ */
+function getPhenomenonRules(formId) {
+  const defaults = getDefaultPhenomenonRules(formId);
+  if (!defaults.length) return [];
+  let custom = null;
+  try {
+    custom = normalizePhenomenonRules(getConfig().productSettings?.[formId]?.phenomenonRules);
+  } catch {
+    custom = null;
+  }
+  return (custom || defaults).filter((rule) => rule.enabled !== false);
 }
 
 function getUploadDir(formId, tglId) {
@@ -153,6 +219,8 @@ async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = 
 module.exports = {
   IMAGE_EXTS,
   getPhenomenonRules,
+  getDefaultPhenomenonRules,
+  normalizePhenomenonRules,
   getUploadDir,
   findUploadedImage,
   uploadedImageSrc,

@@ -164,7 +164,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 |---|---|---|
 | `users` | CRUD akun, multi-role, divisi, team role, NIP | Ya |
 | `forecasters` | Data forecaster & upload TTD | Ya |
-| `dashboard-products` | Pengaturan per produk (template EJS PDF, verifikator, webhook, sosmed, **caption sosmed (min. 3) + caption WA + AI generate** dan **jumlah Input Terakhir di Cari Template (0–3)** untuk Harian/Mingguan/Bandara, aset, flight doc defaults) | Ya |
+| `dashboard-products` | Pengaturan per produk (template EJS PDF, verifikator, webhook, sosmed, **caption sosmed (min. 3) + caption WA + AI generate** dan **jumlah Input Terakhir di Cari Template (0–3)** untuk Harian/Mingguan/Bandara, aset, flight doc defaults, **deteksi gambar fenomena infografis** Harian/Mingguan: kata kunci, pengecualian, sumber gambar di tab Infografis EJS) | Ya |
 | `sop` | SOP per shift & SOP per shift code | Ya |
 | `schedules` | Matriks jadwal bulanan, import (file CSV sheet Jadwal Dinas Operasional / tempel sheet / OCR Gemini), sel 2 shift per hari (popup **Shift utama / + Shift ke-2**, sel bergradasi 2 warna di matriks & PDF), publish/arsip, PDF, persetujuan tukar shift | Ya |
 | `assets` | Sumber citra atmosfer | Ya |

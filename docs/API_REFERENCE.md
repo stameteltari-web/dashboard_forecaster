@@ -92,7 +92,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/dashboard/infographic-png` | Auth (`type`, `tglId`/`recordId`, `slideId`; slide dirender ulang di server lalu dipotret Puppeteer → `image/png` 1080×1350) |
 | DELETE | `/dashboard/:type/:tglId` | Super (hapus record + file PDF/PNG) |
 | GET | `/dashboard-products`, `/dashboard-products/katim-forecaster` | — |
-| POST | `/dashboard-products` | Admin |
+| POST | `/dashboard-products` | Admin (`productSettings.<harian/mingguan>.phenomenonRules` divalidasi server; `null` = kembali ke bawaan) |
+| GET | `/dashboard-products/phenomenon-rules/:formId` | Admin. Aturan deteksi gambar fenomena infografis `{ rules, defaults, custom }`; 404 untuk form tanpa gambar fenomena. Rule: `{ id, label, keywords[], excludeKeywords[], image{asset}|{url}, enabled }`. `api.getPhenomenonRules` |
 | GET/PUT | `/dashboard-products/ejs-template/:filename` | Admin |
 | POST | `/dashboard-products/ejs-preview` | Admin |
 | GET | `/logbook` | — (24 jam terakhir) |

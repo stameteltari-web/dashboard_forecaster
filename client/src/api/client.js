@@ -238,6 +238,7 @@ const api = {
   // Dashboard Products Visibility
   getDashboardProducts: () => fetchWithError(`${API_BASE}/dashboard-products`),
   saveDashboardProducts: (config) => postJSON(`${API_BASE}/dashboard-products`, config),
+  getPhenomenonRules: (formId) => fetchWithError(`${API_BASE}/dashboard-products/phenomenon-rules/${encodeURIComponent(formId)}`),
 
   // Logbook
   getLogbook: () => fetchWithError(`${API_BASE}/logbook`),

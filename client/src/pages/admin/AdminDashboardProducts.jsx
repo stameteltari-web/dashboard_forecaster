@@ -24,6 +24,7 @@ import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
 import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
 import LewotobiSettingsPanel from '../../components/admin/LewotobiSettingsPanel';
+import PhenomenonRulesPanel from '../../components/admin/PhenomenonRulesPanel';
 import SosmedCaptionSettings from '../../components/admin/SosmedCaptionSettings';
 
 const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'flight', 'nowcasting'];
@@ -37,6 +38,9 @@ const CONFIGURABLE_FORMS = [
   { id: 'flight', label: 'Flight Document', ejsFile: 'flight-doc.ejs' },
   { id: 'nowcasting', label: 'Nowcasting (Perban 9)', ejsFile: '' },
 ];
+
+// Form yang slide Dinamika/Berita Atmosfer-nya memakai gambar fenomena (aturan bisa diatur admin).
+const PHENOMENON_FORMS = ['harian', 'mingguan'];
 
 const CONFIG_TABS = [
   { id: 'general', label: 'Verifikator & Umum', icon: UserCheck },
@@ -789,7 +793,21 @@ export default function AdminDashboardProducts() {
         )}
 
         {/* Tab 3: Infografis EJS (Strictly locked to selectedProduct) */}
-        {activeTab === 'infographics' && <AdminInfographics lockedFormId={selectedProduct} />}
+        {activeTab === 'infographics' && (
+          <div className="space-y-4">
+            {PHENOMENON_FORMS.includes(selectedProduct) && (
+              <PhenomenonRulesPanel
+                formId={selectedProduct}
+                formLabel={activeFormMeta.label}
+                currentSetting={currentSetting}
+                updateProductSetting={updateProductSetting}
+                onSave={handleSave}
+                isSaving={isSaving}
+              />
+            )}
+            <AdminInfographics lockedFormId={selectedProduct} />
+          </div>
+        )}
 
         {/* Tab 4: Template Narasi (Strictly locked to selectedProduct) */}
         {activeTab === 'templates' && <AdminTemplates lockedProduct={selectedProduct} />}

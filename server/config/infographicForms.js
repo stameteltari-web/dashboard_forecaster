@@ -110,11 +110,22 @@ const COMMON_ASSET_FIELDS = [
 // gambarnya kosong/gagal diambil, dashboard meminta upload manual sebelum infografis dibuat.
 // Siklon, Kelvin, Rossby: sengaja tanpa URL — gambar diunggah manual saat infografis dibuat
 // (keputusan pemilik project, 2026-12-11).
+// Bawaan; admin dapat mengubah per form di Admin → Produk Dashboard → Infografis EJS
+// (productSettings.<form>.phenomenonRules, lihat utils/infographicPhenomena.js).
+// Kata kunci dicocokkan sebagai kata utuh ("siklon" tidak cocok dengan "siklonik"); frasa di
+// excludeKeywords dibuang dulu dari poin sebelum dicocokkan (2026-12-18, permintaan pemilik project:
+// sirkulasi siklonik bukan siklon/bibit siklon).
 const SIGNIFICANT_PHENOMENA = [
-  { id: 'siklon', label: 'Siklon / Bibit Siklon Tropis', keywords: ['bibit siklon', 'siklon', 'tropical cyclone', 'badai tropis'], image: { url: '' } },
-  { id: 'mjo', label: 'Madden-Julian Oscillation (MJO)', keywords: ['madden-julian', 'madden julian', 'mjo'], image: { asset: 'mjo' } },
-  { id: 'kelvin', label: 'Gelombang Kelvin', keywords: ['kelvin'], image: { url: '' } },
-  { id: 'rossby', label: 'Gelombang Rossby', keywords: ['rossby'], image: { url: '' } },
+  {
+    id: 'siklon',
+    label: 'Siklon / Bibit Siklon Tropis',
+    keywords: ['bibit siklon', 'siklon', 'tropical cyclone', 'badai tropis'],
+    excludeKeywords: ['sirkulasi siklonik'],
+    image: { url: '' },
+  },
+  { id: 'mjo', label: 'Madden-Julian Oscillation (MJO)', keywords: ['madden-julian', 'madden julian', 'mjo'], excludeKeywords: [], image: { asset: 'mjo' } },
+  { id: 'kelvin', label: 'Gelombang Kelvin', keywords: ['kelvin'], excludeKeywords: [], image: { url: '' } },
+  { id: 'rossby', label: 'Gelombang Rossby', keywords: ['rossby'], excludeKeywords: [], image: { url: '' } },
 ];
 
 const INFOGRAPHIC_FORMS = [
@@ -608,6 +619,7 @@ function getInfographicFormById(formId) {
 
 module.exports = {
   INFOGRAPHIC_FORMS,
+  SIGNIFICANT_PHENOMENA,
   DEFAULT_STARTER_EJS,
   getInfographicFormById,
 };

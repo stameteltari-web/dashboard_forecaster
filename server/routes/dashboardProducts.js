@@ -9,6 +9,7 @@ const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
 const { clearCache } = require('../services/pdfService');
+const { getDefaultPhenomenonRules, normalizePhenomenonRules } = require('../utils/infographicPhenomena');
 
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates');
 const ALLOWED_EJS = new Set([
@@ -108,9 +109,32 @@ router.post('/ejs-preview', requireAuth, requireRole('admin'), (req, res) => {
 });
 
 // POST /api/dashboard-products (admin & superadmin)
+// Aturan deteksi gambar fenomena infografis (Harian/Mingguan): aktif, bawaan, dan apakah diubah admin.
+router.get('/phenomenon-rules/:formId', requireAuth, requireRole('admin'), (req, res) => {
+  const formId = String(req.params.formId || '');
+  const defaults = getDefaultPhenomenonRules(formId);
+  if (!defaults.length) {
+    return res.status(404).json({ status: 'error', error: 'Form ini tidak memakai gambar fenomena' });
+  }
+  const stored = dashboardProductsService.getConfig().productSettings?.[formId]?.phenomenonRules;
+  const custom = normalizePhenomenonRules(stored);
+  res.json({ status: 'success', rules: custom || defaults, defaults, custom: Boolean(custom) });
+});
+
 router.post('/', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    const saved = dashboardProductsService.saveConfig(req.body);
+    const body = req.body || {};
+    if (body.productSettings && typeof body.productSettings === 'object') {
+      Object.entries(body.productSettings).forEach(([formId, setting]) => {
+        if (!setting || typeof setting !== 'object' || !('phenomenonRules' in setting)) return;
+        if (!getDefaultPhenomenonRules(formId).length || setting.phenomenonRules == null) {
+          delete setting.phenomenonRules; // null = kembali ke bawaan
+          return;
+        }
+        setting.phenomenonRules = normalizePhenomenonRules(setting.phenomenonRules) || [];
+      });
+    }
+    const saved = dashboardProductsService.saveConfig(body);
     await auditLog(req, 'dashboard.products.update', { count: saved.visibleIds.length });
     res.json({ status: 'success', data: saved });
   } catch (err) {

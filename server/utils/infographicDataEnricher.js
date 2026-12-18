@@ -308,16 +308,45 @@ function cleanPoint(text) {
   return stripHtml(String(text || '').replace(/<br\s*\/?>/gi, '\n'));
 }
 
+function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Pola kata utuh (huruf/angka sebelum & sesudah kata kunci tidak boleh menempel), mis. "siklon"
+// tidak cocok dengan "siklonik". Spasi di kata kunci boleh berupa spasi/tanda hubung apa pun.
+function phraseRegex(phrase) {
+  const body = String(phrase || '')
+    .trim()
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map(escapeRegExp)
+    .join('[\\s-]+');
+  if (!body) return null;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${body}(?=$|[^\\p{L}\\p{N}])`, 'giu');
+}
+
+/** Apakah teks menyebut fenomena: frasa pengecualian dibuang dulu, lalu kata kunci dicari sebagai kata utuh. */
+function ruleMatchesText(rule, text) {
+  if (!rule || rule.enabled === false) return false;
+  let lower = String(text || '').toLowerCase();
+  (rule.excludeKeywords || []).forEach((ex) => {
+    const re = phraseRegex(ex);
+    if (re) lower = lower.replace(re, '$1 ');
+  });
+  return (rule.keywords || []).some((kw) => {
+    const re = phraseRegex(kw);
+    return re ? re.test(lower) : false;
+  });
+}
+
 /**
  * Cocokkan setiap poin dinamika dengan aturan fenomena (urutan aturan = prioritas).
  * Hasil: [{ text, matches: [ruleId, ...] }]
  */
 function matchPhenomena(points, rules = []) {
   return (points || []).map((text) => {
-    const lower = String(text || '').toLowerCase();
-    const matches = (rules || [])
-      .filter((rule) => (rule.keywords || []).some((kw) => kw && lower.includes(String(kw).toLowerCase())))
-      .map((rule) => rule.id);
+    const matches = (rules || []).filter((rule) => ruleMatchesText(rule, text)).map((rule) => rule.id);
     return { text, matches };
   });
 }
@@ -652,6 +681,7 @@ module.exports = {
   enrichInfographicData,
   buildInfographicAssets,
   matchPhenomena,
+  ruleMatchesText,
   NTT_KABUPATEN,
   LEVEL_DEFS,
   MINGGUAN_ISLANDS,
