@@ -124,7 +124,7 @@ export default function DashboardPage() {
       navigate(`/nowcasting?id=${row.recordId}&tab=infographic`);
       return;
     }
-    if (row.type === 'aerodrome' || row.type === 'flight') {
+    if (row.type === 'aerodrome' || row.type === 'flight' || row.type === 'lewotobi') {
       if (row.pdfUrl) {
         window.open(row.pdfUrl, '_blank', 'noopener,noreferrer');
       } else {
@@ -136,7 +136,7 @@ export default function DashboardPage() {
   };
 
   const handleArchivePrint = (row) => {
-    if (row.type === 'aerodrome' || row.type === 'flight') {
+    if (row.type === 'aerodrome' || row.type === 'flight' || row.type === 'lewotobi') {
       if (row.pdfUrl) {
         const link = document.createElement('a');
         link.href = row.pdfUrl;
@@ -524,6 +524,7 @@ export default function DashboardPage() {
             if (row.type === 'bandara') return handleNavBandara(row);
             if (row.type === 'aerodrome') return navigate('/aerodrome');
             if (row.type === 'flight') return navigate('/flight-doc');
+            if (row.type === 'lewotobi') return navigate(`/lewotobi?id=${row.recordId}`);
             if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
           }}
           onSosmed={(row) => handleOpenInfographic(row, { send: true })}

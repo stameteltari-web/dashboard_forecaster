@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    /* Informasi Cuaca Kawasan G. Lewotobi Laki-Laki — A4, selalu 1 halaman. */
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 210mm; height: 297mm; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page { width: 210mm; height: 297mm; overflow: hidden; position: relative; }
+    .content { padding: 0 16mm; }
+    .judul { text-align: center; margin-top: 4mm; line-height: 1.45; }
+    .judul .j1, .judul .j2 { font-weight: bold; font-size: 11pt; }
+    .judul .periode { font-size: 10.5pt; margin-top: 1mm; }
+    table.isi { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: <%= fontPt %>pt; line-height: 1.38; }
+    table.isi td { border: 1px solid #000; padding: 1.6mm 2.2mm; vertical-align: top; text-align: justify; }
+    td.radar { text-align: center !important; padding: 1.5mm; }
+    td.radar img { max-width: 100%; max-height: <%= radarMm %>mm; object-fit: contain; display: block; margin: 0 auto; }
+    .radar-kosong { height: <%= radarMm %>mm; display: flex; align-items: center; justify-content: center; color: #888; font-style: italic; }
+    .label { font-weight: bold; }
+    ol.rek { padding-left: 5mm; }
+    ol.rek li { margin-top: 0.6mm; }
+    .ket { margin-top: 1.6mm; }
+    .ket-row { display: flex; gap: 2mm; }
+    .ket-row .lv { min-width: 16mm; }
+
+    .footer-wrapper { position: relative; margin-top: 6mm; }
+    .footer-ttd { display: table; width: 100%; font-size: 10.5pt; }
+    .ttd-left, .ttd-right { display: table-cell; width: 50%; vertical-align: top; text-align: center; line-height: 1.5; }
+    .ttd-img-area { height: 17mm; position: relative; margin: 1mm auto; width: 150px; }
+    .ttd-img-area img.ttd-img { height: 17mm; object-fit: contain; position: absolute; left: 55%; top: 50%; transform: translate(-50%, -50%); z-index: 1; }
+    img.cap-img { height: 29mm; object-fit: contain; position: absolute; left: 2%; bottom: 11mm; opacity: 0.9; z-index: 2; }
+    .ttd-name { font-weight: bold; text-decoration: underline; }
+    .ttd-nip { font-size: 9.5pt; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <%- include('kop-surat', { LOGO_URL: LOGO_URL }) %>
+    <div class="content">
+      <div class="judul">
+        <div class="j1">INFORMASI CUACA</div>
+        <div class="j2">KAWASAN GUNUNG LEWOTOBI LAKI-LAKI DAN SEKITARNYA</div>
+        <div class="periode">(Pemutakhiran untuk tanggal <%= periodeMulai %><br />s/d <%= periodeAkhir %>)</div>
+      </div>
+
+      <table class="isi">
+        <tr>
+          <td class="radar">
+            <% if (radarSrc) { %>
+              <img src="<%= radarSrc %>" alt="Citra radar" />
+            <% } else { %>
+              <div class="radar-kosong">Citra radar belum diunggah</div>
+            <% } %>
+          </td>
+        </tr>
+        <tr><td><%= narasi %></td></tr>
+        <% if (mode === 'PD' && dampak) { %>
+          <tr><td><span class="label">Potensi Dampak:</span><br /><%= dampak %></td></tr>
+        <% } %>
+        <tr>
+          <td>
+            <span class="label">Rekomendasi:</span>
+            <% if (rekomendasi.length > 1) { %>
+              <ol class="rek">
+                <% rekomendasi.forEach(function (r) { %><li><%= r %></li><% }) %>
+              </ol>
+            <% } else { %>
+              <div><%= rekomendasi[0] || '' %></div>
+            <% } %>
+            <% if (mode === 'PD') { %>
+              <div class="ket">
+                <div class="label">Keterangan</div>
+                <% keterangan.forEach(function (k) { %>
+                  <div class="ket-row"><span class="lv"><%= k.level %></span><span>: <%= k.text %></span></div>
+                <% }) %>
+              </div>
+            <% } %>
+          </td>
+        </tr>
+      </table>
+
+      <div class="footer-wrapper">
+        <% if (CAP_URL) { %><img class="cap-img" src="<%= CAP_URL %>" alt="Cap" /><% } %>
+        <div class="footer-ttd">
+          <div class="ttd-left">
+            <p>Mengetahui</p>
+            <p>Kepala Stasiun</p>
+            <div class="ttd-img-area">
+              <% if (KEPALA_TTD_URL) { %><img class="ttd-img" src="<%= KEPALA_TTD_URL %>" alt="TTD Kepala Stasiun" /><% } %>
+            </div>
+            <p class="ttd-name"><%= KEPALA_NAMA %></p>
+            <p class="ttd-nip">NIP. <%= KEPALA_NIP %></p>
+          </div>
+          <div class="ttd-right">
+            <p>Kupang, <%= tanggalTtd %></p>
+            <p>Prakirawan</p>
+            <div class="ttd-img-area">
+              <% if (FORECASTER_TTD_URL) { %><img class="ttd-img" src="<%= FORECASTER_TTD_URL %>" alt="TTD Prakirawan" /><% } %>
+            </div>
+            <p class="ttd-name"><%= forecaster %></p>
+            <p class="ttd-nip">NIP. <%= forecasterNip || '-' %></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

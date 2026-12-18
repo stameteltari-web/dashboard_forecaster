@@ -8,6 +8,7 @@ export const PRODUCT_FILTERS = [
   { id: 'mingguan', label: 'Mingguan' },
   { id: 'bandara', label: 'Bandara' },
   { id: 'aerodrome', label: 'Aerodrome & WS' },
+  { id: 'lewotobi', label: 'Lewotobi' },
   { id: 'flight', label: 'Flight Doc' },
   { id: 'nowcasting', label: 'Nowcasting' },
 ];
@@ -18,7 +19,7 @@ export const QC_OPTIONS = ['NEED QC', 'QC PASS', 'REJECTED', 'REVISION'];
 export const DOC_STATUS_GROUPS = [
   { label: 'Sosmed (Harian, Mingguan, Bandara, Nowcasting)', options: ['Belum Terkirim', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi'] },
   { label: 'Aerodrome & WS Warning', options: ['ACTIVE', 'CANCELLED', 'ENDED'] },
-  { label: 'Flight Document', options: ['PDF SIAP', 'TERSIMPAN'] },
+  { label: 'Flight Document & Info Lewotobi', options: ['PDF SIAP', 'TERSIMPAN'] },
 ];
 
 export const PRODUCT_BADGE = {
@@ -28,6 +29,7 @@ export const PRODUCT_BADGE = {
   aerodrome: 'bg-[#F36821]/12 text-[#c4541a] border-[#F36821]/30',
   nowcasting: 'bg-amber-100 text-amber-800 border-amber-300',
   flight: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  lewotobi: 'bg-[#7F4924]/10 text-[#7F4924] border-[#7F4924]/25',
 };
 
 const QC_BADGE = {

@@ -23,15 +23,17 @@ import { MAIN_PRODUCTS, OTHER_PRODUCTS, DATABASE_NAV } from '../../components/la
 import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
 import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
+import LewotobiSettingsPanel from '../../components/admin/LewotobiSettingsPanel';
 import SosmedCaptionSettings from '../../components/admin/SosmedCaptionSettings';
 
-const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
+const DEFAULT_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'flight', 'nowcasting'];
 
 const CONFIGURABLE_FORMS = [
   { id: 'harian', label: 'Peringatan Dini Harian', ejsFile: 'harian.ejs' },
   { id: 'mingguan', label: 'Prospek Mingguan', ejsFile: 'mingguan.ejs' },
   { id: 'bandara', label: 'Peringatan Bandara', ejsFile: '' },
   { id: 'aerodrome', label: 'Aerodrome & WS Warning', ejsFile: 'aerodrome-warning.ejs' },
+  { id: 'lewotobi', label: 'Info Cuaca Lewotobi', ejsFile: '' },
   { id: 'flight', label: 'Flight Document', ejsFile: 'flight-doc.ejs' },
   { id: 'nowcasting', label: 'Nowcasting (Perban 9)', ejsFile: '' },
 ];
@@ -649,6 +651,13 @@ export default function AdminDashboardProducts() {
                   </div>
                 )}
               </div>
+            )}
+
+            {selectedProduct === 'lewotobi' && (
+              <LewotobiSettingsPanel
+                currentSetting={currentSetting}
+                updateProductSetting={updateProductSetting}
+              />
             )}
 
             {selectedProduct === 'nowcasting' && (

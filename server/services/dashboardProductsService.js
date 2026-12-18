@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const { DEFAULT_SETTINGS: LEWOTOBI_DEFAULTS } = require('../config/lewotobi');
 
 const CONFIG_FILE = path.join(__dirname, '../data_dashboard_products.json');
 
-const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
+const DEFAULT_VISIBLE_IDS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'flight', 'nowcasting'];
 
 const DEFAULT_PRODUCT_SETTINGS = {
   harian: {
@@ -80,6 +81,12 @@ const DEFAULT_PRODUCT_SETTINGS = {
     webhooks: [],
     sosmedEnabled: true,
     formAssets: [],
+  },
+  // Info Cuaca Kawasan G. Lewotobi Laki-Laki: daftar kecamatan & rekomendasi bawaan (config/lewotobi.js).
+  lewotobi: {
+    pdfTemplate: '', // PDF memakai templates/lewotobi.ejs (tidak diedit dari admin)
+    sosmedEnabled: false,
+    ...LEWOTOBI_DEFAULTS,
   },
 };
 

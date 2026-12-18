@@ -559,6 +559,46 @@ async function generateAerodromeWarningPDF(data, outputPath) {
   }
 }
 
+// ── Info Cuaca Kawasan G. Lewotobi Laki-Laki (A4, 1 halaman) ────────────────
+// Font & tinggi radar mengecil bila teks panjang supaya PDF tetap 1 halaman.
+async function buildLewotobiHtml(data) {
+  const textLen = [data.narasi, data.dampak, ...(data.rekomendasi || [])].join(' ').length;
+  let fontPt = 10.5;
+  let radarMm = data.mode === 'PD' ? 84 : 100;
+  if (data.mode === 'PD') {
+    if (textLen > 2400) { fontPt = 8; radarMm = 58; }
+    else if (textLen > 1900) { fontPt = 8.5; radarMm = 66; }
+    else if (textLen > 1400) { fontPt = 9.5; radarMm = 74; }
+  } else if (textLen > 900) {
+    fontPt = 9.5; radarMm = 88;
+  }
+  const forecasterTtd = await resolvePersonTtdBase64(data.forecasterTtd);
+  return renderTemplate('lewotobi', {
+    ...data,
+    rekomendasi: data.rekomendasi || [],
+    keterangan: data.keterangan || [],
+    radarSrc: loadUploadImageBase64(data.radarSrc),
+    fontPt,
+    radarMm,
+    LOGO_URL: getBmkgLogoBase64(),
+    CAP_URL: loadLocalImageBase64('cap-stasiun.png'),
+    KEPALA_TTD_URL: loadLocalImageBase64('kepala-ttd.png'),
+    KEPALA_NAMA: KEPALA_STASIUN.nama,
+    KEPALA_NIP: KEPALA_STASIUN.nip,
+    FORECASTER_TTD_URL: forecasterTtd,
+  });
+}
+
+async function generateLewotobiPDF(data, outputPath) {
+  const html = await buildLewotobiHtml(data);
+  return generatePDF(html, outputPath);
+}
+
+async function generateLewotobiPreview(data) {
+  const html = await buildLewotobiHtml(data);
+  return generatePreviewPNG(html);
+}
+
 module.exports = {
   renderTemplate,
   generatePDF,
@@ -572,6 +612,8 @@ module.exports = {
   generateFlightDocAssetPDFBuffer,
   mergeFlightDocPDFBuffers,
   generateAerodromeWarningPDF,
+  generateLewotobiPDF,
+  generateLewotobiPreview,
   clearCache,
   KEPALA_STASIUN,
 };

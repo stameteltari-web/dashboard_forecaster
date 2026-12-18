@@ -326,6 +326,16 @@ const api = {
   previewFlightDocPuppeteer: (payload) => postJSON(`${API_BASE}/flight-doc/preview-puppeteer`, payload),
   generateFlightDocPdf: (payload) => postJSON(`${API_BASE}/flight-doc/generate-pdf`, payload),
 
+  // Info Cuaca Kawasan G. Lewotobi Laki-Laki
+  getLewotobiOptions: () => fetchWithError(`${API_BASE}/lewotobi/options`),
+  listLewotobi: (tgl) => fetchWithError(`${API_BASE}/lewotobi/list?tgl=${encodeURIComponent(tgl)}`),
+  getLatestLewotobi: () => fetchWithError(`${API_BASE}/lewotobi/latest`),
+  getLewotobi: (id) => fetchWithError(`${API_BASE}/lewotobi/${encodeURIComponent(id)}`),
+  saveLewotobi: (payload) => postJSON(`${API_BASE}/lewotobi/save`, payload),
+  previewLewotobi: (payload) => postJSON(`${API_BASE}/lewotobi/preview`, payload),
+  deleteLewotobi: (id) => fetchWithError(`${API_BASE}/lewotobi/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  downloadLewotobiPdf: (id) => getForFile(`${API_BASE}/lewotobi/${encodeURIComponent(id)}/pdf`, `Info_Cuaca_Lewotobi_${id}.pdf`),
+
   // Aerodrome & Wind Shear Warning
   getAerodromeWarnings: (params = {}) => {
     const qs = new URLSearchParams();

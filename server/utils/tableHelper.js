@@ -9,6 +9,7 @@ const TABLE_MAP = {
   aerodrome: 'database_aerodrome_warnings',
   flight: 'database_flight_doc',
   nowcasting: 'database_nowcasting',
+  lewotobi: 'database_lewotobi',
 };
 
 /**

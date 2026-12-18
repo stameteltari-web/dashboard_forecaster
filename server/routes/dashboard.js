@@ -468,7 +468,7 @@ router.delete('/:type/:tglId', requireAuth, requireRole('superadmin'), async (re
     const { type, tglId } = req.params;
     const table = getTableForType(type);
 
-    if (type === 'aerodrome' || type === 'flight') {
+    if (type === 'aerodrome' || type === 'flight' || type === 'lewotobi') {
       const { rows } = await pool.query(`SELECT pdf_file_path FROM ${table} WHERE id = $1`, [tglId]);
       if (rows[0]?.pdf_file_path) {
         const cleanRel = rows[0].pdf_file_path.replace(/^\/+/, '');

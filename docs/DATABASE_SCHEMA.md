@@ -112,6 +112,12 @@ Status standar (divalidasi di `utils/security.js`):
 
 Konfigurasi yang **tidak** di database **[FAKTA]**: `server/data_dashboard_products.json` (pengaturan produk: template PDF, mode verifikator, webhook, sosmed enabled, aset form, jam operasional aerodrome) dan `server/data_display_config.json`.
 
+
+### 3.6 Info Cuaca Lewotobi (migration 034, 2026-12-18 — belum dijalankan)
+| Tabel | Catatan |
+|---|---|
+| `database_lewotobi` | Satu baris per terbitan (PK `id`): `tgl_id` + `jam_mulai` (`HH.MM` WITA), `durasi_jam` (1–3, CHECK), `tgl_berakhir`, `jam_berakhir`, `mode` (`NORMAL`/`PD`, CHECK), `input_json JSONB` (pilihan form untuk edit), `narasi`, `dampak`, `rekomendasi_json JSONB`, `radar_path` (`/uploads/lewotobi/…`), `forecaster`, `nip`, `status_qc` (default `QC PASS`), `pdf_file_path`, `created_at`, `updated_at`. Index `(tgl_id DESC, jam_mulai DESC)`. Server memeriksa keberadaan tabel (`to_regclass`), jadi Arsip & dashboard tetap jalan sebelum migration |
+
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.
 - Data akun personel ada di migration `009`, `013`, `015`, `016` (data pribadi — jangan disalin ke dokumen/issue).

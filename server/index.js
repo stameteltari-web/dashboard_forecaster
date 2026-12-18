@@ -63,6 +63,7 @@ app.use(cors({
 }));
 app.use('/api/pdf', express.json({ limit: '10mb' }));
 app.use('/api/flight-doc', express.json({ limit: '25mb' }));
+app.use('/api/lewotobi', express.json({ limit: '10mb' }));
 // Import CSV GTS (TAF/METAR) bisa > 1 MB untuk rentang beberapa minggu
 app.use(['/api/taf-db/import-csv', '/api/metar-db/import-csv'], express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
@@ -96,6 +97,7 @@ app.use('/api/weekly', require('./routes/weekly'));
 app.use('/api/bandara', require('./routes/bandara'));
 app.use('/api/aerodrome', require('./routes/aerodrome'));
 app.use('/api/flight-doc', require('./routes/flightDoc'));
+app.use('/api/lewotobi', require('./routes/lewotobi'));
 app.use('/api/nowcasting', require('./routes/nowcasting'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/qc', require('./routes/qc'));

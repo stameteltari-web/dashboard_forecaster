@@ -11,6 +11,7 @@ const HarianPage = lazy(() => import('@/pages/HarianPage'));
 const MingguanPage = lazy(() => import('@/pages/MingguanPage'));
 const BandaraPage = lazy(() => import('@/pages/BandaraPage'));
 const AerodromePage = lazy(() => import('@/pages/AerodromePage'));
+const LewotobiPage = lazy(() => import('@/pages/LewotobiPage'));
 const TafValidatorPage = lazy(() => import('@/pages/TafValidatorPage'));
 const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
 // Nowcasting sementara tidak dipakai (kembali Under Construction). Halaman & API tetap dipertahankan.
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/mingguan" element={<ProtectedRoute><MainShell><MingguanPage /></MainShell></ProtectedRoute>} />
             <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />
             <Route path="/aerodrome" element={<ProtectedRoute><MainShell><AerodromePage /></MainShell></ProtectedRoute>} />
+            <Route path="/lewotobi" element={<ProtectedRoute><MainShell><LewotobiPage /></MainShell></ProtectedRoute>} />
             <Route path="/flight-doc" element={<ProtectedRoute><MainShell><FlightDocPage /></MainShell></ProtectedRoute>} />
             {/* <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} /> */}
             <Route path="/nowcasting" element={<ProtectedRoute><MainShell><UnderConstructionPage title="NOWCASTING" subtitle="Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)" iconClass="fas fa-bolt" /></MainShell></ProtectedRoute>} />

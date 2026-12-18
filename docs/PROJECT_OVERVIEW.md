@@ -23,6 +23,7 @@ Portal internal untuk **produksi, QC, arsip, dan distribusi produk informasi cua
 - Peringatan Cuaca Bandara (H+1) — `/bandara`
 - Aerodrome Warning & Wind Shear Warning (AD/WS WRNG) — `/aerodrome`
 - Flight Document (dokumen penerbangan TAF/METAR/SIGMET + chart) — `/flight-doc`
+- Informasi Cuaca Kawasan G. Lewotobi Laki-Laki (Normal / Peringatan Dini, PDF 1 halaman, pemutakhiran 1–3 jam) — `/lewotobi` (sejak 2026-12-18)
 - Nowcasting (peringatan dini cuaca ekstrem sesaat, Perban 9/2022) — `/nowcasting` — **sementara Under Construction** (halaman & API dipertahankan, tidak dipakai)
 - Database TAF & METAR, Verifikasi TAF (SOP/024/DM/X/2025), Performa forecaster
 - Jadwal dinas bulanan, tukar shift, SOP per shift, logbook, ticker, quick links
@@ -56,6 +57,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Prospek Mingguan | `/mingguan` | Aktif | Prakiraan & prospek cuaca mingguan NTT (SEL / JUM) |
 | Peringatan Bandara | `/bandara` | Aktif | Prakiraan & peringatan cuaca Bandara El Tari, H+1 |
 | Aerodrome Warning | `/aerodrome` | Aktif | Pembuatan, penyebaran, pembatalan & pengakhiran AD & WS WRNG |
+| Info Cuaca Lewotobi | `/lewotobi` | Aktif (perlu migration 034) | Informasi cuaca Kawasan G. Lewotobi Laki-Laki: Normal (Template 1) / Cuaca Buruk PD (Template 2) → PDF; self QC |
 | Flight Document | `/flight-doc` | UC (label) | Ditandai UC di menu, tetapi halaman `FlightDocPage` & API sudah berjalan |
 | NOWCASTING | `/nowcasting` | UC | Peringatan dini cuaca ekstrem sesaat (Perban No. 9/2022); sementara tidak dipakai, kode dipertahankan |
 | ~~Jadwal Dinas & Tukar Shift~~ | `/jadwal-dinas` | Disembunyikan | Route & menu dikomentari; API jadwal tetap aktif, dikelola via `/admin/schedules` |

@@ -502,11 +502,57 @@ function nowMinus(value, now) {
   return now.getTime() - new Date(value).getTime();
 }
 
+// ── Adapter: Info Cuaca Lewotobi (migration 034) ────────────────────────────
+async function lewotobiCard(now = new Date()) {
+  const base = {
+    id: 'lewotobi', label: 'Info Cuaca Lewotobi', subtitle: 'Kawasan G. Lewotobi Laki-Laki', type: 'lewotobi',
+    target: witaDateStr(now), steps: [], rowRef: null, meta: {},
+  };
+  const exists = await pool.query("SELECT to_regclass('database_lewotobi') IS NOT NULL AS ok");
+  if (!exists.rows[0]?.ok) {
+    return {
+      ...base, targetLabel: 'Pemutakhiran 1–3 jam', stage: 'setup', stageLabel: 'Belum siap', severity: 'off',
+      alerts: ['Migration 034 belum dijalankan'], info: [], primaryAction: null,
+    };
+  }
+  const today = witaDateStr(now);
+  const { rows } = await pool.query(
+    `SELECT id, mode, jam_mulai, jam_berakhir, input_json->>'level' AS level,
+            to_char(tgl_berakhir, 'YYYY-MM-DD') AS tgl_akhir, (tgl_id = $1::date) AS is_today
+       FROM database_lewotobi ORDER BY tgl_id DESC, jam_mulai DESC, id DESC LIMIT 6`, [today]
+  );
+  const todayRows = rows.filter((r) => r.is_today);
+  const last = rows[0];
+  const info = todayRows.slice(0, 3).map((r) => `${r.jam_mulai}–${r.jam_berakhir} · ${r.mode === 'PD' ? `PD ${r.level || ''}`.trim() : 'Normal'}`);
+  if (!last) {
+    return {
+      ...base, targetLabel: 'Belum ada terbitan', stage: 'idle', stageLabel: 'Belum ada terbitan', severity: 'off',
+      alerts: [], info: [], primaryAction: { key: 'open', label: 'Buat Info Cuaca' },
+    };
+  }
+  // Akhir berlaku terbitan terakhir (WITA = UTC+8).
+  const endMs = Date.parse(`${last.tgl_akhir}T${String(last.jam_berakhir).replace('.', ':')}:00+08:00`);
+  const valid = Number.isFinite(endMs) && endMs > now.getTime();
+  const pd = last.mode === 'PD';
+  return {
+    ...base,
+    targetLabel: `${todayRows.length} terbitan hari ini`,
+    stage: valid ? 'active' : 'expired',
+    stageLabel: valid ? `Berlaku s/d ${last.jam_berakhir} WITA` : 'Masa berlaku lewat',
+    severity: valid ? (pd ? 'danger' : 'ok') : 'warn',
+    alerts: valid ? (pd ? [`Cuaca buruk (PD ${last.level || ''}) berlaku`.replace(' )', ')')] : []) : ['Siapkan pemutakhiran'],
+    info: info.length ? info : ['Belum ada terbitan hari ini'],
+    meta: { lastId: last.id, mode: last.mode },
+    primaryAction: { key: 'open', label: valid ? 'Buka Form' : 'Buat Pemutakhiran' },
+  };
+}
+
 const ADAPTERS = {
   harian: (ctx) => harianCard(ctx.today),
   mingguan: (ctx) => mingguanCard(ctx.today),
   bandara: (ctx) => bandaraCard(ctx.today),
   aerodrome: () => aerodromeCard(),
+  lewotobi: (ctx) => lewotobiCard(ctx.now),
   flight: (ctx) => flightCard(ctx.now),
   'database-taf': (ctx) => tafCard(ctx.now),
   'database-metar': (ctx) => metarCard(ctx.now),

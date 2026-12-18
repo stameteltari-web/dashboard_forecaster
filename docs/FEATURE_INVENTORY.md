@@ -13,6 +13,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Prospek Mingguan | `/mingguan` | Aktif | `MingguanPage.jsx` |
 | Peringatan Bandara (H+1) | `/bandara` | Aktif | `BandaraPage.jsx` |
 | Aerodrome & WS Warning | `/aerodrome` | Aktif | `AerodromePage.jsx` |
+| Info Cuaca Lewotobi | `/lewotobi` | Aktif (2026-12-18; tabel dari migration 034) | `LewotobiPage.jsx` |
 | Flight Document | `/flight-doc` | Halaman & API ada; nav menandai `implemented: false` / "UNDER CONSTRUCTION" | `FlightDocPage.jsx` |
 | Nowcasting | `/nowcasting` | **Under Construction** sejak 2026-12-11 (route menampilkan `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
 | Data TAF | `/database/taf` | Aktif (belum di-commit) | `DatabaseTafPage.jsx` |
@@ -77,6 +78,21 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **Form**: tanggal + jam UTC (termasuk jam kustom), validitas berangkat/tiba, nomor penerbangan & rute (default dari `flight_doc_settings`), TAF/METAR barat & timur, SIGMET, aset chart, shift leader, forecaster.
 - **Fitur**: ambil TAF/METAR & SIGMET via webhook n8n, ambil aset chart (HTTP langsung dengan fallback n8n), upload aset manual (maks 2 MB), preview Puppeteer, PDF gabungan, DOCX.
 - **API**: `/api/flight-doc/*`. **Tabel**: `database_flight_doc`, `flight_doc_settings`.
+
+### 2.5b Info Cuaca Kawasan G. Lewotobi Laki-Laki (2026-12-18)
+- Menggantikan dokumen Word manual (`11.00.docx` = Template 1 Normal, `PD 11.00.docx` = Template 2 Peringatan Dini). Hasil: **PDF A4 1 halaman** (`templates/lewotobi.ejs`: kop surat, judul, masa berlaku WITA, citra radar, narasi, potensi dampak & keterangan level untuk PD, rekomendasi, TTD Kepala Stasiun + cap dan Prakirawan). Font & tinggi radar dikecilkan otomatis bila teks panjang.
+- **Header**: tanggal, jam mulai (WITA, `HH.MM`), durasi **1 / 2 / 3 jam** → jam berakhir otomatis (boleh melewati tengah malam), forecaster, tombol **Pemutakhiran** (salin isian terbitan terakhir; jam mulai = jam berakhir terbitan itu; radar wajib baru), **Preview PDF**, **Simpan (QC PASS)**.
+- **Mode** Normal / Cuaca Buruk (PD):
+  - Normal: cuaca umumnya C/CB/B/BT (1–2 pilihan = rentang) + kecamatan (bawaan Wulanggitang & Ile Bura).
+  - PD: intensitas Sedang–Lebat (Waspada) / Lebat–Sangat Lebat (Siaga) / Sangat Lebat–Ekstrem (Awas), petir, angin kencang, kecamatan terdampak, rincian lokasi (mis. desa), arah datang awan (8 arah) + pergerakan, potensi dampak (Banjir, Tanah Longsor, Jalan Licin, Pohon Tumbang, Banjir Lahar Hujan) dengan lokasi sama / kecamatan lain.
+- **Kecamatan** (`KecamatanPicker`): grup Terdekat + Kab. Flores Timur (19), Sikka (21), Lembata (9), pencarian, tambah kecamatan lain. Daftar diatur admin.
+- **Teks otomatis** (`utils/lewotobiNarrative.js`): narasi, potensi dampak, dan rekomendasi (kata WASPADA/SIAGA/AWAS mengikuti intensitas) dirangkai dari pilihan; bisa diedit manual (penanda "Diedit manual") dan dikembalikan ke otomatis.
+- **Citra radar** (`RadarCropper`, canvas tanpa dependency): tempel Ctrl+V atau unggah screenshot, bingkai potong 4:3 yang bisa digeser/diubah ukurannya, **Pakai potongan terakhir** (posisi bingkai relatif disimpan di localStorage), panah merah arah gerak awan (mode PD) ditaruh dengan klik. Hasil JPEG ≤ 1600 px. Tidak ada overlay ke peta: screenshot sudah berisi peta dasar dan tidak membawa koordinat.
+- **Terbitan** per tanggal di panel samping: edit, unduh PDF, hapus. Dari Arsip dashboard: Preview/Unduh PDF, Edit (`/lewotobi?id=`), Riwayat.
+- Self QC: simpan langsung `QC PASS`. Tanpa sosmed. Draf form (tanpa gambar radar) di `useFormSession('lewotobi')`.
+- **Admin → Produk Dashboard → Info Cuaca Lewotobi**: daftar kecamatan per kabupaten, kecamatan terdekat, kecamatan bawaan Normal, rekomendasi bawaan Normal & PD (`productSettings.lewotobi`).
+- **Kartu dashboard** "Info Cuaca Lewotobi" (Prioritas & Status Produk): terbitan terakhir & masa berlakunya (PD berlaku = merah, Normal berlaku = hijau, lewat masa berlaku = kuning "Siapkan pemutakhiran"); sebelum migration: "Migration 034 belum dijalankan".
+- **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); radar di `uploads/lewotobi/`, PDF di `uploads/pdfs/`.
 
 ### 2.6 Nowcasting (sementara tidak dipakai — Under Construction)
 > Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengembalikan route di `App.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
@@ -152,8 +168,8 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | `database-webhooks` | Webhook n8n TAF/METAR & scheduler | Ya |
 | `templates`, `infographics`, `webhooks`, `sosmed` | Template narasi, slide EJS infografis, webhook, konfigurasi slide sosmed | **Tidak** — hanya dapat diakses lewat URL langsung **[FAKTA]** |
 
-## 4b. Sesi form (5 form produk)
-- Harian, Mingguan, Bandara, Aerodrome, dan Flight Doc menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.
+## 4b. Sesi form (6 form produk)
+- Harian, Mingguan, Bandara, Aerodrome, Flight Doc, dan Info Cuaca Lewotobi (tanpa gambar radar) menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.
 - Draf hanya di browser — **bukan** penyimpanan ke server. Simpan ke database tetap lewat tombol Simpan atau auto-save server (`useAutoSave`, default nonaktif).
 - Navigasi dari dashboard dengan tanggal tertentu (autoStart) didahulukan bila tanggalnya berbeda dari draf (Harian). Aerodrome hanya menyimpan draf setelah ada isian; Flight Doc setelah tanggal & jam dipilih dan tanpa aset.
 

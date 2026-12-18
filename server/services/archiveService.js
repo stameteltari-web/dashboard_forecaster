@@ -5,7 +5,7 @@ const dispatchTracker = require('./sosmedDispatchTracker');
 const { TABLE_MAP } = require('../utils/tableHelper');
 const { enrichInfographicData } = require('../utils/infographicDataEnricher');
 
-const TYPES = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'nowcasting'];
+const TYPES = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'flight', 'nowcasting'];
 const HMB = ['harian', 'mingguan', 'bandara'];
 const TYPE_LABELS = {
   harian: 'Peringatan Dini Harian 3 Hari',
@@ -14,6 +14,7 @@ const TYPE_LABELS = {
   aerodrome: 'Aerodrome Warning Wind Shear',
   flight: 'Flight Document',
   nowcasting: 'Nowcasting',
+  lewotobi: 'Info Cuaca Lewotobi',
 };
 const QC_VALUES = ['NEED QC', 'QC PASS', 'REJECTED', 'REVISION'];
 const SORTS = {
@@ -68,6 +69,22 @@ const BASE_SQL = `
     FROM database_nowcasting
 `;
 
+// Info Cuaca Lewotobi (migration 034) — hanya digabung bila tabelnya sudah ada.
+const LEWOTOBI_SQL = `
+  UNION ALL
+  SELECT 'lewotobi', id::text, tgl_id, created_at, forecaster, '',
+         status_qc, NULL, NULL, pdf_file_path, NULL,
+         jsonb_build_object('mode', mode, 'jamMulai', jam_mulai, 'jamBerakhir', jam_berakhir,
+           'level', input_json->>'level', 'cuaca', input_json->>'cuacaText',
+           'kecamatan', COALESCE(input_json->'kecamatan', '[]'::jsonb)),
+         concat_ws(' ', forecaster, narasi, dampak, 'Lewotobi', CASE WHEN mode = 'PD' THEN 'Cuaca Buruk PD ' || COALESCE(input_json->>'level', '') ELSE 'Normal' END)
+    FROM database_lewotobi
+`;
+
+function baseSql(hasLw) {
+  return hasLw ? BASE_SQL + LEWOTOBI_SQL : BASE_SQL;
+}
+
 const PAL_JOIN = `
   LEFT JOIN LATERAL (
     SELECT p.user_id, p.user_name, p.created_at FROM product_activity_logs p
@@ -83,6 +100,11 @@ const PAL_JOIN = `
 const NO_PAL_JOIN = `
   LEFT JOIN LATERAL (SELECT NULL::int AS user_id, NULL::text AS user_name, NULL::timestamptz AS created_at) c ON TRUE
   LEFT JOIN LATERAL (SELECT NULL::int AS user_id, NULL::text AS user_name, NULL::timestamptz AS created_at) e ON TRUE`;
+
+async function lewotobiTableExists() {
+  const { rows } = await pool.query("SELECT to_regclass('database_lewotobi') IS NOT NULL AS ok");
+  return rows[0]?.ok === true;
+}
 
 async function activityTableExists() {
   const { rows } = await pool.query("SELECT to_regclass('product_activity_logs') IS NOT NULL AS ok");
@@ -119,16 +141,16 @@ function flightSummary(x) {
   return { short: parts.join(' · '), full };
 }
 
-function enrichedSql(hasPal) {
+function enrichedSql(hasPal, hasLw) {
   return `
-    WITH b AS (${BASE_SQL}),
+    WITH b AS (${baseSql(hasLw)}),
     a AS (
       SELECT b.*,
         c.user_id AS created_uid, c.user_name AS created_name, c.created_at AS created_evt_at,
         e.user_id AS edited_uid, e.user_name AS edited_name, e.created_at AS edited_at,
         CASE
           WHEN b.type = 'aerodrome' THEN COALESCE(b.lifecycle, 'ACTIVE')
-          WHEN b.type = 'flight' THEN CASE WHEN COALESCE(b.pdf_file_path, '') <> '' THEN 'PDF SIAP' ELSE 'TERSIMPAN' END
+          WHEN b.type IN ('flight', 'lewotobi') THEN CASE WHEN COALESCE(b.pdf_file_path, '') <> '' THEN 'PDF SIAP' ELSE 'TERSIMPAN' END
           WHEN b.status_sosmed = 'Sending' AND NOT ((b.type || ':' || b.record_key) = ANY($1::text[])) THEN 'Belum Dikonfirmasi'
           ELSE COALESCE(b.status_sosmed, 'Belum Terkirim')
         END AS doc_status,
@@ -299,6 +321,14 @@ function toItem(r, summaries) {
     base.subType = `Nowcasting${x.productMode === 'UPDATE' ? ' (UPD)' : ''}`;
     base.summary = `${x.fenomena} (${x.jamBerlaku}-${x.jamBerakhir} ${x.zonaWaktu}) • ${x.wilayah}`;
     base.hasInfographic = true;
+  } else if (r.type === 'lewotobi') {
+    const kec = Array.isArray(x.kecamatan) ? x.kecamatan : [];
+    base.subType = `${x.jamMulai}–${x.jamBerakhir} WITA`;
+    base.summary = x.mode === 'PD'
+      ? `Cuaca Buruk (PD ${x.level || ''}) · ${kec.length} kecamatan`
+      : `Normal · ${x.cuaca || 'kondisi cuaca'}`;
+    base.summaryFull = kec.length ? `Kecamatan: ${kec.join(', ')}` : '';
+    base.pdfUrl = r.pdf_file_path ? `/api/lewotobi/${r.record_key}/pdf` : null;
   }
   return base;
 }
@@ -306,8 +336,8 @@ function toItem(r, summaries) {
 /** Daftar arsip terpaginasi + jumlah per kategori + daftar user untuk filter. */
 async function listArchive(query, { limitOverride } = {}) {
   const f = parseFilters(query);
-  const hasPal = await activityTableExists();
-  const head = enrichedSql(hasPal);
+  const [hasPal, hasLw] = await Promise.all([activityTableExists(), lewotobiTableExists()]);
+  const head = enrichedSql(hasPal, hasLw);
 
   const main = buildWhere(f);
   const limit = limitOverride || f.pageSize;
@@ -328,7 +358,7 @@ async function listArchive(query, { limitOverride } = {}) {
          FROM product_activity_logs p LEFT JOIN admin_users u ON u.id = p.user_id
         WHERE p.user_id IS NOT NULL ORDER BY p.user_id, p.created_at DESC`
     : 'SELECT NULL::int AS id, NULL::text AS name WHERE FALSE';
-  const forecastersSql = `SELECT DISTINCT TRIM(forecaster) AS name FROM (${BASE_SQL}) b
+  const forecastersSql = `SELECT DISTINCT TRIM(forecaster) AS name FROM (${baseSql(hasLw)}) b
     WHERE COALESCE(TRIM(forecaster), '') NOT IN ('', '-') ORDER BY 1`;
 
   const [pageRes, countRes, usersRes, fcRes, infoRes] = await Promise.all([

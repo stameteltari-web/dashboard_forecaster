@@ -328,7 +328,7 @@ export default function ArsipTable({
   // Unduh: aturan sama dengan sebelumnya. PDF Aerodrome/Flight lewat tautan GET → catat ke riwayat dari client.
   const handleDownload = (row) => {
     onPrint(row);
-    if ((row.type === 'aerodrome' || row.type === 'flight') && row.pdfUrl) {
+    if (['aerodrome', 'flight', 'lewotobi'].includes(row.type) && row.pdfUrl) {
       api.logArchiveActivity(row.type, row.recordKey, { activity: 'download', format: 'pdf' })
         .catch(() => {});
     }

@@ -95,6 +95,15 @@ sequenceDiagram
 - Upload aset manual maks 2 MB **[FAKTA]**.
 - URL webhook: `flight_doc_settings` → pengaturan produk dashboard (`flight`) → tabel `webhooks` lama **[FAKTA]**.
 
+## 5b. Info Cuaca Lewotobi (2026-12-18, permintaan pemilik project)
+- Satu record per **terbitan** (bukan per tanggal); boleh banyak terbitan per hari **[FAKTA]** (`routes/lewotobi.js`).
+- Masa berlaku **1, 2, atau 3 jam** dari jam mulai (WITA); jam & tanggal berakhir dihitung server (`computeEnd`) **[FAKTA]**.
+- Mode `NORMAL` (Template 1) atau `PD` (Template 2). PD wajib intensitas + minimal 1 kecamatan. Level: Sedang–Lebat = WASPADA, Lebat–Sangat Lebat = SIAGA, Sangat Lebat–Ekstrem = AWAS (keterangan di template PD) **[FAKTA]** (`config/lewotobi.js`).
+- Wilayah disebut per **kecamatan** (keputusan pemilik project), bukan desa; desa boleh ditulis di "rincian lokasi".
+- **Self QC**: simpan = `QC PASS`; tidak ada alur sosmed **[FAKTA]**.
+- Citra radar wajib ada (baru atau tersimpan); data URL PNG/JPEG ≤ 3 MB. PDF dibuat ulang setiap simpan; bila gagal, data tetap tersimpan dan pesan `pdfError` dikembalikan **[FAKTA]**.
+- Narasi/dampak/rekomendasi disimpan sebagai **teks polos** (tag HTML dibuang).
+
 ## 6. Verifikasi TAF (SOP/024/DM/X/2025)
 Sumber: `services/tafVerificationEngine.js` **[FAKTA]**.
 - Membandingkan TAF dengan METAR/SPECI pada **12 jam pertama**, 6 parameter: arah angin, kecepatan angin, visibilitas, presipitasi sedang/lebat, jumlah awan, tinggi awan.

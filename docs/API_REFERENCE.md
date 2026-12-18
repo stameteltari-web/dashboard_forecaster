@@ -117,6 +117,20 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | * | `/infographics/*` (forms, slides CRUD, reorder, preview) | Admin (router-level) |
 | GET/POST/PUT/DELETE | `/webhooks_admin[/:id]` | Super |
 
+## Info Cuaca Lewotobi (2026-12-18)
+Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready: false`, endpoint tulis 409 dengan pesan migration. Body limit 10 MB.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/lewotobi/options` | `{ ready, settings{kecamatanGroups, nearest, normalDefault, rekomendasiNormal, rekomendasiPd}, intensitas[], keterangan[], dampak[], arah[], kecepatan[] }`. `api.getLewotobiOptions` |
+| GET | `/lewotobi/list?tgl=YYYY-MM-DD` | Terbitan pada tanggal itu `{ ready, items[] }`. `api.listLewotobi` |
+| GET | `/lewotobi/latest` | Terbitan terakhir (untuk Pemutakhiran) `{ ready, item|null }`. `api.getLatestLewotobi` |
+| GET | `/lewotobi/:id` | `{ item{ id, tglId, jamMulai, durasiJam, tglBerakhir, jamBerakhir, mode, input, narasi, dampak, rekomendasi[], radarUrl, forecaster, statusQC, pdfUrl } }`. `api.getLewotobi` |
+| POST | `/lewotobi/preview` | Payload form → `{ image }` (PNG data URL halaman PDF), tanpa simpan. `api.previewLewotobi` |
+| POST | `/lewotobi/save` | `{ id?, tglId, jamMulai 'HH.MM', durasiJam 1–3, mode NORMAL/PD, forecaster, narasi, dampak, rekomendasi[], input{…}, radarImage? }` → insert/update `QC PASS`, simpan radar & buat PDF. Respons `{ item, pdfError? }`. Dicatat `lewotobi.save` + riwayat arsip. `api.saveLewotobi` |
+| GET | `/lewotobi/:id/pdf` | Unduh PDF (dibuat ulang bila hilang). `api.downloadLewotobiPdf` |
+| DELETE | `/lewotobi/:id` | Hapus record + PDF + radar. Dicatat `lewotobi.delete`. `api.deleteLewotobi` |
+
 ## Jadwal & tukar shift
 | Method | Path | Auth |
 |---|---|---|
