@@ -114,7 +114,7 @@ const api = {
   previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
 
   // Sosmed (alur baru: preview infografis → Kirim). Payload n8n: produk, links, caption.
-  publishSosmed: ({ type, tglId }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId }),
+  publishSosmed: ({ type, tglId, groupId }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, groupId: groupId || undefined }),
   getSosmedCaptionKeys: () => fetchWithError(`${API_BASE}/sosmed/caption-keys`),
   previewSosmedCaption: ({ type, template }) => postJSON(`${API_BASE}/sosmed/caption-preview`, { type, template }),
 
@@ -142,6 +142,8 @@ const api = {
   downloadInfographicPng: (payload) => postForFile(`${API_BASE}/dashboard/infographic-png`, payload, 'infografis.png'),
   // Semua slide aktif sebagai ZIP. payload: { type, tglId, recordId }
   downloadInfographicZip: (payload) => postForFile(`${API_BASE}/dashboard/infographic-zip`, payload, 'infografis.zip'),
+  // Grup infografis aktif untuk pemilih grup: { ready, groups[], defaultId }
+  getActiveInfographicGroups: (type) => fetchWithError(`${API_BASE}/dashboard/infographic-groups?type=${encodeURIComponent(type)}`),
   uploadInfographicImage: ({ type, tglId, phenomenonId, file }) => {
     const formData = new FormData();
     formData.append('type', type);
@@ -288,6 +290,19 @@ const api = {
   deleteInfographicSlide: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}`, { method: 'DELETE' }),
   reorderInfographicSlides: (formId, orderedIds) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/reorder`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderedIds }) }),
   previewInfographicEjs: (payload) => postJSON(`${API_BASE}/infographics/preview`, payload),
+  // Grup infografis (admin)
+  getInfographicGroups: (formId) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/groups`),
+  createInfographicGroup: (formId, payload) => postJSON(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/groups`, payload),
+  updateInfographicGroup: (id, payload) => fetchWithError(`${API_BASE}/infographics/groups/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  deleteInfographicGroup: (id) => fetchWithError(`${API_BASE}/infographics/groups/${id}`, { method: 'DELETE' }),
+  uploadInfographicGroupBackground: (id, { file, slideId }) => {
+    const formData = new FormData();
+    if (slideId) formData.append('slideId', String(slideId));
+    formData.append('image', file);
+    return fetchWithError(`${API_BASE}/infographics/groups/${id}/background`, { method: 'POST', body: formData });
+  },
+  deleteInfographicGroupBackground: (id, slideId) => fetchWithError(`${API_BASE}/infographics/groups/${id}/background${slideId ? `?slideId=${slideId}` : ''}`, { method: 'DELETE' }),
+  infographicGroupBackgroundUrl: (id, slideId, version = '') => `${API_BASE}/infographics/groups/${id}/background-image?${slideId ? `slideId=${slideId}&` : ''}v=${encodeURIComponent(version)}`,
 
   // Flight Document
   getFlightDocDefaults: () => fetchWithError(`${API_BASE}/flight-doc/defaults`),

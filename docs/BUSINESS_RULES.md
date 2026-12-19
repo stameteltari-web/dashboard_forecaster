@@ -33,7 +33,7 @@ stateDiagram-v2
 
 ### 3a. Alur aktif (2026-12-13, keputusan pemilik project)
 n8n tidak lagi mengirim balik gambar preview. Alurnya:
-1. Dashboard → tombol kirim → **preview infografis** (slide aktif produk).
+1. Dashboard → tombol kirim → **preview infografis** (slide aktif grup infografis terpilih; pilihan grup muncul bila lebih dari 1 grup aktif, sejak 2026-12-19 — [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f).
 2. Tombol **Kirim ke Sosmed** → `POST /api/sosmed/publish` (produk harian/mingguan/bandara, harus `QC PASS`, `sosmedEnabled` tidak false).
 3. Server membuat **caption**: AI (Gemini, `aiCaptionEnabled` default aktif) dulu; bila gagal → salah satu caption manual dipilih **acak**. Bila admin belum mengisi caption manual, dipakai 3 caption contoh bawaan.
 4. Status `Sending`; di background slide dirender ke PNG, diunggah ke R2/`uploads/public`, lalu payload `{ produk, produk_label, tanggal, links[], caption, caption_source }` dikirim ke webhook.
@@ -132,7 +132,7 @@ Sumber: `server/utils/tafValidator.js` **[FAKTA]**. Validator hanya **memeriksa*
 - **Kriteria signifikan** (12.i): tiap kelompok dibandingkan dengan kondisi sebelumnya (TEMPO/PROB tidak mengubah kondisi dasar; BECMG menggabungkan; FM mengganti). Bila tidak ada kriteria yang terpenuhi (angin ≥60° dengan ≥10 kt, Δ ≥10 kt, gust; visibilitas melewati 150/350/600/800/1.500/3.000/5.000 m; mulai/akhir TS, presipitasi sedang/lebat, FZ, SQ, FC, DR/BL DU/SA, FG; ceiling/dasar awan melewati 100/200/500/1.000/1.500 ft; BKN/OVC <1.500 ft muncul/hilang; CB/TCU muncul/hilang) → peringatan. Ambang angin operasional runway (12.i.1.d) dan local minima (12.i.4.d) **[BELUM DIKETAHUI]** — belum diperiksa.
 - **Waktu** (11.d, 15.c.4): terbit >1 jam sebelum validitas → peringatan; jendela kirim 60–45 menit sebelum validitas (mis. TAF 00Z 23.00–23.15 UTC); lewat → peringatan + saran BBB `RRA`.
 - **Bulan sandi**: `DDHHmm` dibaca pada bulan terdekat ke hari ini, atau ke tanggal acuan `refDate` bila forecaster memilih tanggal slot sendiri (cek TAF terdahulu).
-- **METAR** (11.d, hanya WATT): METAR/SPECI terakhir yang diamati **pada atau sebelum jam terbit** TAF (mis. TAF 00Z terbit 2300Z → METAR ≤ 2300Z), paling lama 3 jam sebelumnya, dibandingkan dengan grup awal memakai kriteria 12.i; berbeda signifikan → peringatan.
+- **METAR** (11.d, hanya WATT): METAR/SPECI terakhir yang diamati **pada atau sebelum jam terbit** TAF (mis. TAF 00Z terbit 2300Z → METAR ≤ 2300Z), paling lama 3 jam sebelumnya, dibandingkan dengan grup awal memakai kriteria 12.i; berbeda signifikan → peringatan. Bila METAR jam penuh terakhir sebelum jam terbit belum ada di Data METAR, Validator mengambilnya dari n8n (otomatis maks. 3 kali per jam METAR, atau tombol manual; server membatasi sekali per 45 detik).
 
 ## 7. TAF / METAR database
 - Assign forecaster (TAF) / observer (METAR): bila sudah ter-assign, **hanya admin/superadmin** yang boleh mengganti (403 untuk lainnya) **[FAKTA]**.

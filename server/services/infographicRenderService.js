@@ -12,6 +12,7 @@ const pool = require('../db');
 const { getTableForType } = require('../utils/tableHelper');
 const { enrichInfographicData, buildInfographicAssets } = require('../utils/infographicDataEnricher');
 const { getPhenomenonRules, resolvePhenomenonImages } = require('../utils/infographicPhenomena');
+const { resolveRenderGroup, applyEventBackground } = require('./infographicGroupService');
 
 function toIsoDateString(value) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -44,19 +45,13 @@ function httpError(status, message) {
  * Hasil: { slides: [{ id, slideName, html }], missingImages, tglId }
  */
 async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
-    const { type, recordId, tglId } = body || {};
+    const { type, recordId, tglId, groupId } = body || {};
     const table = getTableForType(type);
 
-    const { rows: slides } = await pool.query(
-      `SELECT id, slide_name, ejs_content
-       FROM infographic_templates
-       WHERE form_id = $1 AND is_active = TRUE
-       ORDER BY slide_order ASC, id ASC`,
-      [type]
-    );
-
-    if (slides.length === 0) {
-      throw httpError(404, `Belum ada slide Infografis EJS aktif untuk produk "${type}". Atur di Admin > Produk Dashboard.`);
+    // Halaman dari grup terpilih (kosong = grup bawaan); grup event = halaman grup dasar + latar event.
+    const resolved = await resolveRenderGroup(type, groupId);
+    if (resolved.slides.length === 0) {
+      throw httpError(404, `Belum ada slide Infografis EJS aktif untuk produk "${type}". Atur di Admin > Infografis.`);
     }
 
     let rowData = null;
@@ -72,24 +67,16 @@ async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
       throw httpError(404, 'Data arsip tidak ditemukan.');
     }
 
-    return renderSlidesForRow(type, rowData, slides, { baseUrl });
+    return renderSlidesForRow(type, rowData, resolved, { baseUrl });
 }
 
 /**
  * Render slide aktif untuk satu baris data (dari DB, atau baris sementara dari isian form
  * yang belum disimpan, mis. preview Bandara). Server tetap yang merender; client tidak mengirim HTML.
  */
-async function renderSlidesForRow(type, rowData, slides = null, { baseUrl = '' } = {}) {
-    if (!slides) {
-      const { rows } = await pool.query(
-        `SELECT id, slide_name, ejs_content
-         FROM infographic_templates
-         WHERE form_id = $1 AND is_active = TRUE
-         ORDER BY slide_order ASC, id ASC`,
-        [type]
-      );
-      slides = rows;
-    }
+async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = '', groupId } = {}) {
+    if (!resolved) resolved = await resolveRenderGroup(type, groupId);
+    const { slides, group, background } = resolved;
     if (slides.length === 0) {
       throw httpError(404, `Belum ada slide Infografis EJS aktif untuk produk "${type}". Aktifkan di Admin > Infografis.`);
     }
@@ -109,16 +96,16 @@ async function renderSlidesForRow(type, rowData, slides = null, { baseUrl = '' }
     let missingImages = [];
     const phenomenonRules = getPhenomenonRules(type);
     if (phenomenonRules.length && Array.isArray(enriched.dinamika_list) && enriched.dinamika_list.length) {
-      const resolved = await resolvePhenomenonImages({
+      const phen = await resolvePhenomenonImages({
         formId: type,
         tglId: toIsoDateString(rowData.tgl_id),
         points: enriched.dinamika_list,
         assetRow,
       });
-      missingImages = resolved.missing;
+      missingImages = phen.missing;
       enriched = enrichInfographicData(type, rowData, {
         phenomenonRules,
-        phenomenonImages: resolved.images,
+        phenomenonImages: phen.images,
       });
     }
 
@@ -139,7 +126,7 @@ async function renderSlidesForRow(type, rowData, slides = null, { baseUrl = '' }
 
     const rendered = slides
       .map((slide) => {
-        const html = ejs.render(slide.ejs_content, context);
+        const html = applyEventBackground(ejs.render(slide.ejs_content, context), background, slide.id);
         return {
           id: slide.id,
           slideName: slide.slide_name,
@@ -153,6 +140,7 @@ async function renderSlidesForRow(type, rowData, slides = null, { baseUrl = '' }
       slides: rendered,
       missingImages,
       tglId: toIsoDateString(rowData.tgl_id),
+      group,
     };
 }
 
@@ -208,9 +196,9 @@ function slideFileName(index, slideName) {
  * Render semua slide aktif → PNG → penyimpanan publik (R2 / uploads). Untuk payload n8n sosmed.
  * Hasil: { images: [{ order, slide_id, slide_name, url }], storage, missingImages }
  */
-async function publishArchiveInfographics({ type, tglId, recordId, baseUrl = '' }) {
+async function publishArchiveInfographics({ type, tglId, recordId, groupId, baseUrl = '' }) {
   const { putPublicObject } = require('./publicStorage');
-  const result = await renderArchiveSlides({ type, tglId, recordId }, { baseUrl });
+  const result = await renderArchiveSlides({ type, tglId, recordId, groupId }, { baseUrl });
   if (!result.slides.length) return { images: [], storage: null, missingImages: result.missingImages };
   const pngs = await renderSlidesToPng(result.slides);
   const images = [];
@@ -221,7 +209,7 @@ async function publishArchiveInfographics({ type, tglId, recordId, baseUrl = '' 
     storage = saved.mode;
     images.push({ order: i + 1, slide_id: p.id, slide_name: p.slideName, url: saved.url });
   }
-  return { images, storage, missingImages: result.missingImages };
+  return { images, storage, missingImages: result.missingImages, group: result.group };
 }
 
 module.exports = {

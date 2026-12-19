@@ -75,8 +75,11 @@ router.post('/preview-infographic', requireAuth, async (req, res) => {
       status_sosmed: 'Belum Terkirim',
     };
     const { renderSlidesForRow } = require('../services/infographicRenderService');
-    const result = await renderSlidesForRow('bandara', row, null, { baseUrl: `${req.protocol}://${req.get('host')}` });
-    res.json({ status: 'success', slides: result.slides, tglId: result.tglId });
+    const result = await renderSlidesForRow('bandara', row, null, {
+      baseUrl: `${req.protocol}://${req.get('host')}`,
+      groupId: req.body?.groupId,
+    });
+    res.json({ status: 'success', slides: result.slides, tglId: result.tglId, group: result.group });
   } catch (err) {
     if (err.status && !err.statusCode) err.statusCode = err.status;
     handleRouteError(res, err, 'Gagal merender preview infografis');

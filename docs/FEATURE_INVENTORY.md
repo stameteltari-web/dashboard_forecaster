@@ -129,6 +129,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **Dari dashboard**: kartu TAF Hari Ini membuka Validator dengan slot terpilih (dan sandi tersimpan bila ada); draf lama hanya dipulihkan bila untuk slot yang sama.
 - **Header mengikuti sandi**: setelah sandi terbaca, pilihan bandara (bila ada di daftar), jenis TAF/AMD/COR, slot, dan tanggal slot otomatis disesuaikan dengan sandi.
 - **Konteks** (WATT saja): METAR/SPECI terakhir pada/sebelum jam terbit (paling lama 3 jam sebelumnya) dari Data METAR dibandingkan dengan kondisi awal TAF; TAF slot yang sama dan slot sebelumnya dari Data TAF (dapat dimuat ke editor; untuk COR ditampilkan perbedaannya).
+  - **Ambil METAR terbaru** (2026-12-19): bila METAR jam penuh terakhir sebelum jam terbit belum ada di Data METAR (GTS mengirim menit 00–03, sedangkan sync otomatis hanya tiap 6 jam), Validator otomatis mengambil METAR dari n8n ke Data METAR lalu memvalidasi ulang. Dicoba maks. 3 kali per jam METAR (langsung, lalu tiap 60 detik); ada juga tombol manual. Hanya untuk TAF yang sedang dibuat (waktu acuan ≤ 3 jam lalu), bukan cek TAF terdahulu.
 - **Terjemahan** bahasa Indonesia.
 - **Siap kirim**: buletin `FTID33 WATT DDHHmm [BBB]` + TAF (FTID40 untuk bandara lain); BBB disarankan otomatis (AMD → AAA, COR → CCA, terlambat → RRA) dan dapat diubah. Tombol **Salin TAF**, **Salin Buletin**, **Simpan ke Data TAF** (memakai `POST /api/taf-db` yang sudah ada, slot dari periode validitas, forecaster = akun login, konfirmasi bila slot sudah terisi). Bila masih ada galat, salin/simpan meminta konfirmasi.
 - Simpan hanya untuk **WATT**: `database_taf.taf_key` unik per tanggal+jam tanpa ICAO, sehingga TAF bandara lain akan menimpa slot WATT.
@@ -143,6 +144,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
   - "Dibuat Oleh" = akun pertama yang menyimpan; "Terakhir Diedit" = akun terakhir yang menyimpan ulang. Data lama tanpa riwayat: nama forecaster + `created_at` bertanda "data lama", dan "Belum pernah diedit".
   - File PDF/PNG lama tidak disimpan per versi (PDF Harian/Mingguan bernama tetap per tanggal; infografis dirender dari data terbaru).
 - **Kirim sosmed** (2026-12-13): tombol kirim membuka preview infografis dengan tombol **Kirim ke Sosmed** (`POST /api/sosmed/publish`; caption AI → manual acak). Lihat [BUSINESS_RULES.md](BUSINESS_RULES.md) §3a.
+- **Pilihan grup infografis** (2026-12-19): bila lebih dari 1 grup infografis aktif (termasuk grup event), modal infografis arsip dan preview Kirim ke Sosmed menampilkan tombol grup; slide grup terpilih yang diunduh/dikirim. Sama untuk Preview Infografis di form Bandara. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f.
 - **Prioritas & Status Produk** (2026-12-15, `ProductionTile` + `GET /api/dashboard/production-status`, perlu login). Status dihitung di server (`services/productionStatusService.js`), satu kartu per produk yang dicentang di Admin → Produk Dashboard (`visibleIds`; grup baru **Database TAF & METAR** agar kartu Data TAF/METAR bisa ditampilkan):
   - **Harian** (target hari ini WITA), **Mingguan** (Selasa/Jumat; hari lain "Libur"), **Bandara** (H+1, QC otomatis): langkah Simpan → QC → Sosmed. Peringatan isi: Dinamika Atmosfer / Himbauan belum diisi (Harian), field wajib Mingguan (A. Musim, D. Suhu Muka Laut, E. Tekanan Udara, F. General Condition — sama dengan validasi form), periode Bandara yang belum diisi. "Selesai" tetap = QC PASS + sosmed Terkirim.
   - **Aerodrome**: jumlah AD/WS WRNG aktif (nomor, fenomena, berlaku s/d) dan jam operasional dari `opsConfig`.
@@ -172,7 +174,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | `quick-links`, `ticker`, `display` | Konten dashboard & signage | Ya |
 | `history` | Hapus riwayat produk, ubah status QC/sosmed | Ya |
 | `database-webhooks` | Webhook n8n TAF/METAR & scheduler | Ya |
-| `templates`, `infographics`, `webhooks`, `sosmed` | Template narasi, slide EJS infografis, webhook, konfigurasi slide sosmed | **Tidak** — hanya dapat diakses lewat URL langsung **[FAKTA]** |
+| `templates`, `infographics`, `webhooks`, `sosmed` | Template narasi, slide EJS infografis (dengan **grup** & **grup event**, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f), webhook, konfigurasi slide sosmed | **Tidak** — hanya dapat diakses lewat URL langsung **[FAKTA]** |
 
 ## 4b. Sesi form (6 form produk)
 - Harian, Mingguan, Bandara, Aerodrome, Flight Doc, dan Info Cuaca Lewotobi (tanpa gambar layer bawah) menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.

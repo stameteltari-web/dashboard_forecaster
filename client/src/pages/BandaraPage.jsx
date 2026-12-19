@@ -365,7 +365,7 @@ export default function BandaraPage() {
       let message = 'Prakiraan cuaca bandara berhasil disimpan.';
       if (download) {
         try {
-          const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: date });
+          const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: date, groupId: infoPreview.groupId || undefined });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
@@ -392,7 +392,8 @@ export default function BandaraPage() {
   };
 
   // ─── Preview infografis (tanpa menyimpan) ─────────────────────────
-  const handlePreview = async () => {
+  // groupId: grup infografis (kosong = grup bawaan); pemilih grup tampil di modal bila > 1 grup aktif.
+  const handlePreview = async (groupId = null) => {
     if (!isAuthenticated) {
       window.dispatchEvent(new Event('unauthorized'));
       return;
@@ -402,10 +403,19 @@ export default function BandaraPage() {
       setStatusModal({ open: true, title: 'Peringatan', message: error, showRedirect: false });
       return;
     }
-    setInfoPreview({ open: true, loading: true, slides: [] });
+    setInfoPreview((prev) => ({ open: true, loading: true, slides: [], groups: prev.groups || [], groupId }));
     try {
-      const res = await api.previewBandaraInfographic(buildCurrentPayload());
-      setInfoPreview({ open: true, loading: false, slides: res.slides || [] });
+      const [res, groupRes] = await Promise.all([
+        api.previewBandaraInfographic({ ...buildCurrentPayload(), groupId: groupId || undefined }),
+        api.getActiveInfographicGroups('bandara').catch(() => null),
+      ]);
+      setInfoPreview({
+        open: true,
+        loading: false,
+        slides: res.slides || [],
+        groups: groupRes?.groups || [],
+        groupId: res.group?.id || null,
+      });
     } catch (err) {
       setInfoPreview({ open: false, loading: false, slides: [] });
       if (err.status === 401 || err.isUnauthorized) return;
@@ -433,7 +443,7 @@ export default function BandaraPage() {
           onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         }}
         onSave={() => handleSimpan()}
-        onPreview={handlePreview}
+        onPreview={() => handlePreview()}
         previewLabel="Preview Infografis"
         lockedClassName="opacity-40 pointer-events-none grayscale-[20%]"
       >
@@ -543,6 +553,9 @@ export default function BandaraPage() {
         productType="bandara"
         tglId={date}
         previewOnly
+        groups={infoPreview.groups || []}
+        groupId={infoPreview.groupId || null}
+        onGroupChange={(gid) => handlePreview(gid)}
         secondaryAction={{
           label: 'Unduh & Simpan',
           busyLabel: 'Menyimpan & mengunduh...',

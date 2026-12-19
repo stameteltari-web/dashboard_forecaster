@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const PizZip = require('pizzip');
+const { listActiveGroups } = require('../services/infographicGroupService');
 const {
   httpError,
   renderArchiveSlides,
@@ -351,6 +352,18 @@ function infographicActivityKey(body, tglId) {
   return body?.recordId;
 }
 
+// GET /api/dashboard/infographic-groups?type= — grup infografis aktif untuk pemilih grup (migration 035).
+// Respons { ready, groups[{ id, name, kind, isDefault, baseName, activeCount }], defaultId }.
+router.get('/infographic-groups', requireAuth, async (req, res) => {
+  try {
+    const type = String(req.query.type || '');
+    getTableForType(type);
+    res.json({ status: 'success', ...(await listActiveGroups(type)) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat grup infografis');
+  }
+});
+
 // POST /api/dashboard/render-infographic - Render active EJS infographic slides for any archive row
 router.post('/render-infographic', requireAuth, async (req, res) => {
   try {
@@ -374,7 +387,7 @@ router.post('/infographic-png', requireAuth, async (req, res) => {
     if (idx < 0) throw httpError(404, 'Slide tidak ditemukan atau kosong untuk data ini.');
 
     const [out] = await renderSlidesToPng([result.slides[idx]]);
-    auditLog(req, 'infographic.png_export', { type: req.body?.type, tglId: result.tglId, slideId });
+    auditLog(req, 'infographic.png_export', { type: req.body?.type, tglId: result.tglId, slideId, groupId: result.group?.id || null });
     recordActivity(req, {
       type: req.body?.type, key: infographicActivityKey(req.body, result.tglId), activity: 'download',
       description: `PNG infografis diunduh (${out.slideName})`, details: { format: 'png', slideId },
@@ -397,7 +410,7 @@ router.post('/infographic-zip', requireAuth, async (req, res) => {
     const zip = new PizZip();
     pngs.forEach((p, i) => zip.file(slideFileName(i, p.slideName), p.png));
     const buffer = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
-    auditLog(req, 'infographic.zip_export', { type: req.body?.type, tglId: result.tglId, slides: pngs.length });
+    auditLog(req, 'infographic.zip_export', { type: req.body?.type, tglId: result.tglId, slides: pngs.length, groupId: result.group?.id || null });
     recordActivity(req, {
       type: req.body?.type, key: infographicActivityKey(req.body, result.tglId), activity: 'download',
       description: `ZIP infografis diunduh (${pngs.length} slide)`, details: { format: 'zip', slides: pngs.length },

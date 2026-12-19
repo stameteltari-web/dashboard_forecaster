@@ -60,12 +60,13 @@ export default function DashboardPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
   const [publishing, setPublishing] = useState(false);
 
   // send = true: dibuka dari tombol Kirim Sosmed → preview infografis dengan tombol Kirim.
-  const handleOpenInfographic = async (row, { send = false } = {}) => {
-    setInfoModal({
+  // groupId: grup infografis yang dirender (kosong = grup bawaan); pemilih grup tampil bila > 1 grup aktif.
+  const handleOpenInfographic = async (row, { send = false, groupId = null } = {}) => {
+    setInfoModal((prev) => ({
       open: true,
       title: `${row.subType || row.type} (${row.tglId})`,
       slides: [],
@@ -74,22 +75,30 @@ export default function DashboardPage() {
       row,
       tglId: '',
       send,
-    });
+      groups: prev.row === row ? prev.groups : [],
+      groupId,
+    }));
     try {
-      const res = await api.renderArchiveInfographic({
-        type: row.type,
-        recordId: row.recordId,
-        tglId: row.tglId,
-      });
+      const [res, groupRes] = await Promise.all([
+        api.renderArchiveInfographic({
+          type: row.type,
+          recordId: row.recordId,
+          tglId: row.tglId,
+          groupId: groupId || undefined,
+        }),
+        api.getActiveInfographicGroups(row.type).catch(() => null),
+      ]);
       setInfoModal((prev) => ({
         ...prev,
         slides: res.slides || [],
         missingImages: res.missingImages || [],
         tglId: res.tglId || row.tglId,
+        groups: groupRes?.groups || [],
+        groupId: res.group?.id || null,
         loading: false,
       }));
     } catch (err) {
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
       showToast(err.message || 'Gagal memuat infografis arsip', 'error');
     }
   };
@@ -100,14 +109,14 @@ export default function DashboardPage() {
     if (!row) return;
     setPublishing(true);
     try {
-      const res = await api.publishSosmed({ type: row.type, tglId: infoModal.tglId || row.tglId });
+      const res = await api.publishSosmed({ type: row.type, tglId: infoModal.tglId || row.tglId, groupId: infoModal.groupId });
       showToast(
         res.captionSource === 'ai'
           ? 'Dikirim ke sosmed dengan caption AI. Proses berjalan di latar belakang.'
           : 'Dikirim ke sosmed dengan caption manual (AI tidak tersedia). Proses berjalan di latar belakang.',
         'success'
       );
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
       refreshData();
       // Status Sending → Terkirim / ERROR / Belum Dikonfirmasi setelah n8n membalas (maks. ±2 menit termasuk render).
       [20000, 60000, 130000].forEach((ms) => setTimeout(() => refreshData(), ms));
@@ -584,7 +593,7 @@ export default function DashboardPage() {
 
       <ArchiveInfographicModal
         isOpen={infoModal.open}
-        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false })}
+        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null })}
         title={infoModal.title}
         slides={infoModal.slides}
         loading={infoModal.loading}
@@ -592,7 +601,10 @@ export default function DashboardPage() {
         productType={infoModal.row?.type}
         tglId={infoModal.tglId}
         recordId={infoModal.row?.recordId}
-        onRerender={() => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send })}
+        onRerender={() => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: infoModal.groupId })}
+        groups={infoModal.groups}
+        groupId={infoModal.groupId}
+        onGroupChange={(gid) => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: gid })}
         subtitle={infoModal.send ? 'Periksa infografis, lalu tekan Kirim ke Sosmed' : undefined}
         primaryAction={infoModal.send ? {
           label: 'Kirim ke Sosmed',

@@ -133,6 +133,10 @@ export default function ArchiveInfographicModal({
   // secondaryAction: bentuk sama dengan primaryAction, tampil sebelum primaryAction (mis. Unduh & Simpan Bandara).
   secondaryAction = null,
   subtitle = 'Resolusi 1080×1350px',
+  // Grup infografis aktif [{ id, name, kind }]; pemilih tampil bila > 1. groupId = grup yang sedang tampil.
+  groups = [],
+  groupId = null,
+  onGroupChange = null,
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [downloading, setDownloading] = useState(false);
@@ -158,6 +162,7 @@ export default function ArchiveInfographicModal({
         tglId,
         recordId,
         slideId: currentSlide.id,
+        groupId: groupId || undefined,
       });
       saveBlob(blob, fileName);
     } catch (err) {
@@ -171,7 +176,7 @@ export default function ArchiveInfographicModal({
   const handleDownloadAll = async () => {
     setDownloadingAll(true);
     try {
-      const { blob, fileName } = await api.downloadInfographicZip({ type: productType, tglId, recordId });
+      const { blob, fileName } = await api.downloadInfographicZip({ type: productType, tglId, recordId, groupId: groupId || undefined });
       saveBlob(blob, fileName);
     } catch (err) {
       showToast(err.message || 'Gagal mengunduh semua slide', 'error');
@@ -258,6 +263,34 @@ export default function ArchiveInfographicModal({
             )}
           </div>
         </div>
+
+        {/* Pemilih grup (bila lebih dari 1 grup aktif) */}
+        {groups.length > 1 && onGroupChange && (
+          <div className="px-5 py-2.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Grup infografis:</span>
+            {groups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  if (g.id === groupId) return;
+                  setActiveIdx(0);
+                  onGroupChange(g.id);
+                }}
+                aria-pressed={g.id === groupId}
+                className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 transition disabled:opacity-60 ${
+                  g.id === groupId
+                    ? 'bg-[#182168] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {g.kind === 'event' && <Sparkles size={11} className={g.id === groupId ? 'text-[#FAC016]' : 'text-amber-500'} />}
+                {g.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Slide Tabs */}
         {slides.length > 1 && !showMissingPanel && (
