@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertOctagon, AlertTriangle, Info, CheckCircle2, ChevronDown, ChevronRight, Wand2 } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, Info, CheckCircle2, ChevronDown, ChevronRight, Wand2, RefreshCw } from 'lucide-react';
 import { Badge, PANEL_CLASS } from '@/components/form';
 
 const LEVEL = {
@@ -103,7 +103,50 @@ function TafBox({ title, item, onLoad, loadLabel = 'Muat ke editor', extra }) {
 }
 
 /** Konteks: METAR terakhir & TAF di Data TAF (hanya WATT). */
-export function ContextPanel({ context, icao, onLoad }) {
+/** Status & tombol "Ambil METAR terbaru" (sync n8n → Data METAR). */
+function MetarSyncLine({ context, metarSync, autoTries, onSyncMetar }) {
+  if (!onSyncMetar) return null;
+  const loading = metarSync?.state === 'loading';
+  const expected = context?.metarExpectedIso;
+  const hhmm = (iso) => {
+    const d = new Date(iso);
+    return `${String(d.getUTCHours()).padStart(2, '0')}.${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  };
+  let msg = null;
+  if (loading) {
+    msg = <span className="text-slate-600">Mengambil METAR terbaru dari GTS (n8n)…</span>;
+  } else if (metarSync?.state === 'error') {
+    msg = <span className="text-[#DD101A]">{metarSync.message}</span>;
+  } else if (context?.metarStale && expected) {
+    msg = (
+      <span className="text-[#7a5a00]">
+        METAR {fmtObs(expected)} belum ada di Data METAR (GTS biasanya mengirim menit 00–03).
+        {autoTries > 0 && autoTries < 3 ? ' Dicoba ulang otomatis tiap 60 detik.' : autoTries >= 3 ? ' Coba lagi dengan tombol di samping.' : ''}
+      </span>
+    );
+  } else if (metarSync?.state === 'done' && metarSync.at) {
+    msg = (
+      <span className="text-slate-500">
+        Data METAR diperbarui {hhmm(metarSync.at)} UTC{metarSync.inserted ? ` · ${metarSync.inserted} METAR baru` : ''}.
+      </span>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+      <p className="min-w-0 flex-1">{msg}</p>
+      <button
+        type="button"
+        onClick={onSyncMetar}
+        disabled={loading}
+        className="inline-flex items-center gap-1 font-display text-[11px] font-semibold text-[#1A499A] hover:underline disabled:opacity-50 disabled:no-underline"
+      >
+        <RefreshCw size={12} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> Ambil METAR terbaru
+      </button>
+    </div>
+  );
+}
+
+export function ContextPanel({ context, icao, onLoad, metarSync, autoTries = 0, onSyncMetar }) {
   if (icao && icao !== 'WATT') {
     return <p className="text-[13px] text-slate-600">Data METAR & Data TAF portal hanya berisi WATT; pembanding tidak tersedia untuk {icao}.</p>;
   }
@@ -114,6 +157,7 @@ export function ContextPanel({ context, icao, onLoad }) {
     <div className="space-y-4">
       <div className="space-y-1.5">
         <p className="font-display text-xs font-semibold text-slate-600">METAR/SPECI terakhir {metar ? `· ${fmtObs(metar.observedAt)}` : ''} {refLabel ? <span className="font-normal text-slate-500">(sampai waktu terbit {refLabel})</span> : null}</p>
+        <MetarSyncLine context={context} metarSync={metarSync} autoTries={autoTries} onSyncMetar={onSyncMetar} />
         {metar ? (
           <>
             <p className={`${PANEL_CLASS} px-3 py-2 font-mono text-[12px] font-semibold text-[#182168] break-words`}>{metar.sandi}</p>

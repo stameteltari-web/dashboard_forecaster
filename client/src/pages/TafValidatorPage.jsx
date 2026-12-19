@@ -61,6 +61,10 @@ export default function TafValidatorPage() {
   const [saving, setSaving] = useState(false);
   const textareaRef = useRef(null);
   const reqId = useRef(0);
+  // Ambil METAR terbaru dari n8n bila METAR jam penuh terakhir belum ada di Data METAR (GTS mengirim menit 00–03).
+  const [metarSync, setMetarSync] = useState({ state: 'idle' });
+  const [metarTick, setMetarTick] = useState(0);
+  const autoMetar = useRef({ key: '', count: 0 });
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
@@ -111,9 +115,32 @@ export default function TafValidatorPage() {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => runValidate(sandi, { icao, jenis, refDate }), 600);
+    const t = setTimeout(() => runValidate(sandi, { icao, jenis, refDate }), metarTick ? 0 : 600);
     return () => clearTimeout(t);
-  }, [sandi, icao, jenis, refDate, runValidate]);
+  }, [sandi, icao, jenis, refDate, runValidate, metarTick]);
+
+  const syncMetar = useCallback(async ({ auto = false } = {}) => {
+    setMetarSync({ state: 'loading', auto });
+    try {
+      const r = await api.syncTafValidatorMetar();
+      setMetarSync({ state: 'done', auto, at: r.syncedAt, inserted: r.insertedCount || 0 });
+    } catch (err) {
+      setMetarSync({ state: 'error', auto, message: err.message || 'Gagal mengambil METAR terbaru.' });
+    }
+    setMetarTick((n) => n + 1); // validasi ulang dengan Data METAR terbaru
+  }, []);
+
+  // Otomatis: maksimal 3 kali per jam METAR (langsung, lalu tiap 60 detik) selama METAR jam itu belum ada.
+  const metarStale = Boolean(result?.context?.metarStale);
+  const metarExpected = result?.context?.metarExpectedIso || '';
+  useEffect(() => {
+    if (!metarStale || !metarExpected || metarSync.state === 'loading') return undefined;
+    const tries = autoMetar.current;
+    if (tries.key !== metarExpected) { tries.key = metarExpected; tries.count = 0; }
+    if (tries.count >= 3) return undefined;
+    const t = setTimeout(() => { tries.count += 1; syncMetar({ auto: true }); }, tries.count === 0 ? 0 : 60000);
+    return () => clearTimeout(t);
+  }, [metarStale, metarExpected, metarSync.state, syncMetar]);
 
   useEffect(() => { setBbb(null); }, [result?.bulletin?.suggestedBbb]);
 
@@ -378,7 +405,14 @@ export default function TafValidatorPage() {
           </FormCard>
 
           <FormCard title="3. Konteks" subtitle="METAR terakhir & TAF di Data TAF" icon={Radar}>
-            <ContextPanel context={result?.context} icao={P?.icao || icao} onLoad={loadToEditor} />
+            <ContextPanel
+              context={result?.context}
+              icao={P?.icao || icao}
+              onLoad={loadToEditor}
+              metarSync={metarSync}
+              autoTries={metarExpected && autoMetar.current.key === metarExpected ? autoMetar.current.count : 0}
+              onSyncMetar={() => syncMetar()}
+            />
           </FormCard>
 
           <FormCard title="5. Siap kirim" subtitle="Salin ke GTS/BMKGsatu; pengiriman tetap dari aplikasi resmi" icon={Send}>

@@ -423,6 +423,7 @@ const api = {
   saveTafDb: (payload) => postJSON(`${API_BASE}/taf-db`, payload),
   // TAF Validator (SOP TAF 2025) — hanya baca
   validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
+  syncTafValidatorMetar: () => postJSON(`${API_BASE}/taf-validator/sync-metar`, {}),
   getTafAerodromes: () => fetchWithError(`${API_BASE}/taf-validator/aerodromes`),
   syncTafFromN8n: () => postJSON(`${API_BASE}/taf-db/sync`, {}),
   importTafCsv: (csv, fileName) => postJSON(`${API_BASE}/taf-db/import-csv`, { csv, fileName }),
