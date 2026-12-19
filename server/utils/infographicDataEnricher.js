@@ -171,6 +171,82 @@ function splitNarrativePoints(value) {
     .filter(Boolean);
 }
 
+// ---------------------------------------------------------------------------
+// Slide "Ringkasan 1 Halaman" (PD3 satu gambar, permintaan pimpinan 2026-12-20)
+// ---------------------------------------------------------------------------
+const RINGKAS_BERLAKU_TEXT = 'Berlaku pukul 08.00 WITA – 08.00 WITA hari berikutnya';
+const RINGKAS_EXCEPT_MIN = 13; // ≥ 13 kab/kota (sisa ≤ 9) → tulis "Seluruh NTT kecuali …" agar sel tetap terbaca
+const IMBAUAN_TILES = {
+  payung: 'Tetap waspada terhadap potensi hujan sedang',
+  payung_lebat: 'Tetap waspada terhadap potensi hujan lebat',
+  petir: 'Hindari ruang terbuka saat terjadi kilat/petir',
+  pohon: 'Waspadai pohon tumbang dan benda mudah tertiup angin',
+  banjir: 'Waspadai banjir, genangan, dan longsor di wilayah rawan',
+  listrik: 'Amankan peralatan listrik dari gangguan cuaca',
+  pantau: 'Pantau terus informasi cuaca terkini dari BMKG',
+  aplikasi: 'Unduh aplikasi InfoBMKG untuk peringatan dini terbaru',
+};
+
+function ringkasCell(lv) {
+  if (!lv.active) return { mode: 'none', text: '', count: 0, is_all: false };
+  if (lv.is_all) return { mode: 'all', text: SELURUH_NTT_TEXT, count: lv.count, is_all: true };
+  const allKnown = lv.list.every((k) => NTT_KABUPATEN.includes(k));
+  if (lv.count >= RINGKAS_EXCEPT_MIN && allKnown) {
+    const rest = NTT_KABUPATEN.filter((k) => !lv.list.includes(k)).map((k) => SHORT_NAMES[k] || k);
+    return { mode: 'except', text: `Seluruh Kab/Kota di NTT kecuali ${joinIndo(rest)}`, count: lv.count, is_all: false };
+  }
+  return { mode: 'full', text: lv.text, count: lv.count, is_all: false };
+}
+
+function buildRingkas(days, dinamikaList, himbauanList, rules) {
+  const rows = LEVEL_ORDER.map((levelId) => {
+    const cells = days.map((d) => ringkasCell(d.levels[levelId]));
+    const maxLen = cells.reduce((m, c) => Math.max(m, c.text.length), 0);
+    return {
+      id: levelId,
+      label: levelId === 'angin' ? 'ANGIN KENCANG' : LEVEL_DEFS[levelId].label,
+      sublabel: levelId === 'angin' ? '' : LEVEL_DEFS[levelId].sublabel,
+      collapsed: cells.every((c) => c.mode === 'none'),
+      max_len: maxLen,
+      cells,
+    };
+  });
+
+  const anyLevel = (ids) => days.some((d) => ids.some((id) => d.levels[id].active));
+  const anyRain = anyLevel(RAIN_LEVELS);
+  const heavyRain = anyLevel(['siaga', 'awas']);
+  const angin = anyLevel(['angin']);
+  const petirText = /\b(petir|kilat|guntur|thunderstorm)\b/i.test([...dinamikaList, ...himbauanList].join(' '));
+  const tileIds = [];
+  if (anyRain) tileIds.push('payung');
+  if (anyRain && (heavyRain || petirText)) tileIds.push('petir');
+  if (angin) tileIds.push('pohon');
+  if (anyRain) tileIds.push('banjir');
+  if (anyRain || angin) tileIds.push('listrik');
+  if (!tileIds.length) tileIds.push('pantau', 'aplikasi');
+
+  const ruleById = Object.fromEntries((rules || []).map((r) => [r.id, r]));
+  const pemicu = [];
+  matchPhenomena(dinamikaList, rules).forEach((entry) => {
+    entry.matches.forEach((id) => {
+      // Label ringkas: singkatan dalam kurung ("… (MJO)" → MJO), atau bagian sebelum " / ", tanpa kata "Gelombang".
+      const full = String(ruleById[id]?.label || id);
+      const acr = full.match(/\(([^)]+)\)/);
+      const label = (acr ? acr[1] : full.split(' / ')[0]).replace(/^Gelombang\s+/i, '').trim();
+      if (label && !pemicu.includes(label)) pemicu.push(label);
+    });
+  });
+
+  return {
+    rows,
+    active_rows: rows.filter((r) => !r.collapsed).length,
+    collapsed_rows: rows.filter((r) => r.collapsed).map((r) => r.label),
+    imbauan_tiles: tileIds.map((id) => ({ id, text: IMBAUAN_TILES[id === 'payung' && heavyRain ? 'payung_lebat' : id] })),
+    pemicu,
+    berlaku_text: RINGKAS_BERLAKU_TEXT,
+  };
+}
+
 function computeHarian(data, options = {}) {
   const baseDate = parseDateSafe(data.tgl_id) || new Date();
   const dates = [baseDate, addDays(baseDate, 1), addDays(baseDate, 2)];
@@ -218,6 +294,8 @@ function computeHarian(data, options = {}) {
   const [day1, day2, day3] = days.map(legacyStats);
   const sum = (key) => day1[key] + day2[key] + day3[key];
   const dinamikaList = splitNarrativePoints(data.dinamika_atmosfer);
+  const himbauanList = splitNarrativePoints(data.himbauan);
+  const phenRules = Array.isArray(options.phenomenonRules) ? options.phenomenonRules : [];
 
   return {
     source,
@@ -239,7 +317,8 @@ function computeHarian(data, options = {}) {
       options.phenomenonImages && typeof options.phenomenonImages === 'object' ? options.phenomenonImages : {},
       DINAMIKA_LAYOUT_HARIAN,
     ),
-    himbauan_list: splitNarrativePoints(data.himbauan),
+    himbauan_list: himbauanList,
+    ringkas: buildRingkas(days, dinamikaList, himbauanList, phenRules),
     any_warning: days.some((d) => d.has_warning),
     stats: {
       day1,

@@ -35,6 +35,7 @@ const SLIDES = {
     ['03-berita-atmosfer-5.ejs', 'PD3 KV - Berita Atmosfer 5'],
     ['04-himbauan.ejs', 'PD3 KV - Himbauan'],
     ['05-contact-person.ejs', 'PD3 KV - Contact Person'],
+    ['10-ringkasan-1-halaman.ejs', 'PD3 KV - Ringkasan 1 Halaman'],
   ],
   mingguan: [
     ['01-cover.ejs', 'PMG KV - Cover'],

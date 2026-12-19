@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Infografis PD3 Ringkasan 1 Halaman** (2026-12-20, permintaan pimpinan): slide baru `10-ringkasan-1-halaman.ejs` (satu gambar: tabel level × 3 hari, masa berlaku + pemicu, tile imbauan sesuai kondisi) mengikuti key visual — tanpa kop surat, footer wajib, latar gradasi + ornamen. Level yang kosong 3 hari diciutkan; ≥ 13 kab/kota ditulis "Seluruh … kecuali …"; Dinamika Atmosfer tidak dimuat (tetap di carousel). Olahan baru `computed.ringkas` di enricher; ditambahkan ke `npm run infographics:import`. Detail: [INFOGRAPHICS.md](INFOGRAPHICS.md) §4g.
 - **Grup infografis & grup event** (2026-12-19, permintaan pemilik project):
   - Slide EJS kini dikelompokkan per produk. Grup biasa aktif bila minimal 1 halamannya aktif. Bila lebih dari 1 grup aktif, pengguna memilih grup di modal infografis arsip (preview, Unduh PNG, Unduh Semua), Kirim ke Sosmed, dan Preview Infografis Bandara; pilihan awal = grup **bawaan**.
   - **Grup event** tidak punya halaman: memakai halaman aktif grup dasar dan hanya mengganti latar belakang (latar utama + latar khusus per halaman opsional + lapisan warna Royal Blue/Deep Navy/Putih/Hitam dengan opacity). Gambar disimpan di `uploads/infographics/groups/<id>/` dan disematkan sebagai data URI saat render. Aktif bila dinyalakan admin dan grup dasarnya aktif.

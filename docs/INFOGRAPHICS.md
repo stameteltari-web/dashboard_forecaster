@@ -60,6 +60,7 @@ Lokasi: `server/templates/infographics/harian/`. Template dibuat mengikuti *Temp
 | `03-berita-atmosfer-1..5.ejs` | Berita Atmosfer, maks. 5 halaman (`computed.dinamika_pages`); halaman yang tidak ada dilewati. Poin yang menyebut fenomena signifikan (siklon/MJO/Kelvin/Rossby) tampil sebagai kartu bergambar; gambar kosong → upload manual di dashboard. Menggantikan `03-berita-atmosfer.ejs` (2026-12-11), yang memasangkan citra Atmosfer Assets ke poin secara berurutan tanpa melihat isinya |
 | `04-himbauan.ejs` | Poin himbauan (1 poin = paragraf, >1 = daftar bernomor), slot `assets.ilustrasi_himbauan` |
 | `05-contact-person.ejs` | Slide penutup Contact Person varian **biru** (isi dari `computed.kontak`, sama dengan Mingguan) |
+| `10-ringkasan-1-halaman.ejs` | **Ringkasan 1 Halaman** (2026-12-20, permintaan pimpinan): satu gambar berisi judul + periode, tabel level × 3 hari, strip masa berlaku + pemicu, dan tile imbauan. Untuk WA/Story/cetak. Pakai di grup tersendiri (mis. "Ringkasan 1 Halaman") agar dipilih saat unduh/kirim; lihat §4g |
 
 Hasil uji render (Puppeteer) untuk tiga jenis data tidak menunjukkan teks yang terpotong:
 - data contoh;
@@ -73,6 +74,22 @@ Status (2026-12-11): di database **lokal**, keempat slide sudah dimasukkan sebag
 Pembaruan (2026-12-11): slide `PD3 KV - Berita Atmosfer` (id 7) diganti menjadi `PD3 KV - Berita Atmosfer 1`, dan halaman 2–5 ditambahkan sesudahnya. Status aktif halaman baru mengikuti halaman 1; slide sesudahnya digeser 4 urutan. Isi id 7 dicek identik dengan file sebelum diganti.
 
 Cara memakai: buka Admin → Infografis (`/admin/infographics`), pilih form `harian`, buka slide `PD3 KV - …`, cek preview, lalu aktifkan. Nonaktifkan slide lama (`Cover`, `Wilayah PD3`) agar dua versi tidak tampil bersamaan di arsip dashboard. Untuk database lain, buat slide baru dan tempel isi file.
+
+## 4g. Ringkasan 1 Halaman PD3 (2026-12-20)
+Pimpinan meminta infografis PD3 dalam satu gambar (contoh berupa kop surat, tabel, catatan, 5 ikon imbauan, dan kontak). Hasil audit: contoh terlalu rapat untuk feed (± 230 kata, teks sel ± 15 px) dan menyimpang dari key visual (tanpa footer wajib, latar foto, kop surat, baris kosong berwarna penuh, teks statis). Versi portal mempertahankan susunan isinya tetapi mengikuti `bmkg-key-visual`:
+- Header = tab logo, footer wajib. **Tanpa kop surat** (keputusan pengguna). Kontak lengkap tetap di slide Contact Person.
+- Latar gradasi turunan warna primer (`#182168 → #1A499A → #2A68B4`) + ornamen resmi (wave, titik, busur, sparkle, blob, siluet awan).
+- **Dinamika Atmosfer tidak dimuat** (paragraf panjang tidak muat tanpa dipotong). Sebagai gantinya ada chip **Pemicu** dari fenomena yang terdeteksi di poin dinamika (mis. "MJO · Siklon").
+- Olahan `computed.ringkas` (`buildRingkas` di enricher):
+  - `rows[]`: 4 level; `collapsed` = kosong 3 hari → ditampilkan sebagai strip tipis "Tidak ada peringatan dini…", bukan baris berwarna penuh;
+  - `cells[].mode`: `full`, `all` (22 kab/kota), `except` (≥ 13 kab/kota → "Seluruh Kab/Kota di NTT kecuali …", agar sel tetap terbaca), `none`;
+  - `imbauan_tiles[]`: dipilih sesuai kondisi — hujan → payung (teks "hujan sedang"/"hujan lebat" mengikuti level tertinggi) + banjir/longsor; Siaga ke atas atau kata petir/kilat di narasi → petir; angin kencang → pohon tumbang; ada peringatan → listrik; tanpa peringatan → pantau info BMKG + unduh InfoBMKG;
+  - `pemicu[]` (label ringkas), `berlaku_text` (08.00–08.00 WITA).
+- Tata letak (revisi 2026-12-20): isi berada di `<main class="stage">` flex column (padding 164/60/116 px, `justify-content: space-between`, gap 24 px), sehingga jarak ke tab logo (berakhir di Y 132) dan ke garis footer (≥ 36 px) tetap lega. Level kosong digabung dalam **satu strip** berisi semua chip-nya. Tinggi baris tabel sesuai kebutuhan teks, maks. 300 px (min. 210 px bila hanya 1 baris), sehingga ruang sisa menjadi white space di luar tabel; panel "Tidak Ada Peringatan Dini" mengisi ruang yang tersedia.
+- Font sel satu ukuran untuk semua baris: 22 px turun sampai muat. Kasus sangat padat (4 level penuh) memakai sel ringkas, dengan font minimum 13 px.
+- Ikon: **Lucide** (lucide.dev, lisensi ISC, sama dengan `lucide-react` di client), digaya duotone (lingkaran gradasi + garis putih + aksen kuning). Flaticon tidak dipakai karena lisensi gratisnya mewajibkan atribusi dan banyak ikonnya tidak bergaya garis.
+- Uji render (Puppeteer): data contoh, data contoh pimpinan 19–21 Des, ekstrem (4 level terisi, 22 kab/kota angin), seluruh NTT, kosong, baris DB terbaru — tanpa teks meluap. Font sel: 18–24 px pada data realistis.
+- Status: DB **lokal** sudah berisi slide `PD3 KV - Ringkasan 1 Halaman` (id 49, **nonaktif**, grup bawaan). Untuk dipakai: Admin → Infografis → buat grup "Ringkasan 1 Halaman", pindahkan slide ke sana, aktifkan. Produksi belum.
 
 ## 4b. Olahan Prospek Cuaca Mingguan (`computed.*`) — 2026-12-11
 Sumber utama adalah **`raw_json`** dari form Mingguan:

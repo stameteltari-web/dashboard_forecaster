@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ===== PD3 KV - Ringkasan 1 Halaman (varian biru, gradasi turunan warna primer) =====
+     Token key visual BMKG: .claude/skills/bmkg-key-visual. Isi dari computed.ringkas (enricher).
+     Ikon: Lucide (lucide.dev, lisensi ISC), gaya duotone. */
+  :root {
+    --deep-navy: #182168; --royal-blue: #1A499A; --sky-blue: #4D99D3;
+    --lime-green: #8DC341; --natural-green: #60A945; --sunshine-yellow: #FAC016;
+    --light-grey: #E6E7E8; --piercing-red: #DD101A; --orange-blossom: #F36821;
+    --logo-grey: #EDEDED;
+    --font-title: 'Poppins', 'Segoe UI', Arial, sans-serif;
+    --font-body: 'Nunito', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    position: relative; font-family: var(--font-body); color: #fff;
+    background:
+      radial-gradient(ellipse 620px 260px at 50% 230px, rgba(77,153,211,0.55) 0, rgba(77,153,211,0) 100%),
+      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 480px),
+      linear-gradient(180deg, #182168 0%, #1A499A 38%, #2A68B4 72%, #1A499A 100%);
+  }
+  /* Header logo: bidang #EDEDED + shadow (Panduan hlm. 9) */
+  .logo-tab {
+    position: absolute; top: 28px; left: 0; z-index: 5;
+    width: 140px; height: 104px; padding: 10px 20px 10px 24px;
+    background: var(--logo-grey); border-radius: 0 54px 54px 0;
+    box-shadow: 3px 6px 14px rgba(0,0,0,0.6);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-tab img { max-height: 80px; max-width: 100%; object-fit: contain; }
+  .logo-tab .logo-text { font: 800 24px var(--font-title); color: #222; }
+  /* Footer wajib (Panduan hlm. 10), tipe 2 */
+  .footer {
+    position: absolute; left: 52px; right: 52px; bottom: 0; height: 80px; z-index: 5;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    font: 600 23px var(--font-title); color: #fff; white-space: nowrap;
+  }
+  .footer::before {
+    content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--sky-blue) 0%, var(--sky-blue) 28%, var(--natural-green) 30%, var(--natural-green) 100%);
+  }
+  .footer .item { display: flex; align-items: center; gap: 8px; }
+  .footer .sep { width: 2px; height: 30px; background: rgba(255,255,255,0.85); }
+  .footer svg { width: 26px; height: 26px; flex: none; }
+  /* Ornamen (Panduan bab 05) */
+  .orn { position: absolute; pointer-events: none; z-index: 1; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
+  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(3, 8px); gap: 16px 18px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
+
+  /* Kerangka isi: flex column di antara pita logo dan footer */
+  .stage {
+    position: relative; z-index: 2; height: 100%;
+    padding: 164px 60px 116px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 24px;
+  }
+  .stage > * { flex: none; }
+
+  /* Judul */
+  .head { text-align: center; }
+  .head h1 {
+    font: 900 62px/1.05 var(--font-title); text-transform: uppercase; letter-spacing: -1px; color: #fff; white-space: nowrap;
+    text-shadow: 3px 3px 0 var(--deep-navy), 5px 5px 0 var(--deep-navy);
+  }
+  .head h1 .y { color: var(--sunshine-yellow); }
+  .head h2 { font: 800 28px/1.2 var(--font-title); letter-spacing: 1px; margin-top: 6px; text-shadow: 2px 2px 0 var(--deep-navy); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 12px; margin-top: 14px;
+    background: #F3F6FB; color: var(--royal-blue); border-radius: 40px; padding: 6px 28px 6px 20px;
+    font: 700 25px var(--font-title); box-shadow: 0 5px 0 var(--deep-navy);
+  }
+  .pill svg { width: 28px; height: 28px; }
+
+  /* Tabel */
+  .tbl.fill { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .grid { display: grid; grid-template-columns: 170px repeat(3, minmax(0, 1fr)); border-radius: 18px; overflow: hidden; box-shadow: 0 8px 0 rgba(24,33,104,0.55); background: #fff; }
+  .grid .corner { background: var(--deep-navy); color: var(--sunshine-yellow); font: 800 18px var(--font-title); display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; }
+  .grid .hdr { background: var(--deep-navy); color: #fff; text-align: center; font: 700 20px/1.15 var(--font-title); padding: 7px 4px; border-left: 2px solid rgba(255,255,255,0.25); display: flex; flex-direction: column; justify-content: center; }
+  .grid .hdr small { font: 600 14px var(--font-title); color: #C9E4F7; letter-spacing: 1px; text-transform: uppercase; }
+  .lvl { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px 6px; color: var(--deep-navy); border-top: 2px solid rgba(24,33,104,0.35); }
+  .lvl .ico { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+  .lvl .ico svg { width: 36px; height: 36px; }
+  .lvl.awas .ico { background: rgba(255,255,255,0.2); }
+  .lvl .nm { font: 900 24px/1.05 var(--font-title); letter-spacing: 0.5px; }
+  .lvl .sub { font: 600 14px/1.2 var(--font-title); margin-top: 3px; }
+  .cell { position: relative; padding: 40px 14px 14px; display: flex; align-items: center; justify-content: center; text-align: center; color: #1F2937; font-family: var(--font-title); font-weight: 500; line-height: 1.25; border-top: 2px solid rgba(24,33,104,0.35); border-left: 2px solid rgba(24,33,104,0.35); }
+  .cell .badge { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); font: 700 15px var(--font-title); padding: 2px 12px; border-radius: 20px; white-space: nowrap; color: var(--deep-navy); }
+  .cell.compact { padding: 32px 8px 8px; }
+  .grid.compact .lvl { padding: 4px; }
+  .grid.compact .lvl .ico { width: 40px; height: 40px; margin-bottom: 3px; }
+  .grid.compact .lvl .ico svg { width: 26px; height: 26px; }
+  .grid.compact .lvl .nm { font-size: 21px; }
+  .grid.compact .lvl .sub { font-size: 13px; }
+  .cell.compact .badge { top: 6px; font-size: 14px; padding: 1px 10px; }
+  .cell.all, .cell.except { font-weight: 700; }
+  .cell .none { color: #6B7280; font-size: 17px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .cell .none svg { width: 24px; height: 24px; }
+  .lvl.waspada { background: var(--sunshine-yellow); } .cell.waspada { background: #FEF3C7; } .cell.waspada .badge { background: #FCD873; }
+  .lvl.siaga { background: #F7934F; } .cell.siaga { background: #FDDCB5; } .cell.siaga .badge { background: #F9A066; }
+  .lvl.awas { background: var(--piercing-red); color: #fff; } .cell.awas { background: #FBC4C8; } .cell.awas .badge { background: #F0484F; color: #fff; }
+  .lvl.angin { background: var(--sky-blue); } .cell.angin { background: #C9E4F7; } .cell.angin .badge { background: #6FAEE0; }
+  .cell.empty { background: #F3F4F6 !important; }
+  /* Level yang kosong 3 hari: satu strip gabungan, warna hanya di chip */
+  .strip { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 16px; padding: 6px 18px 6px 8px; border-radius: 30px; background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.35); font: 600 19px var(--font-title); }
+  .strip .chip { display: inline-flex; align-items: center; padding: 3px 14px; border-radius: 20px; font: 800 16px var(--font-title); color: var(--deep-navy); white-space: nowrap; }
+  .strip .chip.awas { background: var(--piercing-red); color: #fff; } .strip .chip.angin { background: var(--sky-blue); }
+  .strip .chip.waspada { background: var(--sunshine-yellow); } .strip .chip.siaga { background: #F7934F; }
+  .strip .txt { margin-left: 6px; white-space: nowrap; }
+  .nowarn { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(255,255,255,0.95); border-radius: 18px; padding: 30px; text-align: center; color: var(--deep-navy); box-shadow: 0 8px 0 rgba(24,33,104,0.55); }
+  .nowarn .art { width: 150px; height: 150px; border-radius: 50%; background: linear-gradient(160deg, #4D99D3, #1A499A); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 6px 0 rgba(24,33,104,0.35); }
+  .nowarn .art svg { width: 92px; height: 92px; }
+  .nowarn .big { font: 900 40px/1.15 var(--font-title); }
+  .nowarn .small { font: 600 24px/1.45 var(--font-body); color: #374151; margin-top: 12px; }
+  .nowarn .chips { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; justify-content: center; }
+  .nowarn .chips span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 18px; border-radius: 24px; background: #F3F4F6; border: 2px solid #E5E7EB; font: 700 19px var(--font-title); color: #374151; }
+  .nowarn .chips i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+  /* Catatan */
+  .note { display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 20px; border-radius: 16px; background: rgba(24,33,104,0.55); border: 2px solid rgba(250,192,22,0.7); font: 600 21px var(--font-title); }
+  .note svg { width: 28px; height: 28px; flex: none; }
+  .note .txt { flex: 1; white-space: nowrap; }
+  .note .pemicu span { background: var(--sunshine-yellow); color: var(--deep-navy); font: 700 16px var(--font-title); padding: 3px 12px; border-radius: 16px; white-space: nowrap; }
+
+  /* Imbauan */
+  .imb { height: auto; }
+  .imb .tag { display: inline-flex; align-items: center; gap: 10px; background: var(--sunshine-yellow); color: var(--deep-navy); font: 900 21px var(--font-title); letter-spacing: 3px; padding: 5px 22px 5px 14px; border-radius: 0 30px 30px 0; box-shadow: 0 4px 0 var(--deep-navy); position: relative; z-index: 3; margin-left: -60px; padding-left: 60px; }
+  .imb .tag svg { width: 26px; height: 26px; }
+  .tiles { display: grid; gap: 14px; margin-top: 10px; height: 180px; }
+  .tile { overflow: hidden; background: #fff; border-radius: 18px; padding: 18px 10px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; color: #1F2937; font: 700 18px/1.25 var(--font-body); box-shadow: 0 6px 0 rgba(24,33,104,0.5); }
+  .tiles.few .tile { font-size: 22px; }
+  .tiles.many .tile { font-size: 17px; padding: 14px 8px 6px; }
+  .tiles.many .tile .ic { width: 54px; height: 54px; margin-bottom: 5px; }
+  .tiles.many .tile .ic svg { width: 32px; height: 32px; }
+  .tile .ic { width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(160deg, #4D99D3, #1A499A); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; flex: none; box-shadow: 0 4px 0 rgba(24,33,104,0.3); }
+  .tile .ic svg { width: 35px; height: 35px; }
+</style>
+</head>
+<body>
+<%
+  /* Helper presentasi saja. Olahan data ada di server (computed.ringkas) */
+  const LOGO = (typeof assets !== 'undefined' && assets && assets.bmkgLogo) ? assets.bmkgLogo : '';
+  const C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  const R = C.ringkas || { rows: [], imbauan_tiles: [], pemicu: [], collapsed_rows: [], active_rows: 0, berlaku_text: '' };
+  const days = C.days || [];
+  const activeRows = (R.rows || []).filter(function (r) { return !r.collapsed; });
+  const collapsedRows = (R.rows || []).filter(function (r) { return r.collapsed; });
+
+  /* Tinggi area tabel maks. ± 575 px (ruang isi 1070 px dikurangi judul, catatan, imbauan, jarak).
+     Baris diberi tinggi sesuai kebutuhan teks dengan batas 300 px; sisa ruang menjadi white space di luar tabel. */
+  var AREA = 544, HEAD = 58, STRIP = 64, CELL_W = 263, PAD_V = 54, MAX_ROW = 300;
+  var MIN_ROW = activeRows.length === 1 ? 210 : 128;
+  var availRows = AREA - HEAD - (collapsedRows.length ? STRIP : 0);
+  function linesFor(len, f) { var cpl = Math.max(8, Math.floor((CELL_W - 28) / (f * 0.62))); return Math.max(1, Math.ceil(len / cpl)); }
+  function needAt(row, f) { return Math.max(MIN_ROW, Math.ceil(linesFor(row.max_len || 0, f) * f * 1.25 + PAD_V)); }
+  function fits(f) {
+    return activeRows.every(function (r) { return needAt(r, f) <= MAX_ROW; }) &&
+      activeRows.reduce(function (a, r) { return a + needAt(r, f); }, 0) <= availRows;
+  }
+  var font = 0, compact = false;
+  for (var f = 22; f >= 14; f -= 1) { if (fits(f)) { font = f; break; } }
+  /* Kasus sangat padat (banyak level penuh): sel ringkas (padding lebih kecil) sebelum font minimum. */
+  if (!font) {
+    compact = true; PAD_V = 40; CELL_W = 271; MIN_ROW = 116;
+    for (var g = 16; g >= 13; g -= 1) { if (fits(g)) { font = g; break; } }
+    if (!font) font = 13;
+  }
+  var heights = activeRows.map(function (r) { return Math.min(MAX_ROW, needAt(r, font)); });
+  /* Bila tetap melebihi area (font minimum), bagi area secara proporsional. */
+  var sumH = heights.reduce(function (a, b) { return a + b; }, 0);
+  if (sumH > availRows) heights = heights.map(function (h) { return Math.floor(h / sumH * availRows); });
+
+  /* Ikon Lucide (ISC) — gaya duotone: garis + aksen kuning */
+  function svg(inner, stroke, sw) { return '<svg viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; }
+  var CLOUD = 'M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242';
+  var Y = '#FAC016', N = '#182168';
+  var lvIcons = {
+    waspada: svg('<path d="' + CLOUD + '" fill="#fff"/><path d="M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1"/>', N, 2.2),
+    siaga: svg('<path d="' + CLOUD + '" fill="#fff"/><path d="M16 14v6M8 14v6M12 16v6"/>', N, 2.2),
+    awas: svg('<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973" fill="rgba(255,255,255,0.25)"/><path d="m13 12-3 5h4l-3 5" stroke="' + Y + '" stroke-width="2.6"/>', '#fff', 2.2),
+    angin: svg('<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>', N, 2.4)
+  };
+  var okIcon = svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>', '#9CA3AF', 2.2);
+  var calIcon = svg('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>', '#1A499A', 2.2);
+  var clockIcon = svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', Y, 2.2);
+  var megaIcon = svg('<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="rgba(24,33,104,0.15)"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14M8 6v8"/>', N, 2.3);
+  var sunIcon = svg('<path d="M12 2v2m-7.07.93 1.41 1.41M20 12h2m-2.93-7.07-1.41 1.41" stroke="' + Y + '"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128" stroke="' + Y + '"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" fill="rgba(255,255,255,0.25)"/>', '#fff', 1.8);
+  var tileIcons = {
+    payung: svg('<path d="M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z" fill="' + Y + '" stroke="' + Y + '"/><path d="M12 13v7a2 2 0 0 0 4 0M12 2v2"/>', '#fff', 2.2),
+    petir: svg('<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973" fill="rgba(255,255,255,0.2)"/><path d="m13 12-3 5h4l-3 5" stroke="' + Y + '" stroke-width="2.6"/>', '#fff', 2.2),
+    pohon: svg('<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z" fill="rgba(141,195,65,0.85)"/><path d="M12 19v3"/>', '#fff', 2),
+    banjir: svg('<path d="M4 11.5 12 5l8 6.5M6.5 9.5V13M17.5 9.5V13" stroke="' + Y + '"/><path d="M2 16c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>', '#fff', 2),
+    listrik: svg('<path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" fill="rgba(255,255,255,0.25)"/><path d="m2 22 3-3M7.5 13.5 10 11M10.5 16.5 13 14"/><path d="m18 3-4 4h6l-4 4" stroke="' + Y + '" stroke-width="2.6"/>', '#fff', 2.2),
+    pantau: svg('<path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9M7.8 4.7a6.14 6.14 0 0 0-.8 7.5M16.2 4.8c2 2 2.26 5.11.8 7.47M19.1 1.9a9.96 9.96 0 0 1 0 14.1M9.5 18h5m-6.5 4 4-11 4 11"/><circle cx="12" cy="9" r="2" fill="' + Y + '" stroke="' + Y + '"/>', '#fff', 2),
+    aplikasi: svg('<rect width="14" height="20" x="5" y="2" rx="2" fill="rgba(255,255,255,0.2)"/><path d="M12 18h.01"/><circle cx="17" cy="5" r="3" fill="' + Y + '" stroke="' + Y + '"/>', '#fff', 2)
+  };
+%>
+  <!-- Ornamen: tepi & sudut, opacity rendah -->
+  <div class="orn orn-arc" style="width:230px; height:230px; top:-70px; right:-80px; opacity:.9;"></div>
+  <svg class="orn" style="top:46px; right:190px; opacity:.9;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#FAC016" stroke-width="3" stroke-linejoin="round"/></svg>
+  <svg class="orn" style="top:34px; left:220px; opacity:.2;" width="180" height="104" viewBox="0 0 190 110"><path d="M48 70a26 26 0 0 1 2-52 36 36 0 0 1 68-6 26 26 0 0 1 22 50z" fill="none" stroke="#fff" stroke-width="5"/><path d="M60 82l-8 18M90 82l-8 18M120 82l-8 18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+  <svg class="orn" style="top:108px; right:72px;" width="32" height="32" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+  <svg class="orn" style="top:250px; left:40px;" width="22" height="22" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#fff"/></svg>
+  <svg class="orn" style="top:296px; right:100px;" width="20" height="20" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+  <div class="orn orn-dots" style="left:130px; top:262px; opacity:.8;"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="orn orn-blob" style="width:360px; height:300px; bottom:20px; left:-190px;"></div>
+  <div class="orn orn-blob" style="width:260px; height:220px; top:330px; right:-170px; opacity:.6;"></div>
+  <svg class="orn" style="left:0; bottom:90px; opacity:.1;" width="1080" height="30" viewBox="0 0 1080 40" preserveAspectRatio="none"><path d="M0 22 C90 4 180 4 270 22 S450 40 540 22 720 4 810 22 990 40 1080 22" fill="none" stroke="#fff" stroke-width="4"/></svg>
+
+  <div class="logo-tab">
+    <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>
+  </div>
+
+  <main class="stage">
+    <div class="head">
+      <h1>Peringatan Dini <span class="y">Cuaca</span></h1>
+      <h2>WILAYAH NUSA TENGGARA TIMUR</h2>
+      <div class="pill"><%- calIcon %><%= C.periode_label_title || '-' %></div>
+    </div>
+
+    <div class="tbl<%= activeRows.length ? '' : ' fill' %>">
+      <% if (!activeRows.length) { %>
+        <div class="nowarn">
+          <div class="art"><%- sunIcon %></div>
+          <div class="big">Tidak Ada Peringatan Dini</div>
+          <div class="small">Tidak ada peringatan hujan sedang–ekstrem maupun angin kencang<br/>di wilayah NTT selama tiga hari ke depan.</div>
+          <div class="chips">
+            <span><i style="background:#FAC016"></i>Waspada: tidak ada</span>
+            <span><i style="background:#F7934F"></i>Siaga: tidak ada</span>
+            <span><i style="background:#DD101A"></i>Awas: tidak ada</span>
+            <span><i style="background:#4D99D3"></i>Angin kencang: tidak ada</span>
+          </div>
+        </div>
+      <% } else { %>
+        <div class="grid<%= compact ? ' compact' : '' %>" style="grid-template-rows: <%= HEAD %>px <%= heights.map(function (h) { return h + 'px'; }).join(' ') %>;">
+          <div class="corner">LEVEL<br/>PERINGATAN</div>
+          <% days.forEach(function (day) { %>
+            <div class="hdr"><small><%= day.hari %></small><%= day.label %></div>
+          <% }) %>
+          <% activeRows.forEach(function (row) { %>
+            <div class="lvl <%= row.id %>">
+              <span class="ico"><%- lvIcons[row.id] || '' %></span>
+              <div class="nm"><%= row.label %></div>
+              <% if (row.sublabel) { %><div class="sub">(<%= row.sublabel %>)</div><% } %>
+            </div>
+            <% row.cells.forEach(function (cell) { %>
+              <div class="cell <%= row.id %> <%= cell.mode %><%= compact ? ' compact' : '' %><%= cell.mode === 'none' ? ' empty' : '' %>" style="font-size: <%= font %>px;">
+                <% if (cell.mode === 'none') { %>
+                  <div class="none"><%- okIcon %>Tidak ada</div>
+                <% } else { %>
+                  <span class="badge"><%= cell.count %> Kab/Kota</span>
+                  <div><%= cell.text %></div>
+                <% } %>
+              </div>
+            <% }) %>
+          <% }) %>
+        </div>
+        <% if (collapsedRows.length) { %>
+          <div class="strip">
+            <% collapsedRows.forEach(function (row) { %><span class="chip <%= row.id %>"><%= row.label %></span><% }) %>
+            <span class="txt"<%- collapsedRows.length >= 3 ? ' style="font-size:17px"' : '' %>>Tidak ada peringatan dini dalam 3 hari ke depan</span>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+
+    <div class="note">
+      <%- clockIcon %>
+      <span class="txt"<%- (R.pemicu || []).length ? ' style="font-size:18px"' : '' %>><%= R.berlaku_text %></span>
+      <% if ((R.pemicu || []).length) { %>
+        <span class="pemicu"><span>Pemicu: <%= R.pemicu.slice(0, 3).join(' · ') %><%= R.pemicu.length > 3 ? ' dll.' : '' %></span></span>
+      <% } %>
+    </div>
+
+    <div class="imb">
+      <div class="tag"><%- megaIcon %>IMBAUAN KEPADA MASYARAKAT</div>
+      <div class="tiles<%= (R.imbauan_tiles || []).length <= 3 ? ' few' : ((R.imbauan_tiles || []).length >= 5 ? ' many' : '') %>" style="grid-template-columns: repeat(<%= Math.max(1, (R.imbauan_tiles || []).length) %>, minmax(0, 1fr));">
+        <% (R.imbauan_tiles || []).forEach(function (t) { %>
+          <div class="tile"><span class="ic"><%- tileIcons[t.id] || '' %></span><%= t.text %></div>
+        <% }) %>
+      </div>
+    </div>
+  </main>
+
+  <div class="footer">
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.5 6.5 4.5 10S15 19 12 22M12 2C9 5 7.5 8.5 7.5 12S9 19 12 22"/></svg>
+      www.bmkg.go.id
+    </span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="#fff"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M13 3v12a3.5 3.5 0 1 1-3.5-3.5M13 3c.5 2.5 2.5 4.5 5 4.8"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#fff"/></svg>
+      @InfoBMKGEltari
+    </span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.2a4 4 0 1 0 0 5.6"/></svg>
+      Humas Stamet Eltari
+    </span>
+  </div>
+</body>
+</html>
