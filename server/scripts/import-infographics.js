@@ -36,6 +36,9 @@ const SLIDES = {
     ['04-himbauan.ejs', 'PD3 KV - Himbauan'],
     ['05-contact-person.ejs', 'PD3 KV - Contact Person'],
     ['10-ringkasan-1-halaman.ejs', 'PD3 KV - Ringkasan 1 Halaman'],
+    ['11-peta-harian-1.ejs', 'PD3 KV - Peta Hari 1'],
+    ['11-peta-harian-2.ejs', 'PD3 KV - Peta Hari 2'],
+    ['11-peta-harian-3.ejs', 'PD3 KV - Peta Hari 3'],
   ],
   mingguan: [
     ['01-cover.ejs', 'PMG KV - Cover'],

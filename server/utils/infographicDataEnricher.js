@@ -247,6 +247,73 @@ function buildRingkas(days, dinamikaList, himbauanList, rules) {
   };
 }
 
+// ---------- Peta Harian PD3 (1 slide per hari, peta NTT) ----------
+// Geometri dari utils/nttMapSvg.js (GeoJSON BPS); di sini hanya pewarnaan & daftar per hari.
+const PETA_RAIN_PRIORITY = ['awas', 'siaga', 'waspada'];
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function buildPetaHarian(days, dates) {
+  let geo = null;
+  try { geo = require('./nttMapSvg').getNttMapGeometry(); } catch (err) { geo = null; }
+  const shortDate = (d) => `${d.getDate()} ${BULAN_PENDEK[d.getMonth()]} ${d.getFullYear()}`;
+  const summaryOf = (day) => {
+    const parts = [...PETA_RAIN_PRIORITY, 'angin']
+      .filter((id) => day.levels[id].active)
+      .map((id) => ({ id, label: id === 'angin' ? 'Angin' : LEVEL_DEFS[id].label.charAt(0) + LEVEL_DEFS[id].label.slice(1).toLowerCase(), count: day.levels[id].count }));
+    return parts;
+  };
+
+  const outDays = days.map((day, idx) => {
+    const start = dates[idx];
+    const end = addDays(start, 1);
+    const levelOf = (name) => PETA_RAIN_PRIORITY.find((id) => day.levels[id].list.includes(name)) || null;
+    const regions = geo ? geo.regions.map((r) => {
+      const level = levelOf(r.id);
+      const angin = day.levels.angin.list.includes(r.id);
+      // Urutan sama dengan peta_harian.regions (geometri bersama). Kota Kupang terlalu kecil: labelnya hanya di inset.
+      return { id: r.id, level, angin, show_label: !!(level || angin) && r.id !== 'Kota Kupang' };
+    }) : [];
+    const lists = [...PETA_RAIN_PRIORITY, 'angin'].map((id) => {
+      const lv = day.levels[id];
+      return {
+        id,
+        label: id === 'angin' ? 'ANGIN KENCANG' : lv.label,
+        sublabel: lv.sublabel,
+        count: lv.count,
+        names: lv.short_list,
+        is_all: lv.is_all,
+        active: lv.active,
+      };
+    });
+    const insetLevel = (name) => ({ level: levelOf(name), angin: day.levels.angin.list.includes(name) });
+    return {
+      index: day.index,
+      hari: day.hari,
+      label: day.label,
+      label_upper: day.label_upper,
+      short_label: `${start.getDate()} ${BULAN_PENDEK[start.getMonth()]}`,
+      berlaku_text: `Berlaku ${shortDate(start)} pukul 08.00 WITA s/d ${shortDate(end)} pukul 08.00 WITA`,
+      has_warning: day.has_warning,
+      affected_count: day.affected_count,
+      regions,
+      inset: geo ? geo.inset.regions.map((r) => ({ id: r.id, ...insetLevel(r.id) })) : [],
+      lists,
+      summary: summaryOf(day),
+    };
+  });
+
+  return {
+    ready: !!geo,
+    viewBox: geo ? geo.viewBox : '0 0 960 528',
+    width: geo ? geo.width : 960,
+    height: geo ? geo.height : 528,
+    regions: geo ? geo.regions.map((r) => ({ id: r.id, d: r.d, label: r.label })) : [],
+    inset: geo ? { viewBox: geo.inset.viewBox, width: geo.inset.width, height: geo.inset.height, focus: geo.inset.focus, regions: geo.inset.regions } : null,
+    attribution: geo ? geo.attribution : '',
+    days: outDays,
+  };
+}
+
 function computeHarian(data, options = {}) {
   const baseDate = parseDateSafe(data.tgl_id) || new Date();
   const dates = [baseDate, addDays(baseDate, 1), addDays(baseDate, 2)];
@@ -319,6 +386,7 @@ function computeHarian(data, options = {}) {
     ),
     himbauan_list: himbauanList,
     ringkas: buildRingkas(days, dinamikaList, himbauanList, phenRules),
+    peta_harian: buildPetaHarian(days, dates),
     any_warning: days.some((d) => d.has_warning),
     stats: {
       day1,

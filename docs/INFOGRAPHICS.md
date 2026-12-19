@@ -61,6 +61,7 @@ Lokasi: `server/templates/infographics/harian/`. Template dibuat mengikuti *Temp
 | `04-himbauan.ejs` | Poin himbauan (1 poin = paragraf, >1 = daftar bernomor), slot `assets.ilustrasi_himbauan` |
 | `05-contact-person.ejs` | Slide penutup Contact Person varian **biru** (isi dari `computed.kontak`, sama dengan Mingguan) |
 | `10-ringkasan-1-halaman.ejs` | **Ringkasan 1 Halaman** (2026-12-20, permintaan pimpinan): satu gambar berisi judul + periode, tabel level × 3 hari, strip masa berlaku + pemicu, dan tile imbauan. Untuk WA/Story/cetak. Pakai di grup tersendiri (mis. "Ringkasan 1 Halaman") agar dipilih saat unduh/kirim; lihat §4g |
+| `11-peta-harian-1..3.ejs` | **Peta Hari 1/2/3** (2026-12-20, varian **putih**): satu slide per hari, berisi peta NTT berwarna per level, inset Kota & Kab. Kupang, daftar wilayah, dan navigasi hari. Pakai di grup tersendiri (mis. "Peta Harian"); lihat §4h |
 
 Hasil uji render (Puppeteer) untuk tiga jenis data tidak menunjukkan teks yang terpotong:
 - data contoh;
@@ -90,6 +91,35 @@ Pimpinan meminta infografis PD3 dalam satu gambar (contoh berupa kop surat, tabe
 - Ikon: **Lucide** (lucide.dev, lisensi ISC, sama dengan `lucide-react` di client), digaya duotone (lingkaran gradasi + garis putih + aksen kuning). Flaticon tidak dipakai karena lisensi gratisnya mewajibkan atribusi dan banyak ikonnya tidak bergaya garis.
 - Uji render (Puppeteer): data contoh, data contoh pimpinan 19–21 Des, ekstrem (4 level terisi, 22 kab/kota angin), seluruh NTT, kosong, baris DB terbaru — tanpa teks meluap. Font sel: 18–24 px pada data realistis.
 - Status: DB **lokal** sudah berisi slide `PD3 KV - Ringkasan 1 Halaman` (id 49, **nonaktif**, grup bawaan). Untuk dipakai: Admin → Infografis → buat grup "Ringkasan 1 Halaman", pindahkan slide ke sana, aktifkan. Produksi belum.
+
+## 4h. Peta Harian PD3 (2026-12-20)
+Permintaan pengguna: satu slide peta per hari, mengacu pada contoh pimpinan, tanpa harus mengikutinya 100%. Varian **putih** `bmkg-key-visual`.
+
+- **Geometri**:
+  - `server/utils/nttMapSvg.js` (`getNttMapGeometry`) mengubah GeoJSON BPS 22 kab/kota (`server/data/geo/ntt_kabkota.geojson`, data yang sama dengan peta Lewotobi) menjadi path SVG 960 px. Caranya: proyeksi equirectangular dengan koreksi cos(lintang), lalu simplifikasi Douglas-Peucker 0,6 px. Hasilnya di-cache di memori.
+  - Tanpa library baru.
+  - Nama BPS dipetakan ke nama master form (`Kupang` → `Kabupaten Kupang`, `Timor Tengah Selatan/Utara` → `TTS/TTU`).
+- **Olahan** `computed.peta_harian` (`buildPetaHarian` di enricher):
+  - `regions[]`: geometri bersama, berisi `id`, `d`, dan `label` (posisi label + callout).
+  - `inset`: `viewBox`, `focus` (kotak penanda di peta utama), `regions`.
+  - `days[0..2]`: `regions[{level, angin, show_label}]` (urutan sama dengan geometri), `inset`, `lists[]` (per level: nama pendek, jumlah, `is_all`), `summary[]` (untuk navigasi), `berlaku_text` (08.00–08.00 WITA).
+  - `attribution` ("Batas wilayah: BPS (HDX COD-AB)", wajib menurut lisensi CC BY-IGO).
+  - Bila geometri gagal dibaca, `ready: false` dan slide tampil tanpa peta.
+- **Tampilan**:
+  - Warna wilayah = level hujan tertinggi hari itu (Awas merah, Siaga oranye, Waspada kuning, nihil abu-abu). Angin kencang = arsir garis biru di atas warna level.
+  - Label hanya untuk wilayah terdampak. Wilayah di Flores dan sebagian Sumba diberi label callout bergantian ke utara/selatan pulau.
+  - Kota Kupang terlalu kecil di peta utama, jadi labelnya hanya di **inset**. Inset dihubungkan dengan garis putus-putus ke kotak penanda.
+  - Daftar wilayah memakai chip berwarna (font 18–16 px). Bila tidak muat, dipakai teks rapat (19–12 px); 22 kab/kota ditulis "Seluruh Kab/Kota di NTT (22)". Level yang kosong digabung dalam satu baris "Tidak ada peringatan: …".
+  - Hari tanpa peringatan: peta abu-abu + badge, dan kartu daftar diganti pesan "Tidak Ada Peringatan Dini".
+  - Navigasi bawah menampilkan ketiga hari beserta jumlah per level, dengan hari aktif disorot.
+- **Improvisasi terhadap contoh**: tanpa kop surat (header = tab logo, footer wajib); tanpa "Gelombang Tinggi" (tidak ada datanya di form Harian).
+- **File**: `11-peta-harian-1.ejs`, `-2`, `-3` hanya berbeda di baris pertama (`var DAY = 0/1/2`).
+- **Uji render** (Puppeteer, tiap hari) dengan data: contoh pimpinan, data contoh form, ekstrem (semua level + angin 22), seluruh NTT, kosong, dan baris DB terbaru. Hasilnya:
+  - tidak ada teks meluap atau bagian bertumpuk;
+  - label tidak bertabrakan dengan label lain, inset, maupun legenda;
+  - warna tiap wilayah sesuai data (cek otomatis).
+  - HTML per slide ± 300–400 KB (logo base64 + path peta).
+- **Status**: DB **lokal** berisi `PD3 KV - Peta Hari 1/2/3` (id 50–52, **nonaktif**, grup bawaan). Untuk memakai: Admin → Infografis → buat grup "Peta Harian", pindahkan ketiga slide ke sana, lalu aktifkan. Produksi belum.
 
 ## 4b. Olahan Prospek Cuaca Mingguan (`computed.*`) — 2026-12-11
 Sumber utama adalah **`raw_json`** dari form Mingguan:
