@@ -807,6 +807,25 @@ function loadBandaraPhoto() {
   }
 }
 
+// Ornamen bersama infografis (templates/infographics/assets/), disematkan sebagai data URI.
+// ornamen-komodo.png: ilustrasi komodo + ombak (dipakai slide Ringkasan 1 Halaman, mode biru & putih).
+const SHARED_ASSET_DIR = path.join(__dirname, '..', 'templates', 'infographics', 'assets');
+const sharedAssetCache = {};
+function loadSharedAsset(name) {
+  try {
+    const file = path.join(SHARED_ASSET_DIR, name);
+    if (!fs.existsSync(file)) return '';
+    const mtime = fs.statSync(file).mtimeMs;
+    const hit = sharedAssetCache[name];
+    if (hit && hit.mtime === mtime) return hit.uri;
+    const uri = `data:${PHOTO_MIME[path.extname(name).toLowerCase()] || 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`;
+    sharedAssetCache[name] = { mtime, uri };
+    return uri;
+  } catch {
+    return '';
+  }
+}
+
 function buildInfographicAssets({ assetRow = {}, logoDataUri = '', baseUrl = '', overrides = {} } = {}) {
   const row = assetRow || {};
   return {
@@ -820,6 +839,7 @@ function buildInfographicAssets({ assetRow = {}, logoDataUri = '', baseUrl = '',
     tekanan_udara: row.tekanan_udara || '',
     items: Array.isArray(row.items) ? row.items : [],
     foto_bandara: loadBandaraPhoto(),
+    ornamen_komodo: loadSharedAsset('ornamen-komodo.png'),
     ...(overrides && typeof overrides === 'object' ? overrides : {}),
   };
 }

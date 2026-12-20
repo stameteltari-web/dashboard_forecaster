@@ -109,6 +109,8 @@ async function sendToN8n(webhookUrl, payload) {
 // Caption: AI (Gemini) dulu, bila gagal → caption manual acak dari Admin → Produk Dashboard.
 router.post('/publish', requireAuth, async (req, res) => {
   const { tglId, type, groupId } = req.body || {};
+  // Mode warna slide (biru/putih) yang dipilih di preview; hanya berlaku untuk slide yang mendukung.
+  const theme = req.body?.theme === 'putih' ? 'putih' : 'biru';
   try {
     requireDate(tglId);
     if (!SOSMED_PUBLISH_TYPES.has(type)) {
@@ -147,7 +149,7 @@ router.post('/publish', requireAuth, async (req, res) => {
 
     const { caption, source, aiError } = await buildSosmedCaption(type, row, productSettings);
     await pool.query(`UPDATE ${table} SET status_sosmed = 'Sending' WHERE tgl_id = $1`, [tglId]);
-    await auditLog(req, 'sosmed.publish', { tglId, type, caption_source: source, group: chosen.group ? chosen.group.name : null });
+    await auditLog(req, 'sosmed.publish', { tglId, type, caption_source: source, group: chosen.group ? chosen.group.name : null, theme });
     await recordActivity(req, {
       type, key: tglId, activity: 'sosmed',
       description: `Kirim ke sosmed dimulai (caption ${source === 'ai' ? 'AI' : 'manual'})`,
@@ -172,7 +174,7 @@ router.post('/publish', requireAuth, async (req, res) => {
     (async () => {
       let published;
       try {
-        published = await publishArchiveInfographics({ type, tglId, baseUrl, groupId: chosenGroupId });
+        published = await publishArchiveInfographics({ type, tglId, baseUrl, groupId: chosenGroupId, theme });
         if (!published.images.length) throw new Error('Tidak ada slide infografis aktif untuk dikirim');
       } catch (err) {
         console.error(`[SOSMED] publish ${type} ${tglId}: render/unggah gagal:`, err.message);

@@ -34,6 +34,13 @@ function getBmkgLogoDataUri() {
   return cachedLogoDataUri;
 }
 
+// Mode warna slide: 'biru' (bawaan) atau 'putih'. Hanya slide yang menandai <html data-theme-aware>
+// yang berubah; slide lain tetap warna aslinya.
+const THEMES = ['biru', 'putih'];
+function normalizeTheme(value) {
+  return THEMES.includes(value) ? value : 'biru';
+}
+
 function httpError(status, message) {
   const err = new Error(message);
   err.status = status;
@@ -45,7 +52,7 @@ function httpError(status, message) {
  * Hasil: { slides: [{ id, slideName, html }], missingImages, tglId }
  */
 async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
-    const { type, recordId, tglId, groupId } = body || {};
+    const { type, recordId, tglId, groupId, theme } = body || {};
     const table = getTableForType(type);
 
     // Halaman dari grup terpilih (kosong = grup bawaan); grup event = halaman grup dasar + latar event.
@@ -67,14 +74,15 @@ async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
       throw httpError(404, 'Data arsip tidak ditemukan.');
     }
 
-    return renderSlidesForRow(type, rowData, resolved, { baseUrl });
+    return renderSlidesForRow(type, rowData, resolved, { baseUrl, theme });
 }
 
 /**
  * Render slide aktif untuk satu baris data (dari DB, atau baris sementara dari isian form
  * yang belum disimpan, mis. preview Bandara). Server tetap yang merender; client tidak mengirim HTML.
  */
-async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = '', groupId } = {}) {
+async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = '', groupId, theme } = {}) {
+    const slideTheme = normalizeTheme(theme);
     if (!resolved) resolved = await resolveRenderGroup(type, groupId);
     const { slides, group, background } = resolved;
     if (slides.length === 0) {
@@ -122,6 +130,7 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
         baseUrl,
       }),
       formId: type,
+      theme: slideTheme,
     };
 
     const rendered = slides
@@ -141,6 +150,9 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
       missingImages,
       tglId: toIsoDateString(rowData.tgl_id),
       group,
+      theme: slideTheme,
+      // true bila ada slide yang mendukung mode biru/putih → client menampilkan toggle.
+      themeSupported: rendered.some((slide) => /<html[^>]*\bdata-theme-aware\b/i.test(slide.html)),
     };
 }
 
@@ -196,9 +208,9 @@ function slideFileName(index, slideName) {
  * Render semua slide aktif → PNG → penyimpanan publik (R2 / uploads). Untuk payload n8n sosmed.
  * Hasil: { images: [{ order, slide_id, slide_name, url }], storage, missingImages }
  */
-async function publishArchiveInfographics({ type, tglId, recordId, groupId, baseUrl = '' }) {
+async function publishArchiveInfographics({ type, tglId, recordId, groupId, theme, baseUrl = '' }) {
   const { putPublicObject } = require('./publicStorage');
-  const result = await renderArchiveSlides({ type, tglId, recordId, groupId }, { baseUrl });
+  const result = await renderArchiveSlides({ type, tglId, recordId, groupId, theme }, { baseUrl });
   if (!result.slides.length) return { images: [], storage: null, missingImages: result.missingImages };
   const pngs = await renderSlidesToPng(result.slides);
   const images = [];
@@ -214,6 +226,7 @@ async function publishArchiveInfographics({ type, tglId, recordId, groupId, base
 
 module.exports = {
   renderSlidesForRow,
+  normalizeTheme,
   httpError,
   publishArchiveInfographics,
   toIsoDateString,

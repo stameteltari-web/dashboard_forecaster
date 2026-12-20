@@ -137,6 +137,11 @@ export default function ArchiveInfographicModal({
   groups = [],
   groupId = null,
   onGroupChange = null,
+  // Mode warna slide ('biru' | 'putih'); toggle tampil bila ada slide yang mendukung (themeSupported).
+  // Pilihan ikut ke Unduh PNG/ZIP dan ke kirim sosmed (diatur pemanggil).
+  theme = 'biru',
+  themeSupported = false,
+  onThemeChange = null,
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [downloading, setDownloading] = useState(false);
@@ -163,6 +168,7 @@ export default function ArchiveInfographicModal({
         recordId,
         slideId: currentSlide.id,
         groupId: groupId || undefined,
+        theme,
       });
       saveBlob(blob, fileName);
     } catch (err) {
@@ -176,7 +182,7 @@ export default function ArchiveInfographicModal({
   const handleDownloadAll = async () => {
     setDownloadingAll(true);
     try {
-      const { blob, fileName } = await api.downloadInfographicZip({ type: productType, tglId, recordId, groupId: groupId || undefined });
+      const { blob, fileName } = await api.downloadInfographicZip({ type: productType, tglId, recordId, groupId: groupId || undefined, theme });
       saveBlob(blob, fileName);
     } catch (err) {
       showToast(err.message || 'Gagal mengunduh semua slide', 'error');
@@ -264,11 +270,13 @@ export default function ArchiveInfographicModal({
           </div>
         </div>
 
-        {/* Pemilih grup (bila lebih dari 1 grup aktif) */}
-        {groups.length > 1 && onGroupChange && (
+        {/* Pemilih grup (bila lebih dari 1 grup aktif) + toggle mode warna (bila slide mendukung) */}
+        {((groups.length > 1 && onGroupChange) || (themeSupported && onThemeChange)) && (
           <div className="px-5 py-2.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Grup infografis:</span>
-            {groups.map((g) => (
+            {groups.length > 1 && onGroupChange && (
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Grup infografis:</span>
+            )}
+            {groups.length > 1 && onGroupChange && groups.map((g) => (
               <button
                 key={g.id}
                 type="button"
@@ -289,6 +297,32 @@ export default function ArchiveInfographicModal({
                 {g.name}
               </button>
             ))}
+            {themeSupported && onThemeChange && (
+              <div className="ml-auto flex items-center gap-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Warna:</span>
+                <div role="radiogroup" aria-label="Mode warna infografis" className="inline-flex p-0.5 rounded-full bg-slate-100 border border-slate-200">
+                  {[
+                    { id: 'biru', label: 'Biru', dot: 'bg-[#1A499A]' },
+                    { id: 'putih', label: 'Putih', dot: 'bg-white ring-1 ring-slate-300' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={theme === t.id}
+                      disabled={loading}
+                      onClick={() => theme !== t.id && onThemeChange(t.id)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-60 ${
+                        theme === t.id ? 'bg-[#182168] text-white shadow-sm' : 'text-slate-600 hover:bg-white'
+                      }`}
+                    >
+                      <span className={`w-2.5 h-2.5 rounded-full ${t.dot}`} />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

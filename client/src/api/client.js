@@ -114,7 +114,7 @@ const api = {
   previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
 
   // Sosmed (alur baru: preview infografis → Kirim). Payload n8n: produk, links, caption.
-  publishSosmed: ({ type, tglId, groupId }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, groupId: groupId || undefined }),
+  publishSosmed: ({ type, tglId, groupId, theme }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, groupId: groupId || undefined, theme: theme || undefined }),
   getSosmedCaptionKeys: () => fetchWithError(`${API_BASE}/sosmed/caption-keys`),
   previewSosmedCaption: ({ type, template }) => postJSON(`${API_BASE}/sosmed/caption-preview`, { type, template }),
 

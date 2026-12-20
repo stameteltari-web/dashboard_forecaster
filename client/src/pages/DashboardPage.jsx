@@ -60,12 +60,13 @@ export default function DashboardPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
   const [publishing, setPublishing] = useState(false);
 
   // send = true: dibuka dari tombol Kirim Sosmed → preview infografis dengan tombol Kirim.
   // groupId: grup infografis yang dirender (kosong = grup bawaan); pemilih grup tampil bila > 1 grup aktif.
-  const handleOpenInfographic = async (row, { send = false, groupId = null } = {}) => {
+  // theme: mode warna slide ('biru' | 'putih'); toggle tampil bila ada slide yang mendukung.
+  const handleOpenInfographic = async (row, { send = false, groupId = null, theme = 'biru' } = {}) => {
     setInfoModal((prev) => ({
       open: true,
       title: `${row.subType || row.type} (${row.tglId})`,
@@ -77,6 +78,8 @@ export default function DashboardPage() {
       send,
       groups: prev.row === row ? prev.groups : [],
       groupId,
+      theme,
+      themeSupported: prev.row === row ? prev.themeSupported : false,
     }));
     try {
       const [res, groupRes] = await Promise.all([
@@ -85,6 +88,7 @@ export default function DashboardPage() {
           recordId: row.recordId,
           tglId: row.tglId,
           groupId: groupId || undefined,
+          theme,
         }),
         api.getActiveInfographicGroups(row.type).catch(() => null),
       ]);
@@ -95,10 +99,12 @@ export default function DashboardPage() {
         tglId: res.tglId || row.tglId,
         groups: groupRes?.groups || [],
         groupId: res.group?.id || null,
+        theme: res.theme || theme,
+        themeSupported: !!res.themeSupported,
         loading: false,
       }));
     } catch (err) {
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
       showToast(err.message || 'Gagal memuat infografis arsip', 'error');
     }
   };
@@ -109,14 +115,14 @@ export default function DashboardPage() {
     if (!row) return;
     setPublishing(true);
     try {
-      const res = await api.publishSosmed({ type: row.type, tglId: infoModal.tglId || row.tglId, groupId: infoModal.groupId });
+      const res = await api.publishSosmed({ type: row.type, tglId: infoModal.tglId || row.tglId, groupId: infoModal.groupId, theme: infoModal.theme });
       showToast(
         res.captionSource === 'ai'
           ? 'Dikirim ke sosmed dengan caption AI. Proses berjalan di latar belakang.'
           : 'Dikirim ke sosmed dengan caption manual (AI tidak tersedia). Proses berjalan di latar belakang.',
         'success'
       );
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
       refreshData();
       // Status Sending → Terkirim / ERROR / Belum Dikonfirmasi setelah n8n membalas (maks. ±2 menit termasuk render).
       [20000, 60000, 130000].forEach((ms) => setTimeout(() => refreshData(), ms));
@@ -593,7 +599,7 @@ export default function DashboardPage() {
 
       <ArchiveInfographicModal
         isOpen={infoModal.open}
-        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null })}
+        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false })}
         title={infoModal.title}
         slides={infoModal.slides}
         loading={infoModal.loading}
@@ -601,10 +607,13 @@ export default function DashboardPage() {
         productType={infoModal.row?.type}
         tglId={infoModal.tglId}
         recordId={infoModal.row?.recordId}
-        onRerender={() => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: infoModal.groupId })}
+        onRerender={() => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: infoModal.groupId, theme: infoModal.theme })}
         groups={infoModal.groups}
         groupId={infoModal.groupId}
-        onGroupChange={(gid) => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: gid })}
+        onGroupChange={(gid) => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: gid, theme: infoModal.theme })}
+        theme={infoModal.theme}
+        themeSupported={infoModal.themeSupported}
+        onThemeChange={(t) => infoModal.row && handleOpenInfographic(infoModal.row, { send: infoModal.send, groupId: infoModal.groupId, theme: t })}
         subtitle={infoModal.send ? 'Periksa infografis, lalu tekan Kirim ke Sosmed' : undefined}
         primaryAction={infoModal.send ? {
           label: 'Kirim ke Sosmed',

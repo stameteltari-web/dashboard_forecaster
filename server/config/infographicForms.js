@@ -91,6 +91,8 @@ const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
 
 const COMMON_ASSET_FIELDS = [
   { key: 'assets.bmkgLogo', label: 'Logo BMKG (Base64)', group: 'asset' },
+  { key: 'assets.ornamen_komodo', label: 'Ornamen komodo + ombak (server/templates/infographics/assets/ornamen-komodo.png)', group: 'asset' },
+  { key: 'theme', label: "Mode warna slide: 'biru' | 'putih' (toggle sebelum unduh/kirim; slide menandai <html data-theme-aware>)", group: 'computed' },
   { key: 'assets.angin_3000ft', label: 'Gambar Angin 3000ft (Admin Assets)', group: 'asset' },
   { key: 'assets.angin_3000ft_h1', label: 'Gambar Angin 3000ft H+1', group: 'asset' },
   { key: 'assets.mjo', label: 'Gambar MJO (Admin Assets)', group: 'asset' },

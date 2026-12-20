@@ -41,7 +41,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/daily/recent`, `/weekly/recent`, `/bandara/recent` (`?exclude=YYYY-MM-DD`) | Auth | Hanya baca. Poin narasi dari N input terakhir (N = `productSettings.<harian/mingguan/bandara>.recentInputCount`, 0–3, default 3), tanggal `exclude` dilewati. Respons `{ count, items: [{ tglId, forecaster, fields: { <field>: [html] } }] }`; poin yang sama hanya muncul di input paling baru. Field: Harian `dinamika`, `himbauan`; Mingguan `musim`, `regional`, `kelembaban`, `sigWeather`, `peringatan`; Bandara `peringatan`. `api.getRecentInputs` |
 | POST | `/bandara/save` | Auth | `database_bandara` |
 | GET | `/bandara/recall?tglId=` | — | 〃 |
-| POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; `groupId` opsional (grup infografis); mengembalikan `{ slides, group }`. `api.previewBandaraInfographic` |
+| POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; `groupId` & `theme` opsional; mengembalikan `{ slides, group, theme, themeSupported }`. `api.previewBandaraInfographic` |
 | GET | `/bandara/latest` | Auth | 〃 — baris terbaru (`ORDER BY tgl_id DESC LIMIT 1`), bentuk respons sama dengan `/recall`; hanya baca. `api.getLatestBandara` |
 | GET | `/aerodrome/default-verifikator`, `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` (PDF dibuat ulang bila file hilang) | — | `database_aerodrome_warnings` |
 | POST | `/aerodrome/save`, `/aerodrome/:id/generate-pdf`, `/aerodrome/:id/end` | Auth | 〃 |
@@ -66,7 +66,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/pdf/preview-harian-puppeteer`, `/pdf/preview-mingguan-puppeteer` | Auth | PNG preview + watermark QC |
 | POST | `/pdf/convert-png` | Auth | PDF → PNG (poppler) |
 | GET | `/pdf/job/:jobId` | — | Status job |
-| POST | `/sosmed/publish` | Auth | **Alur baru** (2026-12-13). Body `{ type, tglId, groupId? }` (`groupId` = grup infografis yang dikirim, kosong = bawaan; tidak aktif → 400) (harian/mingguan/bandara, harus QC PASS). Membuat caption (AI → manual acak), set `Sending`, lalu di background render PNG → R2/uploads → POST ke webhook n8n `{ produk, produk_label, tanggal, links[], caption, caption_source }`; status dari response n8n (maks. 90 detik): `Terkirim` / `ERROR` / `Belum Dikonfirmasi`. Respons: `caption`, `captionSource`. `api.publishSosmed` |
+| POST | `/sosmed/publish` | Auth | **Alur baru** (2026-12-13). Body `{ type, tglId, groupId?, theme? }` (`groupId` = grup infografis yang dikirim, kosong = bawaan; tidak aktif → 400; `theme` = mode warna `biru`/`putih` untuk slide yang mendukung) (harian/mingguan/bandara, harus QC PASS). Membuat caption (AI → manual acak), set `Sending`, lalu di background render PNG → R2/uploads → POST ke webhook n8n `{ produk, produk_label, tanggal, links[], caption, caption_source }`; status dari response n8n (maks. 90 detik): `Terkirim` / `ERROR` / `Belum Dikonfirmasi`. Respons: `caption`, `captionSource`. `api.publishSosmed` |
 | POST | `/sosmed/publish-callback` | Token per kirim (`token`/header `x-callback-token` = `callback_token` dari payload publish; HMAC, 24 jam) | Dipanggil n8n: `{ send_id, token, status: Terkirim/ERROR, pesan }` → set `status_sosmed`. 401 token salah, 400 status tidak dikenal, 409 pengiriman lama. Dikecualikan dari CSRF. Dicatat `sosmed.callback` |
 | GET | `/sosmed/caption-keys` | Admin | Key `{{...}}` per produk + caption contoh bawaan |
 | POST | `/sosmed/caption-preview` | Admin | `{ type, template }` → template diisi data terbaru produk (tanpa AI) |
@@ -87,7 +87,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/dashboard/archive/:type/:key/versions/:versionNo` | Auth. Snapshot isi satu versi (read-only). `api.getArchiveVersion` |
 | POST | `/dashboard/archive/:type/:key/activity` | Auth + CSRF. `{ activity: 'download', format: pdf/png/zip/docx }` — catat unduhan yang tidak lewat endpoint ber-login (PDF Aerodrome/Flight). `api.logArchiveActivity` |
 | GET | `/dashboard/infographic-groups?type=` | Auth. Grup infografis aktif untuk pemilih: `{ ready, groups[{ id, name, kind, isDefault, baseName, activeCount }], defaultId }` (`ready: false` sebelum migration 035). `api.getActiveInfographicGroups` |
-| POST | `/dashboard/render-infographic` | Auth (`groupId` opsional, juga untuk `infographic-png` & `infographic-zip`; mengembalikan `slides`, `missingImages`, `tglId`, `group`; slide kosong dilewati) |
+| POST | `/dashboard/render-infographic` | Auth (`groupId` & `theme` (`biru`/`putih`, bawaan biru) opsional, juga untuk `infographic-png` & `infographic-zip`; mengembalikan `slides`, `missingImages`, `tglId`, `group`, `theme`, `themeSupported`; slide kosong dilewati) |
 | POST | `/dashboard/infographic-image` | Auth (multipart `type`, `tglId`, `phenomenonId`, `image` ≤2 MB PNG/JPG/WEBP; upload manual gambar fenomena) |
 | POST | `/dashboard/infographic-zip` | Auth (`type`, `tglId`/`recordId`; semua slide tidak kosong → ZIP berisi `NN-<slide>.png`) |
 | POST | `/dashboard/infographic-png` | Auth (`type`, `tglId`/`recordId`, `slideId`; slide dirender ulang di server lalu dipotret Puppeteer → `image/png` 1080×1350) |

@@ -78,8 +78,12 @@ router.post('/preview-infographic', requireAuth, async (req, res) => {
     const result = await renderSlidesForRow('bandara', row, null, {
       baseUrl: `${req.protocol}://${req.get('host')}`,
       groupId: req.body?.groupId,
+      theme: req.body?.theme,
     });
-    res.json({ status: 'success', slides: result.slides, tglId: result.tglId, group: result.group });
+    res.json({
+      status: 'success', slides: result.slides, tglId: result.tglId, group: result.group,
+      theme: result.theme, themeSupported: result.themeSupported,
+    });
   } catch (err) {
     if (err.status && !err.statusCode) err.statusCode = err.status;
     handleRouteError(res, err, 'Gagal merender preview infografis');

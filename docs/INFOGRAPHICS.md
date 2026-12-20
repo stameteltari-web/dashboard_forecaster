@@ -24,7 +24,7 @@ flowchart LR
 |---|---|---|
 | Daftar form & variabel editor | `server/config/infographicForms.js` | `fields` (input/computed/asset) + `sampleData` untuk dummy preview |
 | Olahan | `server/utils/infographicDataEnricher.js` | `enrichInfographicData(formId, row)`, `buildInfographicAssets()` |
-| Editor & preview admin | `POST /api/infographics/preview` (`routes/infographics.js`), UI `components/admin/InfographicEjsEditor.jsx` | Router admin-only |
+| Editor & preview admin | `POST /api/infographics/preview` (`routes/infographics.js`), UI `components/admin/InfographicEjsEditor.jsx` | Router admin-only. Editor terbuka layar penuh; word wrap; panel Variabel & Preview/JSON bisa diciutkan (diingat di `localStorage`) |
 | Render arsip | `POST /api/dashboard/render-infographic` (`routes/dashboard.js`) | Slide aktif `form_id = type` dari grup terpilih (§4f), urut `slide_order` |
 | Penyimpanan slide | Tabel `infographic_templates` (DB) | Aplikasi **hanya membaca dari DB**. File `server/templates/infographics/<form>/*.ejs` adalah sumbernya; masukkan ke DB dengan `npm run infographics:import` (lihat §6) |
 
@@ -90,7 +90,8 @@ Pimpinan meminta infografis PD3 dalam satu gambar (contoh berupa kop surat, tabe
 - Font sel satu ukuran untuk semua baris: 22 px turun sampai muat. Kasus sangat padat (4 level penuh) memakai sel ringkas, dengan font minimum 13 px.
 - Ikon: **Lucide** (lucide.dev, lisensi ISC, sama dengan `lucide-react` di client), digaya duotone (lingkaran gradasi + garis putih + aksen kuning). Flaticon tidak dipakai karena lisensi gratisnya mewajibkan atribusi dan banyak ikonnya tidak bergaya garis.
 - Uji render (Puppeteer): data contoh, data contoh pimpinan 19–21 Des, ekstrem (4 level terisi, 22 kab/kota angin), seluruh NTT, kosong, baris DB terbaru — tanpa teks meluap. Font sel: 18–24 px pada data realistis.
-- Status: DB **lokal** sudah berisi slide `PD3 KV - Ringkasan 1 Halaman` (id 49, **nonaktif**, grup bawaan). Untuk dipakai: Admin → Infografis → buat grup "Ringkasan 1 Halaman", pindahkan slide ke sana, aktifkan. Produksi belum.
+- Status: DB **lokal** sudah berisi slide `PD3 KV - Ringkasan 1 Halaman` (id 49; kini aktif di grup "Ringkas" yang dibuat pengguna). Untuk database lain: Admin → Infografis → buat grup, pindahkan slide ke sana, aktifkan. Produksi belum.
+- Mode biru/putih dan ornamen komodo: §4i.
 
 ## 4h. Peta Harian PD3 (2026-12-20)
 Permintaan pengguna: satu slide peta per hari, mengacu pada contoh pimpinan, tanpa harus mengikutinya 100%. Varian **putih** `bmkg-key-visual`.
@@ -120,6 +121,31 @@ Permintaan pengguna: satu slide peta per hari, mengacu pada contoh pimpinan, tan
   - warna tiap wilayah sesuai data (cek otomatis).
   - HTML per slide ± 300–400 KB (logo base64 + path peta).
 - **Status**: DB **lokal** berisi `PD3 KV - Peta Hari 1/2/3` (id 50–52, **nonaktif**, grup bawaan). Untuk memakai: Admin → Infografis → buat grup "Peta Harian", pindahkan ketiga slide ke sana, lalu aktifkan. Produksi belum.
+
+## 4i. Mode warna Biru/Putih (2026-12-20)
+Permintaan pengguna: warna slide bisa dipilih lewat toggle sebelum unduh/kirim, tanpa membuat slide kedua.
+
+- **Server**: parameter `theme` (`biru` bawaan | `putih`; nilai lain → `biru`) di `render-infographic`, `infographic-png`, `infographic-zip`, `sosmed/publish`, dan `bandara/preview-infographic`. Nilai diteruskan ke konteks EJS sebagai variabel `theme` (`normalizeTheme` di `services/infographicRenderService.js`). Respons render juga memuat `theme` dan `themeSupported`.
+- **Penanda slide**: slide yang mendukung kedua mode menulis `<html data-theme-aware class="t-<%= theme %>">`. `themeSupported` = ada slide hasil render yang memuat penanda itu; slide lain tidak terpengaruh dan tetap warna aslinya.
+- **Client**: `ArchiveInfographicModal` menampilkan toggle **Warna: Biru | Putih** di baris grup bila `themeSupported`. Mengganti mode merender ulang di server, dan pilihan dikirim ke Unduh PNG/ZIP dan Kirim ke Sosmed (`DashboardPage`). Preview form Bandara belum memakai toggle karena belum ada slide Bandara yang mendukung.
+- **Slide yang mendukung**: `10-ringkasan-1-halaman.ejs`. Mode putih mengikuti varian putih `bmkg-key-visual`:
+  - latar putih dengan semburat biru;
+  - judul Royal Blue berbayangan kuning, pill periode biru;
+  - kartu dan tile berbingkai biru muda;
+  - catatan berlatar biru pucat;
+  - footer biru;
+  - ornamen Sky Blue.
+- **Ornamen komodo + ombak** (`assets.ornamen_komodo`, file `server/templates/infographics/assets/ornamen-komodo.png`, 640 px, ±105 KB):
+  - Sumbernya SVG pengguna ("Desain tanpa judul.svg", berisi PNG ber-mask). Mask digabung menjadi alpha, margin dipangkas, lalu disematkan sebagai data URI oleh `loadSharedAsset` di enricher.
+  - Di slide Ringkasan dipasang di sudut kanan atas, dicerminkan agar kepala komodo menghadap ke dalam slide, sebagian keluar kanvas.
+  - Mode biru: siluet putih 22%. Mode putih: warna asli 32%.
+  - Tanpa file, ornamen busur lama yang dipakai.
+- **Uji**:
+  - render 6 kasus data × 2 mode tanpa luapan;
+  - jalur server: `theme` putih/biru/tidak dikenal; slide Peta → `themeSupported: false`;
+  - browser (dashboard lokal): toggle tampil hanya di grup Ringkas, dan preview berganti;
+  - PNG `infographic-png` mengikuti mode (piksel latar putih vs biru).
+  - Kirim ke Sosmed **tidak** diuji ujung-ke-ujung agar tidak benar-benar terkirim.
 
 ## 4b. Olahan Prospek Cuaca Mingguan (`computed.*`) — 2026-12-11
 Sumber utama adalah **`raw_json`** dari form Mingguan:

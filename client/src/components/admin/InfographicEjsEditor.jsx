@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { html } from '@codemirror/lang-html';
 import { json } from '@codemirror/lang-json';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -17,6 +17,13 @@ import {
   RotateCcw,
   Search,
   ZoomIn,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  WrapText,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -29,6 +36,34 @@ const ZOOM_OPTIONS = [
   { value: '0.75', label: '75%' },
   { value: '1', label: '100%' },
 ];
+
+// Tata letak editor (panel Variabel/Preview, word wrap, layar penuh) diingat per browser.
+const LAYOUT_KEY = 'infographicEditor:layout:v1';
+const DEFAULT_LAYOUT = { showVars: true, showPreview: true, wrap: true, fullscreen: true };
+function readLayout() {
+  try {
+    return { ...DEFAULT_LAYOUT, ...(JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}) };
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
+/** Panel yang diciutkan: rel tipis berlabel vertikal; klik untuk membuka lagi. */
+function CollapsedRail({ label, icon, onOpen, side }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={`Tampilkan ${label}`}
+      className={`hidden lg:flex w-9 shrink-0 flex-col items-center gap-3 py-3 bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-blue-700 transition-colors ${
+        side === 'left' ? 'border-r' : 'border-l'
+      } border-slate-200`}
+    >
+      {icon}
+      <span className="text-[11px] font-black uppercase tracking-wider [writing-mode:vertical-rl] rotate-180">{label}</span>
+    </button>
+  );
+}
 
 export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) {
   const { showToast } = useToast();
@@ -54,6 +89,14 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [layout, setLayout] = useState(readLayout);
+  const toggleLayout = (key) => setLayout((prev) => {
+    const next = { ...prev, [key]: !prev[key] };
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* abaikan */ }
+    return next;
+  });
+  const codeExtensions = layout.wrap ? [html(), EditorView.lineWrapping] : [html()];
+  const jsonExtensions = layout.wrap ? [json(), EditorView.lineWrapping] : [json()];
 
   // Measure preview container to compute Auto Fit scale for 1080x1350px
   useEffect(() => {
@@ -74,7 +117,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
     const observer = new ResizeObserver(updateScale);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [rightTab]);
+  }, [rightTab, layout.showPreview, layout.fullscreen]);
 
   const activeScale = zoomMode === 'fit' ? fitScale : Number(zoomMode);
 
@@ -207,7 +250,13 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
   });
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5.5rem)] bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+    <div
+      className={
+        layout.fullscreen
+          ? 'fixed inset-0 z-[60] flex flex-col bg-white overflow-hidden'
+          : 'flex flex-col h-[calc(100vh-5.5rem)] bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden'
+      }
+    >
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900 text-white border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -240,7 +289,31 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Tata letak: ciutkan panel, word wrap, layar penuh */}
+          <div className="flex items-center gap-1 bg-slate-800 rounded-lg p-0.5">
+            {[
+              { key: 'showVars', label: 'Variabel', on: <PanelLeftClose size={14} />, off: <PanelLeftOpen size={14} />, hint: 'panel Variabel' },
+              { key: 'showPreview', label: 'Preview', on: <PanelRightClose size={14} />, off: <PanelRightOpen size={14} />, hint: 'panel Preview / JSON' },
+              { key: 'wrap', label: 'Wrap', on: <WrapText size={14} />, off: <WrapText size={14} />, hint: 'pindah baris otomatis (word wrap)' },
+              { key: 'fullscreen', label: layout.fullscreen ? 'Keluar layar penuh' : 'Layar penuh', on: <Minimize2 size={14} />, off: <Maximize2 size={14} />, hint: 'layar penuh' },
+            ].map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                onClick={() => toggleLayout(b.key)}
+                aria-pressed={layout[b.key]}
+                title={`${layout[b.key] ? 'Matikan' : 'Nyalakan'} ${b.hint}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                  layout[b.key] && b.key !== 'fullscreen' ? 'bg-slate-600 text-white' : 'text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {layout[b.key] ? b.on : b.off}
+                <span className="hidden xl:inline">{b.label}</span>
+              </button>
+            ))}
+          </div>
+
           <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-300 select-none">
             <input
               type="checkbox"
@@ -273,19 +346,29 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
       </div>
 
       {/* Main Split Screen */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 min-w-0 overflow-hidden">
-        {/* Left: Variable Reference + CodeMirror EJS Editor */}
-        <div className="lg:col-span-6 flex flex-col md:flex-row min-h-0 min-w-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200">
+      {/* Kerangka: [Variabel | Editor kode (sisa lebar) | Preview/JSON]; panel samping bisa diciutkan */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden">
           {/* Sidebar Referensi Variabel */}
-          <div className="w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col min-h-0 max-h-56 md:max-h-none shrink-0">
+          {!layout.showVars ? (
+            <CollapsedRail side="left" label="Variabel" icon={<PanelLeftOpen size={15} />} onOpen={() => toggleLayout('showVars')} />
+          ) : (
+          <div className="w-full lg:w-64 bg-slate-50 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col min-h-0 max-h-56 lg:max-h-none shrink-0">
             <div className="p-3 border-b border-slate-200 bg-white">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <Code2 size={13} className="text-blue-600" />
                   Variabel Input
                 </span>
-                <span className="text-[10px] font-bold text-slate-400">
-                  {filteredFields.length} field
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-400">{filteredFields.length} field</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleLayout('showVars')}
+                    title="Ciutkan panel Variabel"
+                    className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                  >
+                    <PanelLeftClose size={14} />
+                  </button>
                 </span>
               </div>
               <div className="relative">
@@ -388,12 +471,13 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
               })}
             </div>
           </div>
+          )}
 
           {/* CodeMirror HTML/EJS Editor */}
-          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-[#282c34]">
+          <div className="flex-1 flex flex-col min-w-0 min-h-[50vh] lg:min-h-0 overflow-hidden bg-[#282c34]">
             <div className="px-3 py-2 bg-[#21252b] border-b border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
               <span className="font-mono font-bold text-slate-300">template.ejs</span>
-              <span>HTML / EJS Syntax</span>
+              <span>HTML / EJS Syntax{layout.wrap ? ' · wrap' : ''}</span>
             </div>
             <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
               <CodeMirror
@@ -401,7 +485,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 height="100%"
                 style={{ height: '100%', width: '100%' }}
                 theme={oneDark}
-                extensions={[html()]}
+                extensions={codeExtensions}
                 onCreateEditor={(view) => {
                   editorViewRef.current = view;
                 }}
@@ -413,10 +497,12 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
               />
             </div>
           </div>
-        </div>
 
         {/* Right: Live Preview (1080x1350) & Dummy JSON Editor */}
-        <div className="lg:col-span-6 flex flex-col min-w-0 min-h-0 overflow-hidden bg-slate-100">
+        {!layout.showPreview ? (
+          <CollapsedRail side="right" label="Preview / JSON" icon={<PanelRightOpen size={15} />} onOpen={() => toggleLayout('showPreview')} />
+        ) : (
+        <div className="w-full lg:w-[38%] lg:min-w-[360px] lg:max-w-[720px] shrink-0 flex flex-col min-w-0 min-h-[60vh] lg:min-h-0 overflow-hidden bg-slate-100 border-t lg:border-t-0 lg:border-l border-slate-200">
           {/* Right Pane Toolbar */}
           <div className="px-3 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
@@ -447,7 +533,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
             </div>
 
             {rightTab === 'preview' ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto">
                 <div className="flex items-center gap-1 text-xs text-slate-600">
                   <ZoomIn size={13} className="text-slate-400" />
                   <select
@@ -476,7 +562,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={handleFormatJson}
@@ -494,6 +580,14 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => toggleLayout('showPreview')}
+              title="Ciutkan panel Preview / JSON"
+              className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+            >
+              <PanelRightClose size={15} />
+            </button>
           </div>
 
           {/* Error Banner (non-crashing EJS/JSON error) */}
@@ -545,7 +639,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 value={dummyJsonText}
                 height="100%"
                 theme={oneDark}
-                extensions={[json()]}
+                extensions={jsonExtensions}
                 onChange={(val) => {
                   setDummyJsonText(val);
                   setIsDirty(true);
@@ -555,6 +649,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
