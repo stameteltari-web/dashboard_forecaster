@@ -1,50 +1,51 @@
-import React, { lazy, Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainShell from '@/components/layout/MainShell';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import GlobalLoginModal from '@/components/modals/GlobalLoginModal';
 import { useAuth } from '@/context/AuthContext';
+import lazyWithRetry from '@/utils/lazyWithRetry';
 
 // Lazy loaded pages
-const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
-const HarianPage = lazy(() => import('@/pages/HarianPage'));
-const MingguanPage = lazy(() => import('@/pages/MingguanPage'));
-const BandaraPage = lazy(() => import('@/pages/BandaraPage'));
-const AerodromePage = lazy(() => import('@/pages/AerodromePage'));
-const LewotobiPage = lazy(() => import('@/pages/LewotobiPage'));
-const TafValidatorPage = lazy(() => import('@/pages/TafValidatorPage'));
-const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
+const DashboardPage = lazyWithRetry(() => import('@/pages/DashboardPage'));
+const HarianPage = lazyWithRetry(() => import('@/pages/HarianPage'));
+const MingguanPage = lazyWithRetry(() => import('@/pages/MingguanPage'));
+const BandaraPage = lazyWithRetry(() => import('@/pages/BandaraPage'));
+const AerodromePage = lazyWithRetry(() => import('@/pages/AerodromePage'));
+const LewotobiPage = lazyWithRetry(() => import('@/pages/LewotobiPage'));
+const TafValidatorPage = lazyWithRetry(() => import('@/pages/TafValidatorPage'));
+const FlightDocPage = lazyWithRetry(() => import('@/pages/FlightDocPage'));
 // Nowcasting sementara tidak dipakai (kembali Under Construction). Halaman & API tetap dipertahankan.
-// const NowcastingPage = lazy(() => import('@/pages/NowcastingPage'));
-const NowcastingHubPage = lazy(() => import('@/pages/NowcastingHubPage'));
-const DatabaseTafPage = lazy(() => import('@/pages/DatabaseTafPage'));
-const DatabaseMetarPage = lazy(() => import('@/pages/DatabaseMetarPage'));
-const TafVerificationPage = lazy(() => import('@/pages/TafVerificationPage'));
-const PerformaPage = lazy(() => import('@/pages/PerformaPage'));
-const UnderConstructionPage = lazy(() => import('@/pages/UnderConstructionPage'));
-const LoginPage = lazy(() => import('@/pages/LoginPage'));
-const ForecasterLoginPage = lazy(() => import('@/pages/ForecasterLoginPage'));
-const ForecasterProfilePage = lazy(() => import('@/pages/ForecasterProfilePage'));
-// const JadwalDinasPage = lazy(() => import('@/pages/JadwalDinasPage'));
+// const NowcastingPage = lazyWithRetry(() => import('@/pages/NowcastingPage'));
+const NowcastingHubPage = lazyWithRetry(() => import('@/pages/NowcastingHubPage'));
+const DatabaseTafPage = lazyWithRetry(() => import('@/pages/DatabaseTafPage'));
+const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'));
+const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
+const PerformaPage = lazyWithRetry(() => import('@/pages/PerformaPage'));
+const UnderConstructionPage = lazyWithRetry(() => import('@/pages/UnderConstructionPage'));
+const LoginPage = lazyWithRetry(() => import('@/pages/LoginPage'));
+const ForecasterLoginPage = lazyWithRetry(() => import('@/pages/ForecasterLoginPage'));
+const ForecasterProfilePage = lazyWithRetry(() => import('@/pages/ForecasterProfilePage'));
+// const JadwalDinasPage = lazyWithRetry(() => import('@/pages/JadwalDinasPage'));
 
 // Admin Pages
-const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
-const AdminForecasters = lazy(() => import('@/pages/admin/AdminForecasters'));
-const AdminSOP = lazy(() => import('@/pages/admin/AdminSOP'));
-const AdminSchedules = lazy(() => import('@/pages/admin/AdminSchedules'));
-const AdminTemplates = lazy(() => import('@/pages/admin/AdminTemplates'));
-const AdminAssets = lazy(() => import('@/pages/admin/AdminAssets'));
-const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'));
-const AdminWebhooks = lazy(() => import('@/pages/admin/AdminWebhooks'));
-const AdminAutoFormat = lazy(() => import('@/pages/admin/AdminAutoFormat'));
-const AdminSosmed = lazy(() => import('@/pages/admin/AdminSosmed'));
-const AdminHistory = lazy(() => import('@/pages/admin/AdminHistory'));
-const AdminTicker = lazy(() => import('@/pages/admin/AdminTicker'));
-const AdminQuickLinks = lazy(() => import('@/pages/admin/AdminQuickLinks'));
-const AdminDisplay = lazy(() => import('@/pages/admin/AdminDisplay'));
-const AdminDashboardProducts = lazy(() => import('@/pages/admin/AdminDashboardProducts'));
-const AdminInfographics = lazy(() => import('@/pages/admin/AdminInfographics'));
-const AdminDatabaseWebhooks = lazy(() => import('@/pages/admin/AdminDatabaseWebhooks'));
+const AdminLayout = lazyWithRetry(() => import('@/components/layout/AdminLayout'));
+const AdminForecasters = lazyWithRetry(() => import('@/pages/admin/AdminForecasters'));
+const AdminSOP = lazyWithRetry(() => import('@/pages/admin/AdminSOP'));
+const AdminSchedules = lazyWithRetry(() => import('@/pages/admin/AdminSchedules'));
+const AdminTemplates = lazyWithRetry(() => import('@/pages/admin/AdminTemplates'));
+const AdminAssets = lazyWithRetry(() => import('@/pages/admin/AdminAssets'));
+const AdminUsers = lazyWithRetry(() => import('@/pages/admin/AdminUsers'));
+const AdminWebhooks = lazyWithRetry(() => import('@/pages/admin/AdminWebhooks'));
+const AdminAutoFormat = lazyWithRetry(() => import('@/pages/admin/AdminAutoFormat'));
+const AdminSosmed = lazyWithRetry(() => import('@/pages/admin/AdminSosmed'));
+const AdminHistory = lazyWithRetry(() => import('@/pages/admin/AdminHistory'));
+const AdminTicker = lazyWithRetry(() => import('@/pages/admin/AdminTicker'));
+const AdminQuickLinks = lazyWithRetry(() => import('@/pages/admin/AdminQuickLinks'));
+const AdminDisplay = lazyWithRetry(() => import('@/pages/admin/AdminDisplay'));
+const AdminDashboardProducts = lazyWithRetry(() => import('@/pages/admin/AdminDashboardProducts'));
+const AdminInfographics = lazyWithRetry(() => import('@/pages/admin/AdminInfographics'));
+const AdminDatabaseWebhooks = lazyWithRetry(() => import('@/pages/admin/AdminDatabaseWebhooks'));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen bg-[#F3F5F8]">
@@ -62,6 +63,12 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+// Dashboard publik, tetapi menunggu cek sesi agar kartu "Login untuk Akses" tidak berkedip bagi yang sudah login.
+function AuthReady({ children }) {
+  const { loading } = useAuth();
+  return loading ? <LoadingFallback /> : children;
+}
+
 export default function App() {
   return (
     <div className="bg-[#F3F5F8] text-slate-800 font-sans min-h-screen">
@@ -69,7 +76,7 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
-            <Route path="/" element={<MainShell><DashboardPage /></MainShell>} />
+            <Route path="/" element={<AuthReady><MainShell><DashboardPage /></MainShell></AuthReady>} />
             <Route path="/harian" element={<ProtectedRoute><MainShell><HarianPage /></MainShell></ProtectedRoute>} />
             <Route path="/mingguan" element={<ProtectedRoute><MainShell><MingguanPage /></MainShell></ProtectedRoute>} />
             <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />

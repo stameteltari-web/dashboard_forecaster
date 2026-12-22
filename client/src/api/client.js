@@ -17,11 +17,29 @@ function withSecurityHeaders(options = {}) {
   return { ...options, headers, credentials: 'same-origin' };
 }
 
+// Jeda percobaan ulang GET saat server belum siap (mis. baru restart).
+const RETRY_DELAYS_MS = [500, 1500];
+
+// Hanya GET yang diulang: permintaan simpan/kirim tidak boleh terkirim dua kali.
+async function fetchWithRetry(url, options) {
+  const isGet = (options.method || 'GET').toUpperCase() === 'GET';
+  for (let attempt = 0; ; attempt += 1) {
+    const canRetry = isGet && attempt < RETRY_DELAYS_MS.length;
+    try {
+      const res = await fetch(url, withSecurityHeaders(options));
+      if (!canRetry || ![502, 503].includes(res.status)) return res;
+    } catch (err) {
+      if (!canRetry || err.name === 'AbortError') throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+  }
+}
+
 /**
  * Wrapper that throws on non-2xx responses
  */
 async function fetchWithError(url, options = {}) {
-  const res = await fetch(url, withSecurityHeaders(options));
+  const res = await fetchWithRetry(url, options);
   if (!res.ok) {
     const is401 = res.status === 401;
     if (is401 && !url.includes('/auth/login') && !url.includes('/auth/me')) {

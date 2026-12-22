@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import api from '../api/client';
 import { clearAllFormSessions } from '../utils/formSessionStorage';
 
@@ -13,9 +13,15 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Naik setiap login/logout. Hasil cek sesi yang dimulai sebelumnya sudah basi dan diabaikan,
+  // supaya balasan 401 yang terlambat tidak membatalkan login yang baru berhasil.
+  const authVersion = useRef(0);
+
   const verifyAuth = async () => {
+    const version = authVersion.current;
     try {
       const res = await api.checkAuth();
+      if (version !== authVersion.current) return;
       if (res && res.authenticated) {
         setIsAuthenticated(true);
         setUser(res.user);
@@ -24,6 +30,8 @@ export function AuthProvider({ children }) {
         setUser(null);
       }
     } catch (err) {
+      // Hanya 401 yang berarti sesi habis; gangguan server tidak mengeluarkan pengguna.
+      if (version !== authVersion.current || err.status !== 401) return;
       setIsAuthenticated(false);
       setUser(null);
     } finally {
@@ -38,6 +46,8 @@ export function AuthProvider({ children }) {
   const login = async (username, password) => {
     const res = await api.login(username, password);
     if (res.user) {
+      authVersion.current += 1;
+      setLoading(false);
       setUser(res.user);
       setIsAuthenticated(true);
       return res;
@@ -47,6 +57,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     await api.logout();
+    authVersion.current += 1;
     clearAllFormSessions();
     setUser(null);
     setIsAuthenticated(false);
