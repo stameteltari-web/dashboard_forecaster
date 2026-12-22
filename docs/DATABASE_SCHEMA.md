@@ -117,7 +117,7 @@ Konfigurasi yang **tidak** di database **[FAKTA]**: `server/data_dashboard_produ
 ### 3.6 Info Cuaca Lewotobi (migration 034, 2026-12-18 — belum dijalankan)
 | Tabel | Catatan |
 |---|---|
-| `database_lewotobi` | Satu baris per terbitan (PK `id`): `tgl_id` + `jam_mulai` (`HH.MM` WITA), `durasi_jam` (1–3, CHECK), `tgl_berakhir`, `jam_berakhir`, `mode` (`NORMAL`/`PD`, CHECK), `input_json JSONB` (pilihan form untuk edit, termasuk `map`: state peta interaktif + `basePath` layer bawah), `narasi`, `dampak`, `rekomendasi_json JSONB`, `radar_path` (`/uploads/lewotobi/…`, gambar komposisi peta yang dimuat di PDF), `forecaster`, `nip`, `status_qc` (default `QC PASS`), `pdf_file_path`, `created_at`, `updated_at`. Index `(tgl_id DESC, jam_mulai DESC)`. Server memeriksa keberadaan tabel (`to_regclass`), jadi Arsip & dashboard tetap jalan sebelum migration |
+| `database_lewotobi` | Satu baris per terbitan (PK `id`): `tgl_id` + `jam_mulai` (`HH.MM` WITA), `durasi_jam` (1–3, CHECK), `tgl_berakhir`, `jam_berakhir`, `mode` (`NORMAL`/`PD`, CHECK), `input_json JSONB` (pilihan form untuk edit, termasuk `kecamatanLevel` = level per kecamatan bila berbeda, dan `map`: state peta interaktif + `basePath` layer bawah), `narasi`, `dampak`, `rekomendasi_json JSONB`, `radar_path` (`/uploads/lewotobi/…`, gambar komposisi peta yang dimuat di PDF), `forecaster`, `nip`, `status_qc` (default `QC PASS`), `pdf_file_path`, `created_at`, `updated_at`. Index `(tgl_id DESC, jam_mulai DESC)`. Server memeriksa keberadaan tabel (`to_regclass`), jadi Arsip & dashboard tetap jalan sebelum migration |
 
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.

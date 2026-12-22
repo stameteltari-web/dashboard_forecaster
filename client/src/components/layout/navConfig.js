@@ -151,12 +151,12 @@ export const MAIN_PRODUCTS = [
   {
     id: 'nowcasting',
     path: '/nowcasting',
-    label: 'NOWCASTING',
-    subtitle: 'Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    label: 'Nowcasting & Helper',
+    subtitle: 'Helper: teks peringatan dini menjadi peta kecamatan NTT',
+    shortSubtitle: 'HELPER PETA KECAMATAN',
     icon: Zap,
     accentColor: 'orange',
-    implemented: false, // sementara tidak dipakai
+    implemented: false, // form Nowcasting tetap Under Construction; hanya tab Helper yang aktif
   },
 ];
 

@@ -16,6 +16,7 @@ const TafValidatorPage = lazy(() => import('@/pages/TafValidatorPage'));
 const FlightDocPage = lazy(() => import('@/pages/FlightDocPage'));
 // Nowcasting sementara tidak dipakai (kembali Under Construction). Halaman & API tetap dipertahankan.
 // const NowcastingPage = lazy(() => import('@/pages/NowcastingPage'));
+const NowcastingHubPage = lazy(() => import('@/pages/NowcastingHubPage'));
 const DatabaseTafPage = lazy(() => import('@/pages/DatabaseTafPage'));
 const DatabaseMetarPage = lazy(() => import('@/pages/DatabaseMetarPage'));
 const TafVerificationPage = lazy(() => import('@/pages/TafVerificationPage'));
@@ -76,7 +77,7 @@ export default function App() {
             <Route path="/lewotobi" element={<ProtectedRoute><MainShell><LewotobiPage /></MainShell></ProtectedRoute>} />
             <Route path="/flight-doc" element={<ProtectedRoute><MainShell><FlightDocPage /></MainShell></ProtectedRoute>} />
             {/* <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} /> */}
-            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><UnderConstructionPage title="NOWCASTING" subtitle="Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)" iconClass="fas fa-bolt" /></MainShell></ProtectedRoute>} />
+            <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingHubPage /></MainShell></ProtectedRoute>} />
             <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
             <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />

@@ -15,7 +15,8 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Aerodrome & WS Warning | `/aerodrome` | Aktif | `AerodromePage.jsx` |
 | Info Cuaca Lewotobi | `/lewotobi` | Aktif (2026-12-18; tabel dari migration 034) | `LewotobiPage.jsx` |
 | Flight Document | `/flight-doc` | Halaman & API ada; nav menandai `implemented: false` / "UNDER CONSTRUCTION" | `FlightDocPage.jsx` |
-| Nowcasting | `/nowcasting` | **Under Construction** sejak 2026-12-11 (route menampilkan `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
+| Helper Nowcasting | `/nowcasting` (tab bawaan) | Aktif (2026-12-23) | `NowcastingHubPage.jsx` → `NowcastingHelperPage.jsx` |
+| Nowcasting | `/nowcasting?view=nowcasting` | **Under Construction** sejak 2026-12-11 (tab menampilkan `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
 | Data TAF | `/database/taf` | Aktif (belum di-commit) | `DatabaseTafPage.jsx` |
 | Data METAR | `/database/metar` | Aktif (belum di-commit) | `DatabaseMetarPage.jsx` |
 | TAF Verification | `/taf-verification` | Aktif (belum di-commit) | `TafVerificationPage.jsx` |
@@ -83,8 +84,9 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - Menggantikan dokumen Word manual (`11.00.docx` = Template 1 Normal, `PD 11.00.docx` = Template 2 Peringatan Dini). Hasil: **PDF A4 1 halaman** (`templates/lewotobi.ejs`: kop surat, judul, masa berlaku WITA, citra radar, narasi, potensi dampak & keterangan level untuk PD, rekomendasi, TTD Kepala Stasiun + cap dan Prakirawan). Font & tinggi radar dikecilkan otomatis bila teks panjang.
 - **Header**: tanggal, jam mulai (WITA, `HH.MM`), durasi **1 / 2 / 3 jam** → jam berakhir otomatis (boleh melewati tengah malam), forecaster, tombol **Pemutakhiran** (salin isian terbitan terakhir; jam mulai = jam berakhir terbitan itu; radar wajib baru), **Preview PDF**, **Simpan (QC PASS)**.
 - **Mode** Normal / Cuaca Buruk (PD):
-  - Normal: cuaca umumnya C/CB/B/BT (1–2 pilihan = rentang) + kecamatan (bawaan Wulanggitang & Ile Bura).
+  - Normal: cuaca umumnya Cerah / Cerah Berawan / Berawan / Berawan Tebal / Hujan Ringan (1–2 pilihan = rentang; Hujan Ringan sejak 2026-12-23) + kecamatan (bawaan Wulanggitang & Ile Bura).
   - PD: intensitas Sedang–Lebat (Waspada) / Lebat–Sangat Lebat (Siaga) / Sangat Lebat–Ekstrem (Awas), petir, angin kencang, kecamatan terdampak, rincian lokasi (mis. desa), arah datang awan (8 arah) + pergerakan, potensi dampak (Banjir, Tanah Longsor, Jalan Licin, Pohon Tumbang, Banjir Lahar Hujan) dengan lokasi sama / kecamatan lain.
+  - **Intensitas: Sama untuk semua / Berbeda per kecamatan** (2026-12-23): pada pilihan kedua, pilih level lalu klik kecamatan di daftar atau peta. Klik lagi dengan level yang sama = lepas; dengan level lain = pindah level. Chip, peta, dan legenda berwarna per level; narasi menyebut wilayah per intensitas (tertinggi dulu) dan rekomendasi berbunyi "AWAS, SIAGA dan WASPADA sesuai level di wilayah masing-masing".
 - **Kecamatan** (`KecamatanPicker`): grup Terdekat + Kab. Flores Timur (19), Sikka (21), Lembata (9), pencarian, tambah kecamatan lain. Daftar diatur admin.
 - **Teks otomatis** (`utils/lewotobiNarrative.js`): narasi, potensi dampak, dan rekomendasi (kata WASPADA/SIAGA/AWAS mengikuti intensitas) dirangkai dari pilihan; bisa diedit manual (penanda "Diedit manual") dan dikembalikan ke otomatis.
 - **Citra & Peta** (`LewotobiMapComposer`, SVG tanpa library, 2026-12-18 permintaan pemilik project; menggantikan `RadarCropper`):
@@ -94,18 +96,26 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
   - **Penanda**: panah dan kotak garis putus-putus tanpa isi (sebaran awan/asap), 4 warna, bisa dipindah & dihapus; tombol **Panah dari <arah>** (mode PD) membuat panah ke arah G. Lewotobi.
   - Tanpa layer bawah, peta itu sendiri menjadi gambar PDF. Hasil komposisi diekspor JPEG 1600×1200 di browser dan disimpan sebagai gambar PDF (`radar_path`); layer bawah disimpan terpisah (`uploads/lewotobi/base-*.jpg`) dan state peta di `input_json.map`, sehingga terbitan bisa diedit ulang. Terbitan lama (sebelum fitur ini) dibuka dengan citra radarnya sebagai layer bawah dan peta disembunyikan.
   - Data batas wilayah NTT (22 kab/kota, 307 kecamatan; BPS via HDX COD-AB, CC BY-IGO) disimpan di `server/data/geo/` dan tersedia untuk fitur lain lewat `GET /api/geo/:layer`.
-- **Terbitan** per tanggal di panel samping: edit, unduh PDF, hapus. Dari Arsip dashboard: Preview/Unduh PDF, Edit (`/lewotobi?id=`), Riwayat.
+- **Terbitan** per tanggal di panel samping: edit, unduh PDF, hapus. Dari Arsip dashboard: Preview/Unduh PDF, Edit (`/lewotobi?id=`), Riwayat, dan **Lihat/Unduh Infografis** (2026-12-23, 4:5 latar putih, hanya mode PD; [INFOGRAPHICS.md](INFOGRAPHICS.md) §4j).
 - Self QC: simpan langsung `QC PASS`. Tanpa sosmed. Draf form + posisi peta & penanda (tanpa gambar layer bawah) di `useFormSession('lewotobi')`.
 - **Admin → Produk Dashboard → Info Cuaca Lewotobi**: kabupaten yang batas kecamatannya tampil di peta (`mapKecamatanKab`), daftar kecamatan per kabupaten, kecamatan terdekat, kecamatan bawaan Normal, rekomendasi bawaan Normal & PD (`productSettings.lewotobi`).
 - **Kartu dashboard** "Info Cuaca Lewotobi" (Prioritas & Status Produk): terbitan terakhir & masa berlakunya (PD berlaku = merah, Normal berlaku = hijau, lewat masa berlaku = kuning "Siapkan pemutakhiran"); sebelum migration: "Migration 034 belum dijalankan".
 - **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); gambar peta & layer bawah di `uploads/lewotobi/`, PDF di `uploads/pdfs/`, batas wilayah di `server/data/geo/`.
 
 ### 2.6 Nowcasting (sementara tidak dipakai — Under Construction)
-> Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengembalikan route di `App.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
+> Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengganti tab Nowcasting di `NowcastingHubPage.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
 
 - **Form**: mode BARU/UPDATE, wilayah, tanggal, jam buat, zona waktu, fenomena (wajib), jam berlaku/berakhir, daftar kab/kec peringatan & meluas (pilih dari peta SVG atau manual, dengan saran), narasi WA & plain, verifikator.
 - **Fitur**: peta dari shapefile/GeoJSON yang di-upload (`/upload-map`, `/map-config`), copy narasi, infografis, arsip & muat ulang.
 - **API**: `/api/nowcasting/*`. **Tabel**: `database_nowcasting`; file peta di `server/uploads/maps`.
+
+### 2.6b Helper Nowcasting (2026-12-23)
+Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ada QC/sosmed, dan tidak menyimpan ke server.
+- **Input**: tempel teks peringatan dini dari WhatsApp; bila kotak kosong, teks langsung diproses. Satu tempelan boleh berisi beberapa pesan (dipisah oleh judul "Peringatan Dini Cuaca"). Teks yang sama persis ditolak. Tiap teks menampilkan waktu terbit/berlaku, jumlah wilayah, tanda "Masa berlaku lewat", dan bisa dimatikan atau dihapus.
+- **Pembacaan** (`client/src/utils/nowcastingTextParser.js`): kecamatan dicocokkan di dalam kabupatennya, sehingga Kab. Kupang dan Kota Kupang tetap terpisah. Bagian setelah "meluas" menjadi status Meluas. Beda ejaan 1–2 huruf dicocokkan otomatis bila hanya ada satu kandidat terdekat, dan selalu tampil di **Perlu dicek**. Nama yang tidak cocok dipilih manual atau diabaikan. Jumlah nama = cocok + beda ejaan + tidak cocok.
+- **Penggabungan**: semua teks yang dicentang digabung; peringatan mengalahkan meluas. UPDATE tidak otomatis menggantikan teks lama (disetujui pengguna 2026-12-23).
+- **Peta** (`components/nowcasting-helper/`, SVG tanpa library): tab Semua / Timor & Rote / Flores & Alor / Sumba / Sabu, batas kecamatan tipis dan kabupaten tebal, nama kecamatan (yang belum muat muncul saat di-zoom), geser, zoom, layar penuh, tooltip berisi teks asal, dan sorot dari Daftar wilayah. **Unduh PNG** (lebar 3200 px) mengikuti tampilan saat itu, dengan legenda, waktu berlaku, dan atribusi BPS.
+- **Data**: `GET /api/geo/ntt_kecamatan` dan `ntt_kabkota` (sudah ada). Draf di `useFormSession('nowcasting-helper')`, 24 jam.
 
 ### 2.7 Database TAF & METAR
 - **TAF**: data dari webhook n8n (`POST /api/taf-db/webhook`) atau sync manual, input manual, assign forecaster, hapus.

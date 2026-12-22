@@ -91,7 +91,7 @@ Pimpinan meminta infografis PD3 dalam satu gambar (contoh berupa kop surat, tabe
 - Ikon: **Lucide** (lucide.dev, lisensi ISC, sama dengan `lucide-react` di client), digaya duotone (lingkaran gradasi + garis putih + aksen kuning). Flaticon tidak dipakai karena lisensi gratisnya mewajibkan atribusi dan banyak ikonnya tidak bergaya garis.
 - Uji render (Puppeteer): data contoh, data contoh pimpinan 19–21 Des, ekstrem (4 level terisi, 22 kab/kota angin), seluruh NTT, kosong, baris DB terbaru — tanpa teks meluap. Font sel: 18–24 px pada data realistis.
 - Status: DB **lokal** sudah berisi slide `PD3 KV - Ringkasan 1 Halaman` (id 49; kini aktif di grup "Ringkas" yang dibuat pengguna). Untuk database lain: Admin → Infografis → buat grup, pindahkan slide ke sana, aktifkan. Produksi belum.
-- Mode biru/putih dan ornamen komodo: §4i.
+- Mode biru/putih: §4i. Ornamen komodo **sementara dilepas** (2026-12-23, permintaan pengguna); sudut kanan atas memakai busur lime.
 
 ## 4h. Peta Harian PD3 (2026-12-20)
 Permintaan pengguna: satu slide peta per hari, mengacu pada contoh pimpinan, tanpa harus mengikutinya 100%. Varian **putih** `bmkg-key-visual`.
@@ -135,7 +135,7 @@ Permintaan pengguna: warna slide bisa dipilih lewat toggle sebelum unduh/kirim, 
   - catatan berlatar biru pucat;
   - footer biru;
   - ornamen Sky Blue.
-- **Ornamen komodo + ombak** (`assets.ornamen_komodo`, file `server/templates/infographics/assets/ornamen-komodo.png`, 640 px, ±105 KB):
+- **Ornamen komodo + ombak** — **sementara tidak dipakai slide mana pun sejak 2026-12-23** (permintaan pengguna). File dan `assets.ornamen_komodo` dipertahankan agar mudah dipasang lagi. Catatan pemasangan sebelumnya (`assets.ornamen_komodo`, file `server/templates/infographics/assets/ornamen-komodo.png`, 640 px, ±105 KB):
   - Sumbernya SVG pengguna ("Desain tanpa judul.svg", berisi PNG ber-mask). Mask digabung menjadi alpha, margin dipangkas, lalu disematkan sebagai data URI oleh `loadSharedAsset` di enricher.
   - Di slide Ringkasan dipasang di sudut kanan atas, dicerminkan agar kepala komodo menghadap ke dalam slide, sebagian keluar kanvas.
   - Mode biru: siluet putih 22%. Mode putih: warna asli 32%.
@@ -146,6 +146,19 @@ Permintaan pengguna: warna slide bisa dipilih lewat toggle sebelum unduh/kirim, 
   - browser (dashboard lokal): toggle tampil hanya di grup Ringkas, dan preview berganti;
   - PNG `infographic-png` mengikuti mode (piksel latar putih vs biru).
   - Kirim ke Sosmed **tidak** diuji ujung-ke-ujung agar tidak benar-benar terkirim.
+
+## 4j. Info Cuaca Lewotobi (2026-12-23)
+Permintaan pengguna: merombak infografis Lewotobi lama (oranye, 1:1) menjadi 4:5 varian **putih** `bmkg-key-visual` dengan aksen peringatan. Satu slide per **terbitan** (`database_lewotobi.id`, dikirim sebagai `recordId`), **hanya mode PD**. Mode Normal tidak dibuatkan infografis: HTML slide kosong dan `hasInfographic` di arsip `false` (menu Infografis disembunyikan).
+
+- **Template** `server/templates/infographics/lewotobi/01-info-cuaca.ejs` (1080×1350). Urutan isi: garis bahaya kuning-navy, bar judul Royal Blue di kanan atas (sejajar logo), garis waktu masa berlaku (dua tanggal bila lewat tengah malam), peta, baris wilayah per level, kartu petir/angin/arah awan, potensi dampak, **satu** kotak Rekomendasi berpoin, footer tipe 1.
+- **Level** tidak ditampilkan sebagai tag di judul. Level ada di baris wilayah (`computed.level_groups`, urut Awas → Waspada: nama level, intensitas, kecamatan), warna peta, dan legenda.
+- **Beberapa level dalam satu terbitan**: slide sudah mendukung lewat `input_json.kecamatanLevel` (`{ "Ile Bura": "AWAS" }`; kecamatan tanpa entri memakai level terbitan). Diisi dari form lewat pilihan **Berbeda per kecamatan** (sejak 2026-12-23, [BUSINESS_RULES.md](BUSINESS_RULES.md) §5b).
+- **Olahan** `computeLewotobi` (enricher), dari kolom tabel + `input_json`. Bila narasi/dampak **diedit manual**, teks forecaster ditampilkan apa adanya menggantikan kartu fakta/ikon dampak, supaya isinya tidak berbeda dari PDF.
+- **Peta** `utils/lewotobiMapSvg.js`: digambar ulang di server dari state peta form (`input_json.map`: layer bawah radar/satelit, panah, kotak, opacity), otomatis di-zoom ke kecamatan terpilih + gunung + penanda. Label yang tidak muat dilewati (nama lengkap tetap ada di baris wilayah). Bila peta disembunyikan di form atau terbitan lama tanpa state peta, gambar komposisi PDF (`radar_path`) yang dipakai.
+- **Teks panjang**: font rekomendasi 24–15 px. Bila tetap tidak muat, teks dipotong dengan "…" dan catatan "Rekomendasi lengkap ada di dokumen PDF."
+- **Pemakaian**: Arsip dashboard → baris Info Cuaca Lewotobi → Lihat/Unduh Infografis. Tidak ada alur sosmed otomatis untuk produk ini.
+- **Uji render** (Puppeteer): Waspada lintas tengah malam, Siaga dengan radar (baris DB), Awas 16 kecamatan + 5 dampak, campuran 3 level 16 kecamatan, narasi manual, 5 rekomendasi, kotak sebaran, peta disembunyikan — tanpa luapan atau tabrakan footer; Normal & data kosong dilewati.
+- **Status**: DB **lokal** berisi `LWT KV - Info Cuaca` (id 53, **aktif**). Produksi belum: `node scripts/import-infographics.js --form=lewotobi --jalankan` (perlu migration 034 & 035).
 
 ## 4b. Olahan Prospek Cuaca Mingguan (`computed.*`) — 2026-12-11
 Sumber utama adalah **`raw_json`** dari form Mingguan:
@@ -289,7 +302,7 @@ Permintaan pemilik project. Logika di `server/services/infographicGroupService.j
 ## 6. Impor slide ke database baru (2026-12-13)
 File template ikut masuk image Docker, tetapi slide baru dipakai setelah ada di tabel `infographic_templates`. Database lain (mis. server Docker) hanya berisi 2 slide Nowcasting dari migration 027 **[FAKTA]**, sehingga infografis Harian/Mingguan/Bandara kosong.
 
-Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) memasukkan 21 slide KV (`PD3 KV - …` 9, `PMG KV - …` 10, `PBU KV - …` 2) dari file, dengan dummy = `sampleData` form.
+Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) memasukkan slide KV Harian (`PD3 KV - …`), Mingguan (`PMG KV - …`), Bandara (`PBU KV - …`), dan Lewotobi (`LWT KV - …`) dari file, dengan dummy = `sampleData` form.
 
 | Perintah | Efek |
 |---|---|

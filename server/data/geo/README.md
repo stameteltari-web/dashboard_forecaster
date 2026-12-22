@@ -10,7 +10,7 @@
 - **Atribut**: `adm2_pcode`, `adm2_name` (kab/kota), dan untuk kecamatan `adm3_pcode`, `adm3_name`. Nama kab/kota tanpa awalan "Kab."; kota ditulis "Kota Kupang".
 - **Ejaan**: beberapa nama BPS berbeda dari daftar form Lewotobi (mis. `Ilebura` = Ile Bura, `Lewo Lema` = Lewolema, `Buyasari` = Buyasuri). Pencocokan memakai `normalizeName()` di `server/utils/geoData.js`.
 
-Dipakai oleh: peta interaktif Info Cuaca Lewotobi (`GET /api/lewotobi/map`, `GET /api/geo/:layer`) dan infografis PD3 Peta Harian (`server/utils/nttMapSvg.js`, layer kab/kota).
+Dipakai oleh: peta interaktif Info Cuaca Lewotobi (`GET /api/lewotobi/map`, `GET /api/geo/:layer`), Helper Nowcasting (`GET /api/geo/:layer`, kedua layer), dan infografis PD3 Peta Harian (`server/utils/nttMapSvg.js`, layer kab/kota).
 
 ## Membuat ulang
 Dengan GDAL/OGR (mis. dari instalasi QGIS/OSGeo4W):
