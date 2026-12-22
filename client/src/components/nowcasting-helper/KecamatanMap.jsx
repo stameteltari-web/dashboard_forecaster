@@ -51,6 +51,7 @@ const KecamatanMap = forwardRef(function KecamatanMap({ shapes, merged, sourceLa
   const [viewId, setViewId] = useState('semua');
   const [view, setView] = useState(HOME);
   const [labels, setLabels] = useState(null); // null = bawaan: aktif di tab pulau
+  const [showKab, setShowKab] = useState(true);
   const [hover, setHover] = useState(null);
   const [focus, setFocus] = useState(null);
   const [full, setFull] = useState(false);
@@ -63,8 +64,8 @@ const KecamatanMap = forwardRef(function KecamatanMap({ shapes, merged, sourceLa
   const panels = useMemo(() => layoutPanels(viewId, shapes), [viewId, shapes]);
   const kecByCode = useMemo(() => new Map(shapes.kec.map((k) => [k.code, k])), [shapes]);
   const placed = useMemo(
-    () => placeLabels(panels, { zoom: view.k, showKec, showKab: true, isMarked: (c) => merged.has(c) }),
-    [panels, view.k, showKec, merged],
+    () => placeLabels(panels, { zoom: view.k, showKec, showKab, isMarked: (c) => merged.has(c) }),
+    [panels, view.k, showKec, showKab, merged],
   );
 
   const changeView = (id) => { setViewId(id); setView(HOME); setHover(null); };
@@ -189,6 +190,10 @@ const KecamatanMap = forwardRef(function KecamatanMap({ shapes, merged, sourceLa
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedTabs size="sm" items={VIEWS.map(({ id, label }) => ({ id, label }))} value={viewId} onChange={changeView} />
         <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 text-[13px] text-slate-600 cursor-pointer">
+            <input type="checkbox" className="accent-[#1A499A]" checked={showKab} onChange={(e) => setShowKab(e.target.checked)} />
+            Nama kab/kota
+          </label>
           <label className="inline-flex items-center gap-2 text-[13px] text-slate-600 cursor-pointer">
             <input type="checkbox" className="accent-[#1A499A]" checked={showKec} onChange={(e) => setLabels(e.target.checked)} />
             Nama kecamatan
