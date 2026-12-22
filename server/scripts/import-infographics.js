@@ -2,7 +2,7 @@
  * Impor slide infografis EJS dari server/templates/infographics/<form>/ ke tabel infographic_templates.
  *
  * Aplikasi membaca slide dari DATABASE, bukan dari folder template. Skrip ini dipakai untuk
- * database baru / komputer lain yang belum punya slide KV Harian, Mingguan, dan Bandara.
+ * database baru / komputer lain yang belum punya slide KV Harian, Mingguan, Bandara, dan Lewotobi.
  *
  * Penggunaan (di folder server/, atau: docker compose exec portal_backend node scripts/import-infographics.js):
  *   node scripts/import-infographics.js              → tampilkan rencana saja (tidak menulis apa pun)
@@ -10,7 +10,7 @@
  *   ... --jalankan --nonaktif                        → masukkan sebagai NONAKTIF (aktifkan dari Admin → Infografis)
  *   ... --jalankan --perbarui                        → slide bernama sama: isi EJS & dummy diganti dari file
  *                                                      (status aktif & urutan tidak diubah)
- *   ... --form=harian                                → hanya satu form (harian | mingguan | bandara)
+ *   ... --form=harian                                → hanya satu form (harian | mingguan | bandara | lewotobi)
  *
  * Aman dijalankan ulang: slide yang namanya sudah ada untuk form itu dilewati (kecuali --perbarui).
  * Tidak menghapus slide apa pun. Semua perubahan dalam satu transaksi.
@@ -55,6 +55,9 @@ const SLIDES = {
   bandara: [
     ['01-prakiraan-cuaca.ejs', 'PBU KV - Prakiraan Cuaca'],
     ['02-contact-person.ejs', 'PBU KV - Contact Person'],
+  ],
+  lewotobi: [
+    ['01-info-cuaca.ejs', 'LWT KV - Info Cuaca'],
   ],
 };
 

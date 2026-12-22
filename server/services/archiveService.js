@@ -374,6 +374,8 @@ async function listArchive(query, { limitOverride } = {}) {
   const items = pageRes.rows.map((r) => {
     const it = toItem(r, summaries);
     if (r.type !== 'nowcasting') it.hasInfographic = (infoMap.get(r.type) || 0) > 0;
+    // Info Cuaca Lewotobi mode Normal tidak dibuatkan infografis.
+    if (r.type === 'lewotobi' && r.extra?.mode !== 'PD') it.hasInfographic = false;
     return it;
   });
 

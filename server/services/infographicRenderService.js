@@ -62,7 +62,7 @@ async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
     }
 
     let rowData = null;
-    if (type === 'aerodrome' || type === 'flight' || type === 'nowcasting') {
+    if (type === 'aerodrome' || type === 'flight' || type === 'nowcasting' || type === 'lewotobi') {
       const { rows } = await pool.query(`SELECT * FROM ${table} WHERE id = $1 LIMIT 1`, [recordId]);
       rowData = rows[0] || null;
     } else {

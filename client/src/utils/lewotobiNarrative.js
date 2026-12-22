@@ -13,6 +13,7 @@ export const CUACA_CODES = [
   { id: 'CB', label: 'Cerah Berawan' },
   { id: 'B', label: 'Berawan' },
   { id: 'BT', label: 'Berawan Tebal' },
+  { id: 'HR', label: 'Hujan Ringan' },
 ];
 
 /** 'YYYY-MM-DD' → '09 Desember 2026'. */
@@ -60,7 +61,7 @@ export function cuacaText(a, b) {
   return la || lb;
 }
 
-/** Urutkan 2 kode cuaca sesuai urutan C → BT. */
+/** Urutkan 2 kode cuaca sesuai urutan C → HR. */
 export function orderCuaca(a, b) {
   const idx = (x) => CUACA_CODES.findIndex((c) => c.id === x);
   if (a && b && idx(a) > idx(b)) return [b, a];
@@ -68,6 +69,17 @@ export function orderCuaca(a, b) {
 }
 
 const kecList = (list) => joinIndo((list || []).map((k) => `Kec. ${k}`));
+
+/**
+ * Kelompokkan kecamatan per intensitas, dari level tertinggi: [{ ...intensitas, kecamatan[] }].
+ * levels = { nama: 'WASPADA'|'SIAGA'|'AWAS' }; kecamatan tanpa entri memakai fallbackId (intensitas umum).
+ */
+export function groupByLevel(kecamatan, levels, fallbackId, intensitasOptions = []) {
+  const fallback = intensitasOptions.find((x) => x.id === fallbackId)?.level;
+  return [...intensitasOptions].reverse()
+    .map((x) => ({ ...x, kecamatan: (kecamatan || []).filter((k) => (levels?.[k] || fallback) === x.level) }))
+    .filter((g) => g.kecamatan.length);
+}
 
 /** Narasi kondisi cuaca (paragraf utama). */
 export function buildNarasi(f, intensitasOptions = []) {
@@ -84,7 +96,15 @@ export function buildNarasi(f, intensitasOptions = []) {
   const end = computeEnd(f.tglId, f.jamMulai, f.durasiJam);
   const rincian = (f.input?.rincian || '').trim();
   const wilayah = kec.length ? kecList(kec) : '…';
-  let text = `Berpotensi terjadi hujan dengan intensitas ${intensitas}${disertai} berdurasi singkat pada tanggal ${tanggalPanjang(f.tglId)} pkl. ${f.jamMulai || '…'} WITA di wilayah ${wilayah}${rincian ? ` (${rincian})` : ''} dan sekitarnya. Kondisi ini diperkirakan masih berlangsung hingga tanggal ${tanggalPanjang(end.tgl)} pkl. ${end.jam || '…'} WITA.`;
+  const groups = groupByLevel(kec, f.input?.kecamatanLevel, f.input?.intensitas, intensitasOptions);
+  const berakhir = `Kondisi ini diperkirakan masih berlangsung hingga tanggal ${tanggalPanjang(end.tgl)} pkl. ${end.jam || '…'} WITA.`;
+  let text;
+  if (groups.length > 1) {
+    const bagian = groups.map((g) => `intensitas ${g.label.toLowerCase()} di wilayah ${kecList(g.kecamatan)}`);
+    text = `Berpotensi terjadi hujan${disertai} berdurasi singkat pada tanggal ${tanggalPanjang(f.tglId)} pkl. ${f.jamMulai || '…'} WITA dengan ${bagian.slice(0, -1).join('; ')}; serta ${bagian[bagian.length - 1]} dan sekitarnya.${rincian ? ` Rincian lokasi: ${rincian}.` : ''} ${berakhir}`;
+  } else {
+    text = `Berpotensi terjadi hujan dengan intensitas ${intensitas}${disertai} berdurasi singkat pada tanggal ${tanggalPanjang(f.tglId)} pkl. ${f.jamMulai || '…'} WITA di wilayah ${wilayah}${rincian ? ` (${rincian})` : ''} dan sekitarnya. ${berakhir}`;
+  }
   if (f.input?.arah) {
     text += ` Awan hujan terpantau bergerak dari ${f.input.arah}${f.input?.radarArrow ? ' (sesuai arah panah)' : ''}${f.input?.kecepatan ? ` secara ${f.input.kecepatan}` : ''}.`;
   }
@@ -99,8 +119,9 @@ export function buildDampak(f) {
   return `${joinIndo(d)}${lokasi?.length ? ` di ${kecList(lokasi)}` : ''} dan sekitarnya.`;
 }
 
-/** Rekomendasi bawaan; {LEVEL} → WASPADA/SIAGA/AWAS. */
-export function buildRekomendasi(mode, settings, level) {
+/** Rekomendasi bawaan; {LEVEL} → WASPADA/SIAGA/AWAS. levels = semua level terbitan (tertinggi dulu). */
+export function buildRekomendasi(mode, settings, levels = []) {
+  const level = levels.length > 1 ? `${joinIndo(levels)} sesuai level di wilayah masing-masing` : levels[0];
   const list = mode === 'PD' ? settings?.rekomendasiPd : settings?.rekomendasiNormal;
   return (list || []).map((t) => t.replace(/\{LEVEL\}/g, level || 'WASPADA'));
 }

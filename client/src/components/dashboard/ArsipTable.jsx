@@ -372,7 +372,8 @@ export default function ArsipTable({
   const menuItems = (row) => {
     const isHmb = HMB.includes(row.type);
     const list = [];
-    if (onInfographic) {
+    // Lewotobi mode Normal tidak punya infografis (hanya Peringatan Dini).
+    if (onInfographic && (row.hasInfographic || row.type !== 'lewotobi')) {
       list.push({
         label: row.hasInfographic ? 'Lihat / Unduh Infografis' : 'Infografis (belum ada slide)',
         icon: Sparkles,

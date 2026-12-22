@@ -3,6 +3,8 @@
  * for the EJS Infographic Template Editor.
  */
 
+const { DEFAULT_SETTINGS: LEWOTOBI_SETTINGS } = require('./lewotobi');
+
 const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -91,7 +93,7 @@ const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
 
 const COMMON_ASSET_FIELDS = [
   { key: 'assets.bmkgLogo', label: 'Logo BMKG (Base64)', group: 'asset' },
-  { key: 'assets.ornamen_komodo', label: 'Ornamen komodo + ombak (server/templates/infographics/assets/ornamen-komodo.png)', group: 'asset' },
+  { key: 'assets.ornamen_komodo', label: 'Ornamen komodo + ombak, sementara tidak dipakai slide (server/templates/infographics/assets/ornamen-komodo.png)', group: 'asset' },
   { key: 'theme', label: "Mode warna slide: 'biru' | 'putih' (toggle sebelum unduh/kirim; slide menandai <html data-theme-aware>)", group: 'computed' },
   { key: 'assets.angin_3000ft', label: 'Gambar Angin 3000ft (Admin Assets)', group: 'asset' },
   { key: 'assets.angin_3000ft_h1', label: 'Gambar Angin 3000ft H+1', group: 'asset' },
@@ -534,6 +536,58 @@ const INFOGRAPHIC_FORMS = [
         malam: { suhu_min: '25', suhu_max: '28', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '15', arah_min: '100', arah_max: '200', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
         dinihari: { suhu_min: '25', suhu_max: '27', vis_val: '8', vis_unit: 'Km', genA: 'Cerah Berawan', genB: 'Berawan', angin_min: '2', angin_max: '5', arah_min: '80', arah_max: '140', awan: 'FEW 1700 FT - SCT 1700 FT', rainOn: false, rainA: '-', rainB: '-', petir: false, angin: false },
       },
+    },
+  },
+  {
+    id: 'lewotobi',
+    label: 'Info Cuaca Lewotobi',
+    description: 'Informasi Cuaca Kawasan G. Lewotobi Laki-Laki per terbitan (hanya Peringatan Dini; mode Normal tanpa infografis)',
+    tableName: 'database_lewotobi',
+    fields: [
+      { key: 'data.narasi', label: 'Narasi kondisi cuaca (teks lengkap dokumen PDF)', group: 'input' },
+      { key: 'data.dampak', label: 'Teks potensi dampak', group: 'input' },
+      { key: 'data.input_json', label: 'Pilihan form (kecamatan, intensitas, dampak, map, …)', group: 'input' },
+
+      { key: 'computed.is_pd', label: 'true = Peringatan Dini, false = Normal', group: 'computed' },
+      { key: 'computed.level', label: 'WASPADA / SIAGA / AWAS / NORMAL (level_key = huruf kecil)', group: 'computed' },
+      { key: 'computed.intensitas_text', label: 'Intensitas hujan ("Lebat – Sangat Lebat")', group: 'computed' },
+      { key: 'computed.cuaca_text', label: 'Cuaca umumnya (mode Normal)', group: 'computed' },
+      { key: 'computed.tgl_label', label: 'Hari & tanggal mulai (tgl_akhir_label, beda_hari bila lewat tengah malam)', group: 'computed' },
+      { key: 'computed.jam_mulai', label: 'Jam mulai WITA (jam_berakhir, durasi_jam)', group: 'computed' },
+      { key: 'computed.kecamatan', label: 'Array kecamatan (rincian = lokasi rinci/desa)', group: 'computed' },
+      { key: 'computed.level_groups', label: 'Kecamatan per level, Awas → Waspada [{ level, key, intensitas_text, kecamatan[] }]', group: 'computed' },
+      { key: 'computed.petir', label: 'Disertai kilat/petir (angin = angin kencang)', group: 'computed' },
+      { key: 'computed.arah', label: 'Gerak awan { dari, kecepatan, sudut } atau null', group: 'computed' },
+      { key: 'computed.narasi_manual', label: 'Narasi bila diedit manual ("" bila otomatis)', group: 'computed' },
+      { key: 'computed.dampak_list', label: 'Array potensi dampak (dampak_lokasi, dampak_manual)', group: 'computed' },
+      { key: 'computed.rekomendasi_list', label: 'Array teks rekomendasi', group: 'computed' },
+      { key: 'computed.map', label: 'Peta SVG fokus kecamatan (utils/lewotobiMapSvg.js); mode svg | image | none', group: 'computed' },
+
+      ...COMMON_ASSET_FIELDS,
+    ],
+    sampleData: {
+      tgl_id: '2026-12-18',
+      jam_mulai: '23.00',
+      durasi_jam: 2,
+      tgl_berakhir: '2026-12-19',
+      jam_berakhir: '01.00',
+      mode: 'PD',
+      input_json: {
+        kecamatan: ['Wulanggitang', 'Ile Bura', 'Titehena'],
+        rincian: 'Klatanlo, Dulipali, Hokeng Jaya, Nawokote, Nobo, Nurabelen',
+        intensitas: 'sedang-lebat', level: 'WASPADA', petir: true, angin: true, arah: 'Timur', kecepatan: 'perlahan',
+        dampak: ['Banjir', 'Tanah Longsor', 'Jalan Licin'], dampakLokasiMode: 'same', dampakKecamatan: [],
+        narasiManual: false, dampakManual: false,
+        map: {
+          view: null, base: null, basePath: '', fillOpacity: 1, showMap: true, showLabels: false,
+          annotations: [{ type: 'arrow', x1: 121.72, y1: 8.542, x2: 121.44, y2: 8.542, color: '#DD101A' }],
+        },
+      },
+      narasi: 'Berpotensi terjadi hujan dengan intensitas sedang – lebat yang dapat disertai kilat/petir dan angin kencang.',
+      dampak: 'Banjir, Tanah Longsor dan Jalan Licin di Kec. Wulanggitang, Kec. Ile Bura dan Kec. Titehena dan sekitarnya.',
+      rekomendasi_json: LEWOTOBI_SETTINGS.rekomendasiPd.map((t) => t.replace('{LEVEL}', 'WASPADA')),
+      forecaster: 'Andi Wijaya, S.Tr',
+      status_qc: 'QC PASS',
     },
   },
   {

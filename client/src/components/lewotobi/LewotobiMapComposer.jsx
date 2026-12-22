@@ -21,6 +21,7 @@ const MAX_BASE_PX = 2000;
 const MAX_FILE = 15 * 1024 * 1024;
 const BASE_POS_KEY = 'lewotobi:mapBase:v1';
 
+const titleLevel = (l) => l.charAt(0) + l.slice(1).toLowerCase();
 const LEVEL_COLOR = { WASPADA: '#FAC016', SIAGA: '#F36821', AWAS: '#DD101A' };
 const NORMAL_COLOR = '#2F7FD8';
 const SEA = '#D7E9F7';
@@ -105,7 +106,7 @@ function niceScale(s) {
 
 const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
   value, onChange, baseImage, onBaseImageChange, selected = [], onToggleKecamatan,
-  mode, level, arah, disabled,
+  mode, level, levelGroups = [], arah, disabled,
 }, ref) {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -160,6 +161,10 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
   const selectedSet = useMemo(() => new Set(selected.map(normalizeName)), [selected]);
   const isSelected = (k) => selectedSet.has(k.key) || selectedSet.has(k.keyBps);
   const selColor = mode === 'PD' ? (LEVEL_COLOR[level] || '#F36821') : NORMAL_COLOR;
+  // Intensitas berbeda per kecamatan: warna mengikuti level masing-masing.
+  const multiLevel = mode === 'PD' && levelGroups.length > 1;
+  const levelByKey = useMemo(() => new Map(levelGroups.flatMap((g) => g.kecamatan.map((k) => [normalizeName(k), g.level]))), [levelGroups]);
+  const colorOf = (k) => (multiLevel ? LEVEL_COLOR[levelByKey.get(k.key) || levelByKey.get(k.keyBps)] || selColor : selColor);
   const fillOp = state.fillOpacity ?? 1;
   const base = baseImage && state.base ? state.base : null;
   const baseH = base ? base.w * (baseImage.h / baseImage.w) : 0;
@@ -436,7 +441,8 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
   const hasArrow = anns.some((a) => a.type === 'arrow');
   const hasRect = anns.some((a) => a.type === 'rect');
   const legend = [
-    selected.length ? { kind: 'fill', color: selColor, text: mode === 'PD' ? `Wilayah terdampak${level ? ` (${level.charAt(0)}${level.slice(1).toLowerCase()})` : ''}` : 'Kecamatan yang disebut' } : null,
+    ...(multiLevel ? levelGroups.map((g) => ({ kind: 'fill', color: LEVEL_COLOR[g.level], text: `Wilayah ${titleLevel(g.level)}` })) : []),
+    !multiLevel && selected.length ? { kind: 'fill', color: selColor, text: mode === 'PD' ? `Wilayah terdampak${level ? ` (${titleLevel(level)})` : ''}` : 'Kecamatan yang disebut' } : null,
     { kind: 'volcano', text: 'G. Lewotobi Laki-Laki' },
     hasArrow ? { kind: 'arrow', text: 'Arah gerak awan' } : null,
     hasRect ? { kind: 'rect', text: 'Sebaran awan/asap' } : null,
@@ -528,7 +534,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
                   <g stroke="none">
                     {geo.kec.map((k) => (
                       <path key={`cf-${k.name}-${k.kab}`} d={k.d} data-kec={k.formName} data-label={k.name} data-kab={k.kab}
-                        fill={isSelected(k) ? selColor : '#000000'}
+                        fill={isSelected(k) ? colorOf(k) : '#000000'}
                         fillOpacity={isSelected(k) ? Math.max(fillOp, 0.35) : 0}
                         pointerEvents="fill" />
                     ))}

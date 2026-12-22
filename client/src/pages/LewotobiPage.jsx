@@ -13,7 +13,7 @@ import KecamatanPicker from '@/components/lewotobi/KecamatanPicker';
 import { resolveDefaultForecasterName } from '@/utils/forecasterDefault';
 import {
   DURASI_OPTIONS, CUACA_CODES, normalizeJam, computeEnd, cuacaText, orderCuaca,
-  buildNarasi, buildDampak, buildRekomendasi,
+  buildNarasi, buildDampak, buildRekomendasi, groupByLevel,
 } from '@/utils/lewotobiNarrative';
 
 /**
@@ -32,6 +32,8 @@ const EMPTY_INPUT = {
   cuacaA: 'CB',
   cuacaB: 'BT',
   intensitas: '',
+  levelMode: 'same', // 'same' = satu intensitas; 'perKec' = berbeda per kecamatan (input.intensitas = level yang sedang dipilih)
+  kecLevel: {},
   petir: true,
   angin: true,
   arah: '',
@@ -40,6 +42,13 @@ const EMPTY_INPUT = {
   dampakLokasiMode: 'same',
   dampakKecamatan: [],
 };
+
+const LEVEL_STYLE = {
+  WASPADA: { backgroundColor: '#FAC016', borderColor: '#FAC016', color: '#182168' },
+  SIAGA: { backgroundColor: '#F36821', borderColor: '#F36821', color: '#FFFFFF' },
+  AWAS: { backgroundColor: '#DD101A', borderColor: '#DD101A', color: '#FFFFFF' },
+};
+const NO_OPTIONS = [];
 
 const tglDmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 
@@ -109,8 +118,14 @@ export default function LewotobiPage() {
 
   // ─── Turunan ───────────────────────────────────────────────────────
   const end = computeEnd(date, jamMulai, durasiJam);
-  const intensitasOpt = opts?.intensitas?.find((x) => x.id === input.intensitas);
-  const level = intensitasOpt?.level || '';
+  const intensitasList = opts?.intensitas || NO_OPTIONS;
+  const intensitasOpt = intensitasList.find((x) => x.id === input.intensitas);
+  const perKec = mode === 'PD' && input.levelMode === 'perKec';
+  const levelGroups = useMemo(
+    () => (mode === 'PD' ? groupByLevel(input.kecPd, perKec ? input.kecLevel : {}, input.intensitas, intensitasList) : []),
+    [mode, perKec, input.kecPd, input.kecLevel, input.intensitas, intensitasList],
+  );
+  const level = levelGroups[0]?.level || intensitasOpt?.level || ''; // tertinggi
   const kecamatan = mode === 'PD' ? input.kecPd : input.kecNormal;
   const radarArrow = (mapState.annotations || []).some((a) => a.type === 'arrow') ? 'panah' : '';
   const formData = useMemo(() => ({
@@ -119,13 +134,17 @@ export default function LewotobiPage() {
       ...input,
       kecamatan: mode === 'PD' ? input.kecPd : input.kecNormal,
       cuacaText: cuacaText(input.cuacaA, input.cuacaB),
+      // Terbitan memakai intensitas tertinggi; rincian per kecamatan hanya bila levelnya berbeda.
+      intensitas: levelGroups[0]?.id || input.intensitas,
+      kecamatanLevel: levelGroups.length > 1
+        ? Object.fromEntries(levelGroups.flatMap((g) => g.kecamatan.map((k) => [k, g.level]))) : {},
       radarArrow,
     },
-  }), [mode, date, jamMulai, durasiJam, input, radarArrow]);
+  }), [mode, date, jamMulai, durasiJam, input, radarArrow, levelGroups]);
 
   const narasiAuto = buildNarasi(formData, opts?.intensitas || []);
   const dampakAuto = buildDampak(formData);
-  const rekAuto = buildRekomendasi(mode, settings, level);
+  const rekAuto = buildRekomendasi(mode, settings, levelGroups.length ? levelGroups.map((g) => g.level) : [level].filter(Boolean));
   const narasi = narasiManual ?? narasiAuto;
   const dampak = mode === 'PD' ? (dampakManual ?? dampakAuto) : '';
   const rekomendasi = rekManual ?? rekAuto;
@@ -189,6 +208,8 @@ export default function LewotobiPage() {
       cuacaA: inp.cuacaA || '',
       cuacaB: inp.cuacaB || '',
       intensitas: inp.intensitas || '',
+      levelMode: Object.keys(inp.kecamatanLevel || {}).length ? 'perKec' : 'same',
+      kecLevel: inp.kecamatanLevel || {},
       petir: Boolean(inp.petir),
       angin: Boolean(inp.angin),
       arah: inp.arah || '',
@@ -304,6 +325,8 @@ export default function LewotobiPage() {
         ...formData.input,
         kecNormal: undefined,
         kecPd: undefined,
+        kecLevel: undefined,
+        levelMode: undefined,
         narasiManual: narasiManual != null,
         dampakManual: dampakManual != null,
         map: { ...map, base: baseImg ? map.base : null },
@@ -314,7 +337,7 @@ export default function LewotobiPage() {
   const validate = () => {
     if (!ready) return 'Tabel belum siap: jalankan migration 034 terlebih dahulu.';
     if (!forecaster) return 'Pilih forecaster.';
-    if (mode === 'PD' && !input.intensitas) return 'Pilih intensitas hujan.';
+    if (mode === 'PD' && !level) return 'Pilih intensitas hujan.';
     if (!kecamatan.length && mode === 'PD') return 'Pilih minimal 1 kecamatan terdampak.';
     if (mode === 'NORMAL' && !input.cuacaA && !input.cuacaB) return 'Pilih kondisi cuaca.';
     if (!rekomendasi.length) return 'Rekomendasi minimal 1 poin.';
@@ -382,9 +405,37 @@ export default function LewotobiPage() {
   const onMapChange = useCallback((next) => { setMapState(next); setIsDirty(true); }, []);
   const onBaseImageChange = useCallback((img, { isNew }) => { setBaseImg(img); setBaseIsNew(Boolean(img) && isNew); setIsDirty(true); }, []);
 
+  // Intensitas per kecamatan: klik = beri level yang sedang dipilih; klik lagi pada level yang sama = lepas.
+  const paintKecamatan = useCallback((name) => {
+    if (!intensitasOpt) { showToast('Pilih intensitas dulu, lalu klik kecamatan.', 'error'); return; }
+    setInput((prev) => {
+      const cur = prev.kecPd.find((k) => normalizeName(k) === normalizeName(name));
+      const kecLevel = { ...prev.kecLevel };
+      if (cur && kecLevel[cur] === intensitasOpt.level) {
+        delete kecLevel[cur];
+        return { ...prev, kecLevel, kecPd: prev.kecPd.filter((k) => k !== cur) };
+      }
+      kecLevel[cur || name] = intensitasOpt.level;
+      return { ...prev, kecLevel, kecPd: cur ? prev.kecPd : [...prev.kecPd, name] };
+    });
+    setIsDirty(true);
+  }, [intensitasOpt, showToast]);
+
+  /** Kecamatan yang belum punya level mengikuti level yang diberikan. */
+  const fillLevels = (kecPd, kecLevel, lv) => Object.fromEntries(kecPd.map((k) => [k, kecLevel[k] || lv]).filter(([, v]) => v));
+
+  const changeLevelMode = (v) => patch(v === 'perKec'
+    ? { levelMode: v, kecLevel: fillLevels(input.kecPd, {}, intensitasOpt?.level) }
+    : { levelMode: v, kecLevel: {}, intensitas: levelGroups[0]?.id || input.intensitas });
+
+  const pickIntensitas = (it) => patch(perKec
+    ? { intensitas: it.id, kecLevel: fillLevels(input.kecPd, input.kecLevel, it.level) }
+    : { intensitas: it.id });
+
   // Klik kecamatan di peta = pilih/lepas di daftar kecamatan mode aktif (ejaan dicocokkan tanpa spasi/huruf besar).
   const toggleKecamatanFromMap = useCallback((name) => {
     if (isLocked) return;
+    if (perKec) { paintKecamatan(name); return; }
     const key = mode === 'PD' ? 'kecPd' : 'kecNormal';
     setInput((prev) => {
       const list = prev[key] || [];
@@ -392,7 +443,7 @@ export default function LewotobiPage() {
       return { ...prev, [key]: has ? list.filter((k) => normalizeName(k) !== normalizeName(name)) : [...list, name] };
     });
     setIsDirty(true);
-  }, [isLocked, mode]);
+  }, [isLocked, mode, perKec, paintKecamatan]);
 
   const toggleCuaca = (code) => {
     let { cuacaA: a, cuacaB: b } = input;
@@ -485,7 +536,7 @@ export default function LewotobiPage() {
                 value={mode}
                 onChange={(v) => { setMode(v); setIsDirty(true); }}
                 items={[
-                  { id: 'NORMAL', label: 'Normal', hint: 'Tanpa cuaca buruk', icon: 'fas fa-cloud-sun' },
+                  { id: 'NORMAL', label: 'Normal', hint: 'Cerah–hujan ringan', icon: 'fas fa-cloud-sun' },
                   { id: 'PD', label: 'Cuaca Buruk (PD)', hint: 'Hujan sedang–ekstrem', icon: 'fas fa-cloud-showers-heavy' },
                 ]}
               />
@@ -516,13 +567,18 @@ export default function LewotobiPage() {
             ) : (
               <FormCard title="Cuaca Buruk (Peringatan Dini)" icon="fas fa-cloud-showers-heavy" tone="danger">
                 <div className="space-y-5">
-                  <Field label="Intensitas hujan" required>
+                  <Field label="Intensitas hujan" required
+                    hint={perKec ? 'Pilih level, lalu klik kecamatan di daftar atau peta. Klik lagi dengan level yang sama untuk melepas.' : undefined}>
+                    <div className="mb-2">
+                      <SegmentedTabs size="sm" value={input.levelMode} onChange={changeLevelMode}
+                        items={[{ id: 'same', label: 'Sama untuk semua' }, { id: 'perKec', label: 'Berbeda per kecamatan' }]} />
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
                       {(opts?.intensitas || []).map((it) => {
                         const active = input.intensitas === it.id;
                         const tone = { WASPADA: '#FAC016', SIAGA: '#F36821', AWAS: '#DD101A' }[it.level];
                         return (
-                          <button key={it.id} type="button" onClick={() => patch({ intensitas: it.id })} aria-pressed={active}
+                          <button key={it.id} type="button" onClick={() => pickIntensitas(it)} aria-pressed={active}
                             className={`rounded-xl border-2 px-3 py-1.5 text-sm font-semibold transition ${active ? 'text-white' : 'bg-white text-[#182168]'}`}
                             style={{ borderColor: tone, backgroundColor: active ? tone : undefined, color: active && it.level === 'WASPADA' ? '#182168' : undefined }}>
                             {it.label} <span className="ml-1 text-xs opacity-80">· {it.level.charAt(0) + it.level.slice(1).toLowerCase()}</span>
@@ -543,9 +599,11 @@ export default function LewotobiPage() {
                   </div>
                   <Field label="Kecamatan terdampak" required>
                     <KecamatanPicker idPrefix="kec-pd" value={input.kecPd} onChange={(v) => patch({ kecPd: v })}
+                      onToggle={perKec ? paintKecamatan : undefined}
+                      chipStyle={perKec ? (name) => LEVEL_STYLE[levelGroups.find((g) => g.kecamatan.some((k) => k.toLowerCase() === name.toLowerCase()))?.level] : undefined}
                       groups={settings?.kecamatanGroups || []} nearest={settings?.nearest || []} disabled={isLocked} />
                   </Field>
-                  <Field label="Rincian lokasi (opsional)" htmlFor="lw-rincian" hint="Mis. nama desa; ditulis dalam kurung setelah daftar kecamatan.">
+                  <Field label="Rincian lokasi (opsional)" htmlFor="lw-rincian" hint="Mis. nama desa; ikut ditulis di narasi.">
                     <input id="lw-rincian" value={input.rincian} onChange={(e) => patch({ rincian: e.target.value })} className={fieldClass()} maxLength={300} />
                   </Field>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -598,6 +656,7 @@ export default function LewotobiPage() {
                 onToggleKecamatan={toggleKecamatanFromMap}
                 mode={mode}
                 level={level}
+                levelGroups={levelGroups}
                 arah={input.arah}
                 disabled={isLocked}
               />
@@ -669,7 +728,7 @@ export default function LewotobiPage() {
             <FormCard title="Ringkasan" icon="fas fa-info-circle">
               <dl className="space-y-1.5 text-sm text-[#182168]">
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Berlaku</dt><dd className="text-right">{tglDmy(date)} {jamMulai} – {end.tgl !== date ? `${tglDmy(end.tgl)} ` : ''}{end.jam} WITA</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-600">Kondisi</dt><dd>{mode === 'PD' ? `Cuaca Buruk${level ? ` (${level})` : ''}` : 'Normal'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-600">Kondisi</dt><dd className="text-right">{mode === 'PD' ? `Cuaca Buruk${level ? ` (${levelGroups.length > 1 ? levelGroups.map((g) => `${g.level} ${g.kecamatan.length}`).join(', ') : level})` : ''}` : 'Normal'}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Kecamatan</dt><dd>{kecamatan.length}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Layer bawah</dt><dd>{baseImg ? (baseIsNew ? 'Baru' : 'Tersimpan') : 'Tidak ada (peta saja)'}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Penanda</dt><dd>{(mapState.annotations || []).length}</dd></div>

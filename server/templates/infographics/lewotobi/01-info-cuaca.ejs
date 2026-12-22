@@ -1,0 +1,277 @@
+<%
+  /* Helper presentasi saja. Olahan data ada di server (computeLewotobi + utils/lewotobiMapSvg.js) */
+  const LOGO = (typeof assets !== 'undefined' && assets && assets.bmkgLogo) ? assets.bmkgLogo : '';
+  const C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  const M = C.map || { ready: false, mode: 'none' };
+  const groups = C.level_groups || [];
+  const rek = C.rekomendasi_list || [];
+  const dampak = C.dampak_list || [];
+  const hasDampak = dampak.length > 0 || !!C.dampak_manual;
+
+  /* Warna level: a = kuat, on = teks di atasnya, soft = isi baris */
+  const LV = {
+    waspada: { a: '#FAC016', on: '#182168', soft: '#FEF3C7' },
+    siaga: { a: '#F36821', on: '#FFFFFF', soft: '#FDDCB5' },
+    awas: { a: '#DD101A', on: '#FFFFFF', soft: '#FBC4C8' }
+  };
+  const facts = [];
+
+  /* Anggaran tinggi (px): ruang isi 1080 = waktu, peta (min. 215), wilayah, fakta/narasi, dampak, rekomendasi. */
+  function linesOf(len, width, f) { return Math.ceil(len * f * 0.55 / width) || 0; }
+  const nKec = (C.kecamatan || []).length;
+  const kecF = nKec > 14 ? 18 : nKec > 6 ? 20 : 24;
+  const areaH = groups.reduce(function (h, g) { return h + Math.max(70, linesOf(g.kecamatan.join(', ').length * 1.12, 630, kecF) * kecF * 1.3 + 20) + 8; }, 0)
+    + (C.rincian ? linesOf(C.rincian.length + 26, 920, 18) * 24 : 0);
+  const narLen = (C.narasi_manual || '').length;
+  const narF = narLen > 700 ? 16 : narLen > 420 ? 18 : 21;
+  const factsH = narLen ? linesOf(narLen, 916, narF) * narF * 1.36 + 32 : (C.petir || C.angin || C.arah) ? 82 : 0;
+  const lokText = (C.dampak_lokasi || []).join(', ');
+  const dampakH = !hasDampak ? 0 : C.dampak_manual ? 24 + linesOf(C.dampak_manual.length, 700, 18) * 24
+    : 24 + (dampak.length > 3 ? 88 : 42) + (lokText ? 6 + linesOf(lokText.length + 26, 700, 17) * 23 : 0);
+  const REK_MAX = 1080 - 84 - 215 - 5 * 14 - areaH - factsH - dampakH;
+
+  /* Font rekomendasi: terbesar yang muat ± 235 px (peta tetap lega); bila < 19 px, pakai seluruh anggaran. */
+  function rekH(f) { return 58 + rek.reduce(function (h, t) { return h + linesOf(t.length, 878, f) * f * 1.34 + 6; }, 0); }
+  function fit(max) { var f = 24; while (f > 15 && rekH(f) > max) f -= 1; return f; }
+  var rf = fit(Math.min(235, REK_MAX));
+  if (rf < 19) rf = Math.min(19, fit(REK_MAX));
+  const rekClip = rekH(rf) > REK_MAX;
+  const rekLines = Math.max(1, Math.floor(((REK_MAX - 80) / (rek.length || 1) - 6) / (rf * 1.34)));
+
+  /* Ikon Lucide (ISC) */
+  function svg(inner, stroke, sw) { return '<svg viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="' + (sw || 2.2) + '" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; }
+  const CLOUD = 'M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242';
+  const Y = '#FAC016', W = '#FFFFFF', N = '#182168';
+  const warnIcon = function (c) { return svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', c, 2.4); };
+  const megaIcon = svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>', '#1A499A', 2.4);
+  const ic = {
+    hujan: svg('<path d="' + CLOUD + '" fill="rgba(255,255,255,.25)"/><path d="M16 14v6M8 14v6M12 16v6" stroke="' + Y + '"/>', W),
+    petir: svg('<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973" fill="rgba(255,255,255,.25)"/><path d="m13 12-3 5h4l-3 5" stroke="' + Y + '" stroke-width="2.6"/>', W),
+    angin: svg('<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" stroke="' + Y + '"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>', W),
+    pin: svg('<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>', N, 2.4)
+  };
+  const dampakIcon = {
+    'Banjir': '<path d="M4 11.5 12 5l8 6.5M6.5 9.5V13M17.5 9.5V13"/><path d="M2 16c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+    'Tanah Longsor': '<path d="M3 4h5l13 16H3z"/><circle cx="14" cy="6" r="1.6"/><circle cx="19" cy="10.5" r="2"/>',
+    'Jalan Licin': '<path d="M6 11V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M4 11h16v4H4zM7 15v1.5M17 15v1.5M7 4l1 1M17 4l-1 1"/><path d="M4 21c2-2 3 1 5-1M14 21c2-2 3 1 5-1"/>',
+    'Pohon Tumbang': '<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z" transform="rotate(38 12 12)"/><path d="M3 22h18"/>',
+    'Banjir Lahar Hujan': '<path d="m8 3 -6 13h20L16 3l-2 3-2-3-2 3z"/><path d="M12 9v4M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>'
+  };
+  if (C.petir) facts.push({ i: ic.petir, k: 'Dapat disertai', t: 'Kilat/Petir' });
+  if (C.angin) facts.push({ i: ic.angin, k: 'Dapat disertai', t: 'Angin Kencang' });
+  if (C.arah) facts.push({ i: '<svg viewBox="0 0 24 24" style="transform:rotate(' + Number(C.arah.sudut) + 'deg)"><path d="M12 2 20 21 12 16.5 4 21Z" fill="' + Y + '"/></svg>', k: 'Awan dari ' + C.arah.dari, t: C.arah.kecepatan ? 'Bergerak ' + C.arah.kecepatan : 'Bergerak' });
+%><% if (C.is_pd) { /* mode Normal: tanpa infografis (HTML kosong dilewati) */ %><!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ===== LWT KV - Info Cuaca Lewotobi — varian PUTIH bmkg-key-visual, aksen peringatan kuning; warna level hanya pada peta & baris wilayah ===== */
+  :root {
+    --deep-navy: #182168; --royal-blue: #1A499A; --sky-blue: #4D99D3;
+    --lime-green: #8DC341; --natural-green: #60A945; --sunshine-yellow: #FAC016;
+    --logo-grey: #EDEDED; --ink: #1F2937; --muted: #4B5563;
+    --font-title: 'Poppins', 'Segoe UI', Arial, sans-serif;
+    --font-body: 'Nunito', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { position: relative; font-family: var(--font-body); color: var(--ink); background: #FFFFFF; }
+  .logo-tab {
+    position: absolute; top: 34px; left: 0; z-index: 6; width: 146px; height: 106px; padding: 10px 20px 10px 24px;
+    background: var(--logo-grey); border-radius: 0 54px 54px 0; box-shadow: 3px 6px 14px rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-tab img { max-height: 82px; max-width: 100%; object-fit: contain; }
+  .logo-tab .logo-text { font: 800 24px var(--font-title); color: #222; }
+  .footer {
+    position: absolute; left: 52px; right: 52px; bottom: 0; height: 80px; z-index: 6;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    font: 600 23px var(--font-title); color: var(--royal-blue); white-space: nowrap;
+  }
+  .footer::before {
+    content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--sky-blue) 0%, var(--sky-blue) 28%, var(--natural-green) 30%, var(--natural-green) 100%);
+  }
+  .footer .item { display: flex; align-items: center; gap: 8px; }
+  .footer .sep { width: 2px; height: 30px; background: var(--royal-blue); opacity: .8; }
+  .footer svg { width: 26px; height: 26px; flex: none; }
+  .orn { position: absolute; pointer-events: none; z-index: 1; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); opacity: .9; }
+  .orn-blob { border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(5, 7px); gap: 15px 18px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sky-blue); opacity: .6; }
+  .hazard { position: absolute; top: 0; left: 0; right: 0; height: 18px; z-index: 5;
+    background: repeating-linear-gradient(-45deg, var(--sunshine-yellow) 0 26px, var(--deep-navy) 26px 52px); }
+
+  .title-bar { position: absolute; top: 40px; right: 0; z-index: 5; height: 104px; width: 878px; padding: 0 44px 2px 56px;
+    background: linear-gradient(100deg, #2A68B4, var(--royal-blue) 55%); border-radius: 52px 0 0 52px; box-shadow: 0 7px 0 var(--sunshine-yellow);
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-end; text-align: right; color: #fff; text-transform: uppercase; white-space: nowrap; }
+  .title-bar small { display: flex; align-items: center; gap: 10px; font: 700 23px/1.2 var(--font-title); letter-spacing: 2.5px; color: var(--sunshine-yellow); }
+  .title-bar small svg { width: 27px; height: 27px; }
+  .title-bar h1 { font: 900 47px/1.12 var(--font-title); letter-spacing: -.5px; text-shadow: 3px 3px 0 var(--deep-navy); }
+
+  .stage { position: relative; z-index: 2; height: 100%; padding: 172px 60px 98px; display: flex; flex-direction: column; gap: 14px; }
+  .stage > * { flex: none; }
+
+  .time { display: flex; align-items: center; height: 84px; border-radius: 22px; background: var(--deep-navy); color: #fff; padding: 0 28px; gap: 22px; }
+  .time .pt { flex: none; }
+  .time .pt b { font: 800 36px/1 var(--font-title); }
+  .time .pt i { font: 700 18px var(--font-title); font-style: normal; color: var(--sunshine-yellow); margin-left: 4px; }
+  .time .pt small { display: block; font: 600 17px/1.2 var(--font-title); color: #C9E4F7; margin-top: 4px; }
+  .time .pt.end { text-align: right; }
+  .time .bar { flex: 1; position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--sky-blue), var(--sunshine-yellow)); }
+  .time .bar::before, .time .bar::after { content: ''; position: absolute; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .time .bar::before { left: 0; border: 4px solid var(--sky-blue); } .time .bar::after { right: 0; border: 4px solid var(--sunshine-yellow); }
+  .time .bar span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--sunshine-yellow); color: var(--deep-navy); font: 800 19px var(--font-title); border-radius: 20px; padding: 5px 18px; white-space: nowrap; }
+
+  .stage > .map { flex: 1 1 0; min-height: 205px; position: relative; border-radius: 24px; overflow: hidden; background: #D7E9F7; border: 4px solid var(--royal-blue); }
+  .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .map > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .map text { font-family: var(--font-title); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
+  .legend { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 14px; align-items: center; background: rgba(255,255,255,.94); border-radius: 14px; padding: 7px 14px; font: 600 15px var(--font-title); color: var(--deep-navy); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend svg { width: 22px; height: 18px; }
+  .north { position: absolute; top: 12px; right: 12px; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.92); border: 2px solid var(--deep-navy); display: flex; flex-direction: column; align-items: center; justify-content: center; font: 800 14px/1 var(--font-title); color: var(--deep-navy); }
+  .north svg { width: 18px; height: 20px; }
+  .scale { position: absolute; right: 12px; bottom: 12px; text-align: center; background: rgba(255,255,255,.92); border-radius: 10px; padding: 4px 10px 5px; font: 600 14px/1.2 var(--font-title); color: var(--deep-navy); }
+  .scale i { display: block; height: 5px; background: var(--deep-navy); margin: 3px auto; }
+  .scale em { font: 600 11px var(--font-body); font-style: normal; color: var(--muted); }
+
+  .facts { display: flex; gap: 12px; }
+  .fact { flex: 1 1 0; display: flex; align-items: center; gap: 12px; height: 82px; border-radius: 18px; background: #F3F8FD; border: 2px solid #CFE2F3; padding: 0 14px; min-width: 0; }
+  .fact .c { width: 54px; height: 54px; flex: none; border-radius: 50%; background: linear-gradient(160deg, #4D99D3, #1A499A); display: flex; align-items: center; justify-content: center; }
+  .fact .c svg { width: 32px; height: 32px; }
+  .fact small { display: block; font: 600 15px/1.2 var(--font-title); color: var(--muted); }
+  .fact b { display: block; font: 800 20px/1.2 var(--font-title); color: var(--deep-navy); white-space: nowrap; }
+  .narasi { border-radius: 18px; background: #F3F8FD; border: 2px solid #CFE2F3; padding: 14px 20px; font: 600 <%= narF %>px/1.36 var(--font-body); color: var(--ink); }
+
+  .area { display: flex; flex-direction: column; gap: 8px; }
+  .lv { display: flex; min-height: 70px; border-radius: 18px; overflow: hidden; }
+  .lv .tag { flex: none; width: 290px; display: flex; flex-direction: column; justify-content: center; padding: 6px 20px; }
+  .lv .tag b { font: 900 25px/1.1 var(--font-title); letter-spacing: 1px; }
+  .lv .tag small { font: 600 16px/1.25 var(--font-title); white-space: nowrap; }
+  .lv .names { flex: 1; min-width: 0; display: flex; align-items: center; padding: 8px 20px; font: 700 <%= kecF %>px/1.3 var(--font-title); color: var(--deep-navy); }
+  .sub { font: 600 18px/1.32 var(--font-body); color: var(--ink); }
+  .area .sub { padding: 0 20px; }
+  .imp { display: flex; align-items: center; gap: 22px; border: 2px solid var(--sunshine-yellow); border-radius: 18px; padding: 10px 20px; }
+  .imp h3 { flex: none; width: 176px; display: flex; align-items: center; gap: 10px; font: 800 20px/1.15 var(--font-title); color: var(--deep-navy); }
+  .imp h3 svg { width: 32px; height: 32px; flex: none; }
+  .imp .body { flex: 1; min-width: 0; }
+  .imp .sub { font-size: 17px; }
+  .imps { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .imps div { display: flex; align-items: center; gap: 9px; font: 700 20px/1.2 var(--font-title); color: var(--deep-navy); white-space: nowrap; }
+  .imps svg { width: 41px; height: 41px; padding: 6px; border-radius: 11px; background: var(--sunshine-yellow); }
+
+  .rek { background: #F3F8FD; border-top: 7px solid var(--royal-blue); border-radius: 6px 6px 18px 18px; padding: 10px 24px 14px; }
+  .rek h3 { display: flex; align-items: center; gap: 10px; font: 800 21px/1.25 var(--font-title); color: var(--royal-blue); }
+  .rek h3 svg { width: 26px; height: 26px; }
+  .rek p { position: relative; margin-top: 6px; padding-left: 24px; font: 600 <%= rf %>px/1.34 var(--font-body); }
+  .rek p::before { content: ''; position: absolute; left: 2px; top: <%= Math.round(rf * 0.67 - 5) %>px; width: 11px; height: 11px; border-radius: 50%; background: var(--sunshine-yellow); border: 2px solid var(--royal-blue); }
+  .rek p b { color: var(--deep-navy); font-weight: 800; }
+  <% if (rekClip) { %>.rek p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: <%= rekLines %>; overflow: hidden; }<% } %>
+  .more { font: 700 16px var(--font-body); color: var(--royal-blue); text-align: right; margin-top: 4px; }
+</style>
+</head>
+<body>
+  <div class="hazard"></div>
+  <!-- Ornamen: tepi & sudut -->
+  <div class="orn orn-blob" style="width:300px; height:300px; top:330px; right:-210px; background:rgba(77,153,211,.18);"></div>
+  <div class="orn orn-arc" style="width:170px; height:170px; bottom:150px; right:-128px;"></div>
+  <div class="orn orn-blob" style="width:250px; height:260px; bottom:120px; left:-190px; background:rgba(141,195,65,.18);"></div>
+
+  <div class="logo-tab">
+    <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>
+  </div>
+
+  <div class="title-bar"><small><%- warnIcon('#FAC016') %>Peringatan Dini Cuaca Kawasan</small><h1>Gunung Lewotobi Laki-Laki</h1></div>
+
+  <main class="stage">
+    <div class="time">
+      <div class="pt"><b><%= C.jam_mulai %></b><i>WITA</i><small><%= C.tgl_label %></small></div>
+      <div class="bar"><span>Berlaku <%= C.durasi_jam %> jam</span></div>
+      <div class="pt end"><b><%= C.jam_berakhir %></b><i>WITA</i><small><%= C.tgl_akhir_label %></small></div>
+    </div>
+
+    <div class="map">
+      <% if (M.mode === 'svg') { var X = -M.margin, WW = M.w + 2 * M.margin, HH = M.h + 2 * M.margin; %>
+        <svg viewBox="0 0 <%= M.w %> <%= M.h %>" preserveAspectRatio="xMidYMid meet">
+          <rect x="<%= X %>" y="<%= X %>" width="<%= WW %>" height="<%= HH %>" fill="#D7E9F7"/>
+          <% if (M.base) { %><image href="<%= M.base.src %>" x="<%= M.base.x %>" y="<%= M.base.y %>" width="<%= M.base.w %>" opacity="<%= M.base.opacity %>"/><% } %>
+          <g fill="#F3EFE2" fill-opacity="<%= M.fill_opacity %>"><% M.kabupaten.forEach(function (d) { %><path d="<%= d %>"/><% }) %></g>
+          <g fill="none" stroke="#8794A5" stroke-width="1" stroke-linejoin="round"><% M.kecamatan.forEach(function (d) { %><path d="<%= d %>"/><% }) %></g>
+          <g fill="none" stroke="#182168" stroke-width="1.8" stroke-linejoin="round"><% M.kabupaten.forEach(function (d) { %><path d="<%= d %>"/><% }) %></g>
+          <g fill-opacity="<%= M.sel_opacity %>" stroke="#182168" stroke-width="2.6" stroke-linejoin="round"><% M.selected.forEach(function (k) { %><path d="<%= k.d %>" fill="<%= (LV[k.level_key] || LV.waspada).a %>"/><% }) %></g>
+          <% M.near_labels.forEach(function (l) { %><text x="<%= l.x %>" y="<%= l.y %>" font-size="<%= l.size %>" font-weight="500" fill="#4B5563" stroke-width="3"><%= l.text %></text><% }) %>
+          <% M.rects.forEach(function (r) { %><rect x="<%= r.x %>" y="<%= r.y %>" width="<%= r.w %>" height="<%= r.h %>" fill="none" stroke="<%= r.color %>" stroke-width="5" stroke-dasharray="16 10"/><% }) %>
+          <% M.arrows.forEach(function (a) { %><polygon points="<%= a.points %>" fill="<%= a.color %>" stroke="<%= a.color === '#FFFFFF' ? '#182168' : '#FFFFFF' %>" stroke-width="3" stroke-linejoin="round"/><% }) %>
+          <polygon points="<%= M.volcano.x %>,<%= M.volcano.y - 20 %> <%= M.volcano.x - 19 %>,<%= Number(M.volcano.y) + 14 %> <%= Number(M.volcano.x) + 19 %>,<%= Number(M.volcano.y) + 14 %>" fill="#7F4924" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          <% if (M.volcano.label) { %><text x="<%= M.volcano.label.x %>" y="<%= M.volcano.label.y %>" font-size="<%= M.volcano.label.size %>" font-weight="700" fill="#7F4924" stroke-width="5"><%= M.volcano.label.text %></text><% } %>
+          <% M.labels.forEach(function (l) { %><text x="<%= l.x %>" y="<%= l.y %>" font-size="<%= l.size %>" font-weight="800" fill="#182168" stroke-width="5"><%= l.text %></text><% }) %>
+        </svg>
+        <div class="north"><svg viewBox="0 0 18 20"><path d="M9 0 17 19 9 14 1 19Z" fill="#182168"/></svg>U</div>
+        <div class="legend">
+          <% groups.forEach(function (g) { %><span><svg viewBox="0 0 22 18"><rect x="1" y="2" width="20" height="14" rx="3" fill="<%= LV[g.key].a %>" stroke="#182168" stroke-width="1.5"/></svg><%= g.level.charAt(0) + g.level.slice(1).toLowerCase() %></span><% }) %>
+          <% if (!M.volcano.label || (!M.rects.length && groups.length < 3)) { %><span><svg viewBox="0 0 22 18"><path d="M11 1 21 17H1z" fill="#7F4924"/></svg>G. Lewotobi Laki-Laki</span><% } %>
+          <% if (M.arrows.length) { %><span><svg viewBox="0 0 22 18"><path d="M0 6h12V1l10 8-10 8v-5H0z" fill="<%= M.arrows[0].color === '#FFFFFF' ? '#9CA3AF' : M.arrows[0].color %>"/></svg>Arah gerak awan</span><% } %>
+          <% if (M.rects.length) { %><span><svg viewBox="0 0 22 18"><rect x="2" y="2" width="18" height="14" fill="none" stroke="<%= M.rects[0].color === '#FFFFFF' ? '#9CA3AF' : M.rects[0].color %>" stroke-width="2.5" stroke-dasharray="5 3"/></svg>Sebaran awan/asap</span><% } %>
+        </div>
+        <div class="scale"><%= M.scale.km %> km<i style="width:<%= M.scale.px %>px"></i><em><%= M.attribution %></em></div>
+      <% } else if (M.mode === 'image') { %>
+        <img src="<%= M.image %>" alt="Peta" />
+      <% } %>
+    </div>
+
+    <% if (groups.length || C.rincian) { %>
+      <div class="area">
+        <% groups.forEach(function (g) { var L = LV[g.key]; %>
+          <div class="lv" style="background: <%= L.soft %>"><div class="tag" style="background: <%= L.a %>; color: <%= L.on %>"><b><%= g.level %></b><small>Hujan <%= g.intensitas_text %></small></div><div class="names">Kec. <%= g.kecamatan.join(', ') %></div></div>
+        <% }) %>
+        <% if (C.rincian) { %><div class="sub"><b>Meliputi:</b> <%= C.rincian %> dan sekitarnya</div><% } %>
+      </div>
+    <% } %>
+
+    <% if (C.narasi_manual) { %>
+      <div class="narasi"><%= C.narasi_manual %></div>
+    <% } else if (facts.length) { %>
+      <div class="facts">
+        <% facts.forEach(function (f) { %>
+          <div class="fact"><span class="c"><%- f.i %></span><div><small><%= f.k %></small><b><%= f.t %></b></div></div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <% if (hasDampak) { %>
+      <div class="imp">
+        <h3><%- warnIcon('#F36821') %>Potensi Dampak</h3>
+        <div class="body">
+          <% if (C.dampak_manual) { %><div class="sub"><%= C.dampak_manual %></div><% } else { %>
+            <div class="imps"><% dampak.forEach(function (x) { %><div><%- svg(dampakIcon[x] || '<path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="10"/>', N, 2) %><%= x %></div><% }) %></div>
+            <% if (lokText) { %><div class="sub" style="margin-top:6px"><b>Kecamatan:</b> <%= lokText %> dan sekitarnya</div><% } %>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (rek.length) { %>
+      <div class="rek">
+        <h3><%- megaIcon %>Rekomendasi</h3>
+        <% rek.forEach(function (t) { %>
+          <p><span><% t.split(/\b(WASPADA|SIAGA|AWAS)\b/).forEach(function (x, i) { if (i % 2) { %><b><%= x %></b><% } else { %><%= x %><% } }) %></span></p>
+        <% }) %>
+        <% if (rekClip) { %><div class="more">Rekomendasi lengkap ada di dokumen PDF.</div><% } %>
+      </div>
+    <% } %>
+  </main>
+
+  <div class="footer">
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.5 6.5 4.5 10S15 19 12 22M12 2C9 5 7.5 8.5 7.5 12S9 19 12 22"/></svg> www.bmkg.go.id</span>
+    <span class="sep"></span>
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="#1A499A"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><path d="M13 3v12a3.5 3.5 0 1 1-3.5-3.5M13 3c.5 2.5 2.5 4.5 5 4.8"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="#1A499A"/></svg> @InfoBMKGEltari</span>
+    <span class="sep"></span>
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="#1A499A" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.2a4 4 0 1 0 0 5.6"/></svg> Humas Stamet Eltari</span>
+  </div>
+</body>
+</html>
+<% } %>

@@ -124,6 +124,23 @@ function normalizeMap(m) {
   };
 }
 
+/**
+ * Intensitas per kecamatan (opsional): { nama: WASPADA/SIAGA/AWAS }. Kecamatan tanpa entri memakai intensitas umum.
+ * Bila hanya satu level yang terpakai, hasilnya terbitan satu level biasa (kecamatanLevel kosong).
+ * intensitas & level terbitan = yang tertinggi, dipakai arsip dan kartu dashboard.
+ */
+function resolveLevels(input, kecamatan) {
+  const base = INTENSITAS.find((x) => x.id === input.intensitas) || null;
+  const raw = input.kecamatanLevel && typeof input.kecamatanLevel === 'object' ? input.kecamatanLevel : {};
+  const pairs = kecamatan.map((k) => [k, INTENSITAS.find((x) => Object.hasOwn(raw, k) && x.level === raw[k]) || base]);
+  if (!pairs.length || pairs.some(([, x]) => !x)) return { top: base, kecamatanLevel: {} };
+  const used = INTENSITAS.filter((x) => pairs.some(([, p]) => p === x)); // urut Waspada → Awas
+  return {
+    top: used[used.length - 1],
+    kecamatanLevel: used.length > 1 ? Object.fromEntries(pairs.map(([k, x]) => [k, x.level])) : {},
+  };
+}
+
 /** Validasi & normalisasi payload form. Radar tidak termasuk (ditangani terpisah). */
 function normalizePayload(p) {
   requireDate(p.tglId, 'tglId');
@@ -148,6 +165,7 @@ function normalizePayload(p) {
     if (!kecamatan.length) throw badRequest('Pilih minimal 1 kecamatan terdampak');
   }
 
+  const levels = resolveLevels(input, mode === 'PD' ? kecamatan : []);
   const end = computeEnd(p.tglId, jamMulai, durasi);
   // input_json hanya menyimpan pilihan yang dikenal (untuk edit/recall), bukan objek bebas dari client.
   const safeInput = {
@@ -156,8 +174,9 @@ function normalizePayload(p) {
     cuacaA: plain(input.cuacaA, 40),
     cuacaB: plain(input.cuacaB, 40),
     cuacaText: plain(input.cuacaText, 120),
-    intensitas: INTENSITAS.some((x) => x.id === input.intensitas) ? input.intensitas : '',
-    level: (INTENSITAS.find((x) => x.id === input.intensitas) || {}).level || '',
+    intensitas: levels.top?.id || '',
+    level: levels.top?.level || '',
+    kecamatanLevel: levels.kecamatanLevel,
     petir: Boolean(input.petir),
     angin: Boolean(input.angin),
     arah: ARAH.includes(input.arah) ? input.arah : '',

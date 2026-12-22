@@ -7,6 +7,8 @@
 const fs = require('fs');
 const path = require('path');
 const INFOGRAPHIC_CONTACT = require('../config/infographicContact');
+const { INTENSITAS: LEWOTOBI_INTENSITAS } = require('../config/lewotobi');
+const { buildLewotobiMap } = require('./lewotobiMapSvg');
 const {
   parsePgOrJsonArray,
   cleanNarrativeLine,
@@ -761,6 +763,78 @@ function computeNowcasting(data) {
   };
 }
 
+// Arah datang awan → sudut panah gerak awan (derajat, 0 = ke utara). Sama dengan client/src/utils/lewotobiNarrative.js.
+const ARAH_SUDUT = {
+  Utara: 180, 'Timur Laut': 225, Timur: 270, Tenggara: 315, Selatan: 0, 'Barat Daya': 45, Barat: 90, 'Barat Laut': 135,
+};
+
+/** Olahan slide Info Cuaca Lewotobi (satu terbitan). */
+function computeLewotobi(data) {
+  const input = data.input_json && typeof data.input_json === 'object' ? data.input_json : {};
+  const list = (v) => (Array.isArray(v) ? v.filter(Boolean).map(String) : []);
+  const isPd = data.mode === 'PD';
+  const def = LEWOTOBI_INTENSITAS.find((x) => x.id === input.intensitas);
+  const level = isPd ? (def?.level || input.level || 'WASPADA') : 'NORMAL';
+  const start = parseDateSafe(data.tgl_id);
+  const end = parseDateSafe(data.tgl_berakhir) || start;
+  const label = (d) => (d ? `${HARI_INDO[d.getDay()]}, ${formatIndoDate(d)}` : '');
+  const kecamatan = list(input.kecamatan);
+  const dampakKec = input.dampakLokasiMode === 'custom' ? list(input.dampakKecamatan) : [];
+
+  // Wilayah dikelompokkan per level (Awas → Waspada). input.kecamatanLevel { nama: level } hanya terisi
+  // bila forecaster memilih intensitas berbeda per kecamatan; selain itu semua memakai level terbitan.
+  const kecLevel = input.kecamatanLevel && typeof input.kecamatanLevel === 'object' ? input.kecamatanLevel : {};
+  const levelOf = (k) => (LEWOTOBI_INTENSITAS.some((x) => x.level === kecLevel[k]) ? kecLevel[k] : level);
+  const levelGroups = !isPd ? [] : [...LEWOTOBI_INTENSITAS].reverse().map((x) => ({
+    level: x.level, key: x.level.toLowerCase(), intensitas_text: x.label, kecamatan: kecamatan.filter((k) => levelOf(k) === x.level),
+  })).filter((g) => g.kecamatan.length);
+
+  // Tinggi peta mengikuti kepadatan isi slide (peta mengisi sisa ruang; lihat .map di template).
+  const hasDampak = isPd && (input.dampakManual ? Boolean(data.dampak) : list(input.dampak).length > 0);
+  const mapHeight = Math.max(280, 470 - (hasDampak ? 60 : 0) - (kecamatan.length > 8 ? 40 : 0)
+    - Math.max(0, levelGroups.length - 1) * 60 - (input.narasiManual ? 40 : 0) - (input.rincian ? 20 : 0));
+  let map;
+  try {
+    map = buildLewotobiMap({
+      height: mapHeight, kecamatan, map: input.map || null, radarPath: data.radar_path || '',
+    });
+  } catch (err) {
+    console.warn('[Infografis Lewotobi] Peta gagal dibuat:', err.message);
+    map = { ready: false, mode: 'none' };
+  }
+  if (map.selected) map.selected = map.selected.map((k) => ({ ...k, level_key: levelOf(k.name).toLowerCase() }));
+
+  return {
+    is_pd: isPd,
+    level,
+    level_key: level.toLowerCase(),
+    intensitas_text: isPd ? (def?.label || '') : '',
+    cuaca_text: input.cuacaText || '',
+    tgl_label: label(start),
+    tgl_akhir_label: label(end),
+    beda_hari: Boolean(start && end && start.getTime() !== end.getTime()),
+    jam_mulai: data.jam_mulai || '',
+    jam_berakhir: data.jam_berakhir || '',
+    durasi_jam: data.durasi_jam || null,
+    kecamatan,
+    level_groups: levelGroups,
+    rincian: input.rincian || '',
+    petir: isPd && Boolean(input.petir),
+    angin: isPd && Boolean(input.angin),
+    arah: isPd && ARAH_SUDUT[input.arah] !== undefined
+      ? { dari: input.arah, kecepatan: input.kecepatan || '', sudut: ARAH_SUDUT[input.arah] }
+      : null,
+    // Teks yang diedit manual ditampilkan apa adanya, karena isinya bisa berbeda dari pilihan form.
+    narasi_manual: input.narasiManual ? String(data.narasi || '') : '',
+    dampak_list: isPd && !input.dampakManual ? list(input.dampak) : [],
+    dampak_lokasi: dampakKec,
+    dampak_manual: isPd && input.dampakManual ? String(data.dampak || '') : '',
+    rekomendasi_list: list(data.rekomendasi_json),
+    forecaster: data.forecaster || '',
+    map,
+  };
+}
+
 function enrichInfographicData(formId, rawData = {}, options = {}) {
   const data = rawData && typeof rawData === 'object' ? rawData : {};
   const withKontak = (computed) => ({ ...computed, kontak: INFOGRAPHIC_CONTACT });
@@ -773,6 +847,9 @@ function enrichInfographicData(formId, rawData = {}, options = {}) {
   }
   if (formId === 'bandara') {
     return withKontak(computeBandara(data));
+  }
+  if (formId === 'lewotobi') {
+    return withKontak(computeLewotobi(data));
   }
   if (formId === 'nowcasting') {
     return withKontak(computeNowcasting(data));
@@ -808,7 +885,7 @@ function loadBandaraPhoto() {
 }
 
 // Ornamen bersama infografis (templates/infographics/assets/), disematkan sebagai data URI.
-// ornamen-komodo.png: ilustrasi komodo + ombak (dipakai slide Ringkasan 1 Halaman, mode biru & putih).
+// ornamen-komodo.png: ilustrasi komodo + ombak (sejak 2026-12-23 tidak dipakai slide mana pun; file dipertahankan).
 const SHARED_ASSET_DIR = path.join(__dirname, '..', 'templates', 'infographics', 'assets');
 const sharedAssetCache = {};
 function loadSharedAsset(name) {

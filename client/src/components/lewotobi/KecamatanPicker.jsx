@@ -5,8 +5,10 @@ import { Button, SegmentedTabs, fieldClass } from '@/components/form';
  * Pilih kecamatan sebagai chip. Grup: Terdekat + per kabupaten (dari pengaturan admin),
  * pencarian lintas grup, dan "Tambah lainnya" untuk kecamatan di luar daftar.
  * value: string[] (urutan sesuai klik), onChange(string[]).
+ * onToggle(name) opsional: menggantikan pilih/lepas bawaan (mis. intensitas per kecamatan);
+ * chipStyle(name) opsional: warna chip terpilih { backgroundColor, borderColor, color }.
  */
-export default function KecamatanPicker({ value = [], onChange, groups = [], nearest = [], disabled, idPrefix = 'kec' }) {
+export default function KecamatanPicker({ value = [], onChange, groups = [], nearest = [], disabled, idPrefix = 'kec', onToggle, chipStyle }) {
   const [tab, setTab] = useState('terdekat');
   const [query, setQuery] = useState('');
   const [custom, setCustom] = useState('');
@@ -35,12 +37,13 @@ export default function KecamatanPicker({ value = [], onChange, groups = [], nea
   const selected = new Set(value.map((v) => v.toLowerCase()));
   const toggle = (name) => {
     if (disabled) return;
+    if (onToggle) { onToggle(name); return; }
     onChange(selected.has(name.toLowerCase()) ? value.filter((v) => v.toLowerCase() !== name.toLowerCase()) : [...value, name]);
   };
   const addCustom = () => {
     const name = custom.trim().replace(/^kec(amatan)?\.?\s+/i, '');
     if (!name) return;
-    if (!selected.has(name.toLowerCase())) onChange([...value, name]);
+    if (!selected.has(name.toLowerCase())) toggle(name);
     setCustom('');
   };
 
@@ -51,6 +54,7 @@ export default function KecamatanPicker({ value = [], onChange, groups = [], nea
       onClick={() => toggle(name)}
       disabled={disabled}
       aria-pressed={active}
+      style={active ? chipStyle?.(name) : undefined}
       className={`rounded-full border px-3 py-1 text-sm font-semibold transition ${
         active
           ? 'border-[#1A499A] bg-[#1A499A] text-white'
