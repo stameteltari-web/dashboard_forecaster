@@ -210,8 +210,14 @@ function hexToRgb(hex) {
   return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [26, 73, 154];
 }
 
-/** CSS latar event untuk satu halaman, atau '' bila tidak ada gambar. */
-function buildBackgroundCss(background, slideId) {
+/** Slide baru menaruh warna dasar + semua ornamen di <div class="background">. */
+const BACKGROUND_LAYER = /<div\b[^>]*\bclass=["'](?:[^"']*\s)?background(?:\s[^"']*)?["']/i;
+
+/**
+ * CSS latar event untuk satu halaman, atau '' bila tidak ada gambar.
+ * hasLayer: seluruh isi .background diganti (ornamen disembunyikan). Slide lama tanpa .background: hanya latar body.
+ */
+function buildBackgroundCss(background, slideId, hasLayer) {
   if (!background) return '';
   const file = background.slides[String(slideId)] || background.default;
   const uri = file ? readImageDataUri(background.groupId, file) : null;
@@ -219,13 +225,17 @@ function buildBackgroundCss(background, slideId) {
   const [r, g, b] = hexToRgb(background.overlay.color);
   const a = background.overlay.opacity;
   const layer = a > 0 ? `linear-gradient(rgba(${r},${g},${b},${a}), rgba(${r},${g},${b},${a})), ` : '';
-  return `<style data-event-bg>html,body{background:${layer}url("${uri}") center / cover no-repeat !important;}</style>`;
+  const image = `background:${layer}url("${uri}") center / cover no-repeat !important;`;
+  return hasLayer
+    ? `<style data-event-bg>.background{${image}}.background>*{display:none !important;}</style>`
+    : `<style data-event-bg>html,body{${image}}</style>`;
 }
 
 /** Sisipkan latar event ke HTML hasil render (setelah style template agar menang). */
 function applyEventBackground(html, background, slideId) {
-  const css = buildBackgroundCss(background, slideId);
-  if (!css || !String(html || '').trim()) return html;
+  if (!String(html || '').trim()) return html;
+  const css = buildBackgroundCss(background, slideId, BACKGROUND_LAYER.test(html));
+  if (!css) return html;
   return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${css}</head>`) : `${css}${html}`;
 }
 

@@ -236,7 +236,7 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
                 <Save size={13} /> Simpan lapisan
               </button>
             </div>
-            <p className="text-xs text-slate-500">Lapisan menjaga teks tetap terbaca: slide biru (teks putih) cocok dengan Royal Blue/Deep Navy, slide putih (teks gelap) dengan Putih.</p>
+            <p className="text-xs text-slate-500">Gambar event mengganti seluruh latar beserta ornamennya; header, isi, dan footer tetap. Lapisan warna bersifat opsional (0% = gambar asli) dan menjaga teks tetap terbaca: slide biru (teks putih) cocok dengan Royal Blue/Deep Navy, slide putih (teks gelap) dengan Putih.</p>
           </div>
         </div>
       </div>

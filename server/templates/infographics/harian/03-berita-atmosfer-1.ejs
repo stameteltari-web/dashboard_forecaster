@@ -30,10 +30,6 @@
   html, body { width: 1080px; height: 1350px; overflow: hidden; }
   body {
     position: relative; font-family: var(--font-body); color: #fff;
-    background:
-      radial-gradient(circle at 100% 0%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 420px),
-      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.5) 0, rgba(24,33,104,0) 460px),
-      var(--royal-blue);
   }
   /* Header logo: bidang #EDEDED + shadow (Panduan hlm. 9) */
   .logo-tab {
@@ -65,11 +61,6 @@
   .footer .sep { width: 2px; height: 30px; background: rgba(255,255,255,0.85); }
   .footer svg { width: 26px; height: 26px; flex: none; }
   /* Ornamen (Panduan bab 05) */
-  .orn { position: absolute; pointer-events: none; z-index: 1; }
-  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
-  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
-  .orn-dots { display: grid; grid-template-columns: repeat(4, 8px); gap: 18px 22px; }
-  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
   .content { position: absolute; z-index: 2; }
 
   .title-wrap { position: absolute; top: 140px; left: 0; right: 0; text-align: center; z-index: 2; }
@@ -92,16 +83,33 @@
   .card.compact .pt .no { width: 40px; height: 40px; font-size: 20px; }
   .empty { text-align: center; color: #6b7280; font: 600 30px var(--font-title); }
 </style>
+<!-- BACKGROUND: semua gaya latar & ornamen. Isinya di <div class="background">, yang diganti utuh oleh grup event. -->
+<style id="style-background">
+  .background {
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 420px),
+      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.5) 0, rgba(24,33,104,0) 460px),
+      var(--royal-blue);
+  }
+  .orn { position: absolute; pointer-events: none; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
+  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(4, 8px); gap: 18px 22px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
+</style>
 </head>
 <body>
 
-  <!-- Ornamen -->
-  <svg class="orn" style="top:58px; right:120px;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
-  <div class="orn orn-arc" style="width:210px; height:210px; top:-40px; right:-70px;"></div>
-  <div class="orn orn-blob" style="width:300px; height:260px; bottom:40px; right:-120px;"></div>
-  <svg class="orn" style="top:96px; left:268px;" width="22" height="22" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
-  <svg class="orn" style="top:96px; right:330px;" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
-  <div class="orn orn-dots" style="right:24px; top:700px;"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <!-- Background: warna dasar (CSS) + ornamen. Header, isi, dan footer ada di atasnya. -->
+  <div class="background">
+    <svg class="orn" style="top:58px; right:120px;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div class="orn orn-arc" style="width:210px; height:210px; top:-40px; right:-70px;"></div>
+    <div class="orn orn-blob" style="width:300px; height:260px; bottom:40px; right:-120px;"></div>
+    <svg class="orn" style="top:96px; left:268px;" width="22" height="22" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+    <svg class="orn" style="top:96px; right:330px;" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+    <div class="orn orn-dots" style="right:24px; top:700px;"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
 
   <div class="logo-tab">
     <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>

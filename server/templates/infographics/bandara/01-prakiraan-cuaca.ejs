@@ -18,17 +18,6 @@
   html, body { width: 1080px; height: 1350px; overflow: hidden; }
   body {
     position: relative; font-family: var(--font-body); color: #fff;
-    background:
-      radial-gradient(circle at 100% 0%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 420px),
-      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.5) 0, rgba(24,33,104,0) 460px),
-      var(--royal-blue);
-  }
-  /* Foto background opsional (assets.foto_bandara): samar, biru tetap dominan */
-  .photo { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
-  .photo img { width: 100%; height: 100%; object-fit: cover; opacity: 0.28; filter: saturate(0.6); }
-  .photo::after {
-    content: ''; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(26,73,154,0.55) 0%, rgba(26,73,154,0.25) 45%, rgba(24,33,104,0.6) 100%);
   }
   /* Header logo: bidang #EDEDED + shadow (Panduan hlm. 9) */
   .logo-tab {
@@ -41,11 +30,6 @@
   .logo-tab img { height: 82px; width: auto; object-fit: contain; }
   .logo-tab .logo-text { font: 800 26px var(--font-title); color: #222; }
   .logo-tab .unit { font: 600 21px/1.2 var(--font-title); color: #1f2937; }
-  .orn { position: absolute; pointer-events: none; z-index: 1; }
-  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
-  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
-  .orn-dots { display: grid; grid-template-columns: repeat(4, 8px); gap: 18px 22px; }
-  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
 
   /* Judul */
   .title-block {
@@ -133,6 +117,28 @@
   .footer .sep { width: 2px; height: 30px; background: rgba(255,255,255,0.85); }
   .footer svg { width: 26px; height: 26px; flex: none; }
 </style>
+<!-- BACKGROUND: semua gaya latar & ornamen. Isinya di <div class="background">, yang diganti utuh oleh grup event. -->
+<style id="style-background">
+  .background {
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(24,33,104,0.55) 0, rgba(24,33,104,0) 420px),
+      radial-gradient(circle at 0% 100%, rgba(24,33,104,0.5) 0, rgba(24,33,104,0) 460px),
+      var(--royal-blue);
+  }
+  /* Foto background opsional (assets.foto_bandara): samar, biru tetap dominan */
+  .photo { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; opacity: 0.28; filter: saturate(0.6); }
+  .photo::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(26,73,154,0.55) 0%, rgba(26,73,154,0.25) 45%, rgba(24,33,104,0.6) 100%);
+  }
+  .orn { position: absolute; pointer-events: none; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); }
+  .orn-blob { background: rgba(24,33,104,0.45); border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(4, 8px); gap: 18px 22px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sunshine-yellow); }
+</style>
 </head>
 <body>
 <%
@@ -159,14 +165,16 @@
   const IC_CLOUD = '<svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 0-8 6 6 0 0 0-11.4-1.6A4.8 4.8 0 0 0 7 18z"/></svg>';
   const dash = (v) => (v && String(v).trim()) ? v : '–';
 %>
-  <% if (A.foto_bandara) { %><div class="photo"><img src="<%= A.foto_bandara %>" alt="" /></div><% } %>
 
-  <!-- Ornamen -->
-  <div class="orn orn-arc" style="width:210px; height:210px; top:-60px; right:-80px;"></div>
-  <div class="orn orn-blob" style="width:300px; height:260px; top:520px; right:-170px;"></div>
-  <svg class="orn" style="top:70px; right:150px;" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
-  <svg class="orn" style="top:56px; right:300px;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
-  <div class="orn orn-dots" style="left:20px; top:1000px;"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <!-- Background: warna dasar (CSS) + ornamen. Header, isi, dan footer ada di atasnya. -->
+  <div class="background">
+    <% if (A.foto_bandara) { %><div class="photo"><img src="<%= A.foto_bandara %>" alt="" /></div><% } %>
+    <div class="orn orn-arc" style="width:210px; height:210px; top:-60px; right:-80px;"></div>
+    <div class="orn orn-blob" style="width:300px; height:260px; top:520px; right:-170px;"></div>
+    <svg class="orn" style="top:70px; right:150px;" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill="#FAC016"/></svg>
+    <svg class="orn" style="top:56px; right:300px;" width="150" height="34" viewBox="0 0 150 34"><path d="M2 10 L12 2 L22 10 L32 2 L42 10 L52 2 L62 10 L72 2 L82 10 L92 2 L102 10 L112 2 L122 10 L132 2 L142 10 M2 28 L12 20 L22 28 L32 20 L42 28 L52 20 L62 28 L72 20 L82 28 L92 20 L102 28 L112 20 L122 28 L132 20 L142 28" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div class="orn orn-dots" style="left:20px; top:1000px;"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
 
   <div class="logo-tab">
     <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>

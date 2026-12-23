@@ -77,6 +77,8 @@ Dari halaman 28 panduan **[ASUMSI tafsiran gambar]**: pita atas **130 px** dan p
 - Slide bersyarat (mis. halaman Dinamika ke-N): bungkus seluruh dokumen dengan `<% if (...) { %> ... <% } %>`; HTML kosong otomatis **dilewati** di arsip dashboard, dan editor menampilkan placeholder.
 
 ## 10. Varian background (Biru vs Putih)
+**Elemen Background (wajib di setiap slide):** warna dasar, foto latar, dan **semua ornamen** hanya di `<div class="background">` (z-index -1), dengan gayanya di `<style id="style-background">`. Jangan memberi `background` pada `html`/`body`. Header (logo, bar judul), isi, dan footer di luar elemen ini. Grup event mengganti elemen ini secara utuh, jadi jangan menaruh informasi di dalamnya.
+
 Satu skill untuk keduanya: aturan warna, logo, footer, zona aman, dan alur data tetap sama; yang berbeda hanya peran warna berikut.
 
 | Unsur | **Biru** (`#1A499A`, Template Biru) | **Putih** (`#FFFFFF`) |

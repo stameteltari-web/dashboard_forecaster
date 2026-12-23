@@ -77,7 +77,7 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 1080px; height: 1350px; overflow: hidden; }
-  body { position: relative; font-family: var(--font-body); color: var(--ink); background: #FFFFFF; }
+  body { position: relative; font-family: var(--font-body); color: var(--ink); }
   .logo-tab {
     position: absolute; top: 34px; left: 0; z-index: 6; width: 146px; height: 106px; padding: 10px 20px 10px 24px;
     background: var(--logo-grey); border-radius: 0 54px 54px 0; box-shadow: 3px 6px 14px rgba(0,0,0,0.4);
@@ -97,11 +97,6 @@
   .footer .item { display: flex; align-items: center; gap: 8px; }
   .footer .sep { width: 2px; height: 30px; background: var(--royal-blue); opacity: .8; }
   .footer svg { width: 26px; height: 26px; flex: none; }
-  .orn { position: absolute; pointer-events: none; z-index: 1; }
-  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); opacity: .9; }
-  .orn-blob { border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
-  .orn-dots { display: grid; grid-template-columns: repeat(5, 7px); gap: 15px 18px; }
-  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sky-blue); opacity: .6; }
   .hazard { position: absolute; top: 0; left: 0; right: 0; height: 18px; z-index: 5;
     background: repeating-linear-gradient(-45deg, var(--sunshine-yellow) 0 26px, var(--deep-navy) 26px 52px); }
 
@@ -173,13 +168,27 @@
   <% if (rekClip) { %>.rek p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: <%= rekLines %>; overflow: hidden; }<% } %>
   .more { font: 700 16px var(--font-body); color: var(--royal-blue); text-align: right; margin-top: 4px; }
 </style>
+<!-- BACKGROUND: semua gaya latar & ornamen. Isinya di <div class="background">, yang diganti utuh oleh grup event. -->
+<style id="style-background">
+  .background {
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background: #FFFFFF;
+  }
+  .orn { position: absolute; pointer-events: none; }
+  .orn-arc { border-radius: 50%; border: 10px solid var(--lime-green); opacity: .9; }
+  .orn-blob { border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; }
+  .orn-dots { display: grid; grid-template-columns: repeat(5, 7px); gap: 15px 18px; }
+  .orn-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--sky-blue); opacity: .6; }
+</style>
 </head>
 <body>
   <div class="hazard"></div>
-  <!-- Ornamen: tepi & sudut -->
-  <div class="orn orn-blob" style="width:300px; height:300px; top:330px; right:-210px; background:rgba(77,153,211,.18);"></div>
-  <div class="orn orn-arc" style="width:170px; height:170px; bottom:150px; right:-128px;"></div>
-  <div class="orn orn-blob" style="width:250px; height:260px; bottom:120px; left:-190px; background:rgba(141,195,65,.18);"></div>
+  <!-- Background: warna dasar (CSS) + ornamen. Header, isi, dan footer ada di atasnya. -->
+  <div class="background">
+    <div class="orn orn-blob" style="width:300px; height:300px; top:330px; right:-210px; background:rgba(77,153,211,.18);"></div>
+    <div class="orn orn-arc" style="width:170px; height:170px; bottom:150px; right:-128px;"></div>
+    <div class="orn orn-blob" style="width:250px; height:260px; bottom:120px; left:-190px; background:rgba(141,195,65,.18);"></div>
+  </div>
 
   <div class="logo-tab">
     <% if (LOGO) { %><img src="<%= LOGO %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %>

@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Elemen Background di semua infografis** (2026-12-23, permintaan pengguna): warna dasar, foto, dan ornamen 26 slide dipindah ke `<div class="background">` + `<style id="style-background">`; tampilan biasa tidak berubah. Grup event kini mengganti latar beserta ornamennya, bukan menumpuk di bawah ornamen lama; header, isi, dan footer tetap. Kerangka skill `bmkg-key-visual` ikut diperbarui. Lihat INFOGRAPHICS.md §4f. Produksi: perbarui slide dengan `import-infographics.js --jalankan --perbarui`.
 - **Isi halaman panel admin, tahap 4** (2026-12-23, disetujui pengguna; hanya tampilan, tanpa endpoint & migration baru):
   - Riwayat Produk, Data Forecaster, SOP, Template Narasi, Format Teks, Tautan Cepat, Teks Berjalan, dan Webhook Umum memakai `AdminTable` / `AdminFormPanel` / `RowActions` (baru). Pencarian ada di Riwayat Produk, Data Forecaster, dan Template Narasi.
   - Jadwal Dinas dirapikan: status Draft/Terbit/Arsip dan status tukar dinas berbahasa Indonesia, empat jendela isian menjadi panel samping. Matriks dan cara memilih sel tidak berubah.

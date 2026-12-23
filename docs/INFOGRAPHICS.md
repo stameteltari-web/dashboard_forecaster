@@ -261,10 +261,13 @@ Permintaan pemilik project. Logika di `server/services/infographicGroupService.j
 - Setiap produk punya satu **grup bawaan** (`is_default`, awalnya "Utama"). Slide dengan `group_id` NULL (mis. hasil `npm run infographics:import`) dianggap milik grup bawaan. Grup bawaan tidak bisa dihapus; grup biasa hanya bisa dihapus bila kosong dan tidak dipakai sebagai grup dasar event.
 - **Pemilihan grup**: `GET /api/dashboard/infographic-groups?type=` memberi grup aktif. Bila lebih dari 1, modal arsip, Kirim ke Sosmed, dan Preview Infografis Bandara menampilkan tombol grup; `groupId` dikirim ke render/PNG/ZIP/publish. Tanpa `groupId` dipakai grup bawaan (bila aktif), selain itu grup aktif pertama. `groupId` yang tidak aktif ditolak (400).
 - **Latar event**:
-  - Server menyisipkan `<style data-event-bg>html,body{background: <lapisan>, url(data:…) center / cover !important}</style>` sebelum `</head>` HTML hasil render, sehingga template tidak perlu diubah.
+  - **Elemen Background** (sejak 2026-12-23, permintaan pengguna): setiap slide menaruh warna dasar, foto latar, dan semua ornamen di `<div class="background">`, dengan gayanya di `<style id="style-background">`. Header (logo, judul), isi, dan footer berada di luar elemen itu, di atasnya.
+  - Server menyisipkan `<style data-event-bg>` sebelum `</head>` HTML hasil render: `.background` diberi gambar event (+ lapisan warna opsional) dan isinya disembunyikan. Jadi latar **diganti utuh**, bukan ditumpuk.
+  - Slide lama tanpa `.background` (`Cover`, `Wilayah PD3`, Nowcasting, atau buatan admin): hanya latar `html, body` yang diganti; ornamennya tetap tampil.
   - Isi `background_json`: `default` (latar utama), `slides { <slideId>: file }` (latar khusus per halaman), `overlay { color: #1A499A|#182168|#FFFFFF|#000000, opacity 0–0,9 }`.
   - File di `uploads/infographics/groups/<id>/` (PNG/JPG/WEBP ≤ 4 MB), disematkan sebagai data URI.
-  - Ornamen, kartu, logo, dan footer template tetap tampil di atas latar.
+  - Bukan latar, jadi tetap tampil: garis bahaya kuning-navy Lewotobi (bagian header) serta laut & pulau di slide peta (isi).
+  - Uji (2026-12-23): 26 slide (+ mode putih Ringkasan, + Bandara dengan foto) identik piksel dengan sebelumnya bila tanpa event; dengan event, ornamen hilang serta logo & footer tetap. DB **lokal** sudah diperbarui (hanya isi EJS). Database lain: `import-infographics.js --jalankan --perbarui` (menimpa isi EJS & dummy slide bernama sama, §6).
 - Event tidak bisa diaktifkan sebelum ada latar; menghapus latar terakhir menonaktifkan event.
 - **Panduan desain**: pilih gambar yang sesuai varian slide (biru = teks putih, putih = teks gelap), dan atur lapisan warna agar teks terbaca (skill `bmkg-key-visual` §10).
 - **Admin** (`/admin/infographics`, `InfographicEventPanel.jsx`): daftar grup di kiri, halaman per grup biasa (pindah grup lewat dropdown), panel event (grup dasar, latar utama, latar per halaman, lapisan, sakelar, preview dengan data dummy halaman).
