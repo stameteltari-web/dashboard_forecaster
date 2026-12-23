@@ -46,7 +46,7 @@ export default function AdminSOP() {
   const { showToast } = useToast();
 
   const loadData = async () => {
-    setIsLoading(true);
+    // Tanpa isLoading: muat ulang setelah aksi tidak mengosongkan daftar (posisi gulir tetap).
     try {
       const [data, codes] = await Promise.all([api.getAllSOPs(), api.getShiftCodes()]);
       setSops(data);

@@ -125,6 +125,14 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/sop` | — (personalisasi bila ada cookie valid) |
 | GET/POST/PUT/DELETE | `/sop/all`, `/sop[/:id]` | Auth |
 | * | `/infographics/*` (forms, slides CRUD + `group_id`, reorder, preview + `eventGroupId`/`slideId`) | Admin (router-level) |
+| GET | `/infographics/slides/:id` | Admin. `{ data (termasuk `content_rev`), form, testData{ekstrem,kosong}, versionsReady }`. `api.getInfographicSlide` |
+| PUT | `/infographics/slides/:id` | Admin. Tambahan sejak 2026-12-24: `base_rev` (nilai `content_rev` saat dibuka; beda → 409), `source` (`visual`/`kode`). Isi yang berubah dicatat di riwayat |
+| POST | `/infographics/forms/:formId/slides` | Admin. `starter`: `biru`/`putih`/`kosong` = kerangka awal |
+| POST | `/infographics/preview` | Admin. Menerima `theme` (`biru`/`putih`). Body `/api/infographics` maks. 5 MB |
+| GET | `/infographics/slides/:id/versions[/:versionId]` | Admin. Daftar versi / isi satu versi |
+| POST | `/infographics/slides/:id/versions/:versionId/restore` | Admin. Pulihkan versi (dicatat sebagai versi baru). 409 sebelum migration 036 |
+| GET/POST | `/infographics/images` | Admin. Pustaka gambar / unggah (multipart `image` ≤ 4 MB PNG/JPG/WEBP) |
+| GET/DELETE | `/infographics/images/:name` | Admin. Ambil / hapus (409 bila masih dipakai) |
 | GET/POST | `/infographics/forms/:formId/groups` | Admin. Daftar grup (`isActive`, `activeCount`, `background`) / buat `{ name, kind: normal\|event, baseGroupId? }`. 409 sebelum migration 035 |
 | PUT/DELETE | `/infographics/groups/:id` | Admin. Ubah `{ name?, isDefault?, eventEnabled?, baseGroupId?, overlay{color,opacity}? }` / hapus (bawaan & grup berisi ditolak) |
 | POST/DELETE | `/infographics/groups/:id/background` | Admin. Unggah (multipart `image` ≤ 4 MB PNG/JPG/WEBP, `slideId` opsional = latar khusus halaman) / hapus (`?slideId=`) latar grup event |

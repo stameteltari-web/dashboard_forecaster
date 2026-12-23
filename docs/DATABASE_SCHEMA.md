@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–035), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–036), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -105,6 +105,7 @@ Status standar (divalidasi di `utils/security.js`):
 | `auto_format_rules` | Kata → format (bold/italic/underline), `applied_forms JSONB` |
 | `infographic_templates` | Slide EJS per `form_id`, `slide_order`, `dummy_data_json`, `is_active`, `group_id` → `infographic_groups` (SET NULL; migration 035, NULL = grup bawaan) |
 | `infographic_groups` (migration 035; DB lokal sudah dijalankan 2026-12-19, produksi belum) | Grup slide per `form_id`: `name` (UNIQUE per form), `kind` (`normal`/`event`, CHECK), `base_group_id` (self-FK SET NULL, grup dasar event), `is_active` (sakelar event), `is_default` (grup bawaan), `background_json` (latar event: `default`, `slides{slideId:file}`, `overlay{color,opacity}`; file di `uploads/infographics/groups/<id>/`), `sort_order`. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f |
+| `infographic_template_versions` (migration 036, **belum dijalankan**) | Riwayat isi slide: `slide_id` → `infographic_templates` (CASCADE), `version_no` (UNIQUE per slide), `slide_name`, `ejs_content`, `dummy_data_json`, `source` (`awal`/`visual`/`kode`/`pulihkan`/`impor`, CHECK), `user_id` → `admin_users` (SET NULL), `user_name`, `created_at`. Aplikasi menyimpan 20 terakhir per slide dan tetap berjalan tanpa tabel ini |
 | `assets` | Sumber citra atmosfer (kolom legacy + `items JSONB`, `ai_narrative`, `allowed_hosts`) |
 | `webhooks` | Nama/URL/status webhook (dipakai sosmed `ILIKE '%n8n%'`, WhatsApp, fallback flight doc) |
 | `sosmed_configs` | `type` UNIQUE, `mandatory_indices`, `default_indices` (slide yang wajib/default dikirim) |

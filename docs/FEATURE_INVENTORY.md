@@ -187,7 +187,7 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 | `audit-log` | Catatan siapa melakukan apa dan kapan; cari, filter kelompok & tanggal (2026-12-23) | Ya |
 | `history` | Ubah status QC/sosmed (Harian/Mingguan/Bandara); hapus riwayat produk (hanya superadmin) | Ya |
 | `database-webhooks` | Webhook n8n TAF/METAR & scheduler | Ya |
-| `templates`, `infographics` | Template narasi; slide EJS infografis (dengan **grup** & **grup event**, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f) | Ya (sejak 2026-12-23) |
+| `templates`, `infographics` | Template narasi; slide infografis: **editor visual** seret-taruh & editor kode EJS ([INFOGRAPHICS.md](INFOGRAPHICS.md) §4k, 2026-12-24), riwayat versi (juga **grup** & **grup event**, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f) | Ya (sejak 2026-12-23) |
 | `webhooks` | Webhook umum & pengaturan Flight Document | Ya, hanya superadmin |
 | `sosmed` | Konfigurasi slide untuk alur sosmed lama | **Tidak** — hanya lewat URL langsung **[FAKTA]** |
 

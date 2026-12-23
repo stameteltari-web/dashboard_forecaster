@@ -15,8 +15,19 @@ const { enrichInfographicData, buildInfographicAssets } = require('../utils/info
 const { getPhenomenonRules, resolvePhenomenonImages } = require('../utils/infographicPhenomena');
 const multer = require('multer');
 const groupSvc = require('../services/infographicGroupService');
+const versionSvc = require('../services/infographicVersionService');
+const imageSvc = require('../services/infographicImageService');
+const { normalizeTheme } = require('../services/infographicRenderService');
+const { buildTestData } = require('../config/infographicTestData');
 
-const uploadGroupBackground = multer({
+// Kerangka slide baru untuk editor visual: templates/infographics/_starter/<nama>.ejs
+const STARTERS = ['biru', 'putih', 'kosong'];
+function readStarter(name) {
+  return fs.readFileSync(path.join(__dirname, '..', 'templates', 'infographics', '_starter', `${name}.ejs`), 'utf8');
+}
+
+// Unggah gambar latar event & pustaka gambar editor visual (PNG/JPG/WEBP ≤ 4 MB).
+const uploadImage = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -28,6 +39,15 @@ const uploadGroupBackground = multer({
     return cb(err);
   },
 });
+
+/** Terima satu file "image"; file terlalu besar atau salah format → 400 dengan pesan yang jelas. */
+function receiveImage(req, res, next) {
+  uploadImage.single('image')(req, res, (err) => {
+    if (!err) return next();
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran gambar maksimal 4 MB.' : err.message;
+    return res.status(400).json({ status: 'error', error: message });
+  });
+}
 
 const SLIDE_COLUMNS = 'id, form_id, group_id, slide_order, slide_name, ejs_content, dummy_data_json, is_active, created_at, updated_at';
 const SLIDE_COLUMNS_LEGACY = 'id, form_id, slide_order, slide_name, ejs_content, dummy_data_json, is_active, created_at, updated_at';
@@ -166,9 +186,9 @@ router.post('/forms/:formId/slides', async (req, res) => {
       return res.status(400).json({ status: 'error', error: 'Nama slide wajib diisi.' });
     }
 
-    const ejsContent = typeof req.body.ejs_content === 'string' && req.body.ejs_content.length > 0
-      ? req.body.ejs_content
-      : DEFAULT_STARTER_EJS;
+    let ejsContent = DEFAULT_STARTER_EJS;
+    if (typeof req.body.ejs_content === 'string' && req.body.ejs_content.length > 0) ejsContent = req.body.ejs_content;
+    else if (STARTERS.includes(req.body.starter)) ejsContent = readStarter(req.body.starter);
 
     let dummyData = form.sampleData || {};
     if (req.body.dummy_data_json !== undefined) {
@@ -214,27 +234,54 @@ router.post('/forms/:formId/slides', async (req, res) => {
   }
 });
 
-// PUT /api/infographics/slides/:id
-router.put('/slides/:id', async (req, res) => {
-  try {
-    const slideId = Number(req.params.id);
-    if (!Number.isInteger(slideId) || slideId <= 0) {
-      return res.status(400).json({ status: 'error', error: 'ID slide tidak valid.' });
-    }
+function parseSlideId(raw) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) throw groupSvc.httpError(400, 'ID slide tidak valid.');
+  return id;
+}
 
-    const existing = await pool.query('SELECT * FROM infographic_templates WHERE id = $1', [slideId]);
-    if (existing.rows.length === 0) {
-      return res.status(404).json({ status: 'error', error: 'Slide tidak ditemukan.' });
-    }
+function requestUser(req) {
+  return { id: req.user?.id, name: req.user?.display_name || req.user?.username || null };
+}
+
+// GET /api/infographics/slides/:id  (editor visual) → slide + form + data uji + sidik isi (content_rev)
+router.get('/slides/:id', async (req, res) => {
+  try {
+    const slideId = parseSlideId(req.params.id);
+    const { rows } = await pool.query(`SELECT ${await slideColumns()} FROM infographic_templates WHERE id = $1`, [slideId]);
+    if (!rows[0]) throw groupSvc.httpError(404, 'Slide tidak ditemukan.');
+    const form = getInfographicFormById(rows[0].form_id);
+    res.json({
+      status: 'success',
+      data: { ...rows[0], content_rev: versionSvc.contentRev(rows[0].ejs_content) },
+      form,
+      testData: form ? buildTestData(form) : { ekstrem: {}, kosong: {} },
+      versionsReady: await versionSvc.isReady(),
+    });
+  } catch (err) {
+    sendError(res, err, 'Error fetching infographic slide:');
+  }
+});
+
+// PUT /api/infographics/slides/:id
+// base_rev (opsional) = content_rev saat slide dibuka; berbeda dari isi sekarang → 409. source: 'visual' | 'kode'.
+router.put('/slides/:id', async (req, res) => {
+  const db = await pool.connect();
+  try {
+    const slideId = parseSlideId(req.params.id);
+    await db.query('BEGIN');
+    const existing = await db.query('SELECT * FROM infographic_templates WHERE id = $1 FOR UPDATE', [slideId]);
+    if (existing.rows.length === 0) throw groupSvc.httpError(404, 'Slide tidak ditemukan.');
     const current = existing.rows[0];
+    if (req.body.base_rev && req.body.base_rev !== versionSvc.contentRev(current.ejs_content)) {
+      throw groupSvc.httpError(409, 'Slide ini sudah diubah admin lain sejak Anda membukanya. Muat ulang halaman untuk melihat versi terbaru.');
+    }
 
     const slideName = req.body.slide_name !== undefined
       ? String(req.body.slide_name).trim()
       : current.slide_name;
 
-    if (!slideName) {
-      return res.status(400).json({ status: 'error', error: 'Nama slide tidak boleh kosong.' });
-    }
+    if (!slideName) throw groupSvc.httpError(400, 'Nama slide tidak boleh kosong.');
 
     const ejsContent = req.body.ejs_content !== undefined
       ? String(req.body.ejs_content)
@@ -245,7 +292,7 @@ router.put('/slides/:id', async (req, res) => {
       try {
         dummyData = parseDummyData(req.body.dummy_data_json);
       } catch (parseErr) {
-        return res.status(400).json({ status: 'error', error: `JSON dummy data tidak valid: ${parseErr.message}` });
+        throw groupSvc.httpError(400, `JSON dummy data tidak valid: ${parseErr.message}`);
       }
     }
 
@@ -259,7 +306,7 @@ router.put('/slides/:id', async (req, res) => {
       : (groupsReady ? current.group_id : undefined);
 
     const { rows } = groupsReady
-      ? await pool.query(
+      ? await db.query(
         `UPDATE infographic_templates
          SET slide_name = $1, ejs_content = $2, dummy_data_json = $3::jsonb, is_active = $4,
              group_id = $6, updated_at = NOW()
@@ -267,13 +314,16 @@ router.put('/slides/:id', async (req, res) => {
          RETURNING ${SLIDE_COLUMNS}`,
         [slideName, ejsContent, JSON.stringify(dummyData), isActive, slideId, groupId]
       )
-      : await pool.query(
+      : await db.query(
         `UPDATE infographic_templates
          SET slide_name = $1, ejs_content = $2, dummy_data_json = $3::jsonb, is_active = $4, updated_at = NOW()
          WHERE id = $5
          RETURNING ${SLIDE_COLUMNS_LEGACY}`,
         [slideName, ejsContent, JSON.stringify(dummyData), isActive, slideId]
       );
+
+    await versionSvc.recordChange(db, current, rows[0], req.body.source, requestUser(req));
+    await db.query('COMMIT');
 
     await auditLog(req, 'infographic.slide.update', {
       formId: current.form_id,
@@ -282,9 +332,109 @@ router.put('/slides/:id', async (req, res) => {
       ...(groupsReady && groupId !== current.group_id ? { groupId } : {}),
     });
 
-    res.json({ status: 'success', data: rows[0] });
+    res.json({ status: 'success', data: { ...rows[0], content_rev: versionSvc.contentRev(rows[0].ejs_content) } });
   } catch (err) {
+    await db.query('ROLLBACK').catch(() => {});
     sendError(res, err, 'Error updating infographic slide:');
+  } finally {
+    db.release();
+  }
+});
+
+// ── Riwayat versi slide (migration 036) ─────────────────────────────────────
+
+async function requireVersionsReady() {
+  if (!(await versionSvc.isReady())) throw groupSvc.httpError(409, 'Riwayat versi butuh migration 036 (npm run db:migrate).');
+}
+
+// GET /api/infographics/slides/:id/versions
+router.get('/slides/:id/versions', async (req, res) => {
+  try {
+    const slideId = parseSlideId(req.params.id);
+    if (!(await versionSvc.isReady())) return res.json({ status: 'success', ready: false, data: [] });
+    res.json({ status: 'success', ready: true, data: await versionSvc.listVersions(slideId) });
+  } catch (err) {
+    sendError(res, err, 'Error listing slide versions:');
+  }
+});
+
+// GET /api/infographics/slides/:id/versions/:versionId
+router.get('/slides/:id/versions/:versionId', async (req, res) => {
+  try {
+    await requireVersionsReady();
+    const version = await versionSvc.getVersion(parseSlideId(req.params.id), Number(req.params.versionId) || 0);
+    if (!version) throw groupSvc.httpError(404, 'Versi tidak ditemukan.');
+    res.json({ status: 'success', data: version });
+  } catch (err) {
+    sendError(res, err, 'Error reading slide version:');
+  }
+});
+
+// POST /api/infographics/slides/:id/versions/:versionId/restore → isi slide = versi itu (tercatat sebagai versi baru)
+router.post('/slides/:id/versions/:versionId/restore', async (req, res) => {
+  const db = await pool.connect();
+  try {
+    const slideId = parseSlideId(req.params.id);
+    await requireVersionsReady();
+    await db.query('BEGIN');
+    const { rows: found } = await db.query('SELECT * FROM infographic_templates WHERE id = $1 FOR UPDATE', [slideId]);
+    if (!found[0]) throw groupSvc.httpError(404, 'Slide tidak ditemukan.');
+    const version = await versionSvc.getVersion(slideId, Number(req.params.versionId) || 0, db);
+    if (!version) throw groupSvc.httpError(404, 'Versi tidak ditemukan.');
+    const { rows } = await db.query(
+      `UPDATE infographic_templates SET ejs_content = $1, dummy_data_json = $2::jsonb, updated_at = NOW()
+       WHERE id = $3 RETURNING *`,
+      [version.ejs_content, JSON.stringify(version.dummy_data_json || {}), slideId]
+    );
+    await versionSvc.recordChange(db, found[0], rows[0], 'pulihkan', requestUser(req));
+    await db.query('COMMIT');
+    await auditLog(req, 'infographic.slide.restore', {
+      formId: rows[0].form_id, slideId, slideName: rows[0].slide_name, versionNo: version.version_no,
+    });
+    res.json({ status: 'success', data: { ...rows[0], content_rev: versionSvc.contentRev(rows[0].ejs_content) } });
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {});
+    sendError(res, err, 'Error restoring slide version:');
+  } finally {
+    db.release();
+  }
+});
+
+// ── Pustaka gambar editor visual ────────────────────────────────────────────
+
+router.get('/images', (req, res) => {
+  try {
+    res.json({ status: 'success', data: imageSvc.listImages() });
+  } catch (err) {
+    sendError(res, err, 'Error listing infographic images:');
+  }
+});
+
+router.post('/images', receiveImage, async (req, res) => {
+  try {
+    if (!req.file) throw groupSvc.httpError(400, 'Pilih gambar dulu.');
+    const image = imageSvc.saveImage(req.file);
+    await auditLog(req, 'infographic.library.upload', { name: image.name, size: image.size });
+    res.status(201).json({ status: 'success', data: image });
+  } catch (err) {
+    sendError(res, err, 'Error uploading infographic image:');
+  }
+});
+
+router.get('/images/:name', (req, res) => {
+  const full = imageSvc.filePath(req.params.name);
+  if (!full || !fs.existsSync(full)) return res.status(404).json({ status: 'error', error: 'Gambar tidak ditemukan.' });
+  res.set('Cache-Control', 'private, max-age=86400');
+  return res.sendFile(full);
+});
+
+router.delete('/images/:name', async (req, res) => {
+  try {
+    await imageSvc.removeImage(req.params.name);
+    await auditLog(req, 'infographic.library.delete', { name: req.params.name });
+    res.json({ status: 'success' });
+  } catch (err) {
+    sendError(res, err, 'Error deleting infographic image:');
   }
 });
 
@@ -568,7 +718,7 @@ router.delete('/groups/:id', async (req, res) => {
 
 // POST /api/infographics/groups/:id/background  multipart image (+ slideId opsional = latar khusus halaman)
 router.post('/groups/:id/background', (req, res, next) => {
-  uploadGroupBackground.single('image')(req, res, (err) => {
+  receiveImage(req, res, (err) => {
     if (err) {
       const message = err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran gambar latar maksimal 4 MB.' : err.message;
       return res.status(400).json({ status: 'error', error: message });
@@ -643,7 +793,7 @@ router.get('/groups/:id/background-image', async (req, res) => {
 
 // POST /api/infographics/preview
 router.post('/preview', async (req, res) => {
-  const { ejsContent = '', dummyData = {}, formId = '', eventGroupId = null, slideId = null } = req.body || {};
+  const { ejsContent = '', dummyData = {}, formId = '', eventGroupId = null, slideId = null, theme } = req.body || {};
 
   let parsedData = {};
   try {
@@ -695,19 +845,20 @@ router.post('/preview', async (req, res) => {
   }
 
   try {
-    const html = ejs.render(
+    const html = imageSvc.embedLibraryImages(ejs.render(
       String(ejsContent),
       {
         data: parsedData,
         computed,
         assets,
         formId,
+        theme: normalizeTheme(theme),
       },
       {
         async: false,
         rmWhitespace: false,
       }
-    );
+    ));
 
     if (String(html).trim() === '') {
       return res.json({ ok: true, html: EMPTY_SLIDE_PLACEHOLDER, computed, empty: true });

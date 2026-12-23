@@ -24,6 +24,7 @@ import {
   WrapText,
   Maximize2,
   Minimize2,
+  MousePointer2,
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -65,7 +66,11 @@ function CollapsedRail({ label, icon, onOpen, side }) {
   );
 }
 
-export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) {
+/**
+ * Editor kode EJS. Dari editor visual: savedSlide = isi yang tersimpan (slide bisa berisi perubahan yang belum disimpan)
+ * dan onOpenVisual({ ejsContent, slideName, isActive, dummyData }) untuk kembali ke mode visual.
+ */
+export default function InfographicEjsEditor({ slide, form, onClose, onSaved, savedSlide = slide, onOpenVisual }) {
   const { showToast } = useToast();
   const editorViewRef = useRef(null);
   const previewContainerRef = useRef(null);
@@ -88,7 +93,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
   const [previewError, setPreviewError] = useState(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
+  const [isDirty, setIsDirty] = useState(slide.ejs_content !== savedSlide.ejs_content || slide.slide_name !== savedSlide.slide_name);
   const [layout, setLayout] = useState(readLayout);
   const toggleLayout = (key) => setLayout((prev) => {
     const next = { ...prev, [key]: !prev[key] };
@@ -175,6 +180,8 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
         ejs_content: ejsContent,
         dummy_data_json: parsedDummy,
         is_active: isActive,
+        source: 'kode',
+        ...(savedSlide.content_rev ? { base_rev: savedSlide.content_rev } : {}),
       });
       setIsDirty(false);
       showToast('Template slide berhasil disimpan!', 'success');
@@ -184,7 +191,17 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
     } finally {
       setIsSaving(false);
     }
-  }, [slide.id, slideName, ejsContent, dummyJsonText, isActive, showToast, onSaved]);
+  }, [slide.id, savedSlide.content_rev, slideName, ejsContent, dummyJsonText, isActive, showToast, onSaved]);
+
+  const handleOpenVisual = () => {
+    try {
+      const dummyData = JSON.parse(dummyJsonText || '{}');
+      onOpenVisual({ ejsContent, slideName, isActive, dummyData });
+    } catch (err) {
+      showToast(`JSON Dummy Data tidak valid: ${err.message}`, 'error');
+      setRightTab('json');
+    }
+  };
 
   // Ctrl+S / Cmd+S shortcut
   useEffect(() => {
@@ -290,6 +307,16 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {onOpenVisual && (
+            <button
+              type="button"
+              onClick={handleOpenVisual}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAC016] hover:bg-[#e5ad06] text-[#182168] text-xs font-semibold transition-colors"
+            >
+              <MousePointer2 size={14} />
+              Editor Visual
+            </button>
+          )}
           {/* Tata letak: ciutkan panel, word wrap, layar penuh */}
           <div className="flex items-center gap-1 bg-slate-800 rounded-lg p-0.5">
             {[

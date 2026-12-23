@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Edit3,
@@ -16,6 +17,7 @@ import {
   Sparkles,
   Pencil,
   AlertTriangle,
+  MousePointer2,
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -31,14 +33,17 @@ function normalizeSlides(list, groups) {
 
 export default function AdminInfographics({ lockedFormId = null }) {
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [forms, setForms] = useState([]);
-  const [selectedFormId, setSelectedFormId] = useState(lockedFormId);
+  const [selectedFormId, setSelectedFormId] = useState(lockedFormId || searchParams.get('form') || null);
   const [slides, setSlides] = useState([]);
   const [isLoadingForms, setIsLoadingForms] = useState(true);
   const [isLoadingSlides, setIsLoadingSlides] = useState(false);
 
   const [newSlideName, setNewSlideName] = useState('');
+  const [newSlideStarter, setNewSlideStarter] = useState('biru');
   const [isCreating, setIsCreating] = useState(false);
   const [editingSlide, setEditingSlide] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, slide: null });
@@ -47,14 +52,14 @@ export default function AdminInfographics({ lockedFormId = null }) {
   // Grup infografis (migration 035)
   const [groups, setGroups] = useState([]);
   const [groupsReady, setGroupsReady] = useState(false);
-  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const [selectedGroupId, setSelectedGroupId] = useState(Number(searchParams.get('group')) || null);
   const [newGroupName, setNewGroupName] = useState('');
   const [groupBusy, setGroupBusy] = useState('');
   const [renaming, setRenaming] = useState(null); // { id, name }
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(null);
 
+  // Muat ulang setelah aksi: daftar lama tetap tampil sampai data baru datang, supaya posisi gulir tidak melompat ke atas.
   const loadForms = useCallback(async () => {
-    setIsLoadingForms(true);
     try {
       const res = await api.getInfographicForms();
       const list = res.data || [];
@@ -69,7 +74,6 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
   const loadSlides = useCallback(async (formId) => {
     if (!formId) return;
-    setIsLoadingSlides(true);
     try {
       const res = await api.getInfographicSlides(formId);
       const nextGroups = res.groups || [];
@@ -98,9 +102,20 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
   useEffect(() => {
     if (selectedFormId) {
+      setIsLoadingSlides(true); // ganti produk: jangan tampilkan slide produk sebelumnya
       loadSlides(selectedFormId);
     }
   }, [selectedFormId, loadSlides]);
+
+  // Kembali dari Editor Visual (?slide=): gulir sekali ke slide yang tadi diedit.
+  const returnSlideRef = useRef(searchParams.get('slide'));
+  useEffect(() => {
+    if (!returnSlideRef.current || isLoadingForms || isLoadingSlides) return;
+    const el = document.getElementById(`slide-${returnSlideRef.current}`);
+    if (!el) return;
+    returnSlideRef.current = null;
+    el.scrollIntoView({ block: 'center' });
+  }, [slides, isLoadingForms, isLoadingSlides]);
 
   const selectedForm = forms.find((f) => f.id === selectedFormId) || null;
   const selectedGroup = groupsReady ? groups.find((g) => g.id === selectedGroupId) || null : null;
@@ -171,6 +186,13 @@ export default function AdminInfographics({ lockedFormId = null }) {
     }
   };
 
+  const openVisual = (slide) => {
+    const path = `/admin/infographics/${slide.id}/visual`;
+    // Di Produk Dashboard: tab baru, agar pengaturan produk yang belum disimpan tidak hilang.
+    if (lockedFormId) window.open(path, '_blank');
+    else navigate(path);
+  };
+
   const handleCreateSlide = async (e) => {
     e.preventDefault();
     if (!selectedFormId || !newSlideName.trim()) return;
@@ -178,12 +200,13 @@ export default function AdminInfographics({ lockedFormId = null }) {
     try {
       const res = await api.createInfographicSlide(selectedFormId, {
         slide_name: newSlideName.trim(),
+        starter: newSlideStarter,
+        is_active: false,
         ...(selectedGroup?.kind === 'normal' ? { group_id: selectedGroup.id } : {}),
       });
       setNewSlideName('');
-      showToast('Slide baru berhasil ditambahkan!', 'success');
-      await Promise.all([loadSlides(selectedFormId), loadForms()]);
-      setEditingSlide(res.data);
+      showToast('Slide baru dibuat (nonaktif). Aktifkan setelah selesai didesain.', 'success');
+      openVisual(res.data);
     } catch (err) {
       showToast(err.message || 'Gagal membuat slide', 'error');
     } finally {
@@ -274,8 +297,10 @@ export default function AdminInfographics({ lockedFormId = null }) {
     commitReorder(copy);
   };
 
-  if (editingSlide) {
-    return (
+  return (
+    <>
+    {/* Editor menutupi layar; daftar di belakangnya tetap ada supaya posisi gulir tidak hilang. */}
+    {editingSlide && (
       <InfographicEjsEditor
         slide={editingSlide}
         form={selectedForm}
@@ -290,10 +315,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
           loadForms();
         }}
       />
-    );
-  }
-
-  return (
+    )}
     <div className="space-y-6 animate-fade-in-up">
       {/* Form Selector Cards */}
       {!lockedFormId && (
@@ -523,6 +545,17 @@ export default function AdminInfographics({ lockedFormId = null }) {
                 placeholder="Nama slide (misal: Slide 1 Cover)"
                 className="bg-white border border-[#E6E7E8] rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A] w-56 sm:w-64"
               />
+              <select
+                value={newSlideStarter}
+                onChange={(e) => setNewSlideStarter(e.target.value)}
+                aria-label="Kanvas awal"
+                title="Kanvas awal slide baru"
+                className="bg-white border border-[#E6E7E8] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+              >
+                <option value="biru">Kanvas BMKG biru</option>
+                <option value="putih">Kanvas BMKG putih</option>
+                <option value="kosong">Kosong</option>
+              </select>
               <button
                 type="submit"
                 disabled={isCreating || !newSlideName.trim()}
@@ -554,6 +587,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                 {visibleSlides.map((slide, idx) => (
                   <div
                     key={slide.id}
+                    id={`slide-${slide.id}`}
                     draggable
                     onDragStart={() => setDraggedId(slide.id)}
                     onDragOver={(e) => e.preventDefault()}
@@ -642,11 +676,19 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
                       <button
                         type="button"
+                        onClick={() => openVisual(slide)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-semibold transition-colors"
+                      >
+                        <MousePointer2 size={13} />
+                        Edit Visual
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setEditingSlide(slide)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-bold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#1A499A]/30 text-[#1A499A] hover:bg-[#1A499A]/5 text-xs font-semibold transition-colors"
                       >
                         <Edit3 size={13} />
-                        Buka Editor EJS
+                        Kode EJS
                       </button>
 
                       <button
@@ -699,5 +741,6 @@ export default function AdminInfographics({ lockedFormId = null }) {
         type="danger"
       />
     </div>
+    </>
   );
 }

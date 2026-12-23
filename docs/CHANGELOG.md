@@ -3,6 +3,14 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Editor visual infografis: isi tiap item pada elemen berulang bisa diganti** (2026-12-24, permintaan pengguna): ikon per item (ikon lain, gambar sendiri, atau kosong) dan teks data per item, dengan tombol kembali ke asli. Lihat INFOGRAPHICS.md §4k.
+- **Posisi gulir panel admin tidak lagi melompat ke atas** (2026-12-24, laporan pengguna): di Infografis, Jadwal Dinas, dan SOP Dinas, muat ulang setelah aksi tidak lagi mengosongkan daftar. Menutup editor Kode EJS atau Visual kembali ke slide yang tadi dibuka.
+- **Editor visual infografis** (2026-12-24, permintaan pemilik project; **migration 036 belum dijalankan**): halaman `/admin/infographics/:slideId/visual`.
+  - Pilih, geser, ubah ukuran, dan ganti gaya elemen langsung di slide; tambah teks, bentuk, ikon, gambar, dan data form; urungkan/ulangi; data uji contoh/panjang/kosong; catatan panduan BMKG. Hasilnya tetap kode EJS yang sama, jadi arsip, PNG, sosmed, dan grup event tidak berubah.
+  - Slide baru dimulai dari kanvas BMKG biru/putih/kosong dan dibuat nonaktif (sebelumnya langsung aktif).
+  - Riwayat 20 versi per slide (`infographic_template_versions`), dan simpan ditolak bila slide sudah diubah admin lain.
+  - `import-infographics.js --perbarui` melewati slide yang punya editan visual kecuali diberi `--timpa`. Batas body `/api/infographics` menjadi 5 MB.
+  - Detail: [INFOGRAPHICS.md](INFOGRAPHICS.md) §4k.
 - **Elemen Background di semua infografis** (2026-12-23, permintaan pengguna): warna dasar, foto, dan ornamen 26 slide dipindah ke `<div class="background">` + `<style id="style-background">`; tampilan biasa tidak berubah. Grup event kini mengganti latar beserta ornamennya, bukan menumpuk di bawah ornamen lama; header, isi, dan footer tetap. Kerangka skill `bmkg-key-visual` ikut diperbarui. Lihat INFOGRAPHICS.md §4f. Produksi: perbarui slide dengan `import-infographics.js --jalankan --perbarui`.
 - **Isi halaman panel admin, tahap 4** (2026-12-23, disetujui pengguna; hanya tampilan, tanpa endpoint & migration baru):
   - Riwayat Produk, Data Forecaster, SOP, Template Narasi, Format Teks, Tautan Cepat, Teks Berjalan, dan Webhook Umum memakai `AdminTable` / `AdminFormPanel` / `RowActions` (baru). Pencarian ada di Riwayat Produk, Data Forecaster, dan Template Narasi.

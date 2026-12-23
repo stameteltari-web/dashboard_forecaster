@@ -13,6 +13,7 @@ const { getTableForType } = require('../utils/tableHelper');
 const { enrichInfographicData, buildInfographicAssets } = require('../utils/infographicDataEnricher');
 const { getPhenomenonRules, resolvePhenomenonImages } = require('../utils/infographicPhenomena');
 const { resolveRenderGroup, applyEventBackground } = require('./infographicGroupService');
+const { embedLibraryImages } = require('./infographicImageService');
 
 function toIsoDateString(value) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -135,7 +136,7 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
 
     const rendered = slides
       .map((slide) => {
-        const html = applyEventBackground(ejs.render(slide.ejs_content, context), background, slide.id);
+        const html = applyEventBackground(embedLibraryImages(ejs.render(slide.ejs_content, context)), background, slide.id);
         return {
           id: slide.id,
           slideName: slide.slide_name,

@@ -9,7 +9,9 @@
  *   node scripts/import-infographics.js --jalankan   → masukkan slide yang belum ada (status AKTIF)
  *   ... --jalankan --nonaktif                        → masukkan sebagai NONAKTIF (aktifkan dari Admin → Infografis)
  *   ... --jalankan --perbarui                        → slide bernama sama: isi EJS & dummy diganti dari file
- *                                                      (status aktif & urutan tidak diubah)
+ *                                                      (status aktif & urutan tidak diubah);
+ *                                                      slide yang punya editan dari editor visual dilewati
+ *   ... --jalankan --perbarui --timpa                → slide dengan editan visual ikut ditimpa
  *   ... --form=harian                                → hanya satu form (harian | mingguan | bandara | lewotobi)
  *
  * Aman dijalankan ulang: slide yang namanya sudah ada untuk form itu dilewati (kecuali --perbarui).
@@ -20,6 +22,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true });
 const { Pool } = require('pg');
 const { getInfographicFormById } = require('../config/infographicForms');
+const versionSvc = require('../services/infographicVersionService');
 
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates', 'infographics');
 
@@ -62,11 +65,12 @@ const SLIDES = {
 };
 
 function parseArgs(argv) {
-  const opts = { run: false, active: true, update: false, forms: Object.keys(SLIDES) };
+  const opts = { run: false, active: true, update: false, overwriteVisual: false, forms: Object.keys(SLIDES) };
   for (const arg of argv) {
     if (arg === '--jalankan') opts.run = true;
     else if (arg === '--nonaktif') opts.active = false;
     else if (arg === '--perbarui') opts.update = true;
+    else if (arg === '--timpa') opts.overwriteVisual = true;
     else if (arg.startsWith('--form=')) {
       const form = arg.slice(7);
       if (!SLIDES[form]) throw new Error(`Form tidak dikenal: ${form} (pilih: ${Object.keys(SLIDES).join(', ')})`);
@@ -83,10 +87,10 @@ async function importInfographics(client, opts) {
   for (const formId of opts.forms) {
     const sample = getInfographicFormById(formId)?.sampleData || {};
     const existing = (await client.query(
-      'SELECT id, slide_name FROM infographic_templates WHERE form_id = $1',
+      'SELECT * FROM infographic_templates WHERE form_id = $1',
       [formId]
     )).rows;
-    const byName = new Map(existing.map((r) => [r.slide_name, r.id]));
+    const byName = new Map(existing.map((r) => [r.slide_name, r]));
     const maxOrder = (await client.query(
       'SELECT COALESCE(MAX(slide_order), 0) AS m FROM infographic_templates WHERE form_id = $1',
       [formId]
@@ -100,16 +104,20 @@ async function importInfographics(client, opts) {
         continue;
       }
       const content = fs.readFileSync(filePath, 'utf8');
-      const existingId = byName.get(name);
+      const current = byName.get(name);
+      const existingId = current?.id;
 
       if (existingId) {
-        if (opts.update) {
+        if (opts.update && !opts.overwriteVisual && /id="style-visual"|class="visual-layer"|var VE_ISI = /.test(current.ejs_content)) {
+          summary.push({ form: formId, slide: name, aksi: 'ada editan visual, dilewati (--timpa untuk menimpa)', id: existingId });
+        } else if (opts.update) {
           if (opts.run) {
-            await client.query(
+            const { rows } = await client.query(
               `UPDATE infographic_templates SET ejs_content = $1, dummy_data_json = $2, updated_at = NOW()
-               WHERE id = $3`,
+               WHERE id = $3 RETURNING *`,
               [content, JSON.stringify(sample), existingId]
             );
+            await versionSvc.recordChange(client, current, rows[0], 'impor', { name: 'Skrip impor' });
           }
           summary.push({ form: formId, slide: name, aksi: 'diperbarui', id: existingId });
         } else {

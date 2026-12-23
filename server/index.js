@@ -69,6 +69,7 @@ app.use(cors({
 app.use('/api/pdf', express.json({ limit: '10mb' }));
 app.use('/api/flight-doc', express.json({ limit: '25mb' }));
 app.use('/api/lewotobi', express.json({ limit: '10mb' }));
+app.use('/api/infographics', express.json({ limit: '5mb' })); // slide EJS berisi gambar base64
 // Import CSV GTS (TAF/METAR) bisa > 1 MB untuk rentang beberapa minggu
 app.use(['/api/taf-db/import-csv', '/api/metar-db/import-csv'], express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));

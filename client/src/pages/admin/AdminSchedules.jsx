@@ -160,8 +160,8 @@ export default function AdminSchedules() {
     });
   }, []);
 
+  // Muat ulang setelah aksi: matriks lama tetap tampil sampai data baru datang (posisi gulir tetap).
   const loadMatrix = useCallback(async (m = month, y = year) => {
-    setLoading(true);
     try {
       const res = await api.getMonthlySchedule(m, y);
       setMatrixData(res);
@@ -186,6 +186,7 @@ export default function AdminSchedules() {
   }, []);
 
   useEffect(() => {
+    setLoading(true); // ganti bulan: jangan tampilkan matriks bulan sebelumnya
     loadMatrix(month, year);
   }, [month, year, loadMatrix]);
 

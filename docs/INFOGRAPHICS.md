@@ -274,6 +274,26 @@ Permintaan pemilik project. Logika di `server/services/infographicGroupService.j
 - **Sebelum migration 035**, semua fungsi berperilaku seperti dulu: semua slide aktif dipakai, tanpa pemilih, dan halaman admin menampilkan pemberitahuan.
 - Uji (DB lokal, 2026-12-19): grup event Bandara dirender ke PNG dengan latar + lapisan; pemilih grup di modal arsip dashboard berpindah antar grup; 18 skenario endpoint admin (buat/ubah/hapus grup, unggah/hapus latar, pindah halaman, ganti bawaan, preview) lolos. Halaman admin belum dicek di browser karena akun uji bukan admin.
 
+## 4k. Editor visual (2026-12-24)
+Permintaan pemilik project. Halaman `/admin/infographics/:slideId/visual` (admin, layar ≥ 1024 px), dibuka dari tombol **Edit Visual**; editor kode tetap ada (tombol **Kode EJS**), dan berpindah mode membawa perubahan yang belum disimpan.
+
+- **Sumber tetap satu: kode EJS** di `infographic_templates`. Arsip, PNG/ZIP, sosmed, dan grup event tidak berubah jalurnya. Preview dirender server dari salinan kode yang tiap tagnya diberi tanda `data-ve-src`; tanda itu tidak pernah disimpan (`client/src/utils/ejsVisualSource.js`).
+- **Gaya** ditulis di `<style id="style-visual">`: `:where([data-ve="e12"]) { … !important; }`, geser memakai `translate`. `:where()` menjaga latar grup event tetap menang atas editan latar.
+- **Elemen baru** (teks, kotak, lingkaran, garis, ikon Lucide, gambar, data form) berada di `<div class="visual-layer">` sebelum `</body>`. Data form memakai akses aman (`data?.forecaster ?? '-'`). Teks yang diketik di-escape, jadi `<%` tidak pernah menjadi kode.
+- **Gambar**: pustaka `uploads/infographics/library/`; di kode tertulis `visual-asset:<file>` dan disematkan sebagai data URI saat render. Gambar yang masih dipakai slide atau riwayatnya tidak bisa dihapus.
+- **Isi tiap item pada elemen berulang** (2026-12-24, permintaan pengguna): pilih grup atau salah satu itemnya → **Isi tiap item** di panel kanan. Ikon bisa diganti dengan ikon lain, gambar sendiri, atau dikosongkan; teks data bisa ditulis ulang; ↺ mengembalikan ke asli.
+  - Pengganti dikunci ke **isi aslinya**, bukan urutan item: ikon petir yang diganti tetap berada di kartu petir walau susunan kartu berubah, dan teks yang datanya berubah kembali tampil asli.
+  - Isi asli yang sama persis di beberapa item (mis. ikon kalender di tiap hari) berubah bersama; panel menyebut jumlahnya.
+  - Di kode: `<%- veGanti("g1", (kode asli)) %>` + tabel `VE_ISI` di awal `<body>`. Preview memakai penanda komentar `<!--vx:…-->` yang tidak pernah disimpan.
+  - Uji: 418 penggantian (65 ikon) di 26 template bisa dipasang dan dikembalikan tanpa mengubah hasil render; 78 render tetap identik per piksel; PNG server memuat ikon dan gambar pengganti.
+- **Elemen bawaan** hanya bisa disembunyikan (`display: none`); elemen buatan editor benar-benar dihapus. Logo, footer, dan Background terkunci sampai dibuka di tab Layer.
+- **Catatan panduan BMKG** (warna/font di luar palet, zona logo 130 px & footer 80 px, kontras, isi terpotong, logo/footer hilang) hanya memberi tahu, tidak memblokir simpan. Warna, font, dan zona hanya diperiksa pada elemen yang diedit.
+- **Slide baru** dimulai dari kerangka `templates/infographics/_starter/` (`biru`, `putih`, `kosong`), nonaktif sampai diaktifkan.
+- **Riwayat versi** (migration 036): 20 versi terakhir per slide, bisa dilihat dan dipulihkan. Sebelum migration dijalankan, tombol Riwayat nonaktif dan fitur lain tetap berjalan.
+- **Dua admin**: simpan ditolak (409) bila slide sudah diubah orang lain sejak dibuka.
+- **Batasan**: **gaya** elemen berulang (mis. 3 kartu hari) berubah bersama; HTML yang dirangkai di dalam script EJS hanya bisa dipilih lewat pembungkusnya; rumus gaya otomatis menjadi nilai tetap bila diedit.
+- **Uji** (2026-12-24, database sementara): 78 render (26 slide × data contoh, teks panjang, kosong) identik per piksel dengan dan tanpa tanda; 28 slide terbuka tanpa galat atau catatan palsu; kanvas sama sebelum dan sesudah simpan + muat ulang; PNG server diperiksa mata terhadap kanvas; grup event dan mode putih.
+
 ## 4d. Ekspor PNG (2026-12-11)
 - Render & ekspor ada di `server/services/infographicRenderService.js` (`renderArchiveSlides`, `renderSlidesToPng`, `publishArchiveInfographics`), dipakai dashboard dan sosmed.
 - **Unduh Semua**: `POST /api/dashboard/infographic-zip` merender semua slide tidak kosong dalam satu Chromium → ZIP `Infografis_<type>_<tgl>.zip` (dikemas dengan `pizzip`). Dicatat `infographic.zip_export`.
@@ -312,7 +332,8 @@ Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) me
 | `node scripts/import-infographics.js` | Rencana saja, tidak menulis |
 | `… --jalankan` | Tambah slide yang namanya belum ada (status aktif), urutan setelah slide yang sudah ada |
 | `… --jalankan --nonaktif` | Sama, tetapi nonaktif |
-| `… --jalankan --perbarui` | Slide bernama sama: isi EJS & dummy diganti dari file (aktif & urutan tetap) |
+| `… --jalankan --perbarui` | Slide bernama sama: isi EJS & dummy diganti dari file (aktif & urutan tetap). Slide yang punya editan visual **dilewati** (sejak 2026-12-24) |
+| `… --jalankan --perbarui --timpa` | Sama, termasuk slide yang punya editan visual (editannya hilang, tetapi tersimpan di riwayat bila migration 036 sudah dijalankan) |
 | `… --form=harian` | Satu form saja |
 
 Aman dijalankan ulang; tidak menghapus slide; satu transaksi. Di Docker: `docker compose exec portal_backend node scripts/import-infographics.js --jalankan`.

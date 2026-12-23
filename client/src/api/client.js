@@ -312,6 +312,19 @@ const api = {
   deleteInfographicSlide: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}`, { method: 'DELETE' }),
   reorderInfographicSlides: (formId, orderedIds) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/reorder`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderedIds }) }),
   previewInfographicEjs: (payload) => postJSON(`${API_BASE}/infographics/preview`, payload),
+  // Editor visual infografis: satu slide, riwayat versi, dan pustaka gambar
+  getInfographicSlide: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}`),
+  getInfographicVersions: (id) => fetchWithError(`${API_BASE}/infographics/slides/${id}/versions`),
+  getInfographicVersion: (id, versionId) => fetchWithError(`${API_BASE}/infographics/slides/${id}/versions/${versionId}`),
+  restoreInfographicVersion: (id, versionId) => postJSON(`${API_BASE}/infographics/slides/${id}/versions/${versionId}/restore`, {}),
+  getInfographicImages: () => fetchWithError(`${API_BASE}/infographics/images`),
+  uploadInfographicLibraryImage: (file) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return fetchWithError(`${API_BASE}/infographics/images`, { method: 'POST', body: formData });
+  },
+  deleteInfographicImage: (name) => fetchWithError(`${API_BASE}/infographics/images/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  infographicImageUrl: (name) => `${API_BASE}/infographics/images/${encodeURIComponent(name)}`,
   // Grup infografis (admin)
   getInfographicGroups: (formId) => fetchWithError(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/groups`),
   createInfographicGroup: (formId, payload) => postJSON(`${API_BASE}/infographics/forms/${encodeURIComponent(formId)}/groups`, payload),

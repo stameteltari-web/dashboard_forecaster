@@ -47,6 +47,7 @@ const AdminQuickLinks = lazyWithRetry(() => import('@/pages/admin/AdminQuickLink
 const AdminDisplay = lazyWithRetry(() => import('@/pages/admin/AdminDisplay'));
 const AdminDashboardProducts = lazyWithRetry(() => import('@/pages/admin/AdminDashboardProducts'));
 const AdminInfographics = lazyWithRetry(() => import('@/pages/admin/AdminInfographics'));
+const AdminInfographicVisual = lazyWithRetry(() => import('@/pages/admin/AdminInfographicVisual'));
 const AdminDatabaseWebhooks = lazyWithRetry(() => import('@/pages/admin/AdminDatabaseWebhooks'));
 
 const LoadingFallback = () => (
@@ -119,6 +120,7 @@ export default function App() {
               <Route path="schedules" element={<AdminSchedules />} />
               <Route path="templates" element={<AdminTemplates />} />
               <Route path="infographics" element={<AdminInfographics />} />
+              <Route path="infographics/:slideId/visual" element={<AdminInfographicVisual />} />
               <Route path="webhooks" element={<AdminWebhooks />} />
               <Route path="assets" element={<AdminAssets />} />
               <Route path="auto-format" element={<AdminAutoFormat />} />
