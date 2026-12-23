@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
+import { Info, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AdminFormPanel, AdminTable, RowActions, SearchField } from '@/components/admin/ui';
+import { Badge, Button, Field, PANEL_CLASS, fieldClass } from '@/components/form';
 
 export default function AdminForecasters() {
   const [forecasters, setForecasters] = useState([]);
@@ -9,6 +13,9 @@ export default function AdminForecasters() {
   const [isEditing, setIsEditing] = useState(false);
   const [isUploadingTtd, setIsUploadingTtd] = useState(false);
   const [formData, setFormData] = useState({ id: null, name: '', nip: '', ttd: '' });
+  const [isSaving, setIsSaving] = useState(false);
+  const [search, setSearch] = useState('');
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const ttdInputRef = useRef(null);
   const { showToast } = useToast();
@@ -55,13 +62,14 @@ export default function AdminForecasters() {
       }
       loadData();
     } catch (err) {
-      showToast('Gagal menghapus forecaster', 'error');
+      showToast(err.message || 'Gagal menghapus forecaster', 'error');
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!isEditing || !formData.id) return;
+    if (!isEditing || !formData.id || isSaving) return;
+    setIsSaving(true);
     try {
       await api.updateForecaster(formData.id, {
         name: formData.name,
@@ -73,6 +81,8 @@ export default function AdminForecasters() {
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan forecaster', 'error');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -99,168 +109,94 @@ export default function AdminForecasters() {
     }
   };
 
+  const closePanel = () => {
+    setIsEditing(false);
+    setFormData({ id: null, name: '', nip: '', ttd: '' });
+  };
+
+  const keyword = search.trim().toLowerCase();
+  const filtered = forecasters.filter((f) =>
+    (!onlyMissing || !f.ttd)
+    && (!keyword || [f.name, f.username, f.nip].some((v) => String(v || '').toLowerCase().includes(keyword))));
+
+  const columns = [
+    {
+      key: 'name',
+      header: 'Forecaster',
+      render: (f) => (
+        <div className="min-w-[180px]">
+          <div className="font-semibold">{f.name}</div>
+          <div className="text-xs text-slate-600">@{f.username}</div>
+        </div>
+      ),
+    },
+    { key: 'nip', header: 'NIP', className: 'whitespace-nowrap', render: (f) => f.nip || '-' },
+    {
+      key: 'ttd',
+      header: 'Tanda tangan',
+      render: (f) => (f.ttd ? (
+        <span className={`${PANEL_CLASS} h-10 w-24 p-1 flex items-center justify-center`}>
+          <img src={f.ttd} alt={`Tanda tangan ${f.name}`} className="max-h-full max-w-full object-contain" />
+        </span>
+      ) : <Badge tone="warning">Belum ada</Badge>),
+    },
+    {
+      key: 'actions',
+      header: 'Aksi',
+      align: 'right',
+      sticky: true,
+      render: (f) => <RowActions name={f.username} onEdit={() => handleEdit(f)} onDelete={() => handleDelete(f.id)} />,
+    },
+  ];
+
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      {/* Info Banner */}
-      <div className="bg-blue-50 border border-blue-100 rounded-2xl px-5 py-3.5 flex items-center gap-3">
-        <i className="fas fa-info-circle text-blue-500"></i>
-        <p className="text-xs font-medium text-blue-800">
-          Daftar forecaster otomatis tersinkronisasi dengan akun pengguna ber-role <strong>Forecaster / Observer</strong>. Untuk menambah akun baru, gunakan menu <strong>Admin Users</strong>.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <p className="flex items-start gap-3 rounded-xl border border-[#4D99D3]/30 bg-[#4D99D3]/10 px-4 py-3 text-sm text-[#182168]">
+        <Info size={18} className="shrink-0 mt-0.5 text-[#1A499A]" aria-hidden="true" />
+        <span>
+          Daftar ini mengikuti akun berperan Forecaster / Observer. Akun baru ditambahkan lewat{' '}
+          <Link to="/admin/users" className="font-semibold text-[#1A499A] hover:underline">Akun Pengguna</Link>.
+        </span>
+      </p>
 
-      {/* Edit Form (only shown when editing an existing forecaster) */}
+      <AdminTable
+        columns={columns}
+        rows={filtered}
+        loading={isLoading}
+        emptyText={forecasters.length > 0 ? 'Tidak ada forecaster yang cocok.' : 'Belum ada akun forecaster.'}
+        resetKey={`${keyword}|${onlyMissing}`}
+        toolbar={(
+          <>
+            <SearchField value={search} onChange={setSearch} placeholder="Cari nama, username, atau NIP" className="w-full sm:w-80" />
+            <label className="flex items-center gap-2 text-[13px] font-semibold text-[#182168] cursor-pointer">
+              <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} className="accent-[#1A499A]" />
+              Hanya yang belum punya tanda tangan
+            </label>
+          </>
+        )}
+      />
+
       {isEditing && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 animate-fade-in-up">
-          <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
-            <i className="fas fa-user-edit text-blue-500"></i>
-            Edit Data Forecaster
-          </h2>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Nama Lengkap</label>
-              <input
-                required
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                placeholder="Nama lengkap dengan gelar"
-              />
+        <AdminFormPanel title="Edit Data Forecaster" onClose={closePanel} onSubmit={handleSubmit} saving={isSaving}>
+          <Field label="Nama lengkap" htmlFor="fc-name" required>
+            <input id="fc-name" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Nama lengkap dengan gelar" className={fieldClass()} />
+          </Field>
+          <Field label="NIP" htmlFor="fc-nip">
+            <input id="fc-nip" value={formData.nip} onChange={(e) => setFormData({ ...formData, nip: e.target.value })} placeholder="Contoh: 199001012015031001" className={fieldClass()} />
+          </Field>
+          <Field label="Tanda tangan" hint="PNG, JPG, atau WEBP, maks. 2 MB. Langsung tersimpan setelah diunggah.">
+            <div className={`${PANEL_CLASS} flex items-center gap-3 p-3`}>
+              <span className="h-16 w-32 shrink-0 rounded-lg border border-[#E6E7E8] bg-white p-1 flex items-center justify-center text-xs text-slate-600">
+                {formData.ttd ? <img src={formData.ttd} alt="Tanda tangan saat ini" className="max-h-full max-w-full object-contain" /> : 'Belum ada'}
+              </span>
+              <Button variant="secondary" size="sm" icon={Upload} loading={isUploadingTtd} onClick={() => ttdInputRef.current?.click()}>
+                {formData.ttd ? 'Ganti' : 'Unggah'}
+              </Button>
+              <input ref={ttdInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleTtdUpload} className="hidden" />
             </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">NIP</label>
-              <input
-                type="text"
-                value={formData.nip}
-                onChange={(e) => setFormData({ ...formData, nip: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                placeholder="Contoh: 199001012015031001"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Tanda Tangan (TTD)</label>
-              <div className="flex items-center gap-2">
-                {formData.ttd && (
-                  <div className="h-10 w-20 bg-slate-50 border border-slate-200 rounded-lg p-1 flex items-center justify-center shrink-0">
-                    <img src={formData.ttd} alt="TTD" className="max-h-full max-w-full object-contain" />
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => ttdInputRef.current?.click()}
-                  disabled={isUploadingTtd}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black uppercase tracking-widest text-[10px] py-3 px-4 rounded-xl transition-all"
-                >
-                  {isUploadingTtd ? (
-                    <span><i className="fas fa-spinner fa-spin mr-1" /> Mengunggah...</span>
-                  ) : (
-                    <span><i className="fas fa-upload mr-1" /> {formData.ttd ? 'Ganti TTD' : 'Upload TTD'}</span>
-                  )}
-                </button>
-                <input
-                  ref={ttdInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleTtdUpload}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            <div className="md:col-span-3 flex gap-2 pt-2">
-              <button
-                type="submit"
-                className="px-6 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[10px] py-3 rounded-xl shadow-md transition-all active:scale-95"
-              >
-                <i className="fas fa-save mr-1"></i> Simpan Perubahan
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditing(false);
-                  setFormData({ id: null, name: '', nip: '', ttd: '' });
-                }}
-                className="px-6 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
-              >
-                Batal
-              </button>
-            </div>
-          </form>
-        </div>
+          </Field>
+        </AdminFormPanel>
       )}
-
-      {/* Table View */}
-      <div className="w-full">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[10px] tracking-widest">
-              <tr>
-                <th className="py-4 px-6 border-b border-slate-100">Nama</th>
-                <th className="py-4 px-6 border-b border-slate-100">Username</th>
-                <th className="py-4 px-6 border-b border-slate-100">NIP</th>
-                <th className="py-4 px-6 border-b border-slate-100">TTD</th>
-                <th className="py-4 px-6 border-b border-slate-100 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading ? (
-                <tr>
-                  <td colSpan="5" className="py-8 text-center text-xs text-slate-400 italic">
-                    <i className="fas fa-circle-notch fa-spin text-blue-500 text-xl mb-2" /><br />
-                    Memuat data...
-                  </td>
-                </tr>
-              ) : forecasters.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="py-8 text-center text-xs text-slate-400 italic">
-                    Belum ada akun forecaster.
-                  </td>
-                </tr>
-              ) : forecasters.map((f) => (
-                <tr key={f.id} className="hover:bg-blue-50/50 transition-colors">
-                  <td className="py-4 px-6 font-bold text-slate-700 text-sm">
-                    {f.name}
-                  </td>
-                  <td className="py-4 px-6 font-mono text-xs text-slate-400">
-                    @{f.username}
-                  </td>
-                  <td className="py-4 px-6 font-mono text-xs text-slate-500">
-                    {f.nip || '-'}
-                  </td>
-                  <td className="py-4 px-6">
-                    {f.ttd ? (
-                      <div className="h-9 w-20 bg-slate-50 border border-slate-200 rounded-lg p-1 flex items-center justify-center">
-                        <img src={f.ttd} alt={`TTD ${f.name}`} className="max-h-full max-w-full object-contain" />
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400 italic">Belum ada TTD</span>
-                    )}
-                  </td>
-                  <td className="py-4 px-6 text-right space-x-2">
-                    <button
-                      onClick={() => handleEdit(f)}
-                      title="Edit Data & TTD"
-                      className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white transition-all text-xs border border-amber-100 shadow-sm"
-                    >
-                      <i className="fas fa-edit"></i>
-                    </button>
-                    <button
-                      onClick={() => handleDelete(f.id)}
-                      title="Hapus Akun Forecaster"
-                      className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100 shadow-sm"
-                    >
-                      <i className="fas fa-trash"></i>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       <ConfirmModal
         isOpen={confirmModal.isOpen}

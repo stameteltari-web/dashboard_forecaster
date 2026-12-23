@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
 const requireRole = require('../middleware/requireRole');
 
 // GET /api/ticker - public (active ticker messages)
@@ -50,6 +51,7 @@ router.post('/', requireAuth, requireRole('admin'), async (req, res) => {
       [content]
     );
 
+    await auditLog(req, 'ticker.create', { id: rows[0].id, content });
     res.json(rows[0]);
   } catch (err) {
     console.error('Error adding ticker:', err);
@@ -65,6 +67,7 @@ router.patch('/:id/toggle', requireAuth, requireRole('admin'), async (req, res) 
       'UPDATE dashboard_ticker SET is_active = NOT is_active WHERE id = $1 RETURNING *',
       [id]
     );
+    if (rows[0]) await auditLog(req, 'ticker.toggle', { id, is_active: rows[0].is_active, content: rows[0].content });
     res.json(rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -76,6 +79,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query('DELETE FROM dashboard_ticker WHERE id = $1', [id]);
+    await auditLog(req, 'ticker.delete', { id: req.params.id });
     res.json({ message: 'Deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });

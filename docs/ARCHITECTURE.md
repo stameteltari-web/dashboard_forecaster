@@ -50,10 +50,10 @@ Struktur:
 
 | Folder/File | Isi |
 |---|---|
-| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 34 router, `/api/health`, error handler, `startMetarScheduler()` |
+| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 37 router, `/api/health`, error handler, `startMetarScheduler()` |
 | `db.js` | Satu `pg.Pool` dari `DATABASE_URL` |
 | `middleware/` | `requireAuth` (JWT dari cookie `token`), `requireRole(...roles)` (superadmin selalu lolos), `csrfProtection` (double-submit cookie) |
-| `routes/` | 34 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
+| `routes/` | 37 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
 | `services/` | PDF (Puppeteer+EJS), DOCX, job queue in-memory (p-queue), sync METAR/TAF dari n8n, engine verifikasi TAF, config produk & display (file JSON) |
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |
@@ -68,7 +68,7 @@ Struktur:
 Pola umum route **[FAKTA]**:
 - SQL ditulis langsung dengan `pool.query` dan parameter `$1..$n`. Nama tabel dinamis hanya lewat `getTableForType()` (whitelist).
 - Error dikembalikan via `handleRouteError` (pesan generik di production untuk status ≥ 500).
-- Aksi penting dicatat ke `audit_logs` via `auditLog(req, action, details)`.
+- Aksi penting dicatat ke `audit_logs` via `auditLog(req, action, details)`; label tampilannya di `config/auditActions.js`.
 
 ### Pemrosesan dokumen
 
@@ -105,7 +105,8 @@ flowchart TD
 ```
 
 - Routing di `client/src/App.jsx`; semua halaman lazy-loaded. `/` (Dashboard) publik; halaman produk dibungkus `ProtectedRoute` (redirect ke `/forecaster-login`); `/admin/*` dibungkus `AdminLayout` (redirect `/login` jika belum login, `/` jika bukan admin) **[FAKTA]**.
-- Navigasi didefinisikan di `components/layout/navConfig.js` (`MAIN_PRODUCTS`, `OTHER_PRODUCTS`, `DATABASE_NAV`, `ADMIN_NAV`) **[FAKTA]**.
+- Navigasi didefinisikan di `components/layout/navConfig.js` (`MAIN_PRODUCTS`, `OTHER_PRODUCTS`, `DATABASE_NAV`, `ADMIN_NAV_GROUPS`) **[FAKTA]**. Di `/admin/*` sidebar hanya menampilkan `ADMIN_NAV_GROUPS`; judul halaman admin diambil dari sumber yang sama oleh `AdminLayout`.
+- Komponen halaman admin di `components/admin/ui/`: `AdminPageHeader`, `AdminPageActions` (tombol di judul), `AdminTable` (paginasi, geser horizontal, kolom aksi menempel), `AdminFormPanel` (form tambah/edit di panel samping), `SearchField`, `RowActions` (tombol Edit/Hapus per baris) **[FAKTA]**. Pengaturan bawaan Flight Document dipakai bersama oleh Webhook Umum dan Produk Dashboard lewat `components/admin/FlightDocSettings.jsx` + `utils/flightDocDefaults.js`; endpoint simpannya mengosongkan field yang tidak dikirim, jadi selalu kirim lengkap.
 - Semua panggilan API lewat `src/api/client.js` (`fetchWithError`, otomatis menambahkan `X-CSRF-Token` untuk method non-GET; 401 memicu event `unauthorized` → `GlobalLoginModal`) **[FAKTA]**. Pengecualian: `Ticker.jsx`/`TopNavbar.jsx` memakai `fetch` langsung untuk endpoint GET ticker.
 - Alias import `@` → `client/src` **[FAKTA]**.
 - Modul komponen: `admin`, `bandara`, `dashboard`, `editor`, `harian`, `layout`, `mingguan`, `modals`, `nowcasting`, `shared` **[FAKTA]** (folder `layout` dan `modals` juga ada, selain daftar awal di brief).

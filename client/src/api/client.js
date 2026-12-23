@@ -97,6 +97,10 @@ const api = {
   logout: () => fetchWithError(`${API_BASE}/auth/logout`, { method: 'POST' }),
 
   // Admin Users
+  // Panel admin: ringkasan & audit log (admin/superadmin, hanya baca)
+  getAdminSummary: () => fetchWithError(`${API_BASE}/admin/summary`),
+  getAuditLogs: (params) => fetchWithError(`${API_BASE}/admin/audit-logs?${new URLSearchParams(params)}`),
+
   getUsers: () => fetchWithError(`${API_BASE}/users`),
   createUser: (payload) => postJSON(`${API_BASE}/users`, payload),
   updateUser: (id, payload) => fetchWithError(`${API_BASE}/users/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),

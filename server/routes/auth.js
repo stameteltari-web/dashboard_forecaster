@@ -3,6 +3,7 @@ const pool = require('../db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { issueCsrfToken, resolveCookieSecure } = require('../middleware/csrfProtection');
+const auditLog = require('../utils/auditLog');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -22,6 +23,7 @@ router.post('/login', async (req, res) => {
     // 2. Verify password
     const isValid = await bcrypt.compare(password, user.password_hash);
     if (!isValid) {
+      await auditLog({ user, ip: req.ip }, 'auth.login_failed');
       return res.status(401).json({ error: 'Username atau password salah' });
     }
 
@@ -52,6 +54,7 @@ router.post('/login', async (req, res) => {
 
     // Update last login
     await pool.query('UPDATE admin_users SET last_login = NOW() WHERE id = $1', [user.id]);
+    await auditLog({ user, ip: req.ip }, 'auth.login');
 
     res.json({
       message: 'Login sukses',

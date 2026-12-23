@@ -5,6 +5,7 @@ const requireRole = require('../middleware/requireRole');
 const bcrypt = require('bcryptjs');
 const auditLog = require('../utils/auditLog');
 const { normalizeRole, normalizeRoles, handleRouteError } = require('../utils/security');
+const { isSuperadmin, assertCanManageAccount } = require('../utils/superadminGuard');
 
 const OPERATIONAL_ROLES = new Set(['forecaster', 'observer', 'teknisi']);
 
@@ -33,8 +34,7 @@ router.post('/', requireAuth, requireRole('superadmin', 'admin'), async (req, re
       return res.status(400).json({ status: 'error', error: 'Username dan password wajib diisi' });
     }
     const targetRoles = normalizeRoles(roles, role || 'forecaster');
-    const actorRoles = Array.isArray(req.user.roles) ? req.user.roles : [req.user.role];
-    const isSuper = actorRoles.includes('superadmin');
+    const isSuper = isSuperadmin(req.user);
 
     if (!isSuper && targetRoles.includes('superadmin')) {
       return res.status(403).json({ status: 'error', error: 'Hanya superadmin yang dapat menetapkan role superadmin' });
@@ -78,12 +78,12 @@ router.put('/:id', requireAuth, requireRole('superadmin', 'admin'), async (req, 
   const { password, role, roles, nip, display_name, division, team_role, is_active_schedule } = req.body;
   try {
     const targetRoles = normalizeRoles(roles, role);
-    const actorRoles = Array.isArray(req.user.roles) ? req.user.roles : [req.user.role];
-    const isSuper = actorRoles.includes('superadmin');
+    const isSuper = isSuperadmin(req.user);
 
     if (!isSuper && targetRoles.includes('superadmin')) {
       return res.status(403).json({ status: 'error', error: 'Hanya superadmin yang dapat mengelola role superadmin' });
     }
+    await assertCanManageAccount(req.user, req.params.id);
 
     const primaryRole = targetRoles.find((r) => OPERATIONAL_ROLES.has(r)) || targetRoles[0];
     const hasOperational = targetRoles.some((r) => OPERATIONAL_ROLES.has(r));
@@ -123,7 +123,13 @@ router.put('/:id', requireAuth, requireRole('superadmin', 'admin'), async (req, 
         [userNip, fcName]
       );
     }
-    await auditLog(req, 'users.update', { id: req.params.id, role: primaryRole, roles: targetRoles });
+    await auditLog(req, 'users.update', {
+      id: req.params.id,
+      username: rows[0].username,
+      role: primaryRole,
+      roles: targetRoles,
+      password_changed: Boolean(password),
+    });
     res.json(rows[0]);
   } catch (err) {
     handleRouteError(res, err);
@@ -137,19 +143,20 @@ router.delete('/:id', requireAuth, requireRole('superadmin', 'admin'), async (re
     if (parseInt(req.params.id) === req.user.id) {
       return res.status(400).json({ error: 'Tidak dapat menghapus akun Anda sendiri' });
     }
+    await assertCanManageAccount(req.user, req.params.id);
     // admin can only delete forecaster accounts
-    if (req.user.role === 'admin') {
+    if (!isSuperadmin(req.user)) {
       const { rows } = await pool.query('SELECT role FROM admin_users WHERE id = $1', [req.params.id]);
       if (rows.length > 0 && rows[0].role !== 'forecaster') {
         return res.status(403).json({ error: 'Admin hanya bisa menghapus akun forecaster' });
       }
     }
-    const { rowCount } = await pool.query('DELETE FROM admin_users WHERE id = $1', [req.params.id]);
+    const { rows: deleted, rowCount } = await pool.query('DELETE FROM admin_users WHERE id = $1 RETURNING username', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'User tidak ditemukan' });
-    await auditLog(req, 'users.delete', { id: req.params.id });
+    await auditLog(req, 'users.delete', { id: req.params.id, username: deleted[0].username });
     res.json({ message: 'Deleted successfully' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 

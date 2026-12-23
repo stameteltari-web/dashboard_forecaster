@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import MainShell from './MainShell';
+import { getActiveRouteMeta } from './navConfig';
+import { AdminPageHeader } from '@/components/admin/ui';
+import { AdminActionsSlotContext } from '@/components/admin/ui/adminPageContext';
 
 export default function AdminLayout() {
   const { isAuthenticated, loading, user } = useAuth();
   const location = useLocation();
-  const isFullWidthSchedule = location.pathname.startsWith('/admin/schedules') || location.pathname.startsWith('/admin/infographics');
+  const [actionsSlot, setActionsSlot] = useState(null);
 
   if (loading) {
     return (
@@ -36,8 +39,11 @@ export default function AdminLayout() {
 
   return (
     <MainShell showFab={false}>
-      <div className={isFullWidthSchedule ? 'p-2 sm:p-3 w-full' : 'p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto'}>
-        <Outlet />
+      <div className="w-full px-3 sm:px-4 py-4">
+        <AdminPageHeader meta={getActiveRouteMeta(location.pathname)} actionsRef={setActionsSlot} />
+        <AdminActionsSlotContext.Provider value={actionsSlot}>
+          <Outlet />
+        </AdminActionsSlotContext.Provider>
       </div>
     </MainShell>
   );

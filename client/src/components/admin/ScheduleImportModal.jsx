@@ -281,11 +281,11 @@ export default function ScheduleImportModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div className="px-5 py-4 border-b border-[#E6E7E8] flex items-center justify-between bg-[#F5F7FA]">
           <div>
-            <h3 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-[#182168] flex items-center gap-2">
               <FileSpreadsheet size={16} className="text-[#1A499A]" />
               Import Jadwal (Sheet / OCR Gambar)
             </h3>
@@ -296,20 +296,20 @@ export default function ScheduleImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-200/60"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="px-5 pt-3 border-b border-slate-100 flex items-center gap-2">
+        <div className="px-5 pt-3 border-b border-[#E6E7E8] flex items-center gap-2">
           <button
             type="button"
             onClick={() => setModeTab('sheet')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 border-b-2 transition-colors ${
+            className={`px-3.5 py-2 rounded-t-xl text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors ${
               modeTab === 'sheet'
-                ? 'border-[#182168] text-[#182168] bg-blue-50/50'
+                ? 'border-[#182168] text-[#182168] bg-[#4D99D3]/15'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -318,9 +318,9 @@ export default function ScheduleImportModal({
           <button
             type="button"
             onClick={() => setModeTab('ocr')}
-            className={`px-3.5 py-2 rounded-t-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 border-b-2 transition-colors ${
+            className={`px-3.5 py-2 rounded-t-xl text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors ${
               modeTab === 'ocr'
-                ? 'border-[#182168] text-[#182168] bg-blue-50/50'
+                ? 'border-[#182168] text-[#182168] bg-[#4D99D3]/15'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -344,7 +344,7 @@ export default function ScheduleImportModal({
                   >
                     <Download size={13} /> Template CSV
                   </button>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4D99D3]/15 hover:bg-[#4D99D3]/25 text-[#1A499A] border border-[#1A499A]/30 text-xs font-bold cursor-pointer">
                     <Upload size={13} /> Upload CSV/TSV
                     <input
                       type="file"
@@ -361,14 +361,14 @@ export default function ScheduleImportModal({
                 onChange={(e) => setSheetText(e.target.value)}
                 rows={6}
                 placeholder={`Nama\t1\t2\t3\t4\t5\nBudi Santoso\tP\tP\tS\tM\tL\nSiti Aminah\tS\tM\tL\tP\tP`}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1A499A]/30"
+                className="w-full rounded-xl border border-[#E6E7E8] bg-[#F5F7FA] p-3 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1A499A]/30"
               />
 
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={handleParseSheet}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] text-white text-xs font-black uppercase tracking-wider"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] text-white text-xs font-semibold "
                 >
                   <CheckCircle2 size={14} /> Parse Data Sheet
                 </button>
@@ -376,12 +376,12 @@ export default function ScheduleImportModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-5 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-5 bg-[#F5F7FA] flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-slate-700">
-                    Unggah foto/screenshot tabel jadwal dinas atau tekan <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[10px]">Ctrl+V</kbd> langsung di sini.
+                    Unggah foto/screenshot tabel jadwal dinas atau tekan <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-xs">Ctrl+V</kbd> langsung di sini.
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Mendukung PNG, JPG, WEBP (maks. 10 MB). AI Vision akan membaca nama pegawai dan kode shift per tanggal.
                   </p>
                   <label className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer shadow-xs">
@@ -400,7 +400,7 @@ export default function ScheduleImportModal({
                     <img
                       src={ocrPreviewUrl}
                       alt="Preview Jadwal OCR"
-                      className="h-28 w-auto rounded-xl border border-slate-200 object-contain bg-white shadow-xs"
+                      className="h-28 w-auto rounded-xl border border-[#E6E7E8] object-contain bg-white shadow-xs"
                     />
                   </div>
                 )}
@@ -411,7 +411,7 @@ export default function ScheduleImportModal({
                   type="button"
                   disabled={!ocrFile || parsing}
                   onClick={handleRunOcr}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] disabled:opacity-50 text-white text-xs font-semibold "
                 >
                   {parsing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                   {parsing ? 'Membaca Tabel Jadwal...' : 'Jalankan OCR (AI Vision)'}
@@ -422,25 +422,25 @@ export default function ScheduleImportModal({
 
           {/* Preview & Mapping Table */}
           {parsedRows.length > 0 && (
-            <div className="border-t border-slate-200 pt-4 space-y-3">
+            <div className="border-t border-[#E6E7E8] pt-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#182168] font-bold">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#4D99D3]/15 text-[#182168] font-bold">
                     {parsedRows.length} Baris Terbaca
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#8DC341]/20 text-[#3f7a2c] font-bold">
                     {stats.matchedRows} Pegawai Cocok
                   </span>
                   <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">
                     {stats.validCells} Sel Shift Valid
                   </span>
                   {stats.doubleCells > 0 && (
-                    <span className="px-2.5 py-1 rounded-lg bg-yellow-50 text-yellow-800 border border-yellow-200 font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FAC016]/20 text-[#7a5a00] border border-[#FAC016]/30 font-bold">
                       {stats.doubleCells} Sel 2 Shift
                     </span>
                   )}
                   {stats.unknownCodes > 0 && (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold inline-flex items-center gap-1">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FAC016]/20 text-[#7a5a00] border border-[#FAC016]/30 font-bold inline-flex items-center gap-1">
                       <AlertTriangle size={12} /> {stats.unknownCodes} Kode Tidak Dikenal (akan dilewati)
                     </span>
                   )}
@@ -449,25 +449,25 @@ export default function ScheduleImportModal({
                 <select
                   value={importMode}
                   onChange={(e) => setImportMode(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700"
+                  className="bg-[#F5F7FA] border border-[#E6E7E8] rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700"
                 >
                   <option value="overwrite">Timpa sel yang sudah terisi</option>
                   <option value="fill_empty">Hanya isi sel yang kosong</option>
                 </select>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-auto max-h-72">
+              <div className="border border-[#E6E7E8] rounded-xl overflow-auto max-h-72">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-200">
+                  <thead className="bg-[#F5F7FA] sticky top-0 z-10 border-b border-[#E6E7E8]">
                     <tr>
-                      <th className="px-3 py-2 font-black text-slate-600 whitespace-nowrap">Nama Sumber</th>
-                      <th className="px-3 py-2 font-black text-slate-600 whitespace-nowrap">Cocokkan Pegawai Sistem</th>
-                      <th className="px-3 py-2 font-black text-slate-600">Preview Shift (Tgl 1–{daysInMonth})</th>
+                      <th className="px-3 py-2 font-semibold text-slate-600 whitespace-nowrap">Nama Sumber</th>
+                      <th className="px-3 py-2 font-semibold text-slate-600 whitespace-nowrap">Cocokkan Pegawai Sistem</th>
+                      <th className="px-3 py-2 font-semibold text-slate-600">Preview Shift (Tgl 1–{daysInMonth})</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E6E7E8]">
                     {parsedRows.map((row, idx) => (
-                      <tr key={idx} className={!row.matchedUserId ? 'bg-amber-50/40' : ''}>
+                      <tr key={idx} className={!row.matchedUserId ? 'bg-[#FAC016]/20' : ''}>
                         <td className="px-3 py-2 font-semibold text-slate-700 whitespace-nowrap">
                           {row.sourceName}
                         </td>
@@ -482,8 +482,8 @@ export default function ScheduleImportModal({
                             }}
                             className={`w-56 rounded-lg border px-2 py-1 text-xs font-semibold ${
                               row.matchedUserId
-                                ? 'border-slate-200 bg-white text-slate-800'
-                                : 'border-amber-300 bg-amber-50 text-amber-800'
+                                ? 'border-[#E6E7E8] bg-white text-slate-800'
+                                : 'border-[#FAC016]/30 bg-[#FAC016]/20 text-[#7a5a00]'
                             }`}
                           >
                             <option value="">-- Lewati Baris Ini --</option>
@@ -516,8 +516,8 @@ export default function ScheduleImportModal({
                                   key={d}
                                   title={`Tgl ${d}: ${label}${meta ? ` (${meta.name}${meta2 ? ` + ${meta2.name}` : ''})` : ''}`}
                                   style={style}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${
-                                    cell.code2 ? 'border-yellow-400 ring-1 ring-yellow-300' : 'border-slate-300'
+                                  className={`px-1.5 py-0.5 rounded text-xs font-semibold border ${
+                                    cell.code2 ? 'border-[#FAC016] ring-1 ring-[#FAC016]' : 'border-slate-300'
                                   }`}
                                 >
                                   {d}:{label}
@@ -528,7 +528,7 @@ export default function ScheduleImportModal({
                               <span
                                 key={`iss-${iss.day}`}
                                 title={iss.message}
-                                className="px-1.5 py-0.5 rounded text-[10px] font-black border bg-red-100 text-red-700 border-red-300"
+                                className="px-1.5 py-0.5 rounded text-xs font-semibold border bg-[#DD101A]/10 text-[#DD101A] border-[#DD101A]/30"
                               >
                                 {iss.day}:{iss.raw} ✕
                               </span>
@@ -545,11 +545,11 @@ export default function ScheduleImportModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-[#E6E7E8] bg-[#F5F7FA] flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600"
+            className="px-4 py-2 rounded-xl bg-white border border-[#E6E7E8] hover:bg-slate-100 text-xs font-bold text-slate-600"
           >
             Batal
           </button>
@@ -557,7 +557,7 @@ export default function ScheduleImportModal({
             type="button"
             disabled={applying || stats.matchedRows === 0 || stats.validCells === 0}
             onClick={handleApplyToMatrix}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#60A945] hover:bg-[#4e8f37] disabled:opacity-50 text-white text-xs font-semibold shadow-sm"
           >
             {applying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
             {applying ? 'Menyimpan...' : 'Terapkan ke Matriks'}

@@ -2,6 +2,9 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
+const auditLog = require('../utils/auditLog');
+const { handleRouteError } = require('../utils/security');
+const { assertCanManageAccount } = require('../utils/superadminGuard');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -38,8 +41,8 @@ async function syncForecasterTable(name, nip, ttdPath) {
   }
 }
 
-// GET /api/forecasters - Returns all forecaster/observer accounts (excluding admin/superadmin)
-router.get('/', async (req, res) => {
+// GET /api/forecasters (login; memuat NIP & TTD) - Returns all forecaster/observer accounts (excluding admin/superadmin)
+router.get('/', requireAuth, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, username, COALESCE(display_name, username) AS name, nip, ttd_path AS ttd, is_active_schedule
@@ -58,6 +61,7 @@ router.get('/', async (req, res) => {
 router.put('/:id', requireAuth, requireRole('admin'), async (req, res) => {
   const { name, nip, ttd } = req.body;
   try {
+    await assertCanManageAccount(req.user, req.params.id);
     const { rows } = await pool.query(
       `UPDATE admin_users
        SET display_name = COALESCE($1, display_name),
@@ -70,9 +74,10 @@ router.put('/:id', requireAuth, requireRole('admin'), async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: 'Forecaster tidak ditemukan' });
 
     await syncForecasterTable(rows[0].name, rows[0].nip, rows[0].ttd);
+    await auditLog(req, 'forecasters.update', { id: req.params.id, username: rows[0].username });
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 
@@ -80,6 +85,7 @@ router.put('/:id', requireAuth, requireRole('admin'), async (req, res) => {
 router.post('/:id/ttd', requireAuth, requireRole('admin'), uploadTtd.single('ttd'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'File gambar TTD diperlukan' });
+    await assertCanManageAccount(req.user, req.params.id);
     const mime = req.file.mimetype || 'image/png';
     const ttdUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
 
@@ -97,25 +103,28 @@ router.post('/:id/ttd', requireAuth, requireRole('admin'), uploadTtd.single('ttd
 
     await pool.query('UPDATE admin_users SET ttd_path = $1 WHERE id = $2', [ttdUrl, req.params.id]);
     await syncForecasterTable(oldRows[0].name, oldRows[0].nip, ttdUrl);
+    await auditLog(req, 'forecasters.ttd_upload', { id: req.params.id, name: oldRows[0].name });
 
     res.json({ message: 'TTD berhasil diunggah', ttd: ttdUrl });
   } catch (err) {
     console.error('Error uploading forecaster TTD:', err);
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 
 // DELETE /api/forecasters/:id
 router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
   try {
-    const { rowCount } = await pool.query(
-      `DELETE FROM admin_users WHERE id = $1 AND role = 'forecaster'`,
+    await assertCanManageAccount(req.user, req.params.id);
+    const { rows, rowCount } = await pool.query(
+      `DELETE FROM admin_users WHERE id = $1 AND role = 'forecaster' RETURNING username`,
       [req.params.id]
     );
     if (rowCount === 0) return res.status(404).json({ error: 'Forecaster tidak ditemukan' });
+    await auditLog(req, 'forecasters.delete', { id: req.params.id, username: rows[0].username });
     res.json({ message: 'Deleted successfully' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    handleRouteError(res, err);
   }
 });
 

@@ -1,13 +1,44 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { ConfirmModal } from '../../components/Modals';
+import { RefreshCw, TriangleAlert } from 'lucide-react';
+import { AdminPageActions, AdminTable, RowActions, SearchField } from '@/components/admin/ui';
+import { Badge, Button, fieldClass } from '@/components/form';
+
+// Sama dengan STATUS_QC & STATUS_SOSMED di server/utils/security.js.
+const QC_OPTIONS = ['NEED QC', 'QC PASS', 'REVISION', 'REJECTED'];
+const SOSMED_OPTIONS = ['Belum Terkirim', 'On Process', 'Ready for QC', 'Sending', 'Belum Dikonfirmasi', 'Terkirim', 'ERROR'];
+
+// Endpoint status memakai tanggal, jadi hanya untuk produk dengan satu record per tanggal.
+const STATUS_EDITABLE = new Set(['harian', 'mingguan', 'bandara']);
+
+// Status di luar daftar tetap ditampilkan apa adanya, bukan jatuh ke opsi pertama.
+const withCurrent = (options, value) => (!value || options.includes(value) ? options : [value, ...options]);
+
+const TYPE_LABELS = {
+  harian: 'Harian',
+  mingguan: 'Mingguan',
+  bandara: 'Bandara',
+  aerodrome: 'Aerodrome',
+  flight: 'Flight Document',
+  lewotobi: 'Lewotobi',
+  nowcasting: 'Nowcasting',
+};
+const typeLabel = (type) => TYPE_LABELS[type] || type;
+const labelOf = (row) => row.subType || typeLabel(row.type);
+const rowKeyOf = (row) => `${row.type}-${row.recordId ?? row.tglId}`;
 
 export default function AdminHistory() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, row: null });
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'superadmin' || (Array.isArray(user?.roles) && user.roles.includes('superadmin'));
 
   const loadData = async () => {
     setLoading(true);
@@ -16,7 +47,7 @@ export default function AdminHistory() {
       setData(res);
     } catch (e) {
       console.error(e);
-      showToast('Gagal memuat history data', 'error');
+      showToast('Gagal memuat riwayat produk', 'error');
     } finally {
       setLoading(false);
     }
@@ -33,20 +64,20 @@ export default function AdminHistory() {
   const handleUpdateQC = async (row, newStatus) => {
     try {
       await api.updateQCStatus(row.tglId, newStatus, row.type);
-      showToast(`QC status ${row.tglId} diperbarui!`, 'success');
+      showToast(`Status QC ${row.tglId} diperbarui`, 'success');
       await loadData();
     } catch (e) {
-      showToast('Gagal update QC: ' + e.message, 'error');
+      showToast('Gagal mengubah status QC: ' + e.message, 'error');
     }
   };
 
   const handleUpdateSosmed = async (row, newStatus) => {
     try {
       await api.updateSosmedStatus(row.tglId, newStatus, row.type);
-      showToast(`Sosmed status ${row.tglId} diperbarui!`, 'success');
+      showToast(`Status sosmed ${row.tglId} diperbarui`, 'success');
       await loadData();
     } catch (e) {
-      showToast('Gagal update Sosmed: ' + e.message, 'error');
+      showToast('Gagal mengubah status sosmed: ' + e.message, 'error');
     }
   };
 
@@ -55,143 +86,103 @@ export default function AdminHistory() {
     setConfirmModal({ isOpen: false, row: null });
     setLoading(true);
     try {
-      const targetId = row.type === 'aerodrome' || row.type === 'flight' ? row.recordId : row.tglId;
-      await api.deleteHistory(targetId, row.type);
-      showToast(`History ${row.subType || row.type.toUpperCase()} (${row.tglId}) berhasil dihapus!`, 'success');
+      // recordId = tanggal untuk Harian/Mingguan/Bandara, id record untuk lainnya.
+      await api.deleteHistory(row.recordId ?? row.tglId, row.type);
+      showToast(`${labelOf(row)} ${row.tglId} berhasil dihapus`, 'success');
       await loadData();
     } catch (e) {
-      showToast('Gagal menghapus history: ' + e.message, 'error');
+      showToast('Gagal menghapus riwayat: ' + e.message, 'error');
     } finally {
       setLoading(false);
     }
   };
 
+  const keyword = search.trim().toLowerCase();
+  const types = [...new Set(data.map((r) => r.type))];
+  const filtered = data
+    .filter((r) => (!typeFilter || r.type === typeFilter)
+      && (!keyword || [r.tglId, r.forecaster, labelOf(r)].some((v) => String(v || '').toLowerCase().includes(keyword))))
+    .map((r) => ({ ...r, rowKey: rowKeyOf(r) }));
+
+  const statusSelect = (row, label, value, options, onChange) => (
+    <select
+      value={value || ''}
+      onChange={(e) => onChange(row, e.target.value)}
+      aria-label={`${label} ${labelOf(row)} ${row.tglId}`}
+      className={fieldClass({ size: 'sm', className: 'min-w-[10rem]' })}
+    >
+      {!value && <option value="" disabled>-</option>}
+      {withCurrent(options, value).map((s) => <option key={s} value={s}>{s}</option>)}
+    </select>
+  );
+
+  const columns = [
+    { key: 'date', header: 'Tanggal', className: 'whitespace-nowrap font-semibold', render: (r) => r.tglId },
+    { key: 'type', header: 'Produk', className: 'whitespace-nowrap', render: (r) => <Badge tone="info">{labelOf(r)}</Badge> },
+    { key: 'forecaster', header: 'Forecaster', className: 'min-w-[12rem]', render: (r) => r.forecaster || '-' },
+    {
+      key: 'qc',
+      header: 'Status QC',
+      render: (r) => (STATUS_EDITABLE.has(r.type)
+        ? statusSelect(r, 'Status QC', r.statusQC, QC_OPTIONS, handleUpdateQC)
+        : <Badge>{r.lifecycleStatus || '-'}</Badge>),
+    },
+    {
+      key: 'sosmed',
+      header: 'Status sosmed',
+      render: (r) => (STATUS_EDITABLE.has(r.type)
+        ? statusSelect(r, 'Status sosmed', r.statusSosmed, SOSMED_OPTIONS, handleUpdateSosmed)
+        : <span className="text-slate-600">{r.statusSosmed || '-'}</span>),
+    },
+    ...(isSuperAdmin ? [{
+      key: 'actions',
+      header: 'Aksi',
+      align: 'right',
+      sticky: true,
+      render: (r) => <RowActions name={`${labelOf(r)} ${r.tglId}`} onDelete={() => handleDeleteRequest(r)} />,
+    }] : []),
+  ];
+
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl text-[15px] text-blue-700 font-medium flex items-start gap-3 shadow-sm mb-6">
-        <i className="fas fa-exclamation-triangle text-lg mt-0.5" />
-        <p className="leading-relaxed">
-          <b>Panel Penghapusan History</b>. Hati-hati! Menghapus data dari panel ini akan menghapus record secara permanen dari database. 
-          Gunakan fitur ini hanya jika ada kesalahan fatal data yang tidak bisa diperbaiki melalui tombol edit.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <AdminPageActions>
+        <Button variant="secondary" size="sm" icon={RefreshCw} loading={loading} onClick={loadData}>Muat Ulang</Button>
+      </AdminPageActions>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
-          <h2 className="text-xs font-black text-slate-700 uppercase tracking-widest flex items-center gap-2">
-            <i className="fas fa-trash-alt text-red-500" /> Manajemen Penghapusan Produk
-          </h2>
-          <button 
-            onClick={loadData}
-            className="w-8 h-8 rounded-full bg-white border shadow-sm flex items-center justify-center text-slate-400 hover:text-blue-600 transition"
-          >
-            <i className={`fas fa-sync-alt ${loading ? 'animate-spin text-blue-500' : ''}`} />
-          </button>
-        </div>
+      <p className="flex items-start gap-3 rounded-xl border border-[#FAC016]/50 bg-[#FAC016]/15 px-4 py-3 text-sm text-[#182168]">
+        <TriangleAlert size={18} className="shrink-0 mt-0.5 text-[#7a5a00]" aria-hidden="true" />
+        <span>
+          Perubahan status langsung tersimpan.{' '}
+          {isSuperAdmin
+            ? 'Menghapus riwayat bersifat permanen; gunakan hanya bila data tidak bisa diperbaiki lewat form produk.'
+            : 'Penghapusan riwayat hanya dapat dilakukan superadmin.'}
+        </span>
+      </p>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-slate-100 text-slate-500 uppercase font-black text-[10px] tracking-widest">
-              <tr>
-                <th className="py-3 px-5">Tgl Peringatan</th>
-                <th className="py-3 px-5">Pembuat</th>
-                <th className="py-3 px-5 text-center">Tipe Form</th>
-                <th className="py-3 px-5 text-center">Status QC</th>
-                <th className="py-3 px-5 text-center">Status Sosmed</th>
-                <th className="py-3 px-5 text-center">Tindakan Bahaya</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {data.length === 0 ? (
-                <tr>
-                  <td colSpan="6" className="py-8 text-center text-xs text-slate-400 italic">
-                    {loading ? 'Memuat data...' : 'Belum ada data produksi apapun.'}
-                  </td>
-                </tr>
-              ) : (
-                data.map((row, i) => (
-                  <tr key={`${i}-${row.tglId}`} className="hover:bg-red-50/30 transition">
-                    <td className="py-3 px-5 font-bold text-[15px] text-slate-700">
-                      {row.tglId}
-                    </td>
-                    <td className="py-3 px-5 text-[10px] font-medium text-slate-600">
-                      {row.forecaster}
-                    </td>
-                    <td className="py-3 px-5 text-center">
-                      <span className={`text-[10px] font-black tracking-widest px-2 py-1 rounded border ${
-                        row.type === 'harian' 
-                          ? 'bg-blue-50 text-blue-600 border-blue-200' 
-                          : row.type === 'aerodrome'
-                            ? 'bg-orange-50 text-orange-600 border-orange-200'
-                            : 'bg-indigo-50 text-indigo-600 border-indigo-200'
-                      }`}>
-                        {(row.subType || row.type).toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="py-3 px-5 text-center">
-                      {(row.type === 'aerodrome' || row.type === 'flight') ? (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded bg-slate-100 text-slate-600">
-                          {row.lifecycleStatus}
-                        </span>
-                      ) : (
-                       <select 
-                          value={row.statusQC} 
-                          onChange={(e) => handleUpdateQC(row, e.target.value)}
-                          className={`text-[10px] font-bold px-2 py-1 rounded border outline-hidden cursor-pointer transition-all ${
-                            row.statusQC === 'QC PASS' 
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                              : 'bg-amber-50 text-amber-600 border-amber-100'
-                          }`}
-                       >
-                          <option value="NEED QC">NEED QC</option>
-                          <option value="WAITING">WAITING</option>
-                          <option value="QC PASS">QC PASS</option>
-                          <option value="REVISI">REVISI</option>
-                       </select>
-                      )}
-                    </td>
-                    <td className="py-3 px-5 text-center">
-                      {(row.type === 'aerodrome' || row.type === 'flight') ? (
-                        <span className="text-[10px] text-slate-400">-</span>
-                      ) : (
-                       <select 
-                          value={row.statusSosmed} 
-                          onChange={(e) => handleUpdateSosmed(row, e.target.value)}
-                          className="text-[10px] font-bold px-2 py-1 rounded border border-slate-200 bg-white text-slate-500 outline-hidden cursor-pointer hover:border-blue-300 transition-all"
-                       >
-                          <option value="Belum Terkirim">Belum Terkirim</option>
-                          <option value="On Process">On Process</option>
-                          <option value="Ready for QC">Ready for QC</option>
-                          <option value="Sending">Sending</option>
-                          <option value="Terkirim">Terkirim</option>
-                          <option value="ERROR">ERROR</option>
-                       </select>
-                      )}
-                    </td>
-                    <td className="py-3 px-5 text-center">
-                       <button 
-                         onClick={() => handleDeleteRequest(row)}
-                         className="bg-white text-red-500 hover:bg-red-500 hover:text-white border border-red-100 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all flex items-center justify-center gap-1.5 mx-auto shadow-sm active:scale-95"
-                       >
-                         <i className="fas fa-trash-alt" /> Hapus Permanen
-                       </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <AdminTable
+        columns={columns}
+        rows={filtered}
+        rowKey="rowKey"
+        loading={loading}
+        emptyText={data.length > 0 ? 'Tidak ada riwayat yang cocok.' : 'Belum ada riwayat produk.'}
+        resetKey={`${keyword}|${typeFilter}`}
+        toolbar={(
+          <>
+            <SearchField value={search} onChange={setSearch} placeholder="Cari tanggal, forecaster, atau produk" className="w-full sm:w-80" />
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter produk" className={fieldClass({ size: 'sm', className: 'sm:!w-52' })}>
+              <option value="">Semua produk</option>
+              {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
+            </select>
+          </>
+        )}
+      />
 
-      <ConfirmModal 
+      <ConfirmModal
         isOpen={confirmModal.isOpen}
-        title="HAPUS PERMANEN"
-        message={`Yakin ingin menghapus ${confirmModal.row?.type.toUpperCase()} tanggal ${confirmModal.row?.tglId}? Tindakan ini TIDAK bisa dibatalkan!`}
+        title="Hapus Permanen"
+        message={confirmModal.row ? `Yakin ingin menghapus ${labelOf(confirmModal.row)} tanggal ${confirmModal.row.tglId}? Tindakan ini tidak bisa dibatalkan.` : ''}
         onConfirm={executeDelete}
         onCancel={() => setConfirmModal({ isOpen: false, row: null })}
-        confirmText="YA, Hapus Sekarang"
-        type="danger"
       />
     </div>
   );

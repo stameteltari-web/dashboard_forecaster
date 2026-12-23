@@ -2,6 +2,32 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { ConfirmModal } from '../../components/Modals';
+import { Plus } from 'lucide-react';
+import { AdminFormPanel, AdminPageActions, RowActions } from '@/components/admin/ui';
+import { Badge, Button, Field, FormCard, SegmentedTabs, fieldClass } from '@/components/form';
+
+const TABS = [
+  { id: 'shift_code', label: 'Per kode shift' },
+  { id: 'general', label: 'Umum (Pagi/Siang/Malam)' },
+];
+const SHIFTS = ['Pagi', 'Siang', 'Malam'];
+const EMPTY_FORM = { id: null, shift: 'Pagi', task: '' };
+
+/** Daftar tugas bernomor; renderActions(item, idx) = tombol di kanan baris. */
+function TaskList({ items, emptyText, renderActions }) {
+  if (items.length === 0) return <p className="py-6 text-center text-sm text-slate-600">{emptyText}</p>;
+  return (
+    <ol className="divide-y divide-[#E6E7E8]">
+      {items.map((item, idx) => (
+        <li key={item.id || idx} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+          <span className="w-6 h-6 shrink-0 rounded-full bg-[#1A499A]/10 text-[#1A499A] font-display text-xs font-semibold flex items-center justify-center">{idx + 1}</span>
+          <p className="flex-1 min-w-0 pt-0.5 text-sm text-[#182168] break-words">{item.task}</p>
+          <div className="shrink-0">{renderActions(item, idx)}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function AdminSOP() {
   const [activeTab, setActiveTab] = useState('shift_code'); // 'shift_code' | 'general'
@@ -13,8 +39,10 @@ export default function AdminSOP() {
   const [sops, setSops] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({ id: null, shift: 'Pagi', task: '' });
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
+  const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
 
   const loadData = async () => {
@@ -67,9 +95,22 @@ export default function AdminSOP() {
     await handleSaveShiftCodeTasks(nextTasks);
   };
 
+  const openCreate = (shift = 'Pagi') => {
+    setFormData({ ...EMPTY_FORM, shift });
+    setIsEditing(false);
+    setPanelOpen(true);
+  };
+
+  const closePanel = () => {
+    setPanelOpen(false);
+    setIsEditing(false);
+    setFormData(EMPTY_FORM);
+  };
+
   const handleEdit = (sop) => {
     setFormData({ id: sop.id, shift: sop.shift, task: sop.task });
     setIsEditing(true);
+    setPanelOpen(true);
   };
 
   const handleDelete = async (id) => {
@@ -90,6 +131,8 @@ export default function AdminSOP() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       if (isEditing) {
         await api.updateSOP(formData.id, { shift: formData.shift, task: formData.task });
@@ -98,245 +141,135 @@ export default function AdminSOP() {
         await api.createSOP({ shift: formData.shift, task: formData.task });
         showToast('SOP ditambahkan!', 'success');
       }
-      setIsEditing(false);
-      setFormData({ id: null, shift: 'Pagi', task: '' });
+      closePanel();
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan SOP', 'error');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  // Group by shifts
-  const groupedSops = {
-    'Pagi': sops.filter(s => s.shift === 'Pagi'),
-    'Siang': sops.filter(s => s.shift === 'Siang'),
-    'Malam': sops.filter(s => s.shift === 'Malam'),
-  };
+  const selectableCodes = shiftCodes.filter((c) => !c.is_protected_leave && c.code !== 'L');
+  const loadingText = <p className="py-6 text-center text-sm text-slate-600"><i className="fas fa-spinner fa-spin mr-2" aria-hidden="true" />Memuat data...</p>;
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('shift_code')}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-            activeTab === 'shift_code'
-              ? 'bg-[#182168] text-white shadow-sm'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          SOP per Kode Shift (Jadwal)
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('general')}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-            activeTab === 'general'
-              ? 'bg-[#182168] text-white shadow-sm'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          SOP Umum (Fallback Pagi/Siang/Malam)
-        </button>
+    <div className="space-y-5">
+      {activeTab === 'general' && (
+        <AdminPageActions>
+          <Button size="sm" icon={Plus} onClick={() => openCreate()}>Tambah Tugas</Button>
+        </AdminPageActions>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedTabs items={TABS} value={activeTab} onChange={setActiveTab} />
+        <p className="text-[13px] text-slate-600">
+          {activeTab === 'general' ? 'Dipakai bila petugas tidak punya jadwal terbit hari itu.' : 'Tampil di dashboard sesuai kode shift di jadwal dinas.'}
+        </p>
       </div>
 
       {activeTab === 'shift_code' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-            <h2 className="text-xs font-black uppercase tracking-widest text-slate-700">
-              Pilih Kode Shift
-            </h2>
-            <div className="grid grid-cols-3 gap-2 max-h-[420px] overflow-y-auto pr-1">
-              {shiftCodes.filter((c) => !c.is_protected_leave && c.code !== 'L').map((sc) => (
-                <button
-                  key={sc.code}
-                  type="button"
-                  onClick={() => setSelectedCode(sc.code)}
-                  style={{
-                    backgroundColor: selectedCode === sc.code ? '#182168' : sc.color_hex,
-                    color: selectedCode === sc.code ? '#ffffff' : sc.text_color_hex,
-                  }}
-                  className={`px-2 py-2 rounded-xl border text-xs font-black transition-all ${
-                    selectedCode === sc.code ? 'ring-2 ring-[#FAC016] border-[#182168]' : 'border-slate-300'
-                  }`}
-                  title={sc.name}
-                >
-                  {sc.code}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-            {activeShiftCodeObj ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                  <div>
-                    <span
-                      style={{
-                        backgroundColor: activeShiftCodeObj.color_hex,
-                        color: activeShiftCodeObj.text_color_hex,
-                      }}
-                      className="inline-block px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-black mr-2"
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <FormCard title="Kode shift" subtitle="Angka di bawah kode = jumlah tugas.">
+            {isLoading ? loadingText : (
+              <div className="grid grid-cols-4 lg:grid-cols-3 gap-2">
+                {selectableCodes.map((sc) => {
+                  const active = selectedCode === sc.code;
+                  return (
+                    <button
+                      key={sc.code}
+                      type="button"
+                      onClick={() => setSelectedCode(sc.code)}
+                      aria-pressed={active}
+                      title={sc.name}
+                      style={active ? undefined : { backgroundColor: sc.color_hex, color: sc.text_color_hex }}
+                      className={`rounded-xl border px-2 py-2 font-display text-sm font-semibold transition ${
+                        active ? 'bg-[#182168] border-[#182168] text-white ring-2 ring-[#FAC016]' : 'border-[#E6E7E8] hover:border-[#1A499A]'
+                      }`}
                     >
-                      {activeShiftCodeObj.code}
-                    </span>
-                    <span className="text-sm font-black text-[#182168]">
-                      {activeShiftCodeObj.name}
-                    </span>
-                  </div>
-                  <span className="text-xs font-bold text-slate-500">
-                    {activeShiftCodeObj.start_time ? `${activeShiftCodeObj.start_time.slice(0, 5)} - ${activeShiftCodeObj.end_time.slice(0, 5)} WITA` : '0 Jam'}
-                  </span>
-                </div>
+                      {sc.code}
+                      <span className="block text-xs font-medium">{(sc.sop_items || []).length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </FormCard>
 
+          <FormCard
+            className="lg:col-span-2"
+            title={activeShiftCodeObj ? `${activeShiftCodeObj.code} · ${activeShiftCodeObj.name}` : 'Tugas shift'}
+            actions={activeShiftCodeObj && (
+              <Badge>
+                {activeShiftCodeObj.start_time
+                  ? `${activeShiftCodeObj.start_time.slice(0, 5)}–${activeShiftCodeObj.end_time.slice(0, 5)} WITA`
+                  : 'Tanpa jam dinas'}
+              </Badge>
+            )}
+          >
+            {activeShiftCodeObj ? (
+              <div className="space-y-4">
                 <form onSubmit={handleAddCodeTask} className="flex gap-2">
                   <input
-                    type="text"
                     required
                     value={newCodeTask}
                     onChange={(e) => setNewCodeTask(e.target.value)}
-                    placeholder={`Tambah tugas SOP untuk shift ${activeShiftCodeObj.code}...`}
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    aria-label={`Tugas baru untuk shift ${activeShiftCodeObj.code}`}
+                    placeholder={`Tugas baru untuk shift ${activeShiftCodeObj.code}`}
+                    className={fieldClass()}
                   />
-                  <button
-                    type="submit"
-                    disabled={savingCodeSop}
-                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50"
-                  >
-                    Tambah
-                  </button>
+                  <Button type="submit" icon={Plus} loading={savingCodeSop}>Tambah</Button>
                 </form>
-
-                <ul className="divide-y divide-slate-100">
-                  {(activeShiftCodeObj.sop_items || []).length === 0 ? (
-                    <li className="py-8 text-center text-xs text-slate-400 italic">
-                      Belum ada SOP spesifik untuk kode shift {activeShiftCodeObj.code}.
-                    </li>
-                  ) : (
-                    (activeShiftCodeObj.sop_items || []).map((item, idx) => (
-                      <li key={item.id || idx} className="py-3 flex items-center gap-3">
-                        <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-700 text-[10px] font-black flex items-center justify-center">
-                          {idx + 1}
-                        </span>
-                        <span className="flex-1 text-sm font-medium text-slate-700">{item.task}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCodeTask(idx)}
-                          disabled={savingCodeSop}
-                          className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100"
-                        >
-                          <i className="fas fa-trash"></i>
-                        </button>
-                      </li>
-                    ))
+                <TaskList
+                  items={activeShiftCodeObj.sop_items || []}
+                  emptyText={`Belum ada SOP khusus untuk shift ${activeShiftCodeObj.code}.`}
+                  renderActions={(item, idx) => (
+                    <RowActions name={`tugas ${idx + 1}`} onDelete={savingCodeSop ? undefined : () => handleDeleteCodeTask(idx)} />
                   )}
-                </ul>
-              </>
-            ) : (
-              <div className="py-12 text-center text-xs text-slate-400">Pilih kode shift di sebelah kiri.</div>
-            )}
-          </div>
+                />
+              </div>
+            ) : isLoading ? loadingText : <p className="py-6 text-center text-sm text-slate-600">Pilih kode shift.</p>}
+          </FormCard>
         </div>
       ) : (
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Form Modal/Card */}
-        <div className="w-full md:w-1/3">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sticky top-24">
-            <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
-              <i className="fas fa-tasks text-blue-500"></i>
-              {isEditing ? 'Edit Tugas SOP' : 'Tambah Tugas SOP'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Shift Jaga</label>
-                <select 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                  value={formData.shift}
-                  onChange={(e) => setFormData({...formData, shift: e.target.value})}
-                >
-                  <option value="Pagi">Shift Pagi</option>
-                  <option value="Siang">Shift Siang</option>
-                  <option value="Malam">Shift Malam</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Deskripsi Tugas</label>
-                <textarea 
-                   required
-                   rows="4"
-                   value={formData.task}
-                   onChange={e => setFormData({ ...formData, task: e.target.value })}
-                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none resize-none"
-                   placeholder="Contoh: Mengirim Prospek Cuaca ke Provinsi..."
-                ></textarea>
-              </div>
-              
-              <div className="pt-2 flex gap-2">
-                <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[10px] py-3 rounded-xl shadow-md transition-all active:scale-95">
-                  <i className="fas fa-save mr-1"></i> Simpan
-                </button>
-                {isEditing && (
-                  <button 
-                    type="button" 
-                    onClick={() => { setIsEditing(false); setFormData({ id: null, shift: 'Pagi', task: '' }); }}
-                    className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
-                  >
-                    Batal
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
-        </div>
-
-        {/* Table View Component */}
-        <div className="w-full md:w-2/3 space-y-6">
-          {isLoading ? (
-             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center text-slate-400">
-               <i className="fas fa-circle-notch fa-spin text-2xl text-blue-500 mb-3" /><br/>
-               Memuat Standar Operasional Prosedur...
-             </div>
-          ) : (
-            Object.keys(groupedSops).map(shift => (
-              <div key={shift} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="bg-slate-50 px-6 py-3 border-b border-slate-100">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 flex items-center gap-2">
-                    <i className="fas fa-clock text-blue-500"></i> SHIFT {shift.toUpperCase()}
-                  </h3>
-                </div>
-                <ul className="divide-y divide-slate-50">
-                  {groupedSops[shift].length === 0 ? (
-                    <li className="p-6 text-center text-xs text-slate-400 italic">Belum ada tugas untuk shift ini.</li>
-                  ) : (
-                    groupedSops[shift].map((sop, idx) => (
-                      <li key={sop.id} className="p-4 hover:bg-blue-50/50 transition-colors flex items-start gap-4">
-                        <span className="w-6 h-6 shrink-0 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-[10px] font-black">{idx + 1}</span>
-                        <p className="flex-1 text-sm font-medium text-slate-700 mt-0.5">{sop.task}</p>
-                        <div className="flex gap-2 shrink-0">
-                          <button onClick={() => handleEdit(sop)} className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white transition-all text-xs border border-amber-100 shadow-sm">
-                            <i className="fas fa-edit"></i>
-                          </button>
-                          <button onClick={() => handleDelete(sop.id)} className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100 shadow-sm">
-                            <i className="fas fa-trash"></i>
-                          </button>
-                        </div>
-                      </li>
-                    ))
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+          {SHIFTS.map((shift) => (
+            <FormCard
+              key={shift}
+              title={`Shift ${shift}`}
+              actions={<Button variant="secondary" size="sm" icon={Plus} onClick={() => openCreate(shift)} aria-label={`Tambah tugas shift ${shift}`}>Tambah</Button>}
+            >
+              {isLoading ? loadingText : (
+                <TaskList
+                  items={sops.filter((s) => s.shift === shift)}
+                  emptyText="Belum ada tugas untuk shift ini."
+                  renderActions={(sop, idx) => (
+                    <RowActions name={`tugas ${idx + 1} shift ${shift}`} onEdit={() => handleEdit(sop)} onDelete={() => handleDelete(sop.id)} />
                   )}
-                </ul>
-              </div>
-            ))
-          )}
+                />
+              )}
+            </FormCard>
+          ))}
         </div>
-      </div>
       )}
 
-      <ConfirmModal 
+      {panelOpen && (
+        <AdminFormPanel title={isEditing ? 'Edit Tugas SOP' : 'Tambah Tugas SOP'} onClose={closePanel} onSubmit={handleSubmit} saving={isSaving}>
+          <Field label="Shift" htmlFor="sop-shift">
+            <select id="sop-shift" value={formData.shift} onChange={(e) => setFormData({ ...formData, shift: e.target.value })} className={fieldClass()}>
+              {SHIFTS.map((sh) => <option key={sh} value={sh}>Shift {sh}</option>)}
+            </select>
+          </Field>
+          <Field label="Tugas" htmlFor="sop-task" required>
+            <textarea id="sop-task" required rows={5} value={formData.task} onChange={(e) => setFormData({ ...formData, task: e.target.value })} placeholder="Contoh: Mengirim Prospek Cuaca ke Provinsi" className={fieldClass({ className: 'resize-y' })} />
+          </Field>
+        </AdminFormPanel>
+      )}
+
+      <ConfirmModal
         isOpen={confirmModal.isOpen}
-        title="Hapus Titik SOP"
-        message="Yakin ingin menghapus tugas ini dari SOP? Tindakan ini bersifat permanen."
+        title="Hapus Tugas SOP"
+        message="Yakin ingin menghapus tugas ini dari SOP? Tindakan ini tidak bisa dibatalkan."
         onConfirm={executeDelete}
         onCancel={() => setConfirmModal({ isOpen: false, id: null })}
       />

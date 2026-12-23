@@ -31,7 +31,7 @@ router.get('/', (req, res) => {
 });
 
 // GET /api/dashboard-products/katim-forecaster
-router.get('/katim-forecaster', async (req, res) => {
+router.get('/katim-forecaster', requireAuth, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, username, COALESCE(display_name, username) AS name, nip, ttd_path AS ttd

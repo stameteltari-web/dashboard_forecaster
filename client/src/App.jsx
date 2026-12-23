@@ -30,6 +30,8 @@ const ForecasterProfilePage = lazyWithRetry(() => import('@/pages/ForecasterProf
 
 // Admin Pages
 const AdminLayout = lazyWithRetry(() => import('@/components/layout/AdminLayout'));
+const AdminSummary = lazyWithRetry(() => import('@/pages/admin/AdminSummary'));
+const AdminAuditLog = lazyWithRetry(() => import('@/pages/admin/AdminAuditLog'));
 const AdminForecasters = lazyWithRetry(() => import('@/pages/admin/AdminForecasters'));
 const AdminSOP = lazyWithRetry(() => import('@/pages/admin/AdminSOP'));
 const AdminSchedules = lazyWithRetry(() => import('@/pages/admin/AdminSchedules'));
@@ -109,7 +111,8 @@ export default function App() {
 
             {/* Protected Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<Navigate to="/admin/users" replace />} />
+              <Route index element={<AdminSummary />} />
+              <Route path="audit-log" element={<AdminAuditLog />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="forecasters" element={<AdminForecasters />} />
               <Route path="sop" element={<AdminSOP />} />

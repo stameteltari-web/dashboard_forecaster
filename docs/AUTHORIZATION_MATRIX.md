@@ -9,6 +9,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 - `requireAuth` memverifikasi JWT; role diambil dari **payload token**, bukan DB → perubahan role baru berlaku setelah login ulang **[FAKTA]**.
 - `requireRole(...roles)`: lolos bila user punya salah satu role yang diminta, atau `superadmin` **[FAKTA]**.
 - Tidak ada lock akun / MFA; rate limit login 10 percobaan / 15 menit per IP **[FAKTA]**.
+- Login berhasil dan password salah (untuk username yang ada) dicatat di `audit_logs` sejak 2026-12-23. IP pengguna (audit log & rate limit) diambil dari `X-Forwarded-For` sesuai jumlah proxy di `TRUST_PROXY_HOPS`, lihat [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) §3.
 
 ## 2. Role
 | Role | Keterangan |
@@ -27,15 +28,17 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 
 | Kelompok endpoint | Publik | forecaster/observer/teknisi | admin | superadmin |
 |---|---|---|---|---|
-| Recall produk (GET daily/weekly/bandara recall), dashboard arsip, ticker, quick links, logbook GET, assets GET & proxy, display GET, nowcasting GET, forecasters GET, templates GET, auto-format GET, sop GET, sosmed config GET, aerodrome list/pdf, dashboard-products GET, taf performance | P | ✔ | ✔ | ✔ |
+| Recall produk (GET daily/weekly/bandara recall), dashboard arsip, ticker, quick links, logbook GET, assets GET & proxy, display GET, nowcasting GET, templates GET, auto-format GET, sop GET, sosmed config GET, aerodrome list/pdf, dashboard-products GET, taf performance | P | ✔ | ✔ | ✔ |
 | Simpan produk (daily/weekly/bandara/aerodrome/flight-doc/nowcasting), muat data Bandara terakhir (`GET /bandara/latest`), prospek Mingguan sebelumnya (`GET /weekly/previous`), input terakhir Cari Template (`GET /daily|weekly|bandara/recent`), preview infografis Bandara (`POST /bandara/preview-infographic`), PDF, QC approve/update, sosmed send/publish/status/resume/whatsapp, logbook POST, AI analyze, render & ekspor PNG/ZIP infografis arsip, daftar grup infografis aktif (`GET /dashboard/infographic-groups`), upload gambar fenomena, arsip terpaginasi/riwayat/versi/ekspor CSV & catat unduhan (`/dashboard/archive*`), status produksi dashboard (`GET /dashboard/production-status`) | — | ✔ | ✔ | ✔ |
+| Data ber-NIP/TTD: `GET /forecasters`, `/dashboard-products/katim-forecaster`, `/aerodrome/default-verifikator` (sejak 2026-12-23) | — | ✔ | ✔ | ✔ |
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
 | TAF/METAR DB CRUD, sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca kecuali `sync-metar` yang mengisi Data METAR dari n8n) | — | ✔ | ✔ | ✔ |
 | Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |
 | Re-assign TAF/METAR yang sudah ter-assign | — | — | ✔ | ✔ |
 | Jadwal: `my`, `today-sop`, archives, PDF, shift-codes GET; tukar shift (ajukan, respon peer, batal) | — | ✔ | ✔ | ✔ |
 | Jadwal: kelola bulanan, publish/arsip, OCR, team leaders, SOP shift code; respon admin tukar shift | — | — | ✔ | ✔ |
-| Users (CRUD) | — | — | ✔ (hapus hanya forecaster; tidak dapat memberi superadmin) | ✔ |
+| Ringkasan admin & audit log (`GET /admin/summary`, `/admin/audit-logs`) | — | — | ✔ | ✔ |
+| Users (CRUD) | — | — | ✔ (hapus hanya forecaster; tidak dapat memberi superadmin; tidak dapat mengubah/menghapus akun superadmin) | ✔ |
 | Forecasters PUT/DELETE/TTD, quicklinks/ticker/display/sosmed config & caption-keys/caption-preview/dashboard-products/flight-doc defaults/infographics (termasuk grup & latar event)/database-webhooks-admin | — | — | ✔ | ✔ |
 | Info Cuaca Lewotobi (`/lewotobi/*`: opsi, data peta, daftar, preview, simpan, unduh PDF, hapus), data batas wilayah (`GET /geo/*`, hanya baca) | — | ✔ | ✔ | ✔ |
 | Nowcasting upload-map & map-config | — | — | — (bug, lihat §5) | ✔ |
@@ -66,5 +69,7 @@ Penjagaan UI hanya kosmetik; otorisasi sebenarnya ada di server.
 | 6 | **`POST /api/webhook/callback`** lolos bila `N8N_SECRET_KEY` kosong | **Diterima selama development** (n8n belum mengirim key). Wajib diaktifkan sebelum produksi |
 | 7 | **`taf-db`/`metar-db` webhook** tanpa secret bila DB & env kosong | Sama dengan #6 |
 | 8 | `GET /api/auth/forecasters` publik (dropdown login) | Belum dibahas |
+| 9 | Admin biasa dapat mengubah password/role atau menghapus akun superadmin | **Diperbaiki** (2026-12-23): `assertCanManageAccount` di `routes/users.js` & `routes/forecasters.js` → 403 |
+| 10 | NIP & TTD dapat diambil tanpa login lewat 3 endpoint GET | **Diperbaiki** (2026-12-23): wajib login |
 
 Perubahan perilaku akses tetap **memerlukan persetujuan pemilik project**.

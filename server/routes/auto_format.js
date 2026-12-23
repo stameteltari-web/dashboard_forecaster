@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
 
 const DEFAULT_FORMS = ['harian', 'mingguan', 'bandara', 'aerodrome', 'flight'];
 
@@ -23,6 +24,7 @@ router.post('/', requireAuth, async (req, res) => {
       'INSERT INTO auto_format_rules (word, format_type, applied_forms) VALUES ($1, $2, $3) RETURNING *',
       [word, format_type, JSON.stringify(forms)]
     );
+    await auditLog(req, 'auto_format.create', { id: rows[0].id, word, format_type });
     res.json(rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -39,6 +41,7 @@ router.put('/:id', requireAuth, async (req, res) => {
       [word, format_type, JSON.stringify(forms), req.params.id]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Data not found' });
+    await auditLog(req, 'auto_format.update', { id: req.params.id, word, format_type });
     res.json(rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -50,6 +53,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
   try {
     const { rowCount } = await pool.query('DELETE FROM auto_format_rules WHERE id = $1', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'Data not found' });
+    await auditLog(req, 'auto_format.delete', { id: req.params.id });
     res.json({ message: 'Deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -27,6 +27,11 @@ process.on('unhandledRejection', (reason, promise) => {
 const app = express();
 const PORT = process.env.PORT || 8000;
 
+// Jumlah reverse proxy di depan Express, agar req.ip (rate limit & audit log) berisi IP pengguna, bukan IP nginx.
+// Jangan diisi lebih besar dari jumlah proxy sebenarnya: X-Forwarded-For dari pengguna jadi bisa dipalsukan.
+const trustProxyHops = parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
+if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
+
 // Rate Limiters
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -91,6 +96,7 @@ app.use('/api/taf-verification/ai-summary', aiLimiter);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/admin', require('./routes/admin'));
 app.use('/api/forecasters', require('./routes/forecasters'));
 app.use('/api/daily', require('./routes/daily'));
 app.use('/api/weekly', require('./routes/weekly'));

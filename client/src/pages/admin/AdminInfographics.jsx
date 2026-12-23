@@ -294,32 +294,15 @@ export default function AdminInfographics({ lockedFormId = null }) {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in-up">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#1A499A] text-white flex items-center justify-center shadow-md">
-            <Layers size={22} />
-          </div>
-          <div>
-            <h1 className="text-lg font-black text-[#182168] tracking-tight">
-              Template Infografis EJS
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Kelola slide carousel infografis (1080×1350px) yang terhubung dengan form dinamis sistem.
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <div className="space-y-6 animate-fade-in-up">
       {/* Form Selector Cards */}
       {!lockedFormId && (
       <div>
-        <h2 className="text-[11px] font-black uppercase tracking-widest text-slate-500 mb-3 ml-1">
+        <h2 className="text-xs font-semibold text-slate-500 mb-3 ml-1">
           Pilih Form Sumber Data
         </h2>
         {isLoadingForms ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] p-8 text-center text-xs text-slate-500">
             Memuat daftar form...
           </div>
         ) : (
@@ -333,21 +316,21 @@ export default function AdminInfographics({ lockedFormId = null }) {
                   onClick={() => setSelectedFormId(form.id)}
                   className={`text-left p-5 rounded-2xl border-2 transition-all ${
                     isSelected
-                      ? 'bg-blue-50/60 border-[#1A499A] shadow-md'
-                      : 'bg-white border-slate-200 hover:border-blue-300'
+                      ? 'bg-[#4D99D3]/15 border-[#1A499A] shadow-md'
+                      : 'bg-white border-[#E6E7E8] hover:border-[#1A499A]/30'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold uppercase">
+                      <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-xs font-bold uppercase">
                         {form.id}
                       </span>
-                      <h3 className="text-sm font-black text-[#182168] mt-2">{form.label}</h3>
+                      <h3 className="text-sm font-semibold text-[#182168] mt-2">{form.label}</h3>
                     </div>
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-black ${
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
                         form.slideCount > 0
-                          ? 'bg-emerald-100 text-emerald-700'
+                          ? 'bg-[#8DC341]/20 text-[#3f7a2c]'
                           : 'bg-slate-100 text-slate-500'
                       }`}
                     >
@@ -357,7 +340,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                   <p className="text-xs text-slate-500 mt-1.5 line-clamp-2">
                     {form.description}
                   </p>
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                  <div className="mt-3 pt-3 border-t border-[#E6E7E8] flex items-center justify-between text-xs text-slate-500 font-semibold">
                     <span>{form.fields?.length || 0} Variabel Input</span>
                     <span>{form.activeCount} Aktif</span>
                   </div>
@@ -371,7 +354,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
       {/* Slides Management for Selected Form */}
       {selectedForm && !groupsReady && !isLoadingSlides && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="flex items-start gap-2 rounded-xl border border-[#FAC016]/30 bg-[#FAC016]/20 px-4 py-3 text-xs text-[#7a5a00]">
           <AlertTriangle size={15} className="mt-0.5 shrink-0" />
           <span>Fitur <b>grup infografis</b> dan <b>grup event</b> aktif setelah migration 035 dijalankan (<code>npm run db:migrate</code>). Sampai saat itu semua slide aktif dipakai seperti biasa.</span>
         </div>
@@ -380,12 +363,12 @@ export default function AdminInfographics({ lockedFormId = null }) {
       {selectedForm && (
         <div className={groupsReady ? 'grid gap-6 lg:grid-cols-[290px_minmax(0,1fr)] items-start' : ''}>
         {groupsReady && (
-          <aside className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-100 bg-slate-50/60">
-              <h2 className="text-[11px] font-black uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+          <aside className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-[#E6E7E8] bg-[#F5F7FA]">
+              <h2 className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
                 <FolderOpen size={13} /> Grup Infografis
               </h2>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Grup aktif bila minimal 1 halamannya aktif. Bila lebih dari 1 grup aktif ({activeGroupCount} sekarang), pengguna memilih grup saat preview, unduh, dan kirim sosmed.
               </p>
             </div>
@@ -398,20 +381,20 @@ export default function AdminInfographics({ lockedFormId = null }) {
                       type="button"
                       onClick={() => setSelectedGroupId(g.id)}
                       className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors ${
-                        isSel ? 'border-[#1A499A] bg-blue-50/70' : 'border-transparent hover:bg-slate-50'
+                        isSel ? 'border-[#1A499A] bg-[#4D99D3]/15' : 'border-transparent hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${g.isActive ? 'bg-emerald-500' : 'bg-slate-300'}`} title={g.isActive ? 'Aktif' : 'Tidak aktif'} />
-                        {g.kind === 'event' && <Sparkles size={13} className="text-amber-500 shrink-0" />}
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${g.isActive ? 'bg-[#60A945]' : 'bg-slate-300'}`} title={g.isActive ? 'Aktif' : 'Tidak aktif'} />
+                        {g.kind === 'event' && <Sparkles size={13} className="text-[#7a5a00] shrink-0" />}
                         <span className="text-xs font-bold text-slate-800 truncate">{g.name}</span>
                         {g.isDefault && (
-                          <span className="ml-auto shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-black uppercase">
+                          <span className="ml-auto shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#FAC016]/20 text-[#7a5a00] text-xs font-semibold ">
                             <Star size={9} /> Bawaan
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5 pl-4">
+                      <p className="text-xs text-slate-500 mt-0.5 pl-4">
                         {g.kind === 'event'
                           ? `Event · dasar: ${g.baseName || '—'} · ${g.eventEnabled ? 'ON' : 'OFF'}`
                           : `${g.activeCount}/${g.slideCount} halaman aktif`}
@@ -421,21 +404,21 @@ export default function AdminInfographics({ lockedFormId = null }) {
                 );
               })}
             </ul>
-            <div className="p-3 border-t border-slate-100 space-y-2">
+            <div className="p-3 border-t border-[#E6E7E8] space-y-2">
               <input
                 type="text"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 maxLength={100}
                 placeholder="Nama grup (mis. Lama, HUT RI)"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+                className="w-full bg-white border border-[#E6E7E8] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
               />
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={!newGroupName.trim() || Boolean(groupBusy)}
                   onClick={() => handleCreateGroup('normal')}
-                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-[#1A499A] hover:bg-[#182168] text-white text-[11px] font-black uppercase disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-semibold disabled:opacity-50"
                 >
                   <Plus size={12} /> Grup
                 </button>
@@ -444,7 +427,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                   disabled={!newGroupName.trim() || Boolean(groupBusy)}
                   onClick={() => handleCreateGroup('event')}
                   title="Grup event: memakai halaman grup lain, hanya ganti latar belakang"
-                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black uppercase disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-[#FAC016] hover:bg-[#e5ad06] text-[#182168] text-xs font-semibold disabled:opacity-50"
                 >
                   <Sparkles size={12} /> Event
                 </button>
@@ -455,7 +438,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
         <div className="space-y-4 min-w-0">
         {selectedGroup && (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-3 flex flex-wrap items-center gap-2">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm px-5 py-3 flex flex-wrap items-center gap-2">
             {renaming?.id === selectedGroup.id ? (
               <form onSubmit={handleRenameGroup} className="flex items-center gap-2 mr-auto">
                 <input
@@ -463,16 +446,16 @@ export default function AdminInfographics({ lockedFormId = null }) {
                   value={renaming.name}
                   maxLength={100}
                   onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
-                  className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+                  className="bg-white border border-[#E6E7E8] rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
                 />
                 <button type="submit" disabled={groupBusy === 'rename'} className="px-3 py-1.5 rounded-lg bg-[#1A499A] text-white text-xs font-bold">Simpan</button>
-                <button type="button" onClick={() => setRenaming(null)} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600">Batal</button>
+                <button type="button" onClick={() => setRenaming(null)} className="px-3 py-1.5 rounded-lg border border-[#E6E7E8] text-xs font-bold text-slate-600">Batal</button>
               </form>
             ) : (
-              <h2 className="mr-auto text-sm font-black text-[#182168] flex items-center gap-2">
-                {selectedGroup.kind === 'event' ? <Sparkles size={15} className="text-amber-500" /> : <FolderOpen size={15} className="text-[#1A499A]" />}
+              <h2 className="mr-auto text-sm font-semibold text-[#182168] flex items-center gap-2">
+                {selectedGroup.kind === 'event' ? <Sparkles size={15} className="text-[#7a5a00]" /> : <FolderOpen size={15} className="text-[#1A499A]" />}
                 Grup: {selectedGroup.name}
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${selectedGroup.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${selectedGroup.isActive ? 'bg-[#8DC341]/20 text-[#3f7a2c]' : 'bg-slate-100 text-slate-500'}`}>
                   {selectedGroup.isActive ? 'Aktif' : 'Tidak aktif'}
                 </span>
               </h2>
@@ -480,7 +463,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
             <button
               type="button"
               onClick={() => setRenaming({ id: selectedGroup.id, name: selectedGroup.name })}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E6E7E8] text-slate-600 hover:bg-slate-50 text-xs font-bold"
             >
               <Pencil size={12} /> Ubah nama
             </button>
@@ -489,7 +472,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                 type="button"
                 disabled={groupBusy === 'default'}
                 onClick={() => runGroup('default', () => api.updateInfographicGroup(selectedGroup.id, { isDefault: true }), `"${selectedGroup.name}" menjadi grup bawaan`)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 text-[11px] font-bold"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#FAC016]/30 text-[#7a5a00] hover:bg-[#FAC016]/40 text-xs font-bold"
               >
                 <Star size={12} /> Jadikan bawaan
               </button>
@@ -498,7 +481,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteGroup(selectedGroup)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-bold"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DD101A]/30 text-[#DD101A] hover:bg-[#DD101A]/20 text-xs font-bold"
               >
                 <Trash2 size={12} /> Hapus grup
               </button>
@@ -507,7 +490,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
         )}
 
         {selectedGroup?.kind === 'event' ? (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
             <p className="text-xs text-slate-500 mb-4">
               Grup event memakai halaman aktif grup dasar dan <b>hanya mengganti latar belakang</b>. Teks, tata letak, dan data tidak berubah.
             </p>
@@ -519,10 +502,10 @@ export default function AdminInfographics({ lockedFormId = null }) {
             />
           </div>
         ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-50/60">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-[#E6E7E8] flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[#F5F7FA]">
             <div>
-              <h2 className="text-sm font-black text-[#182168] uppercase tracking-wider flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#182168] flex items-center gap-2">
                 <FileCode2 size={16} className="text-[#1A499A]" />
                 Daftar Slide: {selectedForm.label}{selectedGroup ? ` · ${selectedGroup.name}` : ''}
               </h2>
@@ -538,12 +521,12 @@ export default function AdminInfographics({ lockedFormId = null }) {
                 value={newSlideName}
                 onChange={(e) => setNewSlideName(e.target.value)}
                 placeholder="Nama slide (misal: Slide 1 Cover)"
-                className="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A] w-56 sm:w-64"
+                className="bg-white border border-[#E6E7E8] rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A] w-56 sm:w-64"
               />
               <button
                 type="submit"
                 disabled={isCreating || !newSlideName.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A499A] hover:bg-[#182168] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A499A] hover:bg-[#182168] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors"
               >
                 <Plus size={14} />
                 {isCreating ? 'Membuat...' : 'Tambah Slide'}
@@ -553,16 +536,16 @@ export default function AdminInfographics({ lockedFormId = null }) {
 
           <div className="p-5">
             {isLoadingSlides ? (
-              <div className="py-12 text-center text-xs text-slate-400">
+              <div className="py-12 text-center text-xs text-slate-500">
                 Memuat daftar slide...
               </div>
             ) : visibleSlides.length === 0 ? (
-              <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+              <div className="py-12 text-center border-2 border-dashed border-[#E6E7E8] rounded-2xl">
                 <Layers size={32} className="mx-auto text-slate-300 mb-2" />
                 <p className="text-sm font-bold text-slate-600">
                   {groupsReady ? 'Belum ada halaman di grup ini' : 'Belum ada template slide EJS untuk form ini'}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Masukkan nama slide di atas lalu klik &quot;Tambah Slide&quot; untuk mulai mendesain.
                 </p>
               </div>
@@ -577,8 +560,8 @@ export default function AdminInfographics({ lockedFormId = null }) {
                     onDrop={() => handleDropOnSlide(slide.id)}
                     className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-all ${
                       draggedId === slide.id
-                        ? 'border-blue-400 bg-blue-50/50 opacity-75'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-[#1A499A] bg-[#4D99D3]/15 opacity-75'
+                        : 'border-[#E6E7E8] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -589,7 +572,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                         <GripVertical size={18} />
                       </span>
 
-                      <span className="w-8 h-8 rounded-lg bg-[#182168] text-white flex items-center justify-center text-xs font-black shrink-0">
+                      <span className="w-8 h-8 rounded-lg bg-[#182168] text-white flex items-center justify-center text-xs font-semibold shrink-0">
                         {slide.slide_order}
                       </span>
 
@@ -601,9 +584,9 @@ export default function AdminInfographics({ lockedFormId = null }) {
                           <button
                             type="button"
                             onClick={() => handleToggleActive(slide)}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                               slide.is_active
-                                ? 'bg-emerald-100 text-emerald-700'
+                                ? 'bg-[#8DC341]/20 text-[#3f7a2c]'
                                 : 'bg-slate-100 text-slate-500'
                             }`}
                           >
@@ -618,7 +601,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                             )}
                           </button>
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-500 mt-0.5">
                           Diperbarui: {new Date(slide.updated_at).toLocaleString('id-ID')}
                         </p>
                       </div>
@@ -631,7 +614,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                           onChange={(e) => handleMoveSlideGroup(slide, Number(e.target.value))}
                           title="Pindahkan ke grup"
                           aria-label="Pindahkan ke grup"
-                          className="max-w-[140px] bg-white border border-slate-200 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-600 focus:outline-none focus:border-[#1A499A]"
+                          className="max-w-[140px] bg-white border border-[#E6E7E8] rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:border-[#1A499A]"
                         >
                           {normalGroups.map((g) => (
                             <option key={g.id} value={g.id}>Grup: {g.name}</option>
@@ -643,7 +626,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                         onClick={() => moveSlide(idx, -1)}
                         disabled={idx === 0}
                         title="Naikkan urutan"
-                        className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                        className="p-2 rounded-lg border border-[#E6E7E8] text-slate-500 hover:bg-slate-50 disabled:opacity-30"
                       >
                         <ArrowUp size={14} />
                       </button>
@@ -652,7 +635,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                         onClick={() => moveSlide(idx, 1)}
                         disabled={idx === visibleSlides.length - 1}
                         title="Turunkan urutan"
-                        className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                        className="p-2 rounded-lg border border-[#E6E7E8] text-slate-500 hover:bg-slate-50 disabled:opacity-30"
                       >
                         <ArrowDown size={14} />
                       </button>
@@ -660,7 +643,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                       <button
                         type="button"
                         onClick={() => setEditingSlide(slide)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-bold transition-colors"
                       >
                         <Edit3 size={13} />
                         Buka Editor EJS
@@ -670,7 +653,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                         type="button"
                         onClick={() => handleDuplicateSlide(slide)}
                         title="Duplikat slide"
-                        className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        className="p-2 rounded-lg border border-[#E6E7E8] text-slate-600 hover:bg-slate-50"
                       >
                         <Copy size={14} />
                       </button>
@@ -679,7 +662,7 @@ export default function AdminInfographics({ lockedFormId = null }) {
                         type="button"
                         onClick={() => setConfirmDelete({ isOpen: true, slide })}
                         title="Hapus slide"
-                        className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                        className="p-2 rounded-lg border border-[#DD101A]/30 text-[#DD101A] hover:bg-[#DD101A]/20"
                       >
                         <Trash2 size={14} />
                       </button>

@@ -170,6 +170,7 @@ stateDiagram-v2
 
 ## 10. Pengguna & role
 - Role valid: `admin`, `superadmin`, `forecaster`, `observer`, `teknisi`; user dapat memiliki banyak role (`roles[]`) **[FAKTA]**.
+- Akun superadmin hanya dapat diubah atau dihapus oleh superadmin (2026-12-23) **[FAKTA]** (`utils/superadminGuard.js`).
 - Hanya superadmin yang dapat memberi role superadmin; admin (non-super) hanya dapat menghapus akun forecaster **[FAKTA]** (`routes/users.js`).
 - Divisi default diturunkan dari role (teknisi→TEKNISI, observer→OBSERVASI, forecaster→FORECAST, lainnya→MANAJEMEN); akun operasional otomatis ditambahkan ke `forecasters` **[FAKTA]**.
 - **Catatan**: migration 014 mengubah semua role `observer` menjadi `forecaster` **[FAKTA]**. Dulu terulang setiap migrate; dengan pencatat `schema_migrations` (setelah baseline) tidak lagi.
@@ -182,6 +183,10 @@ stateDiagram-v2
 - Riwayat (`product_activity_logs`) hanya **mencatat**; tidak mengubah upsert per `tgl_id`, alur QC, maupun alur sosmed **[FAKTA]**.
 - "Dibuat Oleh" = akun (`req.user`) yang menyimpan pertama kali dan tidak berubah saat diedit orang lain; "Terakhir Diedit" = akun terakhir yang menyimpan ulang isi. Status QC, sosmed, PDF, dan unduhan dicatat sebagai aktivitas terpisah dan **tidak** dihitung sebagai edit (permintaan pengguna: bedakan konten, status QC, dan unduhan).
 - Versi = snapshot isi tiap simpan; simpan beruntun oleh akun sama ≤ 10 menit (mis. auto-save) digabung. File PDF/PNG tidak berversi.
+
+## 11c. Audit log (2026-12-23)
+- `audit_logs` hanya bisa dibaca dari portal; tidak ada tombol hapus atau batas umur data **[FAKTA]**. Kegagalan mencatat tidak membatalkan aksi utama.
+- Password, hash, dan gambar TTD tidak boleh masuk `details`.
 
 ## 12. Hal yang belum dapat diverifikasi
 - Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

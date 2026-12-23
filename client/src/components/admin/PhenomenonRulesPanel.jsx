@@ -30,7 +30,7 @@ function ruleMatchesText(rule, text) {
 
 const slugify = (text) => String(text || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
-const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#1A499A] focus:outline-none focus:ring-2 focus:ring-[#1A499A]/15';
+const inputClass = 'w-full rounded-lg border border-[#E6E7E8] bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#1A499A] focus:outline-none focus:ring-2 focus:ring-[#1A499A]/15';
 const labelClass = 'block font-display text-xs font-semibold text-slate-600 mb-1';
 
 function sourceOf(rule) {
@@ -101,13 +101,13 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
   const invalid = rules.filter((r) => !r.keywords?.length).length;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+    <div className="space-y-4 rounded-2xl border border-[#E6E7E8] bg-[#F5F7FA] p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <ImagePlus size={16} className="text-[#1A499A]" />
             <h4 className="font-display text-sm font-bold text-[#182168]">Deteksi Gambar Fenomena — {formLabel}</h4>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${isCustom ? 'bg-[#FFF3E8] text-[#C2410C]' : 'bg-slate-100 text-slate-500'}`}>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${isCustom ? 'bg-[#FFF3E8] text-[#C2410C]' : 'bg-slate-100 text-slate-500'}`}>
               {isCustom ? 'Diubah admin' : 'Bawaan'}
             </span>
           </div>
@@ -123,7 +123,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
             <button
               type="button"
               onClick={() => setRules(null)}
-              className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+              className="flex items-center gap-1 rounded-xl border border-[#E6E7E8] bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
             >
               <RotateCcw size={13} /> Kembalikan bawaan
             </button>
@@ -138,15 +138,15 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
         </div>
       </div>
 
-      {loadError && <p className="text-xs font-semibold text-red-600">{loadError}</p>}
+      {loadError && <p className="text-xs font-semibold text-[#DD101A]">{loadError}</p>}
 
       <div className="space-y-3">
         {rules.map((rule, i) => {
           const src = sourceOf(rule);
           return (
-            <div key={`${rule.id}-${i}`} className={`rounded-xl border bg-white p-3 ${rule.enabled === false ? 'border-dashed border-slate-300 opacity-70' : 'border-slate-200'}`}>
+            <div key={`${rule.id}-${i}`} className={`rounded-xl border bg-white p-3 ${rule.enabled === false ? 'border-dashed border-slate-300 opacity-70' : 'border-[#E6E7E8]'}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-6 text-center text-xs font-bold text-slate-400">{i + 1}</span>
+                <span className="w-6 text-center text-xs font-bold text-slate-500">{i + 1}</span>
                 <input
                   value={rule.label}
                   onChange={(e) => setLabel(i, e.target.value)}
@@ -154,7 +154,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
                   className={`${inputClass} min-w-[200px] flex-1 font-semibold`}
                   aria-label="Nama fenomena"
                 />
-                <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-500" title="ID dipakai untuk nama file gambar upload; tidak berubah setelah disimpan">
+                <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500" title="ID dipakai untuk nama file gambar upload; tidak berubah setelah disimpan">
                   id: {rule.id}
                 </span>
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
@@ -165,9 +165,9 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
                   />
                   Aktif
                 </label>
-                <button type="button" onClick={() => moveRule(i, -1)} disabled={i === 0} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30" aria-label="Naikkan prioritas"><ArrowUp size={13} /></button>
-                <button type="button" onClick={() => moveRule(i, 1)} disabled={i === rules.length - 1} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30" aria-label="Turunkan prioritas"><ArrowDown size={13} /></button>
-                <button type="button" onClick={() => setRules(rules.filter((_, idx) => idx !== i))} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Hapus fenomena"><Trash2 size={13} /></button>
+                <button type="button" onClick={() => moveRule(i, -1)} disabled={i === 0} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label="Naikkan prioritas"><ArrowUp size={13} /></button>
+                <button type="button" onClick={() => moveRule(i, 1)} disabled={i === rules.length - 1} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label="Turunkan prioritas"><ArrowDown size={13} /></button>
+                <button type="button" onClick={() => setRules(rules.filter((_, idx) => idx !== i))} className="rounded-lg p-1.5 text-slate-500 hover:bg-[#DD101A]/20 hover:text-[#DD101A]" aria-label="Hapus fenomena"><Trash2 size={13} /></button>
               </div>
 
               <div className="mt-3 grid gap-3 md:grid-cols-3">
@@ -181,7 +181,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
                     className={inputClass}
                     placeholder={'bibit siklon\nsiklon'}
                   />
-                  {!fromLines(toLines(rule.keywords)).length && <p className="mt-1 text-[11px] font-semibold text-red-600">Wajib diisi; fenomena tanpa kata kunci tidak disimpan.</p>}
+                  {!fromLines(toLines(rule.keywords)).length && <p className="mt-1 text-xs font-semibold text-[#DD101A]">Wajib diisi; fenomena tanpa kata kunci tidak disimpan.</p>}
                 </div>
                 <div>
                   <label className={labelClass}>Kecualikan (tidak dihitung)</label>
@@ -198,7 +198,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
                   <label className={labelClass}>Sumber gambar</label>
                   <select value={src} onChange={(e) => setSource(i, e.target.value)} className={inputClass}>
                     <option value="manual">Upload manual saat infografis dibuat</option>
-                    <option value="asset">Atmosfer Assets (kunci aset)</option>
+                    <option value="asset">Citra Atmosfer (kunci aset)</option>
                     <option value="url">URL gambar (https)</option>
                   </select>
                   {src === 'asset' && (
@@ -207,7 +207,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
                   {src === 'url' && (
                     <input value={rule.image?.url || ''} onChange={(e) => updateRule(i, { image: { url: e.target.value } })} placeholder="https://…" className={`${inputClass} font-mono`} aria-label="URL gambar" />
                   )}
-                  <p className="text-[11px] text-slate-500">Gambar upload manual selalu didahulukan bila ada.</p>
+                  <p className="text-xs text-slate-500">Gambar upload manual selalu didahulukan bila ada.</p>
                 </div>
               </div>
             </div>
@@ -216,7 +216,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
         {!rules.length && <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-xs text-slate-500">Tidak ada fenomena — infografis tidak akan meminta gambar.</p>}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="rounded-xl border border-[#E6E7E8] bg-white p-3">
         <label className={`${labelClass} flex items-center gap-1.5`}><FlaskConical size={13} className="text-[#1A499A]" /> Uji deteksi (tempel poin, satu per baris)</label>
         <textarea rows={3} value={sample} onChange={(e) => setSample(e.target.value)} className={inputClass} placeholder={'Terdapat sirkulasi siklonik di Samudra Hindia selatan NTT\nBibit Siklon 93S terpantau di Laut Timor'} />
         {samplePoints.length > 0 && (
@@ -225,7 +225,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
               const hits = rules.filter((r) => ruleMatchesText({ ...r, keywords: fromLines(toLines(r.keywords)), excludeKeywords: fromLines(toLines(r.excludeKeywords)) }, p));
               return (
                 <li key={idx} className="flex flex-wrap items-start gap-2 text-xs">
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${hits.length ? 'bg-[#FFF3E8] text-[#C2410C]' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${hits.length ? 'bg-[#FFF3E8] text-[#C2410C]' : 'bg-slate-100 text-slate-500'}`}>
                     {hits.length ? hits.map((h) => h.label || h.id).join(', ') : 'Tidak terdeteksi'}
                   </span>
                   <span className="text-slate-600">{p}</span>
@@ -245,7 +245,7 @@ export default function PhenomenonRulesPanel({ formId, formLabel, currentSetting
         >
           <Save size={13} /> Simpan aturan fenomena
         </button>
-        {invalid > 0 && <span className="text-xs font-semibold text-red-600">{invalid} fenomena tanpa kata kunci akan dibuang saat disimpan.</span>}
+        {invalid > 0 && <span className="text-xs font-semibold text-[#DD101A]">{invalid} fenomena tanpa kata kunci akan dibuang saat disimpan.</span>}
       </div>
     </div>
   );

@@ -45,6 +45,8 @@ Import: `import { FormCard, Field, Button, Badge, SegmentedTabs, SessionBanner, 
 | `<SessionBanner restoredAt label onReset>` | Banner "Sesi sebelumnya dipulihkan" + **Mulai Baru** |
 | `ProductFormLayout` (`components/shared/`) | Kerangka form produk bertanggal: header sticky ringkas (`FormHeader`: tanggal + forecaster + Mulai Kerja + status + auto-save + slot `headerExtra` + tombol Preview/Simpan), banner sesi, isi. Tidak ada bar aksi di bawah form |
 
+**Halaman admin** (`client/src/components/admin/ui/`): judul otomatis dari `navConfig` (jangan menulis judul sendiri), tombol halaman lewat `<AdminPageActions>`, daftar memakai `<AdminTable>` + `<SearchField>`, tombol Edit/Hapus per baris memakai `<RowActions>`, tambah/edit memakai `<AdminFormPanel>`. Contoh: `pages/admin/AdminUsers.jsx`.
+
 Ikon: Font Awesome (`"fas fa-..."`) atau lucide (`icon={Save}`) — komponen menerima keduanya. Pertahankan ikon yang sudah dipakai halaman.
 
 ## 4. Tipografi

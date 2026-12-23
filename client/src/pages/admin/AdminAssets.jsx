@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ShieldCheck, Plus, X, AlertTriangle } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { AdminPageActions } from '@/components/admin/ui';
+import { Button } from '@/components/form';
 
 /**
  * Token Replacement logic (Shared/duplicated for preview)
@@ -150,38 +152,20 @@ export default function AdminAssets() {
       <div className="flex h-64 items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-[#1A499A]">
           <i className="fas fa-circle-notch fa-spin text-4xl"></i>
-          <span className="text-xs font-black tracking-widest uppercase text-slate-400">Memuat Konfigurasi...</span>
+          <span className="text-xs font-semibold text-slate-500">Memuat Konfigurasi...</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl animate-fade-in-up pb-20 space-y-6">
+    <div className="animate-fade-in-up pb-20 space-y-6">
+      <AdminPageActions>
+        <Button variant="secondary" size="sm" onClick={handleReset}>Kembalikan Bawaan</Button>
+      </AdminPageActions>
       <div className="bg-white rounded-2xl shadow-sm border border-[#E6E7E8] overflow-hidden">
-        <div className="bg-gradient-to-r from-[#182168]/[0.04] to-white px-8 py-6 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-black text-[#182168] tracking-tight">Konfigurasi Atmosfer Carousel</h2>
-            <p className="text-xs text-slate-500 font-medium mt-1">
-              Kelola daftar gambar di dashboard dan domain proxy yang diizinkan.
-            </p>
-          </div>
-          <div className="flex gap-2 items-center">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-4 py-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-[#DD101A] transition-colors"
-            >
-              Reset Default
-            </button>
-            <div className="w-12 h-12 bg-[#182168] rounded-xl flex items-center justify-center text-[#FAC016] text-xl shadow-xs">
-              <i className="fas fa-sliders"></i>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-8">
-          <div className="mb-6 flex gap-4 p-4 bg-[#4D99D3]/10 border border-[#4D99D3]/30 rounded-xl text-[15px] text-[#1A499A] font-medium leading-relaxed uppercase tracking-wider">
+        <div className="p-5">
+          <div className="mb-6 flex gap-4 p-4 bg-[#4D99D3]/10 border border-[#4D99D3]/30 rounded-xl text-[13px] text-[#1A499A] font-medium leading-relaxed ">
             <i className="fas fa-info-circle text-lg mt-0.5" />
             <div>
               Tag Dinamis (UTC): <code className="bg-white px-1.5 py-0.5 rounded text-[#182168] font-bold">{"{{today}}"}</code> {"(YYYYMMDD)"},
@@ -192,17 +176,17 @@ export default function AdminAssets() {
 
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* Proxy Allowlist Management */}
-            <div className="p-5 rounded-2xl border border-[#E6E7E8] bg-slate-50/70 space-y-4">
+            <div className="p-5 rounded-2xl border border-[#E6E7E8] bg-[#F5F7FA] space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#182168] text-[#8DC341] flex items-center justify-center shrink-0">
                     <ShieldCheck size={18} />
                   </div>
                   <div>
-                    <h3 className="text-xs font-black text-[#182168] uppercase tracking-widest">
-                      Allowlist Domain Proxy
+                    <h3 className="text-xs font-semibold text-[#182168] ">
+                      Domain Sumber Gambar yang Diizinkan
                     </h3>
-                    <p className="text-[15px] text-slate-500 font-medium">
+                    <p className="text-[13px] text-slate-500 font-medium">
                       Domain sumber gambar yang diizinkan dimuat melalui proxy server dashboard. Subdomain otomatis ikut diizinkan.
                     </p>
                   </div>
@@ -227,9 +211,9 @@ export default function AdminAssets() {
                 <button
                   type="button"
                   onClick={() => addHostToAllowlist(hostInput)}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-black uppercase tracking-wider transition-all active:scale-95 shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-semibold transition-all active:scale-95 shrink-0"
                 >
-                  <Plus size={15} /> Tambah Host
+                  <Plus size={15} /> Tambah Domain
                 </button>
               </div>
 
@@ -238,11 +222,11 @@ export default function AdminAssets() {
                 {envAllowedHosts.map((host) => (
                   <span
                     key={`env-${host}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182168]/10 border border-[#182168]/20 text-[15px] font-bold text-[#182168]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182168]/10 border border-[#182168]/20 text-[13px] font-bold text-[#182168]"
                     title="Dikonfigurasi di file .env server"
                   >
                     <span>{host}</span>
-                    <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-[#1A499A]">
+                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-white text-[#1A499A]">
                       .env
                     </span>
                   </span>
@@ -251,10 +235,10 @@ export default function AdminAssets() {
                 {allowedHosts.map((host) => (
                   <span
                     key={`db-${host}`}
-                    className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-xl bg-[#8DC341]/15 border border-[#60A945]/30 text-[15px] font-bold text-[#182168]"
+                    className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-xl bg-[#8DC341]/15 border border-[#60A945]/30 text-[13px] font-bold text-[#182168]"
                   >
                     <span>{host}</span>
-                    <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-[#60A945]">
+                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-white text-[#60A945]">
                       Admin
                     </span>
                     <button
@@ -269,7 +253,7 @@ export default function AdminAssets() {
                 ))}
 
                 {combinedAllowedHosts.length === 0 && (
-                  <span className="text-[15px] text-slate-400 italic">
+                  <span className="text-[13px] text-slate-500 italic">
                     Belum ada pembatasan host di konfigurasi.
                   </span>
                 )}
@@ -283,19 +267,19 @@ export default function AdminAssets() {
                 const hostAllowed = isHostAllowed(resolvedHost, combinedAllowedHosts);
 
                 return (
-                  <div key={idx} className="group bg-slate-50/50 border border-[#E6E7E8] rounded-2xl p-5 hover:border-[#4D99D3]/60 hover:bg-white transition-all shadow-sm">
+                  <div key={idx} className="group bg-[#F5F7FA] border border-[#E6E7E8] rounded-2xl p-5 hover:border-[#4D99D3]/60 hover:bg-white transition-all shadow-sm">
                     <div className="flex flex-col lg:flex-row gap-6">
                       {/* Input Area */}
                       <div className="flex-1 space-y-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-black text-[#1A499A] uppercase tracking-widest flex items-center gap-2">
-                            <i className="fas fa-hashtag"></i> Asset #{idx + 1}
+                          <span className="text-xs font-semibold text-[#1A499A] flex items-center gap-2">
+                            <i className="fas fa-hashtag"></i> Citra #{idx + 1}
                           </span>
                           <div className="flex items-center gap-3">
                             <button
                               type="button"
                               onClick={() => handleUpdateItem(idx, 'showOnDashboard', item.showOnDashboard === false)}
-                              className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors flex items-center gap-1.5 ${
+                              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors flex items-center gap-1.5 ${
                                 item.showOnDashboard !== false
                                   ? 'bg-[#60A945]/15 text-[#60A945] border-[#60A945]/40 hover:bg-[#60A945]/25'
                                   : 'bg-slate-200/70 text-slate-500 border-slate-300 hover:bg-slate-200'
@@ -317,37 +301,37 @@ export default function AdminAssets() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Label Menu</label>
+                            <label className="block text-xs font-semibold text-slate-500 mb-1.5 ml-1">Label Menu</label>
                             <input
                               type="text"
                               value={item.label}
                               onChange={(e) => handleUpdateItem(idx, 'label', e.target.value)}
-                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-[#4D99D3]/20 focus:border-[#1A499A] outline-none transition-all"
+                              className="w-full px-4 py-2.5 bg-white border border-[#E6E7E8] rounded-xl text-xs font-bold focus:ring-2 focus:ring-[#4D99D3]/20 focus:border-[#1A499A] outline-none transition-all"
                               placeholder="Contoh: Angin 3000ft"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">URL Pattern (Support Tags)</label>
+                            <label className="block text-xs font-semibold text-slate-500 mb-1.5 ml-1">Pola URL (boleh memakai tag)</label>
                             <input
                               type="text"
                               value={item.urlPattern}
                               onChange={(e) => handleUpdateItem(idx, 'urlPattern', e.target.value)}
-                              className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-[#4D99D3]/20 focus:border-[#1A499A] outline-none transition-all"
+                              className="w-full px-4 py-2.5 bg-white border border-[#E6E7E8] rounded-xl text-xs font-medium focus:ring-2 focus:ring-[#4D99D3]/20 focus:border-[#1A499A] outline-none transition-all"
                               placeholder="https://.../Streamline_{{today}}.jpg"
                             />
                           </div>
                         </div>
 
                         {resolvedHost && !hostAllowed && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAC016]/15 border border-[#FAC016]/50 text-[15px] text-[#7F4924]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAC016]/15 border border-[#FAC016]/50 text-[13px] text-[#7F4924]">
                             <span className="flex items-center gap-1.5 font-semibold">
                               <AlertTriangle size={14} className="text-[#F36821] shrink-0" />
-                              Host <strong className="font-black">{resolvedHost}</strong> belum ada di allowlist proxy.
+                              Host <strong className="font-semibold">{resolvedHost}</strong> belum ada di allowlist proxy.
                             </span>
                             <button
                               type="button"
                               onClick={() => addHostToAllowlist(resolvedHost)}
-                              className="px-2.5 py-1 rounded-lg bg-[#182168] text-white text-[10px] font-black uppercase tracking-wider hover:bg-[#1A499A] transition-colors"
+                              className="px-2.5 py-1 rounded-lg bg-[#182168] text-white text-xs font-semibold hover:bg-[#1A499A] transition-colors"
                             >
                               + Izinkan {resolvedHost}
                             </button>
@@ -356,7 +340,7 @@ export default function AdminAssets() {
                       </div>
 
                       {/* Preview Area */}
-                      <div className="lg:w-64 h-32 lg:h-auto bg-slate-100 rounded-xl border border-slate-200 overflow-hidden relative flex flex-col items-center justify-center text-slate-400">
+                      <div className="lg:w-64 h-32 lg:h-auto bg-slate-100 rounded-xl border border-[#E6E7E8] overflow-hidden relative flex flex-col items-center justify-center text-slate-500">
                         {item.urlPattern ? (
                           <>
                             <img
@@ -368,16 +352,16 @@ export default function AdminAssets() {
                                 e.target.nextSibling.style.display = 'flex';
                               }}
                             />
-                            <div className="absolute inset-0 hidden flex-col items-center justify-center gap-1 bg-slate-50 text-[10px] font-bold uppercase tracking-widest text-slate-400 text-center px-4">
+                            <div className="absolute inset-0 hidden flex-col items-center justify-center gap-1 bg-[#F5F7FA] text-xs font-bold text-slate-500 text-center px-4">
                               <i className="fas fa-unlink text-lg"></i>
-                              Link Error / Pattern Salah
+                              Gambar tidak dapat dimuat
                             </div>
-                            <div className="absolute bottom-0 inset-x-0 bg-black/50 py-1 text-[10px] font-mono text-white text-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="absolute bottom-0 inset-x-0 bg-black/50 py-1 text-xs font-mono text-white text-center opacity-0 group-hover:opacity-100 transition-opacity">
                               PREVIEW RESULT (UTC)
                             </div>
                           </>
                         ) : (
-                          <div className="text-[10px] font-black uppercase tracking-widest italic opacity-50">No Data</div>
+                          <div className="text-xs font-semibold italic opacity-50">No Data</div>
                         )}
                       </div>
                     </div>
@@ -389,17 +373,17 @@ export default function AdminAssets() {
             <button
               type="button"
               onClick={handleAddItem}
-              className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 hover:border-[#4D99D3] hover:text-[#1A499A] hover:bg-[#4D99D3]/5 transition-all flex items-center justify-center gap-2 group"
+              className="w-full py-4 border-2 border-dashed border-[#E6E7E8] rounded-2xl text-slate-500 hover:border-[#4D99D3] hover:text-[#1A499A] hover:bg-[#4D99D3]/5 transition-all flex items-center justify-center gap-2 group"
             >
               <i className="fas fa-plus-circle transition-transform group-hover:rotate-180"></i>
-              <span className="text-xs font-black uppercase tracking-widest">Tambah Asset Baru</span>
+              <span className="text-xs font-semibold ">Tambah Citra</span>
             </button>
 
-            <div className="pt-8 border-t border-slate-100 flex justify-end gap-3 sticky bottom-0 bg-white py-4 z-20">
+            <div className="pt-8 border-t border-[#E6E7E8] flex justify-end gap-3 sticky bottom-0 bg-white py-4 z-20">
               <button
                 type="submit"
                 disabled={isSaving}
-                className="bg-[#182168] hover:bg-[#1A499A] text-white font-black uppercase tracking-widest text-xs px-10 py-4 rounded-xl shadow-lg transition-all active:scale-95 disabled:opacity-70 disabled:active:scale-100 flex items-center gap-2"
+                className="bg-[#182168] hover:bg-[#1A499A] text-white font-semibold text-xs px-10 py-4 rounded-xl shadow-lg transition-all active:scale-95 disabled:opacity-70 disabled:active:scale-100 flex items-center gap-2"
               >
                 {isSaving ? (
                   <><i className="fas fa-spinner fa-spin"></i> Menyimpan...</>

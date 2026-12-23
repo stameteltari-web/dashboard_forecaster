@@ -70,6 +70,12 @@ async function run() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   }, 401);
+  for (const path of ['/api/forecasters', '/api/dashboard-products/katim-forecaster', '/api/aerodrome/default-verifikator']) {
+    await expectStatus(`NIP/TTD without login is rejected: ${path}`, path, {}, 401);
+  }
+  for (const path of ['/api/admin/summary', '/api/admin/audit-logs']) {
+    await expectStatus(`admin panel data without login is rejected: ${path}`, path, {}, 401);
+  }
   await expectStatus('asset proxy rejects non-https localhost', '/api/assets/proxy?url=http://localhost/private.png', {}, 400);
   await expectStatus('sosmed finalize without webhook secret is rejected', '/api/sosmed/finalize', {
     method: 'POST',

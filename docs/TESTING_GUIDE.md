@@ -12,7 +12,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | ESLint display | `cd client-display; npm run lint` | idem |
 | Build client | `cd client; npm run build` | Memastikan bundle Vite berhasil |
 | Syntax check server | `cd server; npm run lint` | Hanya `node --check index.js` (file lain tidak dicek) |
-| Security smoke test | `cd server; npm run smoke:security` | Health 200, mutasi tanpa login 401, mutasi tanpa CSRF 403, proxy aset ke host lokal/privat ditolak, webhook sosmed tanpa secret ditolak. Mode login butuh `SMOKE_ADMIN_USER`/`SMOKE_ADMIN_PASSWORD` (default base URL `http://127.0.0.1:8005`) |
+| Security smoke test | `cd server; npm run smoke:security` | Health 200, mutasi tanpa login 401, mutasi tanpa CSRF 403, data NIP/TTD & endpoint panel admin tanpa login 401, proxy aset ke host lokal/privat ditolak, webhook sosmed tanpa secret ditolak. Mode login butuh `SMOKE_ADMIN_USER`/`SMOKE_ADMIN_PASSWORD` (default base URL `http://127.0.0.1:8005`) |
 | Regression manual | `server/scratch/regression_test.js` | Skrip ad-hoc; **menulis ke database** — baca dulu sebelum menjalankan |
 | Checklist manual | `SECURITY_ROLLOUT.md` §5 | Login/logout, save & recall harian/mingguan/bandara, QC, PDF & PNG, sosmed/WA, audit log |
 

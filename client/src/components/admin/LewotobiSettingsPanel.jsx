@@ -8,7 +8,7 @@ import api from '@/api/client';
 const toLines = (arr) => (Array.isArray(arr) ? arr.join('\n') : '');
 const fromLines = (text) => String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
-const areaClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-[#1A499A] focus:outline-none focus:ring-2 focus:ring-[#1A499A]/15';
+const areaClass = 'w-full rounded-xl border border-[#E6E7E8] bg-white px-3 py-2 text-xs text-slate-700 focus:border-[#1A499A] focus:outline-none focus:ring-2 focus:ring-[#1A499A]/15';
 const labelClass = 'block font-display text-xs font-semibold text-slate-600 mb-1';
 
 export default function LewotobiSettingsPanel({ currentSetting, updateProductSetting }) {
@@ -28,7 +28,7 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
   const updateGroup = (i, patch) => setGroups(groups.map((g, idx) => (idx === i ? { ...g, ...patch } : g)));
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+    <div className="space-y-4 rounded-2xl border border-[#E6E7E8] bg-[#F5F7FA] p-4">
       <div className="flex items-center gap-2">
         <Mountain size={16} className="text-[#1A499A]" />
         <h4 className="font-display text-sm font-bold text-[#182168]">Info Cuaca Lewotobi</h4>
@@ -39,19 +39,19 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {groups.map((g, i) => (
-          <div key={i} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+          <div key={i} className="rounded-xl border border-[#E6E7E8] bg-white p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">Kab.</span>
+              <span className="text-xs font-semibold text-slate-500">Kab.</span>
               <input
                 value={g.kabupaten || ''}
                 onChange={(e) => updateGroup(i, { kabupaten: e.target.value })}
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700"
+                className="min-w-0 flex-1 rounded-lg border border-[#E6E7E8] px-2 py-1 text-xs font-semibold text-slate-700"
                 aria-label="Nama kabupaten"
               />
               <button
                 type="button"
                 onClick={() => setGroups(groups.filter((_, idx) => idx !== i))}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-[#DD101A]/20 hover:text-[#DD101A]"
                 title="Hapus kabupaten"
               >
                 <Trash2 size={13} />
@@ -64,13 +64,13 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
               className={areaClass}
               aria-label={`Kecamatan Kab. ${g.kabupaten || ''}`}
             />
-            <p className="text-[10.5px] text-slate-400">{(g.kecamatan || []).length} kecamatan</p>
+            <p className="text-xs text-slate-500">{(g.kecamatan || []).length} kecamatan</p>
           </div>
         ))}
         <button
           type="button"
           onClick={() => setGroups([...groups, { kabupaten: '', kecamatan: [] }])}
-          className="flex min-h-[120px] items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-500 hover:border-[#1A499A]/40 hover:text-[#1A499A]"
+          className="flex min-h-[120px] items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#E6E7E8] text-xs font-bold text-slate-500 hover:border-[#1A499A]/40 hover:text-[#1A499A]"
         >
           <Plus size={14} /> Tambah kabupaten
         </button>
@@ -89,7 +89,7 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="rounded-xl border border-[#E6E7E8] bg-white p-3">
         <p className={`${labelClass} flex items-center gap-1.5`}><MapIcon size={13} /> Peta interaktif: kabupaten yang ditampilkan batas kecamatannya</p>
         <p className="mb-2 text-xs text-slate-500">Kabupaten lain hanya tampil batas kab/kota. Sumber batas wilayah: BPS (HDX COD-AB).</p>
         {kabNtt.length === 0 ? (
@@ -100,7 +100,7 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
               const active = mapKab.includes(k);
               return (
                 <button key={k} type="button" onClick={() => toggleMapKab(k)} aria-pressed={active}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${active ? 'border-[#1A499A] bg-[#1A499A] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[#1A499A]/50'}`}>
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${active ? 'border-[#1A499A] bg-[#1A499A] text-white' : 'border-[#E6E7E8] bg-white text-slate-600 hover:border-[#1A499A]/50'}`}>
                   {k}
                 </button>
               );
@@ -119,7 +119,7 @@ export default function LewotobiSettingsPanel({ currentSetting, updateProductSet
           <label className={labelClass} htmlFor="lw-rek-pd">Rekomendasi bawaan — Cuaca Buruk (satu poin per baris)</label>
           <textarea id="lw-rek-pd" rows={4} value={toLines(currentSetting.rekomendasiPd)}
             onChange={(e) => updateProductSetting('rekomendasiPd', fromLines(e.target.value))} className={areaClass} />
-          <p className="mt-1 text-[10.5px] text-slate-400"><code>{'{LEVEL}'}</code> diganti WASPADA / SIAGA / AWAS sesuai intensitas.</p>
+          <p className="mt-1 text-xs text-slate-500"><code>{'{LEVEL}'}</code> diganti WASPADA / SIAGA / AWAS sesuai intensitas.</p>
         </div>
       </div>
     </div>

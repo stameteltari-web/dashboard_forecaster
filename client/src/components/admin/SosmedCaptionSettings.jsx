@@ -5,13 +5,13 @@ import { useToast } from '@/context/ToastContext';
 
 const MIN_CAPTIONS = 3;
 const textareaClass =
-  'w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#4D99D3]/40';
+  'w-full px-3 py-2 text-xs bg-white border border-[#E6E7E8] rounded-xl font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#4D99D3]/40';
 
 function PreviewBox({ preview, target }) {
   if (preview.target !== target || (!preview.loading && !preview.text)) return null;
   return (
     <div className="mt-2 rounded-xl border border-[#4D99D3]/40 bg-[#4D99D3]/5 p-3">
-      <p className="text-[10px] font-bold text-[#1A499A] uppercase mb-1">
+      <p className="text-xs font-bold text-[#1A499A] mb-1">
         {preview.loading ? 'Membuat preview…' : `Preview — ${preview.source}`}
       </p>
       {!preview.loading && <pre className="whitespace-pre-wrap text-xs text-slate-700 font-sans">{preview.text}</pre>}
@@ -81,10 +81,10 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
   });
 
   return (
-    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+    <div className="p-4 rounded-2xl bg-[#F5F7FA] border border-[#E6E7E8] space-y-4">
       <div>
-        <h4 className="text-xs font-black text-[#182168] uppercase tracking-wider">Caption Sosmed & WhatsApp — {productLabel}</h4>
-        <p className="text-[11px] text-slate-500 mt-1">
+        <h4 className="text-xs font-semibold text-[#182168] ">Caption Sosmed & WhatsApp — {productLabel}</h4>
+        <p className="text-xs text-slate-500 mt-1">
           Saat Kirim, portal mencoba <b>AI generate</b> dulu. Bila AI gagal atau dimatikan, salah satu caption manual dipilih <b>acak</b>.
           Payload ke n8n: produk, link infografis, dan caption.
         </p>
@@ -92,16 +92,16 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
 
       {/* Key */}
       <div>
-        <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5">Key data form (klik untuk menyisipkan ke kolom yang terakhir dipilih)</p>
+        <p className="text-xs font-bold text-slate-500 mb-1.5">Key data form (klik untuk menyisipkan ke kolom yang terakhir dipilih)</p>
         <div className="flex flex-wrap gap-1.5">
-          {keys.length === 0 && <span className="text-xs text-slate-400 italic">Memuat…</span>}
+          {keys.length === 0 && <span className="text-xs text-slate-500 italic">Memuat…</span>}
           {keys.map((k) => (
             <button
               key={k.key}
               type="button"
               onClick={() => insertKey(k.key)}
               title={`${k.label}\nContoh: ${k.example}`}
-              className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-mono text-[#1A499A] hover:bg-[#1A499A] hover:text-white transition"
+              className="px-2 py-1 rounded-lg bg-white border border-[#E6E7E8] text-xs font-mono text-[#1A499A] hover:bg-[#1A499A] hover:text-white transition"
             >
               {`{{${k.key}}}`}
             </button>
@@ -110,7 +110,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
       </div>
 
       {/* AI */}
-      <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
+      <div className="rounded-xl bg-white border border-[#E6E7E8] p-3 space-y-2">
         <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
           <input type="checkbox" checked={aiEnabled} onChange={(e) => onChange('aiCaptionEnabled', e.target.checked)} className="accent-[#60A945]" />
           <Sparkles size={13} className="text-[#F36821]" /> Gunakan AI generate (Gemini) sebelum caption manual
@@ -129,7 +129,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
       {/* Caption manual */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] font-bold text-slate-500 uppercase">
+          <p className="text-xs font-bold text-slate-500 ">
             Caption manual sosmed ({filledCount}) — minimal {MIN_CAPTIONS}
           </p>
           <div className="flex gap-1.5">
@@ -137,7 +137,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
               <button
                 type="button"
                 onClick={() => setCaptions([...captions.filter((c) => String(c || '').trim()), ...meta.defaults[productId]])}
-                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E7E8] text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1"
               >
                 <Wand2 size={12} /> Tambah contoh
               </button>
@@ -145,7 +145,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
             <button
               type="button"
               onClick={() => setCaptions([...captions, ''])}
-              className="px-2.5 py-1 rounded-lg bg-[#1A499A] text-white text-[11px] font-bold flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg bg-[#1A499A] text-white text-xs font-bold flex items-center gap-1"
             >
               <Plus size={12} /> Caption
             </button>
@@ -153,7 +153,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
         </div>
 
         {filledCount < MIN_CAPTIONS && (
-          <p className="text-[11px] font-semibold text-[#7F4924] bg-[#FAC016]/20 border border-[#FAC016]/50 rounded-lg px-2.5 py-1.5">
+          <p className="text-xs font-semibold text-[#7F4924] bg-[#FAC016]/20 border border-[#FAC016]/50 rounded-lg px-2.5 py-1.5">
             {filledCount === 0
               ? 'Belum ada caption manual: saat ini dipakai caption contoh bawaan. Tambahkan minimal 3 agar variasinya sesuai kebutuhan.'
               : `Tambahkan ${MIN_CAPTIONS - filledCount} caption lagi agar caption yang dikirim lebih bervariasi.`}
@@ -161,14 +161,14 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
         )}
 
         {captions.map((c, idx) => (
-          <div key={idx} className="rounded-xl bg-white border border-slate-200 p-2.5">
+          <div key={idx} className="rounded-xl bg-white border border-[#E6E7E8] p-2.5">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-bold text-[#182168]">Caption {idx + 1}</span>
+              <span className="text-xs font-bold text-[#182168]">Caption {idx + 1}</span>
               <div className="flex gap-1">
                 <button type="button" onClick={() => handlePreview(idx, c)} className="p-1 text-[#1A499A] hover:bg-slate-100 rounded" title="Preview dengan data">
                   <Eye size={14} />
                 </button>
-                <button type="button" onClick={() => setCaptions(captions.filter((_, i) => i !== idx))} className="p-1 text-red-500 hover:bg-red-50 rounded" title="Hapus">
+                <button type="button" onClick={() => setCaptions(captions.filter((_, i) => i !== idx))} className="p-1 text-[#DD101A] hover:bg-[#DD101A]/20 rounded" title="Hapus">
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -180,9 +180,9 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
       </div>
 
       {/* WA */}
-      <div className="rounded-xl bg-white border border-slate-200 p-2.5">
+      <div className="rounded-xl bg-white border border-[#E6E7E8] p-2.5">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-bold text-[#182168] flex items-center gap-1.5">
+          <span className="text-xs font-bold text-[#182168] flex items-center gap-1.5">
             <MessageCircle size={13} className="text-[#60A945]" /> Caption WhatsApp (satu, tidak dikirim ke sosmed)
           </span>
           <button
@@ -202,7 +202,7 @@ export default function SosmedCaptionSettings({ productId, productLabel, setting
           {...focusProps('wa')}
           className={textareaClass}
         />
-        <p className="text-[10px] text-slate-400 mt-1">Kosong = memakai contoh bawaan. Disiapkan untuk tombol Kirim ke WA berikutnya.</p>
+        <p className="text-xs text-slate-500 mt-1">Kosong = memakai contoh bawaan. Disiapkan untuk tombol Kirim ke WA berikutnya.</p>
         <PreviewBox preview={preview} target="wa" />
       </div>
     </div>

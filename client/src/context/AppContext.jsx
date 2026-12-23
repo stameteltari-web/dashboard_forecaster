@@ -17,7 +17,9 @@ export function AppProvider({ children }) {
   // Dimuat setelah cek sesi selesai dan diulang saat akun berganti (login/logout), karena SOP mengikuti akun.
   useEffect(() => {
     if (authLoading) return;
-    api.getForecasters().then(setForecasters).catch(console.error);
+    // Daftar forecaster memuat NIP & TTD, jadi server mewajibkan login.
+    if (userId) api.getForecasters().then(setForecasters).catch(console.error);
+    else setForecasters([]);
     api.getTemplates().then(setTemplates).catch(console.error);
     api.getDynamicSOP().then(setSop).catch(console.error);
     api.getAutoFormats().then(setAutoFormatRules).catch(console.error);

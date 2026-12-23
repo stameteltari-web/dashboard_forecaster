@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
-import { getActiveRouteMeta } from './navConfig';
+import { ADMIN_HOME_NAV, getActiveRouteMeta } from './navConfig';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
 
 export default function TopNavbar({ onOpenMobileMenu }) {
@@ -92,7 +92,13 @@ export default function TopNavbar({ onOpenMobileMenu }) {
   );
   const activeShift = witaHour >= 7 && witaHour < 19 ? 'Shift Pagi' : 'Shift Malam';
 
-  const activeMeta = getActiveRouteMeta(location.pathname);
+  const routeMeta = getActiveRouteMeta(location.pathname);
+  // Judul halaman admin sudah tampil di isi halaman (AdminPageHeader); bar atas cukup menyebut kelompoknya.
+  const activeMeta = location.pathname.startsWith('/admin')
+    ? { label: ADMIN_HOME_NAV.label, subtitle: routeMeta.group || ADMIN_HOME_NAV.subtitle }
+    : routeMeta;
+  const userRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [user?.role];
+  const isAdminOrSuper = userRoles.includes('admin') || userRoles.includes('superadmin');
   const isDashboard = location.pathname === '/';
   const displayName = user?.display_name || user?.name || user?.username || 'Petugas Jaga';
   const roleLabel = user?.role === 'forecaster'
@@ -337,14 +343,14 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                 <div className="space-y-1">
                   {user ? (
                     <>
-                      {(user.role === 'admin' || user.role === 'superadmin') && (
+                      {isAdminOrSuper && (
                         <Link
-                          to="/admin/users"
+                          to="/admin"
                           onClick={() => setIsProfileOpen(false)}
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#182168] hover:bg-[#4D99D3]/10 transition-colors"
                         >
                           <Shield size={15} className="text-[#1A499A]" />
-                          Control Panel Admin
+                          Panel Admin
                         </Link>
                       )}
                       {user.role === 'forecaster' && (

@@ -50,7 +50,7 @@ function mapRow(r) {
 }
 
 // GET /api/aerodrome/default-verifikator
-router.get('/default-verifikator', async (req, res) => {
+router.get('/default-verifikator', requireAuth, async (req, res) => {
   try {
     const cfg = dashboardProductsService.getConfig();
     const aeroCfg = cfg?.productSettings?.aerodrome || {};

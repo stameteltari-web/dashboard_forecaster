@@ -9,7 +9,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**. Tidak ada nilai cre
 | Service | Container | Image/Build | Port host | Volume | Peran |
 |---|---|---|---|---|---|
 | `portal_db` | portal_db | postgres:15-alpine | (tidak diekspos) | `postgres_data` (named) | Database portal |
-| `portal_backend` | portal_backend | build `./server` | (tidak diekspos) | bind `./server/uploads:/app/uploads`, `./server/data_dashboard_products.json`, `./server/data_display_config.json` (sejak 2026-12-13) | API Express :8000 |
+| `portal_backend` | portal_backend | build `./server` | (tidak diekspos) | bind `./server/uploads:/app/uploads`, `./server/data_dashboard_products.json`, `./server/data_display_config.json` (sejak 2026-12-13), `./server/templates:/app/templates` (sejak 2026-12-23) | API Express :8000 |
 | `portal_frontend` | portal_frontend | build `./client` (nginx) | `3001:80` | — | SPA + reverse proxy `/api`, `/uploads` |
 | `n8n` | (default) | n8nio/n8n | `5678` | `n8n_data` | Otomasi (sosmed, TAF/METAR, SIGMET, aset) |
 | `api` | evolution_api | evoapicloud/evolution-api:latest | `8080` | `evolution_instances` | WhatsApp gateway |
@@ -30,7 +30,7 @@ Dibaca dari root `.env` (backend memuat `../.env` relatif `server/`). Template: 
 | Kelompok | Variabel |
 |---|---|
 | Database | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` |
-| Backend | `PORT`, `NODE_ENV`, `COOKIE_SECURE`, `JWT_SECRET` (wajib; server exit bila kosong), `CORS_ORIGINS`, `INITIAL_ADMIN_USER`, `INITIAL_ADMIN_PASSWORD` |
+| Backend | `PORT`, `NODE_ENV`, `COOKIE_SECURE`, `TRUST_PROXY_HOPS`, `JWT_SECRET` (wajib; server exit bila kosong), `CORS_ORIGINS`, `INITIAL_ADMIN_USER`, `INITIAL_ADMIN_PASSWORD` |
 | Integrasi | `GEMINI_API_KEY`, `N8N_WEBHOOK_URL`, `N8N_SECRET_KEY`, `CLOUDCONVERT_API_KEY`, `GAS_WEBAPP_URL`, `GAS_TEMPLATE_ID_HARIAN`, `GAS_TEMPLATE_ID_MINGGUAN` |
 | Aset/Upload | `ASSET_PROXY_ALLOWED_HOSTS`, `ASSET_PROXY_MAX_BYTES`, `PDF_UPLOAD_DIR`, `TTD_UPLOAD_DIR` |
 | URL publik infografis (sosmed) | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` (domain publik bucket: r2.dev / custom), `R2_ENDPOINT` (opsional), `PUBLIC_BASE_URL` (cadangan tanpa R2; harus domain publik) |
@@ -40,6 +40,10 @@ Dibaca dari root `.env` (backend memuat `../.env` relatif `server/`). Template: 
 
 Semua variabel di atas sudah tercantum di `portal_backend.environment` (`docker-compose.yaml`) dengan default kosong `${VAR:-}`; isi nilainya di `.env` server. Image backend **tidak** membawa `.env` (di-`.dockerignore`), jadi variabel yang tidak tercantum di compose tidak sampai ke container.
 | Docker pendukung | `MYSQL_ROOT_PASSWORD`, `EVOLUTION_API_KEY`, `N8N_BASIC_AUTH_USER`, `N8N_BASIC_AUTH_PASSWORD` |
+
+**`TRUST_PROXY_HOPS`** (2026-12-23) = jumlah reverse proxy di depan backend, supaya rate limit dan Audit Log memakai IP pengguna. Default compose `1` (nginx `portal_frontend`); tanpa Docker `0`.
+- Setelah deploy, login dari dua perangkat lalu bandingkan kolom IP di Admin → Audit Log. Bila keduanya sama (mis. `172.x`), ada proxy lain di depan port 3001 (naikkan menjadi `2`, bila proxy itu mengirim `X-Forwarded-For`) atau Docker Desktop menyamarkan IP sumber (menaikkan nilai tidak menolong).
+- Jangan mengisi lebih besar dari jumlah proxy sebenarnya: pengguna jadi bisa memalsukan IP dan melewati batas login.
 
 Catatan keamanan: variabel rahasia di `docker-compose.yaml` direferensikan lewat `${VAR}` dari `.env` (bukan literal) **[FAKTA]**. `.env` dan `.env.example` sama-sama di-ignore git (pola `.env.*`) **[FAKTA]**, jadi `.env.example` tidak ikut repo. `SECURITY_ROLLOUT.md` menyarankan rotasi secret yang pernah tersimpan di source. Jangan menyalin nilai `.env` ke dokumen, log, atau issue.
 
@@ -65,6 +69,8 @@ Di Windows, konversi PDF→PNG memakai paket `pdf-poppler`; di Linux/Docker mema
 ## 6. Prosedur deploy yang disarankan [ASUMSI]
 1. Backup volume `postgres_data` (mis. `pg_dump`) dan folder `server/uploads`.
 2. Backup `server/data_dashboard_products.json` & `server/data_display_config.json`. Sejak 2026-12-13 keduanya di-bind-mount dari host, jadi tidak hilang saat rebuild. **Pertama kali** memakai mount ini, salin dulu versi terbaru dari container lama ke host (`docker cp portal_backend:/app/data_dashboard_products.json server/`), karena file di host menggantikan isi container. File harus sudah ada di host; bila tidak, Docker membuat folder dan backend gagal membaca konfigurasi.
+   - **`server/templates`** (sejak 2026-12-23) juga di-bind-mount karena template PDF (EJS) dapat diedit dari Admin → Produk Dashboard. Sebelum deploy pertama dengan mount ini, ambil template yang pernah diedit dari container lama **ke folder terpisah** (`docker cp portal_backend:/app/templates ./templates_container_lama`), bandingkan, lalu salin hanya editan yang ingin dipertahankan ke `server/templates`. Jangan langsung menimpa: container lama bisa berisi versi lebih lama daripada repo.
+   - Hasil edit admin kini mengubah file yang ter-track git di server. Cek `git status` sebelum `git pull`.
 3. `docker compose build portal_backend portal_frontend` lalu `docker compose up -d portal_backend portal_frontend`.
 4. Migration hanya bila disetujui.
 5. Database baru/lain: masukkan slide infografis dari file (`docker compose exec portal_backend node scripts/import-infographics.js --jalankan`, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §6). Tanpa ini infografis Harian/Mingguan/Bandara kosong.

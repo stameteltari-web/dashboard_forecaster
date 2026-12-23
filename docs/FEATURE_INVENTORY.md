@@ -173,7 +173,7 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 
 ## 4. Administrasi (`/admin/*`)
 
-| Halaman | Fungsi | Muncul di `ADMIN_NAV`? |
+| Halaman | Fungsi | Muncul di menu admin? |
 |---|---|---|
 | `users` | CRUD akun, multi-role, divisi, team role, NIP | Ya |
 | `forecasters` | Data forecaster & upload TTD | Ya |
@@ -183,9 +183,13 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 | `assets` | Sumber citra atmosfer | Ya |
 | `auto-format` | Aturan format kata otomatis | Ya |
 | `quick-links`, `ticker`, `display` | Konten dashboard & signage | Ya |
-| `history` | Hapus riwayat produk, ubah status QC/sosmed | Ya |
+| `/admin` (Ringkasan) | Hal yang perlu ditindak, kesehatan sistem, jadwal bulan ini & depan, statistik akun, aktivitas terakhir (2026-12-23) | Ya, paling atas |
+| `audit-log` | Catatan siapa melakukan apa dan kapan; cari, filter kelompok & tanggal (2026-12-23) | Ya |
+| `history` | Ubah status QC/sosmed (Harian/Mingguan/Bandara); hapus riwayat produk (hanya superadmin) | Ya |
 | `database-webhooks` | Webhook n8n TAF/METAR & scheduler | Ya |
-| `templates`, `infographics`, `webhooks`, `sosmed` | Template narasi, slide EJS infografis (dengan **grup** & **grup event**, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f), webhook, konfigurasi slide sosmed | **Tidak** — hanya dapat diakses lewat URL langsung **[FAKTA]** |
+| `templates`, `infographics` | Template narasi; slide EJS infografis (dengan **grup** & **grup event**, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f) | Ya (sejak 2026-12-23) |
+| `webhooks` | Webhook umum & pengaturan Flight Document | Ya, hanya superadmin |
+| `sosmed` | Konfigurasi slide untuk alur sosmed lama | **Tidak** — hanya lewat URL langsung **[FAKTA]** |
 
 ## 4b. Sesi form (6 form produk)
 - Harian, Mingguan, Bandara, Aerodrome, Flight Doc, dan Info Cuaca Lewotobi (tanpa gambar layer bawah) menyimpan draf isian di **localStorage browser** per akun & per form selama **24 jam** (`useFormSession`). Pindah menu atau refresh melanjutkan draf dan membuka kunci form; banner "Sesi sebelumnya dipulihkan" menyediakan **Mulai Baru**. Logout menghapus semua draf **[FAKTA]**.

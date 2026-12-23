@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { Plus, UserRound } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { ConfirmModal } from '../../components/Modals';
+import { AdminFormPanel, AdminPageActions, AdminTable, RowActions, SearchField } from '@/components/admin/ui';
+import { Badge, Button, Field, PANEL_CLASS, fieldClass } from '@/components/form';
 
 const ROLE_OPTIONS = [
-  { value: 'forecaster', label: 'Forecaster / Observer', color: 'bg-green-100 text-green-700' },
-  { value: 'teknisi', label: 'Teknisi', color: 'bg-orange-100 text-orange-700' },
-  { value: 'admin', label: 'Administrator', color: 'bg-blue-100 text-blue-700' },
-  { value: 'superadmin', label: 'Super Admin', color: 'bg-purple-100 text-purple-700' },
+  { value: 'forecaster', label: 'Forecaster / Observer', short: 'Forecaster', tone: 'success' },
+  { value: 'teknisi', label: 'Teknisi', short: 'Teknisi', tone: 'orange' },
+  { value: 'admin', label: 'Administrator', short: 'Admin', tone: 'info' },
+  { value: 'superadmin', label: 'Super Admin', short: 'Super Admin', tone: 'navy' },
 ];
 
 const OPERATIONAL_ROLES = new Set(['forecaster', 'observer', 'teknisi']);
@@ -27,6 +30,10 @@ export default function AdminUsers() {
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, id: null });
   const { showToast } = useToast();
@@ -68,6 +75,7 @@ export default function AdminUsers() {
       display_name: user.display_name || '',
     });
     setIsEditing(true);
+    setPanelOpen(true);
   };
 
   const toggleRole = (roleVal) => {
@@ -108,8 +116,16 @@ export default function AdminUsers() {
     }
   };
 
+  const closePanel = () => {
+    setPanelOpen(false);
+    setIsEditing(false);
+    setFormData(EMPTY_FORM);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       const hasOp = formData.roles.some((r) => OPERATIONAL_ROLES.has(r));
       const payload = {
@@ -137,222 +153,172 @@ export default function AdminUsers() {
         });
         showToast('Pengguna ditambahkan!', 'success');
       }
-      setIsEditing(false);
-      setFormData(EMPTY_FORM);
+      closePanel();
       loadData();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan pengguna', 'error');
+    } finally {
+      setIsSaving(false);
     }
   };
 
+  const rolesOf = (u) => (Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role]);
+  // Sama dengan aturan server: akun superadmin hanya oleh superadmin, admin hanya menghapus forecaster.
+  const canEdit = (u) => isSuperAdmin || !rolesOf(u).includes('superadmin');
+  const canDelete = (u) => u.id !== currentUser?.id && (isSuperAdmin || (canEdit(u) && u.role === 'forecaster'));
+
+  const keyword = search.trim().toLowerCase();
+  const filtered = users.filter((u) =>
+    (!roleFilter || rolesOf(u).some((r) => r === roleFilter || (roleFilter === 'forecaster' && r === 'observer')))
+    && (!keyword || [u.display_name, u.username, u.nip].some((v) => String(v || '').toLowerCase().includes(keyword))));
+
+  const columns = [
+    {
+      key: 'user',
+      header: 'Pengguna',
+      render: (u) => (
+        <div className="flex items-center gap-3 min-w-[200px]">
+          <span className="w-9 h-9 rounded-xl bg-[#1A499A]/10 text-[#1A499A] flex items-center justify-center overflow-hidden shrink-0">
+            {u.avatar_path ? <img src={u.avatar_path} alt="" className="w-full h-full object-cover" /> : <UserRound size={18} aria-hidden="true" />}
+          </span>
+          <div>
+            <div className="font-semibold">{u.display_name || u.username}</div>
+            <div className="text-xs text-slate-600">@{u.username}{u.nip ? ` · NIP ${u.nip}` : ''}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'roles',
+      header: 'Hak akses',
+      render: (u) => (
+        <div className="flex flex-wrap gap-1.5">
+          {rolesOf(u).map((r) => {
+            const opt = ROLE_OPTIONS.find((o) => o.value === r);
+            return <Badge key={r} tone={opt?.tone}>{opt?.short || r}</Badge>;
+          })}
+        </div>
+      ),
+    },
+    {
+      key: 'division',
+      header: 'Divisi',
+      render: (u) => (
+        <div className="whitespace-nowrap">
+          {u.division || '-'}
+          {!u.is_active_schedule && <div className="text-xs text-slate-600">Tidak masuk jadwal</div>}
+        </div>
+      ),
+    },
+    {
+      key: 'last_login',
+      header: 'Login terakhir',
+      className: 'whitespace-nowrap',
+      render: (u) => (u.last_login ? new Date(u.last_login).toLocaleDateString('id-ID') : 'Belum pernah'),
+    },
+    {
+      key: 'actions',
+      header: 'Aksi',
+      align: 'right',
+      sticky: true,
+      render: (u) => (
+        <RowActions
+          name={u.username}
+          onEdit={canEdit(u) ? () => handleEdit(u) : undefined}
+          onDelete={canDelete(u) ? () => handleDelete(u.id) : undefined}
+        />
+      ),
+    },
+  ];
+
+  const setField = (key) => (e) => setFormData((prev) => ({ ...prev, [key]: e.target.value }));
+
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Form Modal/Card */}
-        <div className="w-full md:w-1/3">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sticky top-24">
-            <h2 className="text-sm font-black uppercase tracking-widest mb-4 flex items-center gap-2 text-slate-700">
-              <i className="fas fa-user-shield text-blue-500"></i>
-              {isEditing ? 'Edit Pengguna' : 'Tambah Pengguna Baru'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Username</label>
-                <input 
-                   required
-                   disabled={isEditing}
-                   type="text" 
-                   value={formData.username}
-                   onChange={e => setFormData({ ...formData, username: e.target.value })}
-                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none disabled:opacity-50"
-                   placeholder="Username unik"
-                />
-              </div>
+    <div className="space-y-6">
+      <AdminPageActions>
+        <Button size="sm" icon={Plus} onClick={() => setPanelOpen(true)}>Tambah Pengguna</Button>
+      </AdminPageActions>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
-                  {isEditing ? 'Password Baru (Opsional)' : 'Password'}
-                </label>
-                <input 
-                   type="password" 
-                   value={formData.password}
-                   onChange={e => setFormData({ ...formData, password: e.target.value })}
-                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                   placeholder={isEditing ? 'Kosongkan jika tidak ubah' : 'Masukkan password'}
-                />
-              </div>
+      <AdminTable
+        columns={columns}
+        rows={filtered}
+        loading={isLoading}
+        emptyText={users.length > 0 ? 'Tidak ada pengguna yang cocok.' : 'Belum ada data pengguna.'}
+        resetKey={`${keyword}|${roleFilter}`}
+        toolbar={(
+          <>
+            <SearchField value={search} onChange={setSearch} placeholder="Cari nama, username, atau NIP" className="w-full sm:w-80" />
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              aria-label="Filter hak akses"
+              className={fieldClass({ size: 'sm', className: 'sm:!w-52' })}
+            >
+              <option value="">Semua hak akses</option>
+              {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </>
+        )}
+      />
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
-                  Akses Role (Bisa Double Role)
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ROLE_OPTIONS.filter((opt) => opt.value !== 'superadmin' || isSuperAdmin).map((opt) => {
-                    const checked = formData.roles.includes(opt.value);
-                    return (
-                      <label
-                        key={opt.value}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                          checked
-                            ? 'border-blue-500 bg-blue-50 text-blue-800'
-                            : 'border-slate-200 bg-slate-50 text-slate-600'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleRole(opt.value)}
-                          className="rounded text-blue-600"
-                        />
-                        <span>{opt.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formData.is_active_schedule}
-                  onChange={(e) => setFormData({ ...formData, is_active_schedule: e.target.checked })}
-                  className="rounded text-blue-600"
-                />
-                <span>Masuk ke Matriks Jadwal Dinas</span>
-              </label>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Nama Lengkap</label>
-                <input
-                  type="text"
-                  value={formData.display_name}
-                  onChange={e => setFormData({ ...formData, display_name: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                  placeholder="Contoh: BUDI SANTOSO, S.Tr"
-                />
-              </div>
-
-              {formData.roles.some((r) => OPERATIONAL_ROLES.has(r)) && (
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">NIP</label>
-                  <input
-                    type="text"
-                    value={formData.nip}
-                    onChange={e => setFormData({ ...formData, nip: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all focus:outline-none"
-                    placeholder="Contoh: 199001012015031001"
-                  />
-                </div>
-              )}
-
-              <div className="pt-2 flex gap-2">
-                <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[10px] py-3 rounded-xl shadow-md transition-all active:scale-95">
-                  <i className="fas fa-save mr-1"></i> Simpan
-                </button>
-                {isEditing && (
-                  <button
-                    type="button"
-                    onClick={() => { setIsEditing(false); setFormData(EMPTY_FORM); }}
-                    className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all active:scale-95"
+      {panelOpen && (
+        <AdminFormPanel
+          title={isEditing ? 'Edit Pengguna' : 'Tambah Pengguna'}
+          subtitle={isEditing ? `@${formData.username}` : undefined}
+          onClose={closePanel}
+          onSubmit={handleSubmit}
+          saving={isSaving}
+        >
+          <Field label="Username" htmlFor="user-username" required>
+            <input id="user-username" required disabled={isEditing} autoComplete="off" value={formData.username} onChange={setField('username')} className={fieldClass()} />
+          </Field>
+          <Field
+            label={isEditing ? 'Password baru' : 'Password'}
+            htmlFor="user-password"
+            required={!isEditing}
+            hint={isEditing ? 'Kosongkan bila tidak diubah.' : undefined}
+          >
+            <input id="user-password" type="password" autoComplete="new-password" value={formData.password} onChange={setField('password')} className={fieldClass()} />
+          </Field>
+          <Field label="Nama lengkap" htmlFor="user-name">
+            <input id="user-name" value={formData.display_name} onChange={setField('display_name')} placeholder="Contoh: BUDI SANTOSO, S.Tr" className={fieldClass()} />
+          </Field>
+          <Field label="Hak akses" hint="Boleh lebih dari satu.">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {ROLE_OPTIONS.filter((opt) => opt.value !== 'superadmin' || isSuperAdmin).map((opt) => {
+                const checked = formData.roles.includes(opt.value);
+                return (
+                  <label
+                    key={opt.value}
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-[13px] font-semibold cursor-pointer transition ${
+                      checked ? 'border-[#1A499A] bg-[#1A499A]/5 text-[#182168]' : 'border-[#E6E7E8] bg-white text-slate-600'
+                    }`}
                   >
-                    Batal
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
-        </div>
+                    <input type="checkbox" checked={checked} onChange={() => toggleRole(opt.value)} className="accent-[#1A499A]" />
+                    {opt.label}
+                  </label>
+                );
+              })}
+            </div>
+          </Field>
+          {formData.roles.some((r) => OPERATIONAL_ROLES.has(r)) && (
+            <Field label="NIP" htmlFor="user-nip">
+              <input id="user-nip" value={formData.nip} onChange={setField('nip')} placeholder="Contoh: 199001012015031001" className={fieldClass()} />
+            </Field>
+          )}
+          <label className={`${PANEL_CLASS} flex items-center gap-2 px-3 py-2.5 text-[13px] font-semibold text-[#182168] cursor-pointer`}>
+            <input
+              type="checkbox"
+              checked={formData.is_active_schedule}
+              onChange={(e) => setFormData((prev) => ({ ...prev, is_active_schedule: e.target.checked }))}
+              className="accent-[#1A499A]"
+            />
+            Masukkan ke matriks jadwal dinas
+          </label>
+        </AdminFormPanel>
+      )}
 
-        {/* Table View Component */}
-        <div className="w-full md:w-2/3">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-black text-[10px] tracking-widest">
-                <tr>
-                  <th className="py-4 px-6 border-b border-slate-100">User Info</th>
-                  <th className="py-4 px-6 border-b border-slate-100">Akses Role</th>
-                  <th className="py-4 px-6 border-b border-slate-100 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan="3" className="py-8 text-center text-xs text-slate-400 italic">
-                       <i className="fas fa-circle-notch fa-spin text-blue-500 text-xl mb-2" /><br/>
-                       Memuat data...
-                    </td>
-                  </tr>
-                ) : users.length === 0 ? (
-                  <tr>
-                    <td colSpan="3" className="py-8 text-center text-xs text-slate-400 italic">
-                      Belum ada data pengguna admin.
-                    </td>
-                  </tr>
-                ) : users.map(u => (
-                  <tr key={u.id} className="hover:bg-blue-50/50 transition-colors">
-                    <td className="py-4 px-6">
-                       <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
-                           {u.avatar_path ? (
-                             <img src={u.avatar_path} alt="" className="w-full h-full object-cover" />
-                           ) : (
-                             <i className={`fas fa-user text-xs ${u.role === 'forecaster' ? 'text-green-500' : 'text-blue-500'}`}></i>
-                           )}
-                         </div>
-                         <div>
-                           <div className="font-bold text-slate-700 text-sm">{u.display_name || u.username}</div>
-                           <div className="text-[10px] text-slate-400 font-medium">
-                             @{u.username}{u.nip ? ` • NIP: ${u.nip}` : ''} • Last Login: {u.last_login ? new Date(u.last_login).toLocaleDateString('id-ID') : '-'}
-                           </div>
-                         </div>
-                       </div>
-                    </td>
-                    <td className="py-4 px-6">
-                       <div className="flex flex-wrap items-center gap-1">
-                         {(Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role]).map((r) => {
-                           const opt = ROLE_OPTIONS.find((o) => o.value === r);
-                           return (
-                             <span
-                               key={r}
-                               className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-widest uppercase ${
-                                 opt?.color || 'bg-slate-100 text-slate-600'
-                               }`}
-                             >
-                               {r}
-                             </span>
-                           );
-                         })}
-                         {u.division && (
-                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-600 uppercase">
-                             {u.division}
-                           </span>
-                         )}
-                         {!u.is_active_schedule && (
-                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700">
-                             Non-Matriks
-                           </span>
-                         )}
-                       </div>
-                    </td>
-                    <td className="py-4 px-6 text-right space-x-2">
-                       <button onClick={() => handleEdit(u)} className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white transition-all text-xs border border-amber-100 shadow-sm">
-                         <i className="fas fa-edit"></i>
-                       </button>
-                       {u.id !== currentUser?.id && (
-                         <button onClick={() => handleDelete(u.id)} className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100 shadow-sm">
-                           <i className="fas fa-trash"></i>
-                         </button>
-                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <ConfirmModal 
+      <ConfirmModal
         isOpen={confirmModal.isOpen}
         title="Hapus Pengguna"
         message="Yakin ingin menghapus akses pengguna ini? Pengguna tidak akan bisa login lagi."

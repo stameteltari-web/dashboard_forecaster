@@ -116,6 +116,8 @@ services:
       - PORT=${PORT:-8000}
       - NODE_ENV=${NODE_ENV:-production}
       - COOKIE_SECURE=${COOKIE_SECURE:-}
+      # Jumlah reverse proxy di depan backend: 1 = nginx portal_frontend saja
+      - TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-1}
       - JWT_SECRET=${JWT_SECRET}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001}
       - INITIAL_ADMIN_USER=${INITIAL_ADMIN_USER:-superadmin}
@@ -157,6 +159,8 @@ services:
       # agar tidak hilang saat image di-rebuild. File harus sudah ada di host sebelum container dijalankan.
       - ./server/data_dashboard_products.json:/app/data_dashboard_products.json
       - ./server/data_display_config.json:/app/data_display_config.json
+      # Template PDF (EJS) yang diedit dari Admin → Produk Dashboard ikut tersimpan di host.
+      - ./server/templates:/app/templates
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/health >/dev/null 2>&1 || exit 1"]
       interval: 15s

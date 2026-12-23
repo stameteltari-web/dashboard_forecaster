@@ -5,7 +5,7 @@ import {
   PanelLeftOpen,
   ChevronDown,
   ChevronRight,
-  Shield,
+  ArrowLeft,
   X,
   UserCircle,
   LogOut,
@@ -20,7 +20,9 @@ import {
   MAIN_PRODUCTS,
   DATABASE_NAV,
   OTHER_PRODUCTS,
-  ADMIN_NAV,
+  ADMIN_HOME_NAV,
+  ADMIN_SUMMARY_NAV,
+  ADMIN_NAV_GROUPS,
 } from './navConfig';
 import { useAuth } from '../../context/AuthContext';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
@@ -114,7 +116,6 @@ export default function Sidebar({
   const [mainOpen, setMainOpen] = useState(true);
   const [databaseOpen, setDatabaseOpen] = useState(true);
   const [otherOpen, setOtherOpen] = useState(isOtherProductRoute);
-  const [adminOpen, setAdminOpen] = useState(isAdminRoute);
   const [hoveredTooltip, setHoveredTooltip] = useState(null);
   const [otherFlyoutRect, setOtherFlyoutRect] = useState(null);
   const flyoutTimerRef = useRef(null);
@@ -123,10 +124,12 @@ export default function Sidebar({
     ? user.roles
     : (user?.role ? [user.role] : []);
   const isAdminOrSuper = userRoles.includes('admin') || userRoles.includes('superadmin');
-
-  useEffect(() => {
-    if (isAdminRoute) setAdminOpen(true);
-  }, [isAdminRoute]);
+  // Di /admin/* sidebar hanya berisi menu admin; menu produk diganti tautan kembali ke portal.
+  const adminMode = isAdminRoute && isAdminOrSuper;
+  const adminGroups = ADMIN_NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => !i.hidden && (!i.superadminOnly || userRoles.includes('superadmin'))),
+  }));
 
   useEffect(() => {
     if (isOtherProductRoute) setOtherOpen(true);
@@ -183,7 +186,7 @@ export default function Sidebar({
           `group relative flex items-center transition-all duration-200 rounded-xl ${
             collapsed
               ? 'justify-center mx-2.5 h-11 px-0'
-              : `gap-3 mx-3 ${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'}`
+              : `gap-3 mx-3 ${adminMode ? 'px-3 py-1.5' : compact ? 'px-3 py-2' : 'px-3.5 py-2.5'}`
           } ${
             isActive
               ? 'bg-[#1A499A] text-white shadow-md shadow-black/20 ring-1 ring-[#4D99D3]/40'
@@ -301,13 +304,21 @@ export default function Sidebar({
       {/* Navigation */}
       <nav className="relative z-10 flex-1 overflow-y-auto py-4 space-y-1 custom-scrollbar">
         {/* Dashboard & Performa (Standalone) */}
-        <div className="space-y-1">
-          {renderNavLink(DASHBOARD_NAV)}
-          {isAuthenticated && renderNavLink(PERFORMA_NAV)}
-        </div>
+        {adminMode ? (
+          <div className="space-y-0.5">
+            {renderNavLink({ path: '/', label: 'Kembali ke Portal', icon: ArrowLeft, exact: true }, true)}
+            {renderNavLink(ADMIN_SUMMARY_NAV, true)}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {renderNavLink(DASHBOARD_NAV)}
+            {isAuthenticated && renderNavLink(PERFORMA_NAV)}
+            {isAdminOrSuper && renderNavLink(ADMIN_HOME_NAV)}
+          </div>
+        )}
 
         {/* Authenticated Operational Groups */}
-        {isAuthenticated && (
+        {isAuthenticated && !adminMode && (
           <>
             {/* Produk Utama */}
             {!collapsed ? (
@@ -431,47 +442,19 @@ export default function Sidebar({
           </>
         )}
 
-        {/* Admin / Pengaturan Section - only for admin/superadmin */}
-        {isAdminOrSuper && (
-          <div className="pt-4 mt-4 border-t border-white/10">
-            {!collapsed ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setAdminOpen((prev) => !prev)}
-                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#FAC016] hover:text-white transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Shield size={13} />
-                    Admin & Pengaturan
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${
-                      adminOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {adminOpen && (
-                  <div className="mt-1 space-y-0.5 pb-4">
-                    {ADMIN_NAV.map((item) => renderNavLink(item, true))}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="space-y-1 pb-4">
-                <div className="mx-4 mb-2 text-center text-[10px] font-bold text-[#FAC016]/80 uppercase">
-                  Adm
-                </div>
-                {ADMIN_NAV.map((item) => renderNavLink(item, true))}
-              </div>
+        {/* Menu panel admin per kelompok */}
+        {adminMode && adminGroups.map((group) => (
+          <div key={group.title} className="pt-2 mt-2 border-t border-white/10">
+            {!collapsed && (
+              <div className="px-5 pb-1 font-display text-xs font-semibold text-[#FAC016]">{group.title}</div>
             )}
+            <div className="space-y-0.5">{group.items.map((item) => renderNavLink(item, true))}</div>
           </div>
-        )}
+        ))}
 
         {/* Forecaster Profile & Auth Section */}
-        <div className={`pt-4 mt-4 border-t border-white/10 ${isAdminOrSuper ? '' : 'mt-2'}`}>
-          {isAuthenticated && user?.role === 'forecaster' && (
+        <div className={adminMode ? 'pt-2 mt-2 border-t border-white/10' : 'pt-4 mt-4 border-t border-white/10'}>
+          {isAuthenticated && !adminMode && user?.role === 'forecaster' && (
             <>
               {!collapsed ? (
                 <div className="px-5 mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#8DC341]/90">

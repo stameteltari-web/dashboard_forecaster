@@ -127,8 +127,8 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
 
       {/* Status & grup dasar */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 p-4">
-          <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">Status event</p>
+        <div className="rounded-xl border border-[#E6E7E8] p-4">
+          <p className="text-xs font-semibold text-slate-500">Status event</p>
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="text-xs text-slate-600">
               {group.isActive
@@ -143,16 +143,16 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
               title={!hasAnyBg ? 'Unggah latar utama dulu' : ''}
               onClick={() => run('toggle', () => api.updateInfographicGroup(group.id, { eventEnabled: !group.eventEnabled }),
                 group.eventEnabled ? 'Event dinonaktifkan' : 'Event diaktifkan')}
-              className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-black uppercase tracking-wider disabled:opacity-50 ${
-                group.eventEnabled ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold disabled:opacity-50 ${
+                group.eventEnabled ? 'bg-[#60A945] text-white hover:bg-[#4e8f37]' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <Power size={13} /> {group.eventEnabled ? 'Aktif' : 'Nonaktif'}
             </button>
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 p-4">
-          <label className="text-[11px] font-black uppercase tracking-widest text-slate-500" htmlFor={`base-${group.id}`}>
+        <div className="rounded-xl border border-[#E6E7E8] p-4">
+          <label className="text-xs font-semibold text-slate-500" htmlFor={`base-${group.id}`}>
             Grup dasar (isi halaman)
           </label>
           <select
@@ -160,23 +160,23 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
             value={group.baseGroupId || ''}
             disabled={busy === 'base'}
             onChange={(e) => run('base', () => api.updateInfographicGroup(group.id, { baseGroupId: Number(e.target.value) }), 'Grup dasar diperbarui')}
-            className="mt-2 w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+            className="mt-2 w-full bg-white border border-[#E6E7E8] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
           >
             {!group.baseGroupId && <option value="">— pilih grup —</option>}
             {normalGroups.map((g) => (
               <option key={g.id} value={g.id}>{g.name} ({g.activeCount}/{g.slideCount} aktif)</option>
             ))}
           </select>
-          <p className="mt-1.5 text-[11px] text-slate-400">Halaman aktif grup dasar dipakai apa adanya; hanya latar yang diganti.</p>
+          <p className="mt-1.5 text-xs text-slate-500">Halaman aktif grup dasar dipakai apa adanya; hanya latar yang diganti.</p>
         </div>
       </div>
 
       {/* Latar utama & lapisan */}
-      <div className="rounded-xl border border-slate-200 p-4">
-        <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">Latar utama (semua halaman)</p>
+      <div className="rounded-xl border border-[#E6E7E8] p-4">
+        <p className="text-xs font-semibold text-slate-500">Latar utama (semua halaman)</p>
         <div className="mt-3 flex flex-col sm:flex-row gap-4">
-          <div className="w-32 aspect-[4/5] rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
-            {bg.default ? <Thumb /> : <span className="text-[11px] text-slate-400 text-center px-2">Belum ada latar</span>}
+          <div className="w-32 aspect-[4/5] rounded-lg border border-[#E6E7E8] bg-[#F5F7FA] overflow-hidden flex items-center justify-center shrink-0">
+            {bg.default ? <Thumb /> : <span className="text-xs text-slate-500 text-center px-2">Belum ada latar</span>}
           </div>
           <div className="flex-1 space-y-3">
             <div className="flex flex-wrap gap-2">
@@ -193,27 +193,27 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
                   type="button"
                   onClick={() => run('del-default', () => api.deleteInfographicGroupBackground(group.id), 'Latar utama dihapus')}
                   disabled={busy === 'del-default'}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DD101A]/30 text-[#DD101A] hover:bg-[#DD101A]/20 text-xs font-bold"
                 >
                   <Trash2 size={13} /> Hapus
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-slate-400">PNG/JPG/WEBP maks. 4 MB, sebaiknya 1080×1350 px (4:5). Gambar dipasang memenuhi bidang (cover).</p>
+            <p className="text-xs text-slate-500">PNG/JPG/WEBP maks. 4 MB, sebaiknya 1080×1350 px (4:5). Gambar dipasang memenuhi bidang (cover).</p>
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500" htmlFor={`ov-c-${group.id}`}>Lapisan warna</label>
+                <label className="block text-xs font-bold text-slate-500" htmlFor={`ov-c-${group.id}`}>Lapisan warna</label>
                 <select
                   id={`ov-c-${group.id}`}
                   value={overlay.color}
                   onChange={(e) => setOverlay((o) => ({ ...o, color: e.target.value }))}
-                  className="mt-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+                  className="mt-1 bg-white border border-[#E6E7E8] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
                 >
                   {OVERLAY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div className="min-w-[180px]">
-                <label className="block text-[11px] font-bold text-slate-500" htmlFor={`ov-o-${group.id}`}>
+                <label className="block text-xs font-bold text-slate-500" htmlFor={`ov-o-${group.id}`}>
                   Opacity lapisan: {Math.round(Number(overlay.opacity) * 100)}%
                 </label>
                 <input
@@ -236,36 +236,36 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
                 <Save size={13} /> Simpan lapisan
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">Lapisan menjaga teks tetap terbaca: slide biru (teks putih) cocok dengan Royal Blue/Deep Navy, slide putih (teks gelap) dengan Putih.</p>
+            <p className="text-xs text-slate-500">Lapisan menjaga teks tetap terbaca: slide biru (teks putih) cocok dengan Royal Blue/Deep Navy, slide putih (teks gelap) dengan Putih.</p>
           </div>
         </div>
       </div>
 
       {/* Latar per halaman */}
-      <div className="rounded-xl border border-slate-200 p-4">
-        <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">Latar per halaman (opsional)</p>
+      <div className="rounded-xl border border-[#E6E7E8] p-4">
+        <p className="text-xs font-semibold text-slate-500">Latar per halaman (opsional)</p>
         {baseSlides.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-400">Grup dasar belum punya halaman.</p>
+          <p className="mt-2 text-xs text-slate-500">Grup dasar belum punya halaman.</p>
         ) : (
-          <div className="mt-3 divide-y divide-slate-100">
+          <div className="mt-3 divide-y divide-[#E6E7E8]">
             {baseSlides.map((s) => {
               const custom = Boolean(bg.slides?.[String(s.id)]);
               return (
                 <div key={s.id} className="flex items-center gap-3 py-2">
-                  <div className="w-10 aspect-[4/5] rounded border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
+                  <div className="w-10 aspect-[4/5] rounded border border-[#E6E7E8] bg-[#F5F7FA] overflow-hidden shrink-0">
                     {custom ? <Thumb slideId={s.id} /> : bg.default ? <Thumb /> : null}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-xs font-bold truncate ${s.is_active ? 'text-slate-800' : 'text-slate-400'}`}>
+                    <p className={`text-xs font-bold truncate ${s.is_active ? 'text-slate-800' : 'text-slate-500'}`}>
                       {s.slide_order}. {s.slide_name}{!s.is_active && ' (nonaktif)'}
                     </p>
-                    <p className="text-[11px] text-slate-400">{custom ? 'Latar khusus' : 'Memakai latar utama'}</p>
+                    <p className="text-xs text-slate-500">{custom ? 'Latar khusus' : 'Memakai latar utama'}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => pickFile(s.id)}
                     disabled={busy.startsWith('upload')}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-bold"
+                    className="px-2.5 py-1.5 rounded-lg border border-[#E6E7E8] text-slate-600 hover:bg-slate-50 text-xs font-bold"
                   >
                     {busy === `upload-${s.id}` ? 'Mengunggah...' : custom ? 'Ganti' : 'Unggah khusus'}
                   </button>
@@ -273,7 +273,7 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
                     <button
                       type="button"
                       onClick={() => run(`del-${s.id}`, () => api.deleteInfographicGroupBackground(group.id, s.id), 'Kembali memakai latar utama')}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-bold"
+                      className="px-2.5 py-1.5 rounded-lg border border-[#E6E7E8] text-slate-600 hover:bg-slate-50 text-xs font-bold"
                     >
                       Pakai latar utama
                     </button>
@@ -286,16 +286,16 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
       </div>
 
       {/* Preview */}
-      <div className="rounded-xl border border-slate-200 p-4">
+      <div className="rounded-xl border border-[#E6E7E8] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-black uppercase tracking-widest text-slate-500 mr-auto flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-slate-500 mr-auto flex items-center gap-1.5">
             <Sparkles size={13} /> Preview (data dummy halaman)
           </p>
           <select
             value={previewSlideId || ''}
             onChange={(e) => setPreviewSlideId(Number(e.target.value))}
             disabled={!activeBaseSlides.length}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
+            className="bg-white border border-[#E6E7E8] rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#1A499A]"
           >
             {!activeBaseSlides.length && <option value="">Tidak ada halaman aktif</option>}
             {activeBaseSlides.map((s) => <option key={s.id} value={s.id}>{s.slide_order}. {s.slide_name}</option>)}
@@ -304,15 +304,15 @@ export default function InfographicEventPanel({ group, groups, slides, onGroupsC
             type="button"
             onClick={renderPreview}
             disabled={!previewSlideId || busy === 'preview'}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A499A] hover:bg-[#182168] text-white text-xs font-bold disabled:opacity-50"
           >
             <Eye size={13} /> {busy === 'preview' ? 'Merender...' : 'Tampilkan'}
           </button>
         </div>
-        {overlayDirty && <p className="mt-2 text-[11px] text-amber-600">Simpan lapisan dulu agar preview memakai pengaturan terbaru.</p>}
-        {previewError && <p className="mt-3 text-xs text-red-600">{previewError}</p>}
+        {overlayDirty && <p className="mt-2 text-xs text-[#7a5a00]">Simpan lapisan dulu agar preview memakai pengaturan terbaru.</p>}
+        {previewError && <p className="mt-3 text-xs text-[#DD101A]">{previewError}</p>}
         {previewHtml && (
-          <div className="mt-3 mx-auto overflow-hidden rounded-lg border border-slate-200 bg-slate-100" style={{ width: 324, height: 405 }}>
+          <div className="mt-3 mx-auto overflow-hidden rounded-lg border border-[#E6E7E8] bg-slate-100" style={{ width: 324, height: 405 }}>
             <iframe
               title="Preview grup event"
               srcDoc={previewHtml}

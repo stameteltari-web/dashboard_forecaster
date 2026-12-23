@@ -2,6 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const bcrypt = require('bcryptjs');
 const requireAuth = require('../middleware/requireAuth');
+const auditLog = require('../utils/auditLog');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -119,6 +120,7 @@ router.put('/', requireAuth, async (req, res) => {
       await syncForecasterTable(rows[0].display_name || rows[0].username, rows[0].nip, rows[0].ttd_path);
     }
 
+    await auditLog(req, new_password ? 'profile.password_change' : 'profile.update');
     res.json({ message: 'Profil berhasil diperbarui', user: rows[0] });
   } catch (err) {
     console.error('Error updating profile:', err);
@@ -186,6 +188,7 @@ router.post('/ttd', requireAuth, uploadTtd.single('ttd'), async (req, res) => {
       await syncForecasterTable(oldRows[0].display_name || oldRows[0].username, oldRows[0].nip, ttdUrl);
     }
 
+    await auditLog(req, 'profile.ttd_upload');
     res.json({ message: 'TTD berhasil diunggah', ttd_path: ttdUrl });
   } catch (err) {
     console.error('Error uploading TTD:', err);

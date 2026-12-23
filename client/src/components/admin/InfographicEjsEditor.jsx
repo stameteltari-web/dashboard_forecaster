@@ -55,12 +55,12 @@ function CollapsedRail({ label, icon, onOpen, side }) {
       type="button"
       onClick={onOpen}
       title={`Tampilkan ${label}`}
-      className={`hidden lg:flex w-9 shrink-0 flex-col items-center gap-3 py-3 bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-blue-700 transition-colors ${
+      className={`hidden lg:flex w-9 shrink-0 flex-col items-center gap-3 py-3 bg-slate-50 hover:bg-[#4D99D3]/25 text-slate-500 hover:text-[#1A499A] transition-colors ${
         side === 'left' ? 'border-r' : 'border-l'
       } border-slate-200`}
     >
       {icon}
-      <span className="text-[11px] font-black uppercase tracking-wider [writing-mode:vertical-rl] rotate-180">{label}</span>
+      <span className="text-xs font-semibold [writing-mode:vertical-rl] rotate-180">{label}</span>
     </button>
   );
 }
@@ -270,7 +270,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
           </button>
 
           <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400">
-            <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold uppercase tracking-wider text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-[#4D99D3]/20 text-blue-300 font-bold text-xs">
               {form?.label || slide.form_id}
             </span>
             <span className="text-slate-600">/</span>
@@ -285,7 +285,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
               setIsDirty(true);
             }}
             placeholder="Nama Slide..."
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-blue-400 w-44 sm:w-64"
+            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#1A499A] w-44 sm:w-64"
           />
         </div>
 
@@ -304,7 +304,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 onClick={() => toggleLayout(b.key)}
                 aria-pressed={layout[b.key]}
                 title={`${layout[b.key] ? 'Matikan' : 'Nyalakan'} ${b.hint}`}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${
                   layout[b.key] && b.key !== 'fullscreen' ? 'bg-slate-600 text-white' : 'text-slate-300 hover:bg-slate-700'
                 }`}
               >
@@ -322,13 +322,13 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 setIsActive(e.target.checked);
                 setIsDirty(true);
               }}
-              className="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500"
+              className="rounded border-slate-600 bg-slate-800 text-[#3f7a2c] focus:ring-[#60A945]"
             />
             Aktif
           </label>
 
           {isDirty && (
-            <span className="text-[11px] font-semibold text-amber-400 hidden md:inline">
+            <span className="text-xs font-semibold text-amber-400 hidden md:inline">
               • Belum disimpan
             </span>
           )}
@@ -337,7 +337,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider shadow transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#1A499A] hover:bg-[#182168] disabled:opacity-60 text-white text-xs font-semibold shadow transition-colors"
           >
             <Save size={14} />
             {isSaving ? 'Menyimpan...' : 'Simpan (Ctrl+S)'}
@@ -355,17 +355,17 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
           <div className="w-full lg:w-64 bg-slate-50 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col min-h-0 max-h-56 lg:max-h-none shrink-0">
             <div className="p-3 border-b border-slate-200 bg-white">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Code2 size={13} className="text-blue-600" />
+                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                  <Code2 size={13} className="text-[#1A499A]" />
                   Variabel Input
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-slate-400">{filteredFields.length} field</span>
+                  <span className="text-xs font-bold text-slate-400">{filteredFields.length} field</span>
                   <button
                     type="button"
                     onClick={() => toggleLayout('showVars')}
                     title="Ciutkan panel Variabel"
-                    className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                    className="p-0.5 rounded text-slate-400 hover:text-[#1A499A] hover:bg-[#4D99D3]/25"
                   >
                     <PanelLeftClose size={14} />
                   </button>
@@ -378,10 +378,10 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                   value={fieldSearch}
                   onChange={(e) => setFieldSearch(e.target.value)}
                   placeholder="Cari variabel..."
-                  className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+                  className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#1A499A]"
                 />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1.5">
+              <p className="text-xs text-slate-400 mt-1.5">
                 Klik variabel untuk sisipkan ke kursor editor.
               </p>
               <div className="flex flex-wrap gap-1 mt-2">
@@ -395,9 +395,9 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                     key={tab.id}
                     type="button"
                     onClick={() => setFieldGroup(tab.id)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                    className={`px-2 py-0.5 rounded text-xs font-bold transition-colors ${
                       fieldGroup === tab.id
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-[#1A499A] text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -412,9 +412,9 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 const grp = field.group || 'input';
                 const badgeClass =
                   grp === 'computed'
-                    ? 'bg-amber-100 text-amber-700'
+                    ? 'bg-[#FAC016]/20 text-[#7a5a00]'
                     : grp === 'asset'
-                      ? 'bg-emerald-100 text-emerald-700'
+                      ? 'bg-[#8DC341]/20 text-[#3f7a2c]'
                       : 'bg-slate-100 text-slate-600';
                 const badgeText =
                   grp === 'computed' ? 'Olahan' : grp === 'asset' ? 'Aset' : 'Input';
@@ -422,7 +422,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 return (
                 <div
                   key={field.key}
-                  className="group bg-white border border-slate-200 hover:border-blue-400 rounded-lg p-2 transition-all"
+                  className="group bg-white border border-slate-200 hover:border-[#1A499A] rounded-lg p-2 transition-all"
                 >
                   <div className="flex items-start justify-between gap-1">
                     <button
@@ -432,14 +432,14 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                       className="text-left flex-1 min-w-0"
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase shrink-0 ${badgeClass}`}>
+                        <span className={`px-1.5 py-0.2 rounded text-xs font-semibold shrink-0 ${badgeClass}`}>
                           {badgeText}
                         </span>
-                        <span className="text-[11px] font-bold text-slate-700 group-hover:text-blue-700 truncate">
+                        <span className="text-xs font-bold text-slate-700 group-hover:text-[#1A499A] truncate">
                           {field.label}
                         </span>
                       </div>
-                      <code className="block text-[10px] font-mono text-blue-600 truncate mt-0.5">
+                      <code className="block text-xs font-mono text-[#1A499A] truncate mt-0.5">
                         &lt;%= {field.key} %&gt;
                       </code>
                     </button>
@@ -448,7 +448,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                         type="button"
                         onClick={() => insertSnippetAtCursor(field.key)}
                         title="Sisipkan ke kursor"
-                        className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                        className="p-1 rounded text-slate-400 hover:text-[#1A499A] hover:bg-[#4D99D3]/25"
                       >
                         <PlusCircle size={13} />
                       </button>
@@ -456,10 +456,10 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                         type="button"
                         onClick={() => copySnippet(field.key)}
                         title="Copy tag EJS"
-                        className="p-1 rounded text-slate-400 hover:text-emerald-600 hover:bg-emerald-50"
+                        className="p-1 rounded text-slate-400 hover:text-[#3f7a2c] hover:bg-[#8DC341]/30"
                       >
                         {copiedKey === field.key ? (
-                          <Check size={13} className="text-emerald-600" />
+                          <Check size={13} className="text-[#3f7a2c]" />
                         ) : (
                           <Copy size={13} />
                         )}
@@ -475,7 +475,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
 
           {/* CodeMirror HTML/EJS Editor */}
           <div className="flex-1 flex flex-col min-w-0 min-h-[50vh] lg:min-h-0 overflow-hidden bg-[#282c34]">
-            <div className="px-3 py-2 bg-[#21252b] border-b border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+            <div className="px-3 py-2 bg-[#21252b] border-b border-slate-700/60 flex items-center justify-between text-xs text-slate-400 shrink-0">
               <span className="font-mono font-bold text-slate-300">template.ejs</span>
               <span>HTML / EJS Syntax{layout.wrap ? ' · wrap' : ''}</span>
             </div>
@@ -511,7 +511,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 onClick={() => setRightTab('preview')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
                   rightTab === 'preview'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-[#1A499A] shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -523,7 +523,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 onClick={() => setRightTab('json')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
                   rightTab === 'json'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-white text-[#1A499A] shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -539,7 +539,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                   <select
                     value={zoomMode}
                     onChange={(e) => setZoomMode(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+                    className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#1A499A]"
                   >
                     {ZOOM_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -573,7 +573,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
                 <button
                   type="button"
                   onClick={handleResetDummyJson}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAC016]/20 hover:bg-[#FAC016]/40 text-[#7a5a00] text-xs font-bold"
                 >
                   <RotateCcw size={12} />
                   Reset Default
@@ -584,7 +584,7 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
               type="button"
               onClick={() => toggleLayout('showPreview')}
               title="Ciutkan panel Preview / JSON"
-              className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+              className="p-1 rounded text-slate-400 hover:text-[#1A499A] hover:bg-[#4D99D3]/25"
             >
               <PanelRightClose size={15} />
             </button>
@@ -592,14 +592,14 @@ export default function InfographicEjsEditor({ slide, form, onClose, onSaved }) 
 
           {/* Error Banner (non-crashing EJS/JSON error) */}
           {previewError && (
-            <div className="mx-3 mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5 shrink-0">
-              <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
+            <div className="mx-3 mt-3 p-3 rounded-xl bg-[#DD101A]/10 border border-[#DD101A]/30 text-[#DD101A] text-xs flex items-start gap-2.5 shrink-0">
+              <AlertTriangle size={16} className="text-[#DD101A] shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
-                <div className="font-black uppercase tracking-wider text-[10px] text-red-700">
+                <div className="font-semibold text-xs text-[#DD101A]">
                   {previewError.type || 'RENDER_ERROR'}
                   {previewError.line ? ` • Baris ${previewError.line}` : ''}
                 </div>
-                <pre className="mt-1 font-mono text-[11px] whitespace-pre-wrap break-words text-red-900">
+                <pre className="mt-1 font-mono text-xs whitespace-pre-wrap break-words text-[#DD101A]">
                   {previewError.message}
                 </pre>
               </div>

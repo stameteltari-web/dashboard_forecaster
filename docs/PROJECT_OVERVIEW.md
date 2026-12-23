@@ -82,7 +82,13 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | ME45 GET | `/me45-get` | UC | Pengambilan & pengolahan data form ME45 |
 | METAR AUTO LOG | `/metar-auto-log` | UC | Pencatatan & monitoring otomatis sandi METAR |
 
-**Pengaturan Admin** (`ADMIN_NAV`, hanya admin/superadmin): Admin Users, Data Forecaster, Produk Dashboard, Konfigurasi SOP, Jadwal Dinas & Arsip, Atmosfer Assets, Auto Format Rules, Quick Access, Manage Ticker, Hapus History, Display Manager, Webhook Database — semuanya Aktif. Halaman admin yang **tidak** ada di menu tetapi dapat diakses via URL: `/admin/templates`, `/admin/infographics`, `/admin/webhooks`, `/admin/sosmed`.
+**Panel Admin** (`ADMIN_NAV_GROUPS`, hanya admin/superadmin; menu tampil saat membuka `/admin/*`), semuanya Aktif:
+- **Ringkasan** (`/admin`): halaman awal panel admin
+- **Pengguna**: Akun Pengguna, Data Forecaster & TTD, Jadwal Dinas
+- **Produk & Konten**: Produk Dashboard, Infografis, Template Narasi, SOP Dinas, Format Teks Otomatis
+- **Tampilan**: Citra Atmosfer, Tautan Cepat, Teks Berjalan, Layar Display
+- **Sistem**: Webhook TAF & METAR, Webhook Umum (hanya superadmin), Riwayat Produk, Audit Log
+- Tidak ada di menu, hanya lewat URL: `/admin/sosmed` (alur sosmed lama).
 
 **Akun**: Profil Saya (`/profile`, untuk role utama `forecaster`), Login/Logout.
 

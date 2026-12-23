@@ -25,10 +25,16 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | Method | Path | Auth |
 |---|---|---|
 | GET/POST | `/users` | Adm/Sup |
-| PUT/DELETE | `/users/:id` | Adm/Sup (admin hanya hapus forecaster) |
-| GET | `/forecasters` | — |
+| PUT/DELETE | `/users/:id` | Adm/Sup (admin hanya hapus forecaster; akun superadmin hanya oleh superadmin, 403) |
+| GET | `/forecasters` | Auth (memuat NIP & TTD; sejak 2026-12-23) |
 | PUT/DELETE | `/forecasters/:id` | Admin |
 | POST | `/forecasters/:id/ttd` | Admin |
+
+## Panel admin (2026-12-23)
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/admin/summary` | Admin | `{ generatedAt, actions[{ id: swaps/sosmed/ttd, count (null = gagal dihitung) }], health[{ id, label, state: ok/warn/error, text, at? }], schedules[2]{month,year,status}, accounts{total,never,active7,admins}, activity[8] }`. Bagian yang gagal dihitung bernilai `null`. `api.getAdminSummary` |
+| GET | `/admin/audit-logs` | Admin | Query `q`, `group` (akun/jadwal/produk/konten/sistem), `from`, `to` (YYYY-MM-DD, hari WITA), `page`, `pageSize` (≤ 100, default 25). Respons `{ items[{ id, name, username, action, label, details, ip, createdAt }], total, page, pageSize, groups[] }`. `api.getAuditLogs` |
 
 ## Produk
 | Method | Path | Auth | Tabel |
@@ -43,7 +49,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/bandara/recall?tglId=` | — | 〃 |
 | POST | `/bandara/preview-infographic` | Auth | Render slide infografis aktif dari payload form (sama dengan `/save`) **tanpa menyimpan**; `groupId` & `theme` opsional; mengembalikan `{ slides, group, theme, themeSupported }`. `api.previewBandaraInfographic` |
 | GET | `/bandara/latest` | Auth | 〃 — baris terbaru (`ORDER BY tgl_id DESC LIMIT 1`), bentuk respons sama dengan `/recall`; hanya baca. `api.getLatestBandara` |
-| GET | `/aerodrome/default-verifikator`, `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` (PDF dibuat ulang bila file hilang) | — | `database_aerodrome_warnings` |
+| GET | `/aerodrome/default-verifikator` | Auth (memuat NIP & TTD) | `admin_users` |
+| GET | `/aerodrome/list`, `/aerodrome/next-seq`, `/aerodrome/:id/pdf` (PDF dibuat ulang bila file hilang) | — | `database_aerodrome_warnings` |
 | POST | `/aerodrome/save`, `/aerodrome/:id/generate-pdf`, `/aerodrome/:id/end` | Auth | 〃 |
 | DELETE | `/aerodrome/:id` | Auth | 〃 |
 | GET | `/flight-doc/defaults`, `/flight-doc/recall`, `/flight-doc/:docKey/pdf`, `/flight-doc/:docKey/docx` | Auth | `database_flight_doc` |
@@ -91,8 +98,9 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/dashboard/infographic-image` | Auth (multipart `type`, `tglId`, `phenomenonId`, `image` ≤2 MB PNG/JPG/WEBP; upload manual gambar fenomena) |
 | POST | `/dashboard/infographic-zip` | Auth (`type`, `tglId`/`recordId`; semua slide tidak kosong → ZIP berisi `NN-<slide>.png`) |
 | POST | `/dashboard/infographic-png` | Auth (`type`, `tglId`/`recordId`, `slideId`; slide dirender ulang di server lalu dipotret Puppeteer → `image/png` 1080×1350) |
-| DELETE | `/dashboard/:type/:tglId` | Super (hapus record + file PDF/PNG) |
-| GET | `/dashboard-products`, `/dashboard-products/katim-forecaster` | — |
+| DELETE | `/dashboard/:type/:tglId` | Super (hapus record + file PDF/PNG). Aerodrome, flight, lewotobi, nowcasting: parameter = `id` record (selain angka → 400); lainnya = tanggal |
+| GET | `/dashboard-products` | — |
+| GET | `/dashboard-products/katim-forecaster` | Auth (memuat NIP & TTD) |
 | POST | `/dashboard-products` | Admin (`productSettings.<harian/mingguan>.phenomenonRules` divalidasi server; `null` = kembali ke bawaan) |
 | GET | `/dashboard-products/phenomenon-rules/:formId` | Admin. Aturan deteksi gambar fenomena infografis `{ rules, defaults, custom }`; 404 untuk form tanpa gambar fenomena. Rule: `{ id, label, keywords[], excludeKeywords[], image{asset}|{url}, enabled }`. `api.getPhenomenonRules` |
 | GET/PUT | `/dashboard-products/ejs-template/:filename` | Admin |

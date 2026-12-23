@@ -29,6 +29,7 @@ import {
   History,
   Monitor,
   LayoutGrid,
+  Layers,
   CalendarDays,
   Award,
   PlaneTakeoff,
@@ -273,84 +274,161 @@ export const OPERATIONAL_NAV = [
   ...OTHER_PRODUCTS,
 ];
 
-export const ADMIN_NAV = [
+/** Pintu masuk panel admin di sidebar operasional. */
+export const ADMIN_HOME_NAV = {
+  path: '/admin',
+  label: 'Panel Admin',
+  subtitle: 'Pengaturan portal',
+  icon: ShieldCheck,
+};
+
+export const ADMIN_SUMMARY_NAV = {
+  path: '/admin',
+  label: 'Ringkasan',
+  subtitle: 'Hal yang perlu ditindak, kesehatan sistem, dan aktivitas terakhir',
+  icon: LayoutDashboard,
+  exact: true,
+};
+
+/**
+ * Menu panel admin per kelompok; juga sumber judul halaman admin (AdminLayout).
+ * superadminOnly: hanya tampil untuk superadmin. hidden: tidak tampil di menu.
+ */
+export const ADMIN_NAV_GROUPS = [
   {
-    path: '/admin/users',
-    label: 'Admin Users',
-    subtitle: 'Manajemen Akun & Hak Akses Pengguna',
-    icon: UserCheck,
+    title: 'Pengguna',
+    items: [
+      {
+        path: '/admin/users',
+        label: 'Akun Pengguna',
+        subtitle: 'Akun, password, dan hak akses pengguna portal',
+        icon: UserCheck,
+      },
+      {
+        path: '/admin/forecasters',
+        label: 'Data Forecaster & TTD',
+        subtitle: 'Nama, NIP, dan tanda tangan untuk dokumen',
+        icon: Users,
+      },
+      {
+        path: '/admin/schedules',
+        label: 'Jadwal Dinas',
+        subtitle: 'Matriks jadwal bulanan, tukar shift, dan arsip resmi',
+        icon: CalendarDays,
+      },
+    ],
   },
   {
-    path: '/admin/forecasters',
-    label: 'Data Forecaster',
-    subtitle: 'Daftar Petugas Prakirawan & Tanda Tangan',
-    icon: Users,
+    title: 'Produk & Konten',
+    items: [
+      {
+        path: '/admin/dashboard-products',
+        label: 'Produk Dashboard',
+        subtitle: 'Produk yang tampil di dashboard dan pengaturan tiap form',
+        icon: LayoutGrid,
+      },
+      {
+        path: '/admin/infographics',
+        label: 'Infografis',
+        subtitle: 'Slide infografis, grup, dan grup event',
+        icon: Layers,
+      },
+      {
+        path: '/admin/templates',
+        label: 'Template Narasi',
+        subtitle: 'Paragraf siap pakai untuk form produk',
+        icon: FileText,
+      },
+      {
+        path: '/admin/sop',
+        label: 'SOP Dinas',
+        subtitle: 'Daftar tugas operasional per shift',
+        icon: ClipboardCheck,
+      },
+      {
+        path: '/admin/auto-format',
+        label: 'Format Teks Otomatis',
+        subtitle: 'Kata yang otomatis ditebalkan, dimiringkan, atau digarisbawahi',
+        icon: Wand2,
+      },
+    ],
   },
   {
-    path: '/admin/dashboard-products',
-    label: 'Produk Dashboard',
-    subtitle: 'Kontrol Tampilan Prioritas & Status Produk di Dashboard',
-    icon: LayoutGrid,
+    title: 'Tampilan',
+    items: [
+      {
+        path: '/admin/assets',
+        label: 'Citra Atmosfer',
+        subtitle: 'Sumber citra satelit, radar, dan model di carousel dashboard',
+        icon: Image,
+      },
+      {
+        path: '/admin/quick-links',
+        label: 'Tautan Cepat',
+        subtitle: 'Tautan operasional di dashboard',
+        icon: ExternalLink,
+      },
+      {
+        path: '/admin/ticker',
+        label: 'Teks Berjalan',
+        subtitle: 'Pesan informasi di bagian atas portal',
+        icon: Megaphone,
+      },
+      {
+        path: '/admin/display',
+        label: 'Layar Display',
+        subtitle: 'Tema, tata letak, dan widget layar signage',
+        icon: Monitor,
+      },
+    ],
   },
   {
-    path: '/admin/sop',
-    label: 'Konfigurasi SOP',
-    subtitle: 'Pengaturan Daftar Tugas Operasional per Shift',
-    icon: ClipboardCheck,
-  },
-  {
-    path: '/admin/schedules',
-    label: 'Jadwal Dinas & Arsip',
-    subtitle: 'Editor Matriks Jadwal Bulanan, Tukar Shift & Arsip Resmi',
-    icon: CalendarDays,
-  },
-  {
-    path: '/admin/assets',
-    label: 'Atmosfer Assets',
-    subtitle: 'Konfigurasi Sumber Citra Satelit, Radar & Model Carousel Dashboard',
-    icon: Image,
-  },
-  {
-    path: '/admin/auto-format',
-    label: 'Auto Format Rules',
-    subtitle: 'Aturan Pemformatan Teks Narasi Otomatis',
-    icon: Wand2,
-  },
-  {
-    path: '/admin/quick-links',
-    label: 'Quick Access',
-    subtitle: 'Pengaturan Tautan Cepat Operasional',
-    icon: ExternalLink,
-  },
-  {
-    path: '/admin/ticker',
-    label: 'Manage Ticker',
-    subtitle: 'Pengelolaan Teks Berjalan Informasi Operasional',
-    icon: Megaphone,
-  },
-  {
-    path: '/admin/history',
-    label: 'Hapus History',
-    subtitle: 'Pemeliharaan & Penghapusan Riwayat Produk',
-    icon: History,
-  },
-  {
-    path: '/admin/display',
-    label: 'Display Manager',
-    subtitle: 'Pengaturan Tata Letak Layar Digital Signage',
-    icon: Monitor,
-  },
-  {
-    path: '/admin/database-webhooks',
-    label: 'Webhook Database',
-    subtitle: 'Konfigurasi Webhook n8n & Scheduler Database TAF/METAR',
-    icon: Webhook,
+    title: 'Sistem',
+    items: [
+      {
+        path: '/admin/database-webhooks',
+        label: 'Webhook TAF & METAR',
+        subtitle: 'Alamat n8n dan jadwal sinkronisasi TAF/METAR',
+        icon: Database,
+      },
+      {
+        path: '/admin/webhooks',
+        label: 'Webhook Umum',
+        subtitle: 'Webhook n8n dan WhatsApp, serta pengaturan Flight Document',
+        icon: Webhook,
+        superadminOnly: true,
+      },
+      {
+        path: '/admin/history',
+        label: 'Riwayat Produk',
+        subtitle: 'Ubah status atau hapus riwayat produk',
+        icon: History,
+      },
+      {
+        path: '/admin/audit-log',
+        label: 'Audit Log',
+        subtitle: 'Catatan siapa melakukan apa dan kapan',
+        icon: ScrollText,
+      },
+      {
+        path: '/admin/sosmed',
+        label: 'Slide Sosmed (alur lama)',
+        subtitle: 'Slide wajib dan bawaan untuk alur sosmed lama',
+        icon: Share2,
+        // Hanya untuk alur sosmed lama yang tidak dipakai UI; tetap bisa dibuka lewat URL.
+        hidden: true,
+      },
+    ],
   },
 ];
+
+export const ADMIN_NAV = ADMIN_NAV_GROUPS.flatMap((g) => g.items.map((item) => ({ ...item, group: g.title })));
 
 export function getActiveRouteMeta(pathname) {
   const exactOp = OPERATIONAL_NAV.find((item) => item.path === pathname);
   if (exactOp) return exactOp;
+
+  if (pathname === ADMIN_SUMMARY_NAV.path) return ADMIN_SUMMARY_NAV;
 
   const exactAdmin = ADMIN_NAV.find((item) => item.path === pathname);
   if (exactAdmin) return exactAdmin;

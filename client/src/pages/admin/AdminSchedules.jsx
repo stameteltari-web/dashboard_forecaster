@@ -1,16 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  CalendarDays,
   CheckCircle2,
   Archive,
   Printer,
   Plus,
   Lock,
-  ArrowLeftRight,
   SlidersHorizontal,
   X,
   FileSignature,
-  History,
   AlertCircle,
   Users,
   Trash2,
@@ -19,6 +16,8 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { AdminFormPanel, AdminPageActions } from '@/components/admin/ui';
+import { Badge, Button, LABEL_CLASS, SegmentedTabs, fieldClass } from '@/components/form';
 import ScheduleImportModal from '../../components/admin/ScheduleImportModal';
 
 const MONTH_NAMES = [
@@ -32,6 +31,15 @@ const DIVISION_LABELS = {
   FORECAST: 'FORECAST',
   TEKNISI: 'TEKNISI',
   LAINNYA: 'LAINNYA / TUGAS KHUSUS',
+};
+
+const SWAP_STATUS = {
+  PENDING_PEER: { label: 'Menunggu rekan', tone: 'info' },
+  PENDING_ADMIN: { label: 'Menunggu admin', tone: 'warning' },
+  APPROVED: { label: 'Disetujui', tone: 'success' },
+  REJECTED_PEER: { label: 'Ditolak rekan', tone: 'danger' },
+  REJECTED_ADMIN: { label: 'Ditolak admin', tone: 'danger' },
+  CANCELLED: { label: 'Dibatalkan', tone: 'neutral' },
 };
 
 function getWitaMonthYear() {
@@ -51,7 +59,7 @@ export default function AdminSchedules() {
 
   const [month, setMonth] = useState(initial.month);
   const [year, setYear] = useState(initial.year);
-  const [activeTab, setActiveTab] = useState('matrix'); // 'matrix' | 'swaps' | 'archives'
+  const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'swaps' ? 'swaps' : 'matrix')); // 'matrix' | 'swaps' | 'archives'
 
   const [matrixData, setMatrixData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -506,99 +514,41 @@ export default function AdminSchedules() {
   };
 
   const statusBadge = (status) => {
-    if (status === 'PUBLISHED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
-          <CheckCircle2 size={12} /> PUBLISHED
-        </span>
-      );
-    }
-    if (status === 'ARCHIVED') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-200 text-slate-700 border border-slate-300">
-          <Lock size={12} /> ARCHIVED (READ-ONLY)
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-        DRAFT
-      </span>
-    );
+    if (status === 'PUBLISHED') return <Badge tone="success">Terbit</Badge>;
+    if (status === 'ARCHIVED') return <Badge icon="fas fa-lock">Arsip (terkunci)</Badge>;
+    return <Badge tone="warning">Draft</Badge>;
   };
 
   return (
     <div className="space-y-5">
-      {/* Top Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#182168] text-white flex items-center justify-center">
-            <CalendarDays size={20} className="text-[#FAC016]" />
-          </div>
-          <div>
-            <h1 className="text-base font-black text-[#182168] uppercase tracking-wide">
-              Jadwal Dinas Operasional & Arsip
-            </h1>
-            <p className="text-xs text-slate-500 font-medium">
-              Editor matriks shift bulanan (WITA), validasi tukar dinas, dan arsip PDF resmi.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('matrix')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-              activeTab === 'matrix'
-                ? 'bg-[#182168] text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Editor Matriks
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('swaps')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all inline-flex items-center gap-1.5 ${
-              activeTab === 'swaps'
-                ? 'bg-[#182168] text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <ArrowLeftRight size={14} />
-            Persetujuan Tukar Dinas
-            {pendingAdminSwaps.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#FAC016] text-[#182168] text-[10px] font-black">
-                {pendingAdminSwaps.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('archives')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all inline-flex items-center gap-1.5 ${
-              activeTab === 'archives'
-                ? 'bg-[#182168] text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <History size={14} />
-            Arsip Bulanan ({archives.length})
-          </button>
-        </div>
-      </div>
+      <AdminPageActions>
+        <SegmentedTabs
+          size="sm"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'matrix', label: 'Editor Matriks' },
+            {
+              id: 'swaps',
+              label: pendingAdminSwaps.length > 0 ? `Tukar Dinas (${pendingAdminSwaps.length})` : 'Tukar Dinas',
+              dot: pendingAdminSwaps.length > 0 ? '#FAC016' : undefined,
+            },
+            { id: 'archives', label: `Arsip Bulanan (${archives.length})` },
+          ]}
+        />
+      </AdminPageActions>
 
       {/* TAB 1: MATRIX EDITOR */}
       {activeTab === 'matrix' && (
         <div className="space-y-4">
           {/* Controls Toolbar */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={month}
                 onChange={(e) => setMonth(Number(e.target.value))}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700"
+                aria-label="Bulan"
+                className={fieldClass({ size: 'sm', className: '!w-36' })}
               >
                 {MONTH_NAMES.map((name, idx) => (
                   <option key={idx + 1} value={idx + 1}>
@@ -612,7 +562,8 @@ export default function AdminSchedules() {
                 min={2024}
                 max={2035}
                 onChange={(e) => setYear(Number(e.target.value))}
-                className="w-24 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700"
+                aria-label="Tahun"
+                className={fieldClass({ size: 'sm', className: '!w-24' })}
               />
               {schedule && statusBadge(schedule.status)}
             </div>
@@ -621,15 +572,18 @@ export default function AdminSchedules() {
               <div className="flex flex-wrap items-center gap-2">
                 {!isArchived && (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={FileSpreadsheet}
                       onClick={() => setImportModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold"
                     >
-                      <FileSpreadsheet size={14} /> Import OCR / Sheet
-                    </button>
-                    <button
-                      type="button"
+                      Import
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={SlidersHorizontal}
                       onClick={() => {
                         const firstUser = matrixData?.rows?.[0]?.user_id || '';
                         const defaultStart = `${year}-${String(month).padStart(2, '0')}-01`;
@@ -641,19 +595,21 @@ export default function AdminSchedules() {
                           shift_code: 'CUTI',
                         });
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-xs font-bold"
                     >
-                      <SlidersHorizontal size={14} /> Input Rentang (Cuti/DL)
-                    </button>
-                    <button
-                      type="button"
+                      Isi Rentang
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Layers}
                       onClick={() => openDivisionModalFromRows(matrixData?.rows)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-xs font-bold"
                     >
-                      <Layers size={14} /> Pembagian Divisi
-                    </button>
-                    <button
-                      type="button"
+                      Divisi
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Users}
                       onClick={() => {
                         const rows = matrixData?.rows || [];
                         setTeamModal({
@@ -665,12 +621,13 @@ export default function AdminSchedules() {
                           applyNow: true,
                         });
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs font-bold"
                     >
-                      <Users size={14} /> Ketua Tim & Koorbid
-                    </button>
-                    <button
-                      type="button"
+                      Ketua Tim
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={FileSignature}
                       onClick={() =>
                         setMetaModal({
                           open: true,
@@ -681,40 +638,42 @@ export default function AdminSchedules() {
                           sign_date: schedule.sign_date || '',
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold"
                     >
-                      <FileSignature size={14} /> Penandatangan
-                    </button>
+                      Penanda Tangan
+                    </Button>
                   </>
                 )}
 
                 {schedule.status === 'DRAFT' && (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      variant="success"
+                      size="sm"
+                      icon={CheckCircle2}
                       onClick={handlePublish}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-sm"
                     >
-                      <CheckCircle2 size={14} /> Publikasikan Jadwal
-                    </button>
-                    <button
-                      type="button"
+                      Publikasikan
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
                       onClick={handleDeleteDraft}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
                     >
-                      <Trash2 size={14} /> Hapus Draft
-                    </button>
+                      Hapus Draft
+                    </Button>
                   </>
                 )}
 
                 {schedule.status === 'PUBLISHED' && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="navy"
+                    size="sm"
+                    icon={Archive}
                     onClick={handleArchive}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold"
                   >
-                    <Archive size={14} /> Arsipkan Bulan
-                  </button>
+                    Arsipkan
+                  </Button>
                 )}
 
                 <a
@@ -728,13 +687,14 @@ export default function AdminSchedules() {
               </div>
             ) : (
               !loading && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={Plus}
                   onClick={handleCreateDraft}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] text-white text-xs font-black uppercase tracking-wider"
                 >
-                  <Plus size={14} /> Buat Draft Jadwal {MONTH_NAMES[month - 1]} {year}
-                </button>
+                  Buat Draft {MONTH_NAMES[month - 1]} {year}
+                </Button>
               )
             )}
           </div>
@@ -742,52 +702,52 @@ export default function AdminSchedules() {
           {isArchived && (
             <div className="bg-slate-100 border border-slate-300 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-slate-700">
               <Lock size={15} className="text-slate-600 shrink-0" />
-              Jadwal bulan ini berstatus ARCHIVED dan terkunci secara permanen (read-only).
+              Jadwal bulan ini sudah diarsipkan dan tidak bisa diubah.
             </div>
           )}
 
           {/* Matrix Table */}
           {loading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 text-sm font-semibold">
+            <div className="bg-white rounded-2xl border border-[#E6E7E8] p-12 text-center text-slate-500 text-sm font-semibold">
               Memuat matriks jadwal...
             </div>
           ) : !schedule ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+            <div className="bg-white rounded-2xl border border-[#E6E7E8] p-12 text-center space-y-3">
               <AlertCircle size={32} className="mx-auto text-slate-300" />
               <p className="text-sm font-bold text-slate-600">
                 Jadwal untuk {MONTH_NAMES[month - 1]} {year} belum dibuat.
               </p>
-              <p className="text-xs text-slate-400">
-                Klik tombol "Buat Draft Jadwal" di kanan atas untuk mulai menyusun matriks shift.
+              <p className="text-xs text-slate-500">
+                Tekan Buat Draft di atas untuk mulai menyusun jadwal.
               </p>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-[11px]">
                   <thead>
                     <tr className="bg-slate-100 text-slate-700">
-                      <th className="sticky left-0 z-20 bg-slate-100 border border-slate-300 px-2 py-2 w-8 text-center font-black">
+                      <th className="sticky left-0 z-20 bg-slate-100 border border-slate-300 px-2 py-2 w-8 text-center font-semibold">
                         No
                       </th>
-                      <th className="sticky left-8 z-20 bg-slate-100 border border-slate-300 px-3 py-2 min-w-[200px] text-left font-black">
-                        NAMA PEGAWAI
+                      <th className="sticky left-8 z-20 bg-slate-100 border border-slate-300 px-3 py-2 min-w-[200px] text-left font-semibold">
+                        Nama pegawai
                       </th>
                       {dayHeaders.map((dh) => (
                         <th
                           key={dh.dateStr}
-                          className={`border border-slate-300 px-1 py-2 min-w-[38px] text-center font-black ${
-                            dh.isWeekend ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-700'
+                          className={`border border-slate-300 px-1 py-2 min-w-[38px] text-center font-semibold ${
+                            dh.isWeekend ? 'bg-[#DD101A] text-white' : 'bg-slate-100 text-slate-700'
                           }`}
                         >
                           {dh.day}
                         </th>
                       ))}
-                      <th className="border border-slate-300 px-2 py-2 min-w-[60px] text-center font-black bg-slate-50">
-                        Jlh Hari
+                      <th className="border border-slate-300 px-2 py-2 min-w-[60px] text-center font-semibold bg-[#F5F7FA]">
+                        Hari
                       </th>
-                      <th className="border border-slate-300 px-2 py-2 min-w-[60px] text-center font-black bg-slate-50">
-                        Jlh Jam
+                      <th className="border border-slate-300 px-2 py-2 min-w-[60px] text-center font-semibold bg-[#F5F7FA]">
+                        Jam
                       </th>
                     </tr>
                   </thead>
@@ -799,13 +759,13 @@ export default function AdminSchedules() {
                           <tr
                             className={
                               group.division === 'FORECAST'
-                                ? 'bg-orange-500 text-white'
+                                ? 'bg-[#F36821] text-white'
                                 : 'bg-slate-200 text-slate-800'
                             }
                           >
                             <td
                               colSpan={dayHeaders.length + 4}
-                              className="border border-slate-300 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest"
+                              className="border border-slate-300 px-3 py-1.5 text-[10px] font-semibold "
                             >
                               {group.label}
                             </td>
@@ -813,29 +773,29 @@ export default function AdminSchedules() {
                           {group.rows.map((row) => {
                             const rowNo = group.division === 'MANAJEMEN' ? '' : seq++;
                             return (
-                              <tr key={row.user_id} className="hover:bg-blue-50/30">
+                              <tr key={row.user_id} className="hover:bg-[#4D99D3]/25">
                                 <td className="sticky left-0 z-10 bg-white border border-slate-300 px-2 py-1.5 text-center font-bold text-slate-600">
                                   {rowNo}
                                 </td>
                                 <td className="sticky left-8 z-10 bg-white border border-slate-300 px-3 py-1.5 font-['Nunito',sans-serif] font-semibold text-[12px] tracking-[0.01em] text-slate-700 whitespace-nowrap">
                                   <span>{row.display_name}</span>
                                   {row.team_role === 'KOORBID' && (
-                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[9px] font-black">
+                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[11px] font-semibold">
                                       Koorbid (P)
                                     </span>
                                   )}
                                   {row.team_role === 'KETUA_TIM_OBS' && (
-                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px] font-black">
+                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#8DC341]/20 text-[#3f7a2c] text-[11px] font-semibold">
                                       Ka.Tim Obs (O*)
                                     </span>
                                   )}
                                   {row.team_role === 'KETUA_TIM_FCT' && (
-                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9px] font-black">
+                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#4D99D3]/15 text-[#1A499A] text-[11px] font-semibold">
                                       Ka.Tim Fct (F*)
                                     </span>
                                   )}
                                   {row.team_role === 'KETUA_TIM_TEKNISI' && (
-                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black">
+                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#F36821]/15 text-[#a8410c] text-[11px] font-semibold">
                                       Ka.Tim Teknisi
                                     </span>
                                   )}
@@ -909,7 +869,7 @@ export default function AdminSchedules() {
                                               color: sc ? sc.text_color_hex : '#64748b',
                                             }
                                       }
-                                      className={`relative border border-slate-300 p-0 text-center font-extrabold select-none ${
+                                      className={`relative border border-slate-300 p-0 text-center font-semibold select-none ${
                                         isArchived
                                           ? 'cursor-default'
                                           : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-[#182168]'
@@ -936,10 +896,10 @@ export default function AdminSchedules() {
                                     </td>
                                   );
                                 })}
-                                <td className="border border-slate-300 px-2 py-1.5 text-center font-black bg-slate-50 text-slate-800">
+                                <td className="border border-slate-300 px-2 py-1.5 text-center font-semibold bg-[#F5F7FA] text-slate-800">
                                   {row.total_days}
                                 </td>
-                                <td className="border border-slate-300 px-2 py-1.5 text-center font-black bg-slate-50 text-[#1A499A]">
+                                <td className="border border-slate-300 px-2 py-1.5 text-center font-semibold bg-[#F5F7FA] text-[#1A499A]">
                                   {row.total_hours}
                                 </td>
                               </tr>
@@ -953,16 +913,16 @@ export default function AdminSchedules() {
               </div>
 
               {/* Legend */}
-              <div className="p-4 bg-slate-50 border-t border-slate-200">
-                <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-700 mb-2.5">
+              <div className="p-4 bg-[#F5F7FA] border-t border-[#E6E7E8]">
+                <h3 className="text-xs font-semibold text-slate-700 mb-2.5">
                   Keterangan Kode Shift (WITA)
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                   {shiftCodes.map((sc) => (
-                    <div key={sc.code} className="flex items-center gap-2 text-[11px]">
+                    <div key={sc.code} className="flex items-center gap-2 text-xs">
                       <span
                         style={{ backgroundColor: sc.color_hex, color: sc.text_color_hex }}
-                        className="px-2 py-0.5 rounded border border-slate-300 font-black min-w-[46px] text-center shrink-0"
+                        className="px-2 py-0.5 rounded border border-slate-300 font-semibold min-w-[46px] text-center shrink-0"
                       >
                         {sc.code}
                       </span>
@@ -983,18 +943,18 @@ export default function AdminSchedules() {
 
       {/* TAB 2: ADMIN SHIFT SWAP APPROVALS */}
       {activeTab === 'swaps' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-700">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E6E7E8] flex items-center justify-between">
+            <h2 className="text-xs font-semibold text-slate-700">
               Daftar Pengajuan Tukar Dinas
             </h2>
-            <span className="text-[11px] font-semibold text-slate-400">
+            <span className="text-xs font-semibold text-slate-500">
               Total {swaps.length} pengajuan
             </span>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E6E7E8]">
             {swaps.length === 0 ? (
-              <div className="p-10 text-center text-xs text-slate-400 italic">
+              <div className="p-10 text-center text-xs text-slate-500 italic">
                 Belum ada pengajuan tukar dinas.
               </div>
             ) : (
@@ -1002,47 +962,35 @@ export default function AdminSchedules() {
                 <div key={s.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-black text-[#182168]">{s.requester_name}</span>
-                      <span className="text-xs text-slate-400">↔</span>
-                      <span className="text-xs font-black text-[#1A499A]">{s.target_name}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          s.status === 'APPROVED'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : s.status === 'PENDING_ADMIN'
-                            ? 'bg-amber-100 text-amber-800'
-                            : s.status === 'PENDING_PEER'
-                            ? 'bg-sky-100 text-sky-700'
-                            : 'bg-red-100 text-red-700'
-                        }`}
-                      >
-                        {s.status}
-                      </span>
+                      <span className="text-xs font-semibold text-[#182168]">{s.requester_name}</span>
+                      <span className="text-xs text-slate-500">↔</span>
+                      <span className="text-xs font-semibold text-[#1A499A]">{s.target_name}</span>
+                      <Badge tone={SWAP_STATUS[s.status]?.tone || 'danger'}>{SWAP_STATUS[s.status]?.label || s.status}</Badge>
                     </div>
                     <p className="text-xs text-slate-600">
                       Tukar <strong>{s.requester_date} ({s.requester_shift_code})</strong> dengan{' '}
                       <strong>{s.target_date} ({s.target_shift_code})</strong>
                     </p>
                     {s.reason && (
-                      <p className="text-[11px] text-slate-500 italic">Alasan: "{s.reason}"</p>
+                      <p className="text-xs text-slate-500 italic">Alasan: "{s.reason}"</p>
                     )}
                   </div>
                   {s.status === 'PENDING_ADMIN' && (
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
+                      <Button
+                        variant="success"
+                        size="sm"
                         onClick={() => handleAdminSwapAction(s.id, 'APPROVE')}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                       >
                         Setujui & Tukar Jadwal
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={() => handleAdminSwapAction(s.id, 'REJECT')}
-                        className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold"
                       >
                         Tolak
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -1054,15 +1002,15 @@ export default function AdminSchedules() {
 
       {/* TAB 3: ARCHIVES */}
       {activeTab === 'archives' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100">
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-700">
+        <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E6E7E8]">
+            <h2 className="text-xs font-semibold text-slate-700">
               Riwayat Jadwal & Arsip Bulanan
             </h2>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E6E7E8]">
             {archives.length === 0 ? (
-              <div className="p-10 text-center text-xs text-slate-400 italic">
+              <div className="p-10 text-center text-xs text-slate-500 italic">
                 Belum ada riwayat jadwal bulanan.
               </div>
             ) : (
@@ -1070,12 +1018,12 @@ export default function AdminSchedules() {
                 <div key={a.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-sm font-black text-[#182168]">
+                      <span className="text-sm font-semibold text-[#182168]">
                         {MONTH_NAMES[a.month - 1]} {a.year}
                       </span>
                       {statusBadge(a.status)}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       Kepala: {a.head_name || '-'} · Korbid: {a.korbid_name || '-'}
                     </p>
                   </div>
@@ -1109,339 +1057,238 @@ export default function AdminSchedules() {
 
       {/* RANGE MODAL */}
       {rangeModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleRangeSubmit}
-            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-black text-[#182168]">Input Rentang Tanggal (Cuti / DL / TB)</h3>
-              <button
-                type="button"
-                onClick={() => setRangeModal((p) => ({ ...p, open: false }))}
-                className="text-slate-400 hover:text-slate-700"
+        <AdminFormPanel
+          title="Isi Rentang Tanggal"
+          onClose={() => setRangeModal((p) => ({ ...p, open: false }))}
+          onSubmit={handleRangeSubmit}
+          submitLabel="Terapkan"
+        >
+          <div className="space-y-4 text-sm">
+            <div>
+              <label className={LABEL_CLASS}>Pegawai</label>
+              <select
+                required
+                value={rangeModal.user_id}
+                onChange={(e) => setRangeModal((p) => ({ ...p, user_id: e.target.value }))}
+                className={fieldClass()}
               >
-                <X size={16} />
-              </button>
+                {(matrixData?.rows || []).map((r) => (
+                  <option key={r.user_id} value={r.user_id}>
+                    {r.display_name} ({r.division})
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-600 mb-1">Pegawai</label>
-                <select
+                <label className={LABEL_CLASS}>Tanggal Mulai</label>
+                <input
+                  type="date"
                   required
-                  value={rangeModal.user_id}
-                  onChange={(e) => setRangeModal((p) => ({ ...p, user_id: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  {(matrixData?.rows || []).map((r) => (
-                    <option key={r.user_id} value={r.user_id}>
-                      {r.display_name} ({r.division})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">Tanggal Mulai</label>
-                  <input
-                    type="date"
-                    required
-                    value={rangeModal.start_date}
-                    onChange={(e) => setRangeModal((p) => ({ ...p, start_date: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">Tanggal Selesai</label>
-                  <input
-                    type="date"
-                    required
-                    value={rangeModal.end_date}
-                    onChange={(e) => setRangeModal((p) => ({ ...p, end_date: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                  />
-                </div>
+                  value={rangeModal.start_date}
+                  onChange={(e) => setRangeModal((p) => ({ ...p, start_date: e.target.value }))}
+                  className={fieldClass()}
+                />
               </div>
               <div>
-                <label className="block font-bold text-slate-600 mb-1">Kode Shift / Status</label>
-                <select
+                <label className={LABEL_CLASS}>Tanggal Selesai</label>
+                <input
+                  type="date"
                   required
-                  value={rangeModal.shift_code}
-                  onChange={(e) => setRangeModal((p) => ({ ...p, shift_code: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  {shiftCodes.map((sc) => (
-                    <option key={sc.code} value={sc.code}>
-                      {sc.code} — {sc.name}
-                    </option>
-                  ))}
-                </select>
+                  value={rangeModal.end_date}
+                  onChange={(e) => setRangeModal((p) => ({ ...p, end_date: e.target.value }))}
+                  className={fieldClass()}
+                />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setRangeModal((p) => ({ ...p, open: false }))}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
+            <div>
+              <label className={LABEL_CLASS}>Kode Shift / Status</label>
+              <select
+                required
+                value={rangeModal.shift_code}
+                onChange={(e) => setRangeModal((p) => ({ ...p, shift_code: e.target.value }))}
+                className={fieldClass()}
               >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-black uppercase"
-              >
-                Terapkan Rentang
-              </button>
+                {shiftCodes.map((sc) => (
+                  <option key={sc.code} value={sc.code}>
+                    {sc.code} — {sc.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </form>
-        </div>
+          </div>
+        </AdminFormPanel>
       )}
 
       {/* METADATA MODAL */}
       {metaModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveMetadata}
-            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-black text-[#182168]">Metadata Penandatangan PDF</h3>
-              <button
-                type="button"
-                onClick={() => setMetaModal((p) => ({ ...p, open: false }))}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X size={16} />
-              </button>
+        <AdminFormPanel
+          title="Penanda Tangan PDF"
+          onClose={() => setMetaModal((p) => ({ ...p, open: false }))}
+          onSubmit={handleSaveMetadata}
+          submitLabel="Simpan"
+        >
+          <div className="space-y-4 text-sm">
+            <div>
+              <label className={LABEL_CLASS}>Nama Kepala Stasiun</label>
+              <input
+                type="text"
+                value={metaModal.head_name}
+                onChange={(e) => setMetaModal((p) => ({ ...p, head_name: e.target.value }))}
+                className={fieldClass()}
+              />
             </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Nama Kepala Stasiun</label>
-                <input
-                  type="text"
-                  value={metaModal.head_name}
-                  onChange={(e) => setMetaModal((p) => ({ ...p, head_name: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">NIP Kepala Stasiun</label>
-                <input
-                  type="text"
-                  value={metaModal.head_nip}
-                  onChange={(e) => setMetaModal((p) => ({ ...p, head_nip: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Nama Korbid Obs+Info</label>
-                <input
-                  type="text"
-                  value={metaModal.korbid_name}
-                  onChange={(e) => setMetaModal((p) => ({ ...p, korbid_name: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">NIP Korbid</label>
-                <input
-                  type="text"
-                  value={metaModal.korbid_nip}
-                  onChange={(e) => setMetaModal((p) => ({ ...p, korbid_nip: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Tanggal Penetapan</label>
-                <input
-                  type="date"
-                  value={metaModal.sign_date}
-                  onChange={(e) => setMetaModal((p) => ({ ...p, sign_date: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                />
-              </div>
+            <div>
+              <label className={LABEL_CLASS}>NIP Kepala Stasiun</label>
+              <input
+                type="text"
+                value={metaModal.head_nip}
+                onChange={(e) => setMetaModal((p) => ({ ...p, head_nip: e.target.value }))}
+                className={fieldClass()}
+              />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setMetaModal((p) => ({ ...p, open: false }))}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-black uppercase"
-              >
-                Simpan Metadata
-              </button>
+            <div>
+              <label className={LABEL_CLASS}>Nama Korbid Obs+Info</label>
+              <input
+                type="text"
+                value={metaModal.korbid_name}
+                onChange={(e) => setMetaModal((p) => ({ ...p, korbid_name: e.target.value }))}
+                className={fieldClass()}
+              />
             </div>
-          </form>
-        </div>
+            <div>
+              <label className={LABEL_CLASS}>NIP Korbid</label>
+              <input
+                type="text"
+                value={metaModal.korbid_nip}
+                onChange={(e) => setMetaModal((p) => ({ ...p, korbid_nip: e.target.value }))}
+                className={fieldClass()}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Tanggal Penetapan</label>
+              <input
+                type="date"
+                value={metaModal.sign_date}
+                onChange={(e) => setMetaModal((p) => ({ ...p, sign_date: e.target.value }))}
+                className={fieldClass()}
+              />
+            </div>
+          </div>
+        </AdminFormPanel>
       )}
       {/* TEAM LEADERS / KOORBID MODAL */}
       {teamModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveTeamLeaders}
-            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-black text-[#182168]">Pengaturan Koorbid & Ketua Tim</h3>
-              <button
-                type="button"
-                onClick={() => setTeamModal((p) => ({ ...p, open: false }))}
-                className="text-slate-400 hover:text-slate-700"
+        <AdminFormPanel
+          title="Koorbid & Ketua Tim"
+          onClose={() => setTeamModal((p) => ({ ...p, open: false }))}
+          onSubmit={handleSaveTeamLeaders}
+          submitLabel="Simpan"
+        >
+          <p className="text-xs text-slate-500">
+            Shift default Senin–Jumat (Sabtu–Minggu Libur): Koorbid = <strong>P</strong>, Ketua Tim Observer = <strong>O*</strong>, Ketua Tim Forecaster = <strong>F*</strong>.
+          </p>
+          <div className="space-y-4 text-sm">
+            <div>
+              <label className={LABEL_CLASS}>Koorbid (Dinas P)</label>
+              <select
+                value={teamModal.koorbid_id}
+                onChange={(e) => setTeamModal((p) => ({ ...p, koorbid_id: e.target.value }))}
+                className={fieldClass()}
               >
-                <X size={16} />
-              </button>
+                <option value="">-- Tidak ada --</option>
+                {(matrixData?.rows || []).map((r) => (
+                  <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
+                ))}
+              </select>
             </div>
-            <p className="text-[11px] text-slate-500">
-              Shift default Senin–Jumat (Sabtu–Minggu Libur): Koorbid = <strong>P</strong>, Ketua Tim Observer = <strong>O*</strong>, Ketua Tim Forecaster = <strong>F*</strong>.
-            </p>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Koorbid (Dinas P)</label>
-                <select
-                  value={teamModal.koorbid_id}
-                  onChange={(e) => setTeamModal((p) => ({ ...p, koorbid_id: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  <option value="">-- Tidak ada --</option>
-                  {(matrixData?.rows || []).map((r) => (
-                    <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Ketua Tim Observer (Dinas O*)</label>
-                <select
-                  value={teamModal.ketua_obs_id}
-                  onChange={(e) => setTeamModal((p) => ({ ...p, ketua_obs_id: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  <option value="">-- Tidak ada --</option>
-                  {(matrixData?.rows || []).map((r) => (
-                    <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Ketua Tim Forecaster (Dinas F*)</label>
-                <select
-                  value={teamModal.ketua_fct_id}
-                  onChange={(e) => setTeamModal((p) => ({ ...p, ketua_fct_id: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  <option value="">-- Tidak ada --</option>
-                  {(matrixData?.rows || []).map((r) => (
-                    <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Ketua Tim Teknisi (Tanpa Shift Default)</label>
-                <select
-                  value={teamModal.ketua_tek_id}
-                  onChange={(e) => setTeamModal((p) => ({ ...p, ketua_tek_id: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold"
-                >
-                  <option value="">-- Tidak ada --</option>
-                  {(matrixData?.rows || []).map((r) => (
-                    <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
-                  ))}
-                </select>
-              </div>
-              <label className="flex items-center gap-2 pt-1 font-bold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={teamModal.applyNow}
-                  onChange={(e) => setTeamModal((p) => ({ ...p, applyNow: e.target.checked }))}
-                  className="rounded text-blue-600"
-                />
-                <span>Terapkan shift Senin–Jumat ke bulan aktif sekarang</span>
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setTeamModal((p) => ({ ...p, open: false }))}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
+            <div>
+              <label className={LABEL_CLASS}>Ketua Tim Observer (Dinas O*)</label>
+              <select
+                value={teamModal.ketua_obs_id}
+                onChange={(e) => setTeamModal((p) => ({ ...p, ketua_obs_id: e.target.value }))}
+                className={fieldClass()}
               >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-black uppercase"
-              >
-                Simpan & Terapkan
-              </button>
+                <option value="">-- Tidak ada --</option>
+                {(matrixData?.rows || []).map((r) => (
+                  <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
+                ))}
+              </select>
             </div>
-          </form>
-        </div>
+            <div>
+              <label className={LABEL_CLASS}>Ketua Tim Forecaster (Dinas F*)</label>
+              <select
+                value={teamModal.ketua_fct_id}
+                onChange={(e) => setTeamModal((p) => ({ ...p, ketua_fct_id: e.target.value }))}
+                className={fieldClass()}
+              >
+                <option value="">-- Tidak ada --</option>
+                {(matrixData?.rows || []).map((r) => (
+                  <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Ketua Tim Teknisi (Tanpa Shift Default)</label>
+              <select
+                value={teamModal.ketua_tek_id}
+                onChange={(e) => setTeamModal((p) => ({ ...p, ketua_tek_id: e.target.value }))}
+                className={fieldClass()}
+              >
+                <option value="">-- Tidak ada --</option>
+                {(matrixData?.rows || []).map((r) => (
+                  <option key={r.user_id} value={r.user_id}>{r.display_name}</option>
+                ))}
+              </select>
+            </div>
+            <label className="flex items-center gap-2 pt-1 font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={teamModal.applyNow}
+                onChange={(e) => setTeamModal((p) => ({ ...p, applyNow: e.target.checked }))}
+                className="rounded text-[#1A499A]"
+              />
+              <span>Terapkan shift Senin–Jumat ke bulan aktif sekarang</span>
+            </label>
+          </div>
+        </AdminFormPanel>
       )}
 
       {/* DIVISION ASSIGNMENT MODAL */}
       {divisionModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveDivisions}
-            className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-black text-[#182168]">
-                Pembagian Divisi — {MONTH_NAMES[month - 1]} {year}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDivisionModal({ open: false, items: [] })}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Atur pembagian divisi untuk bulan ini (kecuali Manajemen/Koorbid, Ketua Tim, dan Teknisi).
-            </p>
-            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-              {divisionModal.items.map((item, idx) => (
-                <div key={item.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                  <span className="font-bold text-slate-700 truncate">{item.display_name}</span>
-                  <select
-                    value={item.division}
-                    onChange={(e) => {
-                      const nextVal = e.target.value;
-                      setDivisionModal((prev) => ({
-                        ...prev,
-                        items: prev.items.map((it, i) => (i === idx ? { ...it, division: nextVal } : it)),
-                      }));
-                    }}
-                    className="border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50"
-                  >
-                    <option value="OBSERVASI">OBSERVASI</option>
-                    <option value="FORECAST">FORECAST</option>
-                    <option value="LAINNYA">LAINNYA</option>
-                  </select>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDivisionModal({ open: false, items: [] })}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
-              >
-                Tutup
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#182168] text-white text-xs font-black uppercase"
-              >
-                Simpan Pembagian Divisi
-              </button>
-            </div>
-          </form>
-        </div>
+        <AdminFormPanel
+          title={`Pembagian Divisi ${MONTH_NAMES[month - 1]} ${year}`}
+          onClose={() => setDivisionModal({ open: false, items: [] })}
+          onSubmit={handleSaveDivisions}
+          submitLabel="Simpan"
+        >
+          <p className="text-xs text-slate-500">
+            Atur pembagian divisi untuk bulan ini (kecuali Manajemen/Koorbid, Ketua Tim, dan Teknisi).
+          </p>
+          <div className="divide-y divide-[#E6E7E8] border border-[#E6E7E8] rounded-xl">
+            {divisionModal.items.map((item, idx) => (
+              <div key={item.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                <span className="font-bold text-slate-700 truncate">{item.display_name}</span>
+                <select
+                  value={item.division}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setDivisionModal((prev) => ({
+                      ...prev,
+                      items: prev.items.map((it, i) => (i === idx ? { ...it, division: nextVal } : it)),
+                    }));
+                  }}
+                  aria-label={`Divisi ${item.display_name}`}
+                    className={fieldClass({ size: 'sm', className: '!w-36' })}
+                >
+                  <option value="OBSERVASI">OBSERVASI</option>
+                  <option value="FORECAST">FORECAST</option>
+                  <option value="LAINNYA">LAINNYA</option>
+                </select>
+              </div>
+            ))}
+          </div>
+        </AdminFormPanel>
       )}
       {/* FLOATING SHIFT PICKER POPOVER (FIXED ABOVE TABLE) */}
       {selection?.anchorRect && (
@@ -1460,8 +1307,8 @@ export default function AdminSchedules() {
           }}
           className="w-56 bg-white border border-slate-300 rounded-xl shadow-2xl p-2 text-left"
         >
-          <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
-            <span className="text-[10px] font-black text-[#182168]">
+          <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#E6E7E8]">
+            <span className="text-xs font-semibold text-[#182168]">
               {selection.minDay === selection.maxDay
                 ? `Pilih Shift (Tgl ${selection.minDay})`
                 : `Pilih Shift (Tgl ${selection.minDay}–${selection.maxDay})`}
@@ -1469,7 +1316,7 @@ export default function AdminSchedules() {
             <button
               type="button"
               onClick={() => setSelection(null)}
-              className="text-slate-400 hover:text-slate-700"
+              className="text-slate-500 hover:text-slate-700"
             >
               <X size={12} />
             </button>
@@ -1483,7 +1330,7 @@ export default function AdminSchedules() {
                 key={t.label}
                 type="button"
                 onClick={() => setSelection((p) => (p ? { ...p, second: t.second } : p))}
-                className={`py-1 rounded-md text-[10px] font-black ${
+                className={`py-1 rounded-md text-xs font-semibold ${
                   !!selection.second === t.second ? 'bg-white text-[#182168] shadow-xs' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -1501,7 +1348,7 @@ export default function AdminSchedules() {
                   backgroundColor: opt.color_hex,
                   color: opt.text_color_hex,
                 }}
-                className="px-1.5 py-1 rounded border border-slate-300 text-[10px] font-black hover:opacity-85 truncate"
+                className="px-1.5 py-1 rounded border border-slate-300 text-xs font-semibold hover:opacity-85 truncate"
                 title={opt.name}
               >
                 {opt.code}
@@ -1512,7 +1359,7 @@ export default function AdminSchedules() {
             <button
               type="button"
               onClick={() => handleApplySecondCode(null)}
-              className="mt-1.5 w-full py-1 rounded bg-red-50 text-red-600 text-[10px] font-bold hover:bg-red-100"
+              className="mt-1.5 w-full py-1 rounded bg-[#DD101A]/10 text-[#DD101A] text-xs font-bold hover:bg-[#DD101A]/20"
             >
               Hapus Shift ke-2
             </button>
@@ -1520,7 +1367,7 @@ export default function AdminSchedules() {
             <button
               type="button"
               onClick={() => handleApplySelectionCode('')}
-              className="mt-1.5 w-full py-1 rounded bg-red-50 text-red-600 text-[10px] font-bold hover:bg-red-100"
+              className="mt-1.5 w-full py-1 rounded bg-[#DD101A]/10 text-[#DD101A] text-xs font-bold hover:bg-[#DD101A]/20"
             >
               Kosongkan Sel
             </button>
