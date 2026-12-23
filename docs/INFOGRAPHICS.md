@@ -127,8 +127,8 @@ Permintaan pengguna: warna slide bisa dipilih lewat toggle sebelum unduh/kirim, 
 
 - **Server**: parameter `theme` (`biru` bawaan | `putih`; nilai lain → `biru`) di `render-infographic`, `infographic-png`, `infographic-zip`, `sosmed/publish`, dan `bandara/preview-infographic`. Nilai diteruskan ke konteks EJS sebagai variabel `theme` (`normalizeTheme` di `services/infographicRenderService.js`). Respons render juga memuat `theme` dan `themeSupported`.
 - **Penanda slide**: slide yang mendukung kedua mode menulis `<html data-theme-aware class="t-<%= theme %>">`. `themeSupported` = ada slide hasil render yang memuat penanda itu; slide lain tidak terpengaruh dan tetap warna aslinya.
-- **Client**: `ArchiveInfographicModal` menampilkan toggle **Warna: Biru | Putih** di baris grup bila `themeSupported`. Mengganti mode merender ulang di server, dan pilihan dikirim ke Unduh PNG/ZIP dan Kirim ke Sosmed (`DashboardPage`). Preview form Bandara belum memakai toggle karena belum ada slide Bandara yang mendukung.
-- **Slide yang mendukung**: `10-ringkasan-1-halaman.ejs`. Mode putih mengikuti varian putih `bmkg-key-visual`:
+- **Client**: `ArchiveInfographicModal` menampilkan toggle **Warna: Biru | Putih** di baris grup bila `themeSupported`. Mengganti mode merender ulang di server, dan pilihan dikirim ke Unduh PNG/ZIP dan Kirim ke Sosmed (`DashboardPage`). Preview form Bandara juga memakai toggle ini (sejak 2026-12-24), dan pilihannya ikut ke Unduh & Simpan.
+- **Slide yang mendukung**: `10-ringkasan-1-halaman.ejs` (Harian) dan semua slide Bandara (§4e). Mode putih mengikuti varian putih `bmkg-key-visual`:
   - latar putih dengan semburat biru;
   - judul Royal Blue berbayangan kuning, pill periode biru;
   - kartu dan tile berbingkai biru muda;
@@ -234,13 +234,16 @@ Field `periods[i]`:
 - `awan_text` (huruf kapital), `awan_long`;
 - `icon` (`cerah`/`cerah-berawan`/`berawan`/`hujan`/`petir`/`kabut`), `is_empty`.
 
-**Template** (`server/templates/infographics/bandara/`, varian **biru**, 1080×1350):
+**Template** (`server/templates/infographics/bandara/`, 1080×1350) — dirombak 2026-12-24 (permintaan pengguna) mengikuti gaya Ringkasan 1 Halaman, mode **biru & putih** (§4i):
 
 | File | Isi |
 |---|---|
-| `01-prakiraan-cuaca.ejs` | Judul + pill tanggal, 4 kartu periode (ikon cuaca SVG, suhu, cuaca, hujan/NOSIG, angin/visibilitas/awan), kotak Peringatan Dini, Forecaster on Duty. Periode kosong tampil "Prakiraan belum diisi" |
-| `02-contact-person.ejs` | Salinan slide Contact Person biru Harian |
+| `01-prakiraan-cuaca.ejs` | Judul, pill tanggal & forecaster, 4 kartu periode (bar warna per waktu + jam WITA, suhu, cuaca, ikon Lucide duotone, strip hujan/NOSIG, angin, visibilitas, awan), Peringatan Dini. Periode kosong tampil "Prakiraan belum diisi" |
+| `02-contact-person.ejs` | Slide penutup dengan gaya dan mode warna yang sama |
 
+- **Supergrafis**: aset resmi `assets.supergrafis` (`templates/infographics/assets/supergrafis.png`, sama dengan `client/public/supergraphic.png`), proporsi asli, terpotong di tepi kanan atas dan kiri bawah. Mode biru: versi putih opacity 10%; mode putih: warna asli 11%. Tersedia untuk semua form.
+- **Peringatan panjang**: font 26–17 px; bila tidak muat, kotak meninggi tanpa ikon dan font sampai 11 px (4 poin × 145 karakter = 14 px). Nama forecaster yang sangat panjang dipotong "…".
+- **Uji render** (2026-12-24): 7 jenis data (contoh, ekstrem, kosong, tanpa hujan, teks panjang, satu periode kosong, baris lama) × 2 mode tanpa luapan. Isi slide 24 & 25 di DB **lokal** sudah diganti (status aktif tidak berubah). Produksi: `node scripts/import-infographics.js --form=bandara --jalankan --perbarui`.
 - **Foto background** (opsional): letakkan `background.jpg` (atau .png/.webp) di `server/templates/infographics/bandara/assets/`. File dibaca sebagai `assets.foto_bandara` dan dipasang samar dengan overlay biru, sehingga biru tetap dominan. Tanpa file, slide biru polos. Rebuild image Docker ikut menyalin file ini.
 - **Uji render** (Puppeteer) tanpa teks terpotong dan judul di luar pita 130 px, untuk lima jenis data:
   - data contoh;

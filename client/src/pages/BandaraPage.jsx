@@ -365,7 +365,7 @@ export default function BandaraPage() {
       let message = 'Prakiraan cuaca bandara berhasil disimpan.';
       if (download) {
         try {
-          const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: date, groupId: infoPreview.groupId || undefined });
+          const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: date, groupId: infoPreview.groupId || undefined, theme: infoPreview.theme });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
@@ -393,7 +393,8 @@ export default function BandaraPage() {
 
   // ─── Preview infografis (tanpa menyimpan) ─────────────────────────
   // groupId: grup infografis (kosong = grup bawaan); pemilih grup tampil di modal bila > 1 grup aktif.
-  const handlePreview = async (groupId = null) => {
+  // theme: mode warna ('biru' | 'putih'); toggle tampil bila slide mendukung.
+  const handlePreview = async (groupId = null, theme = infoPreview.theme || 'biru') => {
     if (!isAuthenticated) {
       window.dispatchEvent(new Event('unauthorized'));
       return;
@@ -403,10 +404,10 @@ export default function BandaraPage() {
       setStatusModal({ open: true, title: 'Peringatan', message: error, showRedirect: false });
       return;
     }
-    setInfoPreview((prev) => ({ open: true, loading: true, slides: [], groups: prev.groups || [], groupId }));
+    setInfoPreview((prev) => ({ open: true, loading: true, slides: [], groups: prev.groups || [], groupId, theme, themeSupported: prev.themeSupported }));
     try {
       const [res, groupRes] = await Promise.all([
-        api.previewBandaraInfographic({ ...buildCurrentPayload(), groupId: groupId || undefined }),
+        api.previewBandaraInfographic({ ...buildCurrentPayload(), groupId: groupId || undefined, theme }),
         api.getActiveInfographicGroups('bandara').catch(() => null),
       ]);
       setInfoPreview({
@@ -415,6 +416,8 @@ export default function BandaraPage() {
         slides: res.slides || [],
         groups: groupRes?.groups || [],
         groupId: res.group?.id || null,
+        theme: res.theme || theme,
+        themeSupported: Boolean(res.themeSupported),
       });
     } catch (err) {
       setInfoPreview({ open: false, loading: false, slides: [] });
@@ -556,6 +559,9 @@ export default function BandaraPage() {
         groups={infoPreview.groups || []}
         groupId={infoPreview.groupId || null}
         onGroupChange={(gid) => handlePreview(gid)}
+        theme={infoPreview.theme || 'biru'}
+        themeSupported={Boolean(infoPreview.themeSupported)}
+        onThemeChange={(t) => handlePreview(infoPreview.groupId, t)}
         secondaryAction={{
           label: 'Unduh & Simpan',
           busyLabel: 'Menyimpan & mengunduh...',

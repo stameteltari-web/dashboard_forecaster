@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Infografis Bandara dirombak** (2026-12-24, permintaan pengguna): gaya Ringkasan Harian, mode biru & putih dengan toggle di preview form, dan supergrafis resmi BMKG. Olahan data tidak berubah. Lihat INFOGRAPHICS.md §4e.
 - **Editor visual infografis: isi tiap item pada elemen berulang bisa diganti** (2026-12-24, permintaan pengguna): ikon per item (ikon lain, gambar sendiri, atau kosong) dan teks data per item, dengan tombol kembali ke asli. Lihat INFOGRAPHICS.md §4k.
 - **Posisi gulir panel admin tidak lagi melompat ke atas** (2026-12-24, laporan pengguna): di Infografis, Jadwal Dinas, dan SOP Dinas, muat ulang setelah aksi tidak lagi mengosongkan daftar. Menutup editor Kode EJS atau Visual kembali ke slide yang tadi dibuka.
 - **Editor visual infografis** (2026-12-24, permintaan pemilik project; **migration 036 belum dijalankan**): halaman `/admin/infographics/:slideId/visual`.

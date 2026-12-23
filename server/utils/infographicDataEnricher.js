@@ -917,6 +917,7 @@ function buildInfographicAssets({ assetRow = {}, logoDataUri = '', baseUrl = '',
     items: Array.isArray(row.items) ? row.items : [],
     foto_bandara: loadBandaraPhoto(),
     ornamen_komodo: loadSharedAsset('ornamen-komodo.png'),
+    supergrafis: loadSharedAsset('supergrafis.png'),
     ...(overrides && typeof overrides === 'object' ? overrides : {}),
   };
 }

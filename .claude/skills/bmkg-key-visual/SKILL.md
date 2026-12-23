@@ -59,7 +59,7 @@ Sumber: *Panduan Identitas Visual Media Sosial BMKG* (30 hlm) dan contoh *Templa
 Dari halaman 28 panduan **[ASUMSI tafsiran gambar]**: pita atas **130 px** dan pita bawah **80 px** bukan tempat unsur utama (judul utama, subjudul, ilustrasi utama) — atas untuk logo, bawah untuk footer; margin sisi **20 px** minimum (Template Biru memakai ±40–80 px). Reels 1080×1920: atas & bawah **285 px**, sisi **35 px**.
 
 ## 7. Ornamen & supergrafis
-- **Supergrafis** (pola huruf "S" dari logo BMKG): hanya pakai aset resmi; **jangan** diubah proporsi/komposisi, tidak diberi garis tepi, bayangan, atau warna di luar skema. Jangan menggambar ulang dengan SVG buatan sendiri — gunakan slot gambar (`assets.supergrafis`) bila tersedia, atau lewati.
+- **Supergrafis** (pola huruf "S" dari logo BMKG): hanya pakai aset resmi; **jangan** diubah proporsi/komposisi, tidak diberi garis tepi, bayangan, atau warna di luar skema. Jangan menggambar ulang dengan SVG buatan sendiri — gunakan `assets.supergrafis` (aset resmi, tersedia di semua form; contoh pemakaian: `bandara/01-prakiraan-cuaca.ejs`). Biru: versi putih ±10%; putih: warna asli ±11%; boleh terpotong tepi bidang.
 - Ornamen yang boleh dibuat dengan CSS/SVG (lihat kerangka base-slide): **line & wave** (gelombang zig-zag kuning), **dots pattern** (titik kuning/putih), **circle & half circle** (busur hijau `#8DC341`), **sparkle** (bintang 4 sudut kuning/biru), **liquid shape** (blob biru gelap transparan). Tempatkan di tepi/sudut, opacity rendah, jangan menutupi data.
 - Ilustrasi maskot (forecaster berseragam) adalah aset Humas; tampilkan hanya bila slot `assets.ilustrasi_*` diisi.
 
@@ -73,7 +73,7 @@ Dari halaman 28 panduan **[ASUMSI tafsiran gambar]**: pita atas **130 px** dan p
 ## 9. Verifikasi
 - Render HTML ke PNG (Puppeteer, viewport 1080×1350) dan periksa: teks tidak terpotong, judul di luar pita 130 px atas, tidak ada unsur utama di 80 px bawah, footer lengkap, kontras cukup.
 - Uji data ekstrem: semua level kosong, satu level 22 kab/kota ("Seluruh Kabupaten dan Kota di Wilayah NTT"), narasi panjang.
-- Contoh lengkap: `server/templates/infographics/harian/` (4 slide Peringatan Dini 3 Harian, **biru**) `server/templates/infographics/mingguan/` (Prospek Cuaca Mingguan, **putih**, 10 file), dan `server/templates/infographics/bandara/` (Prakiraan Cuaca Bandara, **biru**, kartu periode 2×2 + kotak Peringatan Dini, slot foto `assets.foto_bandara`).
+- Contoh lengkap: `server/templates/infographics/harian/` (4 slide Peringatan Dini 3 Harian, **biru**) `server/templates/infographics/mingguan/` (Prospek Cuaca Mingguan, **putih**, 10 file), dan `server/templates/infographics/bandara/` (Prakiraan Cuaca Bandara, **biru & putih**, kartu periode 2×2 + Peringatan Dini + supergrafis, slot foto `assets.foto_bandara`).
 - Slide bersyarat (mis. halaman Dinamika ke-N): bungkus seluruh dokumen dengan `<% if (...) { %> ... <% } %>`; HTML kosong otomatis **dilewati** di arsip dashboard, dan editor menampilkan placeholder.
 
 ## 10. Varian background (Biru vs Putih)
