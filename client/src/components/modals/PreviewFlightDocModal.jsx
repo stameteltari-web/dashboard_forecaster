@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { ModalWrapper } from '../Modals';
 import api from '../../api/client';
 
-export default function PreviewFlightDocModal({ isOpen, onClose, payload, directPdfDoc = null }) {
+/** onBeforeDownload: dipanggil sebelum mengunduh dari preview form (dokumen belum tentu tersimpan); gagal = unduhan batal. */
+export default function PreviewFlightDocModal({ isOpen, onClose, payload, directPdfDoc = null, onBeforeDownload = null }) {
   const [loading, setLoading] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
   const [error, setError] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [fileName, setFileName] = useState('');
@@ -70,8 +72,19 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload, direct
 
   if (!isOpen) return null;
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!pdfUrl) return;
+    if (!directPdfDoc) {
+      setSavingPdf(true);
+      try {
+        await onBeforeDownload?.();
+      } catch (err) {
+        setError(err.message || 'Gagal menyimpan dokumen. Unduhan dibatalkan.');
+        return;
+      } finally {
+        setSavingPdf(false);
+      }
+    }
     const link = document.createElement('a');
     link.href = pdfUrl;
     link.setAttribute('download', fileName || 'FLIGHT_DOC_PREVIEW.pdf');
@@ -94,6 +107,7 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload, direct
         const safeJam = String(directPdfDoc.jamUtc || '00').replace(/:/g, '');
         docxName = `FLIGHT_DOC_${directPdfDoc.tglId}_${safeJam}UTC.docx`;
       } else {
+        await onBeforeDownload?.();
         const res = await api.downloadFlightDocDocx(payload);
         blob = res.blob;
         docxName = res.fileName;
@@ -184,19 +198,20 @@ export default function PreviewFlightDocModal({ isOpen, onClose, payload, direct
           <button
             type="button"
             onClick={handleDownloadDocx}
-            disabled={downloadingDocx || loading}
+            disabled={downloadingDocx || savingPdf || loading}
             className="px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
           >
             <i className={`fas ${downloadingDocx ? 'fa-spinner fa-spin' : 'fa-file-word'} mr-1.5`}></i>
-            {downloadingDocx ? 'Generating...' : 'Download DOCX'}
+            {downloadingDocx ? 'Generating...' : directPdfDoc ? 'Download DOCX' : 'Simpan & Download DOCX'}
           </button>
           <button
             type="button"
             onClick={handleDownload}
-            disabled={!pdfUrl || loading}
+            disabled={!pdfUrl || loading || savingPdf || downloadingDocx}
             className="px-4 py-2 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50"
           >
-            <i className="fas fa-download mr-1.5"></i>Download PDF Preview
+            <i className={`fas ${savingPdf ? 'fa-spinner fa-spin' : 'fa-download'} mr-1.5`}></i>
+            {savingPdf ? 'Menyimpan...' : directPdfDoc ? 'Download PDF' : 'Simpan & Download PDF'}
           </button>
           <button
             type="button"

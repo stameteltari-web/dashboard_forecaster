@@ -3,6 +3,10 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Flight Document tersimpan otomatis saat generate/unduh** (2026-12-24, laporan pengguna; tanpa migration):
+  - Download DOCX dan unduhan PDF/DOCX dari Preview kini menyimpan dokumen lebih dulu; sebelumnya file terunduh tanpa dokumen tersimpan. Bila simpan gagal, unduhan dibatalkan.
+  - Setelah Cetak / Generate PDF, form langsung masuk Mode Edit.
+  - `POST /api/flight-doc/generate-pdf` menolak (409) dokumen yang belum tersimpan; sebelumnya melaporkan berhasil tanpa menyimpan apa pun.
 - **Infografis Bandara dirombak** (2026-12-24, permintaan pengguna): gaya Ringkasan Harian, mode biru & putih dengan toggle di preview form, dan supergrafis resmi BMKG. Olahan data tidak berubah. Lihat INFOGRAPHICS.md §4e.
 - **Editor visual infografis: isi tiap item pada elemen berulang bisa diganti** (2026-12-24, permintaan pengguna): ikon per item (ikon lain, gambar sendiri, atau kosong) dan teks data per item, dengan tombol kembali ke asli. Lihat INFOGRAPHICS.md §4k.
 - **Posisi gulir panel admin tidak lagi melompat ke atas** (2026-12-24, laporan pengguna): di Infografis, Jadwal Dinas, dan SOP Dinas, muat ulang setelah aksi tidak lagi mengosongkan daftar. Menutup editor Kode EJS atau Visual kembali ke slide yang tadi dibuka.

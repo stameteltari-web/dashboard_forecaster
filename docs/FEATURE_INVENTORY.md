@@ -78,6 +78,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 ### 2.5 Flight Document
 - **Form**: tanggal + jam UTC (termasuk jam kustom), validitas berangkat/tiba, nomor penerbangan & rute (default dari `flight_doc_settings`), TAF/METAR barat & timur, SIGMET, aset chart, shift leader, forecaster.
 - **Fitur**: ambil TAF/METAR & SIGMET via webhook n8n, ambil aset chart (HTTP langsung dengan fallback n8n), upload aset manual (maks 2 MB), preview Puppeteer, PDF gabungan, DOCX.
+- **Simpan otomatis saat generate/unduh** (2026-12-24): Cetak / Generate PDF, Download DOCX, serta unduhan PDF/DOCX dari Preview menyimpan isi form lebih dulu (DOCX dan unduhan Preview hanya bila isinya berubah sejak simpan terakhir). Bila simpan gagal, unduhan dibatalkan. Membuka Preview saja tidak menyimpan. Dokumen terkunci (> 1 jam) tetap bisa diunduh tanpa disimpan ulang.
 - **API**: `/api/flight-doc/*`. **Tabel**: `database_flight_doc`, `flight_doc_settings`.
 
 ### 2.5b Info Cuaca Kawasan G. Lewotobi Laki-Laki (2026-12-18)

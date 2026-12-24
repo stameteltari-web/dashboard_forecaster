@@ -141,6 +141,14 @@ function buildAssetList(dateStr, jamUtc, assetConfigs = null) {
     });
 }
 
+/** Sidik isi dokumen; dipakai untuk tahu apakah isi form sudah sama dengan yang tersimpan. */
+function docFingerprint(d) {
+  return JSON.stringify([
+    d.tglId, d.jamUtc, d.flightNumber || '', d.routeFrom || '', d.shiftLeader || '', d.forecaster || '',
+    d.tafBarat || '', d.tafTimur || '', d.metarBarat || '', d.metarTimur || '', d.sigmet || '', d.assets || [],
+  ]);
+}
+
 function getRemainingMinutes(createdAt) {
   if (!createdAt) return null;
   const elapsed = Date.now() - new Date(createdAt).getTime();
@@ -194,6 +202,7 @@ export default function FlightDocPage() {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [directPdfDoc, setDirectPdfDoc] = useState(null);
   const [zoomAsset, setZoomAsset] = useState(null);
+  const savedFingerprintRef = useRef(''); // isi terakhir yang tersimpan di server
 
   const isDateTimeSelected = Boolean(tglId && jamUtc);
 
@@ -266,6 +275,7 @@ export default function FlightDocPage() {
       const recallRes = await api.recallFlightDoc(targetDate, targetJam);
       if (recallRes.exists && recallRes.data) {
         const d = recallRes.data;
+        savedFingerprintRef.current = docFingerprint({ ...d, tglId: targetDate, jamUtc: targetJam });
         setIsEditMode(true);
         setDocCreatedAt(d.createdAt || null);
         setIsEditLocked(Boolean(recallRes.isEditLocked));
@@ -548,6 +558,29 @@ export default function FlightDocPage() {
     }
   };
 
+  /** Simpan isi form ke server dan tandai form sebagai dokumen tersimpan (Mode Edit). */
+  const saveDocument = async () => {
+    const payload = buildPayload();
+    try {
+      const res = await api.saveFlightDoc(payload);
+      savedFingerprintRef.current = docFingerprint(payload);
+      if (res.createdAt) setDocCreatedAt(res.createdAt);
+      setIsEditMode(true);
+      return res;
+    } catch (err) {
+      if (err.status === 403) setIsEditLocked(true); // lewat 1 jam saat form masih terbuka
+      throw err;
+    }
+  };
+
+  /** Sebelum mengunduh (DOCX / PDF preview): simpan bila isi form belum sama dengan yang tersimpan. */
+  const ensureSaved = async () => {
+    if (isEditLocked || savedFingerprintRef.current === docFingerprint(buildPayload())) return;
+    await saveDocument();
+    showToast('Flight Document tersimpan', 'success');
+    await loadDefaultsOnly();
+  };
+
   const handleSave = async () => {
     if (!isDateTimeSelected) {
       showToast('Pilih Tanggal dan Jam UTC terlebih dahulu', 'warning');
@@ -559,12 +592,8 @@ export default function FlightDocPage() {
     }
     setSaving(true);
     try {
-      const res = await api.saveFlightDoc(buildPayload());
+      const res = await saveDocument();
       showToast(res.message || 'Flight Document berhasil disimpan', 'success');
-      if (res.createdAt) {
-        setDocCreatedAt(res.createdAt);
-      }
-      setIsEditMode(true);
       await loadDefaultsOnly();
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan Flight Document', 'error');
@@ -582,11 +611,11 @@ export default function FlightDocPage() {
     try {
       const payload = buildPayload();
       if (!isEditLocked) {
-        await api.saveFlightDoc(payload);
+        await saveDocument();
       }
       const res = await api.generateFlightDocPdf(payload);
       if (res.status === 'success' && res.pdfUrl) {
-        showToast('PDF berhasil di-generate!', 'success');
+        showToast(isEditLocked ? 'PDF berhasil di-generate!' : 'Dokumen tersimpan dan PDF berhasil di-generate!', 'success');
         setDirectPdfDoc({ docKey: `${tglId}_${jamUtc}`, tglId, jamUtc });
         setIsPreviewOpen(true);
         await loadDefaultsOnly();
@@ -607,6 +636,7 @@ export default function FlightDocPage() {
     }
     setDownloadingDocx(true);
     try {
+      await ensureSaved();
       const payload = buildPayload();
       const { blob, fileName } = await api.downloadFlightDocDocx(payload);
       const url = URL.createObjectURL(blob);
@@ -697,7 +727,7 @@ export default function FlightDocPage() {
               type="button"
               onClick={handleGenerateAndPrint}
               disabled={generatingPdf || !isDateTimeSelected || !hasFetchedData}
-              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : 'Cetak / Generate PDF'}
+              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : isEditLocked ? 'Cetak / Generate PDF' : 'Simpan dokumen lalu generate PDF'}
               className="px-4 py-2.5 rounded-xl bg-[#60A945] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
             >
               <i className={`fas ${generatingPdf ? 'fa-spinner fa-spin' : 'fa-print'}`}></i>
@@ -707,7 +737,7 @@ export default function FlightDocPage() {
               type="button"
               onClick={handleDownloadDocx}
               disabled={downloadingDocx || !isDateTimeSelected || !hasFetchedData}
-              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : 'Download versi Word (.docx)'}
+              title={!hasFetchedData ? 'Klik Get Data terlebih dahulu' : isEditLocked ? 'Download versi Word (.docx)' : 'Simpan dokumen lalu download versi Word (.docx)'}
               className="px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
             >
               <i className={`fas ${downloadingDocx ? 'fa-spinner fa-spin' : 'fa-file-word'}`}></i>
@@ -1302,6 +1332,7 @@ export default function FlightDocPage() {
         }}
         payload={buildPayload()}
         directPdfDoc={directPdfDoc}
+        onBeforeDownload={ensureSaved}
       />
 
       {/* Lightbox Zoom Asset */}

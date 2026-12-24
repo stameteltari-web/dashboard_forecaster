@@ -90,6 +90,7 @@ sequenceDiagram
 
 ## 5. Flight Document
 - `doc_key` unik per dokumen; dokumen per tanggal + jam UTC (termasuk jam kustom hingga 10 karakter) **[FAKTA]**.
+- Generate PDF dan unduh DOCX/PDF dari form menyimpan dokumen lebih dulu, sehingga batas edit 1 jam dihitung sejak generate/unduh pertama bila belum pernah disimpan. `POST /generate-pdf` menolak (409) dokumen yang belum tersimpan (2026-12-24) **[FAKTA]**.
 - Saat simpan: bila dokumen sudah ada dan **seluruh aset sudah OK, aset dikunci**; bila belum semua OK, aset boleh diperbarui **[FAKTA]** (komentar `routes/flightDoc.js` ~L350).
 - Pengambilan aset: HTTP langsung (beberapa strategi header), fallback webhook n8n aset bila dikonfigurasi **[FAKTA]**.
 - Upload aset manual maks 2 MB **[FAKTA]**.

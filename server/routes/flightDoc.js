@@ -855,7 +855,12 @@ router.post('/generate-pdf', requireAuth, async (req, res) => {
     );
     const existing = existingRes.rows[0] || null;
 
-    if (existing && isDocEditLocked(existing.created_at)) {
+    // Tanpa baris tersimpan, UPDATE di bawah tidak menyimpan apa pun: tolak daripada melaporkan berhasil.
+    if (!existing) {
+      return res.status(409).json({ status: 'error', message: 'Dokumen belum disimpan. Simpan dahulu, lalu generate PDF.' });
+    }
+
+    if (isDocEditLocked(existing.created_at)) {
       if (existing.pdf_file_path || existing.pdf_base64) {
         return res.json({
           status: 'success',
