@@ -17,6 +17,7 @@ import api from '@/api/client';
 import { ALL_PRODUCTS, DATABASE_NAV } from '@/components/layout/navConfig';
 
 import LogbookSopCard from '@/components/dashboard/LogbookSopCard';
+import ToolsCard from '@/components/dashboard/ToolsCard';
 import ForecasterPerformanceCard from '@/components/dashboard/ForecasterPerformanceCard';
 import { ConfirmModal } from '@/components/Modals';
 import PreviewHarianModal from '@/components/modals/PreviewHarianModal';
@@ -366,7 +367,7 @@ export default function DashboardPage() {
 
           </div>
 
-          {/* BAGIAN KANAN (4/3 KOLOM): JAM + QUICK LINKS + PERFORMA + LOGBOOK/SOP TAB */}
+          {/* BAGIAN KANAN (4/3 KOLOM): JAM + TOOLS + QUICK LINKS + PERFORMA + LOGBOOK/SOP TAB */}
           <div className="lg:col-span-4 2xl:col-span-3 space-y-3 flex flex-col min-w-0">
             {/* 1. Jam Operasional UTC & WITA */}
             <div className="bg-[#182168] text-white rounded-2xl px-4 py-3 relative overflow-hidden shadow-sm border border-[#1A499A]/40">
@@ -413,7 +414,10 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* 2. Quick Access Resources */}
+            {/* 2. Tools: alat bantu, dibuka sebagai modal atau halaman penuh */}
+            {isAuthenticated && <ToolsCard />}
+
+            {/* 3. Quick Access Resources */}
             <div className="bg-gradient-to-br from-[#1A499A] to-[#182168] px-4 py-3 rounded-2xl text-white shadow-sm relative overflow-hidden border border-[#4D99D3]/25 space-y-2">
               <SupergraphicPattern position="top-right" size="xs" variant="dark" opacity={0.07} />
               <h3 className="relative z-10 text-[10px] font-black text-[#4D99D3] uppercase tracking-[0.18em] flex items-center gap-1.5">
@@ -453,7 +457,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* 3. Performa Prakirawan & Shift Hari Ini */}
+            {/* 4. Performa Prakirawan & Shift Hari Ini */}
             {isAuthenticated ? (
               <>
                 {/* Shift Dinas Hari Ini sementara di-hide bersama menu Jadwal Dinas & Tukar Shift */}
@@ -507,7 +511,7 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* 4. Tabbed Digital Logbook (24H) & SOP Checklist */}
+            {/* 5. Tabbed Digital Logbook (24H) & SOP Checklist */}
             {isAuthenticated ? (
               <LogbookSopCard
                 logNotes={logNotes}

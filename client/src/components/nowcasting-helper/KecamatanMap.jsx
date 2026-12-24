@@ -186,7 +186,7 @@ const KecamatanMap = forwardRef(function KecamatanMap({ shapes, merged, sourceLa
   const info = (code) => merged.get(code)?.sources.map((s) => `${statusLabel(s.status)}: ${sourceLabel(s.docId)}`) || [];
 
   const body = (
-    <div className={full ? 'fixed inset-0 z-[10000] bg-white p-3 flex flex-col gap-2' : 'flex flex-col gap-3'}>
+    <div data-map-full={full || undefined} className={full ? 'fixed inset-0 z-[10000] bg-white p-3 flex flex-col gap-2' : 'flex flex-col gap-3'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedTabs size="sm" items={VIEWS.map(({ id, label }) => ({ id, label }))} value={viewId} onChange={changeView} />
         <div className="flex flex-wrap items-center gap-2">

@@ -18,6 +18,7 @@ const FlightDocPage = lazyWithRetry(() => import('@/pages/FlightDocPage'));
 // Nowcasting sementara tidak dipakai (kembali Under Construction). Halaman & API tetap dipertahankan.
 // const NowcastingPage = lazyWithRetry(() => import('@/pages/NowcastingPage'));
 const NowcastingHubPage = lazyWithRetry(() => import('@/pages/NowcastingHubPage'));
+const NowcastingHelperPage = lazyWithRetry(() => import('@/pages/NowcastingHelperPage'));
 const DatabaseTafPage = lazyWithRetry(() => import('@/pages/DatabaseTafPage'));
 const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'));
 const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
@@ -91,6 +92,12 @@ export default function App() {
             <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
             <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />
+            {/* Tools */}
+            <Route path="/helper-nowcasting" element={<ProtectedRoute><MainShell><NowcastingHelperPage /></MainShell></ProtectedRoute>} />
+            <Route path="/metar-validator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="METAR Validator" subtitle="Validasi Sandi METAR/SPECI" iconClass="fas fa-check-square" /></MainShell></ProtectedRoute>} />
+            <Route path="/synop-validator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Synop Validator" subtitle="Validasi Sandi SYNOP" iconClass="fas fa-check-square" /></MainShell></ProtectedRoute>} />
+            <Route path="/get-wxrev" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Get Wxrev" subtitle="Pengambilan Data Wxrev" iconClass="fas fa-cloud-download-alt" /></MainShell></ProtectedRoute>} />
+            <Route path="/metar-doc" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Metar Doc Generator" subtitle="Pembuatan Dokumen METAR" iconClass="fas fa-file-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/taf-validator" element={<ProtectedRoute><MainShell><TafValidatorPage /></MainShell></ProtectedRoute>} />
             <Route path="/taf-verification" element={<ProtectedRoute><MainShell><TafVerificationPage /></MainShell></ProtectedRoute>} />
             <Route path="/database/taf" element={<ProtectedRoute><MainShell><DatabaseTafPage /></MainShell></ProtectedRoute>} />
@@ -98,8 +105,8 @@ export default function App() {
             <Route path="/performa" element={<ProtectedRoute><MainShell><PerformaPage /></MainShell></ProtectedRoute>} />
             <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakicu Verifikator" subtitle="Verifikasi Akurasi Prakiraan Cuaca" iconClass="fas fa-shield-alt" /></MainShell></ProtectedRoute>} />
             <Route path="/acs" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ACS" subtitle="Aviation Climatological Summary" iconClass="fas fa-file-excel" /></MainShell></ProtectedRoute>} />
-            <Route path="/met-report" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Met Report Doc Generate" subtitle="Generator Dokumen Laporan Meteorologi" iconClass="fas fa-file-code" /></MainShell></ProtectedRoute>} />
-            <Route path="/me45-get" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ME45 GET" subtitle="Pengambilan & Pengolahan Data Form ME45" iconClass="fas fa-database" /></MainShell></ProtectedRoute>} />
+            <Route path="/met-report" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Met Report Generator" subtitle="Generator Dokumen Laporan Meteorologi" iconClass="fas fa-file-code" /></MainShell></ProtectedRoute>} />
+            <Route path="/me45-get" element={<ProtectedRoute><MainShell><UnderConstructionPage title="GenME45" subtitle="Pengambilan & Pengolahan Data Form ME45" iconClass="fas fa-database" /></MainShell></ProtectedRoute>} />
             <Route path="/metar-auto-log" element={<ProtectedRoute><MainShell><UnderConstructionPage title="METAR AUTO LOG" subtitle="Pencatatan & Monitoring Otomatis Sandi METAR" iconClass="fas fa-scroll" /></MainShell></ProtectedRoute>} />
 
             {/* Auth Routes */}

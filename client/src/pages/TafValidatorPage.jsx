@@ -37,7 +37,8 @@ async function copyText(text) {
   }
 }
 
-export default function TafValidatorPage() {
+/** embedded: tampil di modal Tools dashboard (judul sudah ada di kepala modal). */
+export default function TafValidatorPage({ embedded = false }) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const location = useLocation();
@@ -292,14 +293,14 @@ export default function TafValidatorPage() {
       {/* Header */}
       <section className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className={embedded ? 'hidden' : 'flex items-center gap-3 min-w-0'}>
             <span className="w-11 h-11 rounded-xl bg-[#60A945]/15 text-[#3f7a2c] flex items-center justify-center shrink-0"><CheckSquare size={22} /></span>
             <div className="min-w-0">
               <h1 className="font-display text-lg font-bold text-[#182168] leading-tight">TAF Validator</h1>
               <p className="text-[13px] text-slate-600">Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu (pengiriman di luar portal).</p>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1 text-right">
+          <div className={embedded ? 'flex flex-wrap items-center gap-3' : 'flex flex-col items-end gap-1 text-right'}>
             <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#182168]"><Clock size={15} /> {hm(now)} UTC</span>
             {sendState && (
               <Badge tone={sendState === 'buka' ? 'success' : sendState === 'lewat' ? 'danger' : 'info'}>

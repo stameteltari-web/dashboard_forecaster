@@ -105,7 +105,7 @@ flowchart TD
 ```
 
 - Routing di `client/src/App.jsx`; semua halaman lazy-loaded. `/` (Dashboard) publik; halaman produk dibungkus `ProtectedRoute` (redirect ke `/forecaster-login`); `/admin/*` dibungkus `AdminLayout` (redirect `/login` jika belum login, `/` jika bukan admin) **[FAKTA]**.
-- Navigasi didefinisikan di `components/layout/navConfig.js` (`MAIN_PRODUCTS`, `OTHER_PRODUCTS`, `DATABASE_NAV`, `ADMIN_NAV_GROUPS`) **[FAKTA]**. Di `/admin/*` sidebar hanya menampilkan `ADMIN_NAV_GROUPS`; judul halaman admin diambil dari sumber yang sama oleh `AdminLayout`.
+- Navigasi didefinisikan di `components/layout/navConfig.js` (`MAIN_PRODUCTS`, `OTHER_PRODUCTS`, `DATABASE_NAV`, `TOOLS_NAV`, `ADMIN_NAV_GROUPS`) **[FAKTA]**. Di `/admin/*` sidebar hanya menampilkan `ADMIN_NAV_GROUPS`; judul halaman admin diambil dari sumber yang sama oleh `AdminLayout`.
 - Komponen halaman admin di `components/admin/ui/`: `AdminPageHeader`, `AdminPageActions` (tombol di judul), `AdminTable` (paginasi, geser horizontal, kolom aksi menempel), `AdminFormPanel` (form tambah/edit di panel samping), `SearchField`, `RowActions` (tombol Edit/Hapus per baris) **[FAKTA]**. Pengaturan bawaan Flight Document dipakai bersama oleh Webhook Umum dan Produk Dashboard lewat `components/admin/FlightDocSettings.jsx` + `utils/flightDocDefaults.js`; endpoint simpannya mengosongkan field yang tidak dikirim, jadi selalu kirim lengkap.
 - Semua panggilan API lewat `src/api/client.js` (`fetchWithError`, otomatis menambahkan `X-CSRF-Token` untuk method non-GET; 401 memicu event `unauthorized` → `GlobalLoginModal`) **[FAKTA]**. Pengecualian: `Ticker.jsx`/`TopNavbar.jsx` memakai `fetch` langsung untuk endpoint GET ticker.
 - Alias import `@` → `client/src` **[FAKTA]**.

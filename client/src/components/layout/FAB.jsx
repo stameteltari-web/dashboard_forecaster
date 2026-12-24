@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, Grid, ChevronLeft } from 'lucide-react';
-import { MAIN_PRODUCTS, OTHER_PRODUCTS } from './navConfig';
+import { Layers, Grid, Wrench, ChevronLeft } from 'lucide-react';
+import { MAIN_PRODUCTS, OTHER_PRODUCTS, TOOLS_NAV } from './navConfig';
 
 export default function FAB() {
   const navigate = useNavigate();
-  const [hoveredGroup, setHoveredGroup] = useState(null); // 'main' | 'other' | null
+  const [hoveredGroup, setHoveredGroup] = useState(null); // 'main' | 'tools' | 'other' | null
 
   return (
     <div
@@ -57,6 +57,52 @@ export default function FAB() {
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-[#182168] hover:bg-[#1A499A]/10 transition-colors"
                       >
                         <Icon size={14} className="text-[#1A499A] shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Tools Category */}
+          <div
+            className="relative"
+            onMouseEnter={() => setHoveredGroup('tools')}
+          >
+            <button
+              type="button"
+              onClick={() => setHoveredGroup((prev) => (prev === 'tools' ? null : 'tools'))}
+              className="flex items-center gap-2.5 pl-4 pr-3 py-2.5 bg-[#F36821] text-white rounded-full shadow-lg hover:brightness-110 transition-all active:scale-95 whitespace-nowrap"
+            >
+              <ChevronLeft size={13} className="text-[#FAC016]" />
+              <span className="text-[10px] font-black uppercase tracking-wider">Tools</span>
+              <div className="w-7 h-7 bg-white/20 rounded-full flex items-center justify-center">
+                <Wrench size={13} />
+              </div>
+            </button>
+
+            {/* Left Flyout Droplist for Tools */}
+            {hoveredGroup === 'tools' && (
+              <div className="absolute right-full bottom-0 pr-3 z-50">
+                <div className="w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 space-y-1 max-h-80 overflow-y-auto custom-scrollbar">
+                  <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#F36821] border-b border-slate-100">
+                    Tools
+                  </div>
+                  {TOOLS_NAV.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.path}
+                        type="button"
+                        onClick={() => {
+                          setHoveredGroup(null);
+                          navigate(item.path);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-[#182168] hover:bg-[#F36821]/10 transition-colors"
+                      >
+                        <Icon size={14} className="text-[#F36821] shrink-0" />
                         <span className="truncate">{item.label}</span>
                       </button>
                     );

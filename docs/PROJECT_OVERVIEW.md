@@ -24,7 +24,8 @@ Portal internal untuk **produksi, QC, arsip, dan distribusi produk informasi cua
 - Aerodrome Warning & Wind Shear Warning (AD/WS WRNG) — `/aerodrome`
 - Flight Document (dokumen penerbangan TAF/METAR/SIGMET + chart) — `/flight-doc`
 - Informasi Cuaca Kawasan G. Lewotobi Laki-Laki (Normal / Peringatan Dini, PDF 1 halaman, pemutakhiran 1–3 jam) — `/lewotobi` (sejak 2026-12-18)
-- Nowcasting (peringatan dini cuaca ekstrem sesaat, Perban 9/2022) — `/nowcasting` — **sementara Under Construction** (halaman & API dipertahankan, tidak dipakai); route ini juga memuat **Helper Nowcasting** (aktif sejak 2026-12-23): teks peringatan dini → peta kecamatan NTT
+- Nowcasting (peringatan dini cuaca ekstrem sesaat, Perban 9/2022) — `/nowcasting` — **sementara Under Construction** (halaman & API dipertahankan, tidak dipakai)
+- **Tools** (alat bantu, sejak 2026-12-24): Helper Nowcasting (`/helper-nowcasting`), TAF Validator (`/taf-validator`), dan enam alat yang belum dibuat
 - Database TAF & METAR, Verifikasi TAF (SOP/024/DM/X/2025), Performa forecaster
 - Jadwal dinas bulanan, tukar shift, SOP per shift, logbook, ticker, quick links
 - Panel admin (pengguna, forecaster, template, infografis EJS, webhook, aset, dsb.)
@@ -59,7 +60,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Aerodrome Warning | `/aerodrome` | Aktif | Pembuatan, penyebaran, pembatalan & pengakhiran AD & WS WRNG |
 | Info Cuaca Lewotobi | `/lewotobi` | Aktif (perlu migration 034) | Informasi cuaca Kawasan G. Lewotobi Laki-Laki: Normal (Template 1) / Cuaca Buruk PD (Template 2) → PDF; self QC |
 | Flight Document | `/flight-doc` | UC (label) | Ditandai UC di menu, tetapi halaman `FlightDocPage` & API sudah berjalan |
-| Nowcasting & Helper | `/nowcasting` | Helper: Aktif; Nowcasting: UC | Tab Helper: teks peringatan dini → peta kecamatan. Tab Nowcasting (Perban No. 9/2022) sementara tidak dipakai, kode dipertahankan |
+| Nowcasting | `/nowcasting` | UC | Perban No. 9/2022; kode dipertahankan. Halaman ini memuat tombol ke Helper Nowcasting (pindah ke Tools) |
 | ~~Jadwal Dinas & Tukar Shift~~ | `/jadwal-dinas` | Disembunyikan | Route & menu dikomentari; API jadwal tetap aktif, dikelola via `/admin/schedules` |
 
 **Database** (`DATABASE_NAV`, perlu login)
@@ -68,18 +69,27 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Data TAF | `/database/taf` | Aktif | Database sandi TAF (otomatis n8n & manual) + assign forecaster |
 | Data METAR | `/database/metar` | Aktif | Database sandi METAR/SPECI (otomatis 6 jam UTC & manual) + assign observer |
 
+**Tools** (`TOOLS_NAV`, perlu login; sejak 2026-12-24) — alat bantu tanpa QC, arsip, atau sosmed
+| Menu | Path | Status | Keterangan |
+|---|---|---|---|
+| Helper Nowcasting | `/helper-nowcasting` | Aktif | Teks peringatan dini → peta kecamatan NTT |
+| TAF Validator | `/taf-validator` | Aktif | Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu |
+| METAR Validator | `/metar-validator` | UC | Validasi sandi METAR/SPECI |
+| Synop Validator | `/synop-validator` | UC | Validasi sandi SYNOP |
+| Get Wxrev | `/get-wxrev` | UC | Pengambilan data Wxrev (rincian **[BELUM DIKETAHUI]**) |
+| GenME45 | `/me45-get` | UC | Pengambilan & pengolahan data form ME45 (dulu "ME45 GET") |
+| Met Report Generator | `/met-report` | UC | Dokumen laporan meteorologi (dulu "Met Report Doc Generate") |
+| Metar Doc Generator | `/metar-doc` | UC | Dokumen METAR |
+
 **Produk Lainnya** (`OTHER_PRODUCTS`, perlu login)
 | Menu | Path | Status | Keterangan (rencana untuk UC) |
 |---|---|---|---|
 | Prakiraan Kemudahan Kebakaran | `/kemudahan-kebakaran` | UC | Prakiraan tingkat kemudahan terjadi kebakaran hutan & lahan |
 | CLIMAT | `/climat` | UC | Pelaporan & pengolahan data klimatologi bulanan |
 | Siaran Pers | `/siaran-pers` | UC | Penyusunan & publikasi siaran pers cuaca |
-| Taf Validator | `/taf-validator` | Aktif | Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu (sejak 2026-12-15) |
 | Taf Verification | `/taf-verification` | Aktif | Verifikasi akurasi TAF terhadap METAR (SOP/024/DM/X/2025) |
 | Prakicu Verifikator | `/prakicu-verifikator` | UC | Verifikasi akurasi prakiraan cuaca |
 | ACS | `/acs` | UC | Aviation Climatological Summary |
-| Met Report Doc Generate | `/met-report` | UC | Generator dokumen laporan meteorologi |
-| ME45 GET | `/me45-get` | UC | Pengambilan & pengolahan data form ME45 |
 | METAR AUTO LOG | `/metar-auto-log` | UC | Pencatatan & monitoring otomatis sandi METAR |
 
 **Panel Admin** (`ADMIN_NAV_GROUPS`, hanya admin/superadmin; menu tampil saat membuka `/admin/*`), semuanya Aktif:
@@ -92,7 +102,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 
 **Akun**: Profil Saya (`/profile`, untuk role utama `forecaster`), Login/Logout.
 
-Menu yang sama (Produk Utama & Lainnya) juga dipakai oleh `FAB.jsx` (tombol cepat), tile dashboard (`DashboardPage.jsx`, tampil bila id ada di `visibleIds` konfigurasi Produk Dashboard), dan daftar status di Admin → Produk Dashboard.
+Tools tampil di sidebar, tombol cepat, dan kartu **Tools** dashboard; tidak diatur dari Admin → Produk Dashboard. Menu yang sama (Produk Utama & Lainnya) juga dipakai oleh `FAB.jsx` (tombol cepat), tile dashboard (`DashboardPage.jsx`, tampil bila id ada di `visibleIds` konfigurasi Produk Dashboard), dan daftar status di Admin → Produk Dashboard.
 
 ## 5. Peta dokumentasi
 

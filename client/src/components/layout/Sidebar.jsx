@@ -13,12 +13,14 @@ import {
   Layers,
   Grid,
   Database,
+  Wrench,
 } from 'lucide-react';
 import {
   DASHBOARD_NAV,
   PERFORMA_NAV,
   MAIN_PRODUCTS,
   DATABASE_NAV,
+  TOOLS_NAV,
   OTHER_PRODUCTS,
   ADMIN_HOME_NAV,
   ADMIN_SUMMARY_NAV,
@@ -111,13 +113,15 @@ export default function Sidebar({
   const { isAuthenticated, user, logout } = useAuth();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isDatabaseRoute = DATABASE_NAV.some((p) => p.path === location.pathname);
+  const isToolsRoute = TOOLS_NAV.some((p) => p.path === location.pathname);
   const isOtherProductRoute = OTHER_PRODUCTS.some((p) => p.path === location.pathname);
 
   const [mainOpen, setMainOpen] = useState(true);
   const [databaseOpen, setDatabaseOpen] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(true);
   const [otherOpen, setOtherOpen] = useState(isOtherProductRoute);
   const [hoveredTooltip, setHoveredTooltip] = useState(null);
-  const [otherFlyoutRect, setOtherFlyoutRect] = useState(null);
+  const [flyout, setFlyout] = useState(null); // { rect, title, items } saat sidebar diciutkan
   const flyoutTimerRef = useRef(null);
 
   const userRoles = Array.isArray(user?.roles) && user.roles.length > 0
@@ -149,21 +153,21 @@ export default function Sidebar({
     setHoveredTooltip(null);
   };
 
-  const openOtherFlyout = (e) => {
+  const openFlyout = (e, title, items) => {
     if (!collapsed) return;
     if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
     setHoveredTooltip(null);
-    setOtherFlyoutRect(e.currentTarget.getBoundingClientRect());
+    setFlyout({ rect: e.currentTarget.getBoundingClientRect(), title, items });
   };
 
-  const scheduleCloseOtherFlyout = () => {
+  const scheduleCloseFlyout = () => {
     if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
     flyoutTimerRef.current = setTimeout(() => {
-      setOtherFlyoutRect(null);
+      setFlyout(null);
     }, 150);
   };
 
-  const cancelCloseOtherFlyout = () => {
+  const cancelCloseFlyout = () => {
     if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
   };
 
@@ -176,7 +180,7 @@ export default function Sidebar({
         end={item.exact}
         onClick={() => {
           setHoveredTooltip(null);
-          setOtherFlyoutRect(null);
+          setFlyout(null);
           if (mobileOpen) onCloseMobile();
         }}
         onMouseEnter={(e) => handleMouseEnter(e, item.label)}
@@ -383,6 +387,53 @@ export default function Sidebar({
               </div>
             )}
 
+            {/* Tools (alat bantu) */}
+            {!collapsed ? (
+              <div className="pt-2 mt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setToolsOpen((prev) => !prev)}
+                  aria-expanded={toolsOpen}
+                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#FAC016] hover:text-white transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Wrench size={13} />
+                    Tools
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 ${toolsOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {toolsOpen && (
+                  <div className="mt-1 space-y-0.5">
+                    {TOOLS_NAV.map((item) => renderNavLink(item, true))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pt-2 mt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onMouseEnter={(e) => openFlyout(e, 'Tools', TOOLS_NAV)}
+                  onMouseLeave={scheduleCloseFlyout}
+                  onClick={(e) => openFlyout(e, 'Tools', TOOLS_NAV)}
+                  aria-label="Tools"
+                  className={`group relative flex items-center justify-center mx-2.5 h-11 w-[calc(100%-20px)] rounded-xl transition-all duration-200 ${
+                    isToolsRoute
+                      ? 'bg-[#1A499A] text-white shadow-md shadow-black/20 ring-1 ring-[#4D99D3]/40'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {isToolsRoute && (
+                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#FAC016]" aria-hidden="true" />
+                  )}
+                  <Wrench size={18} className={`shrink-0 ${isToolsRoute ? 'text-[#FAC016]' : 'text-[#FAC016]/80 group-hover:text-white'}`} />
+                  <ChevronRight size={10} className="absolute right-1.5 text-white/50" />
+                </button>
+              </div>
+            )}
+
             {/* Produk Lainnya */}
             {!collapsed ? (
               <div className="pt-2 mt-2 border-t border-white/10">
@@ -413,9 +464,9 @@ export default function Sidebar({
               <div className="pt-2 mt-2 border-t border-white/10">
                 <button
                   type="button"
-                  onMouseEnter={openOtherFlyout}
-                  onMouseLeave={scheduleCloseOtherFlyout}
-                  onClick={openOtherFlyout}
+                  onMouseEnter={(e) => openFlyout(e, 'Produk Lainnya', OTHER_PRODUCTS)}
+                  onMouseLeave={scheduleCloseFlyout}
+                  onClick={(e) => openFlyout(e, 'Produk Lainnya', OTHER_PRODUCTS)}
                   aria-label="Produk Lainnya"
                   className={`group relative flex items-center justify-center mx-2.5 h-11 w-[calc(100%-20px)] rounded-xl transition-all duration-200 ${
                     isOtherProductRoute
@@ -567,15 +618,15 @@ export default function Sidebar({
         />
       )}
 
-      {collapsed && otherFlyoutRect && (
+      {collapsed && flyout && (
         <FloatingFlyoutMenu
-          targetRect={otherFlyoutRect}
-          title="Produk Lainnya"
-          items={OTHER_PRODUCTS}
-          onMouseEnter={cancelCloseOtherFlyout}
-          onMouseLeave={scheduleCloseOtherFlyout}
+          targetRect={flyout.rect}
+          title={flyout.title}
+          items={flyout.items}
+          onMouseEnter={cancelCloseFlyout}
+          onMouseLeave={scheduleCloseFlyout}
           onItemClick={() => {
-            setOtherFlyoutRect(null);
+            setFlyout(null);
             if (mobileOpen) onCloseMobile();
           }}
         />

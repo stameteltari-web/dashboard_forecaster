@@ -15,16 +15,16 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Aerodrome & WS Warning | `/aerodrome` | Aktif | `AerodromePage.jsx` |
 | Info Cuaca Lewotobi | `/lewotobi` | Aktif (2026-12-18; tabel dari migration 034) | `LewotobiPage.jsx` |
 | Flight Document | `/flight-doc` | Halaman & API ada; nav menandai `implemented: false` / "UNDER CONSTRUCTION" | `FlightDocPage.jsx` |
-| Helper Nowcasting | `/nowcasting` (tab bawaan) | Aktif (2026-12-23) | `NowcastingHubPage.jsx` → `NowcastingHelperPage.jsx` |
-| Nowcasting | `/nowcasting?view=nowcasting` | **Under Construction** sejak 2026-12-11 (tab menampilkan `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
+| Helper Nowcasting | `/helper-nowcasting` & modal Tools | Aktif (2026-12-23; rute sendiri sejak 2026-12-24) | `NowcastingHelperPage.jsx` |
+| Nowcasting | `/nowcasting` | **Under Construction** sejak 2026-12-11 (`NowcastingHubPage.jsx`: tombol ke Helper + `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
 | Data TAF | `/database/taf` | Aktif (belum di-commit) | `DatabaseTafPage.jsx` |
 | Data METAR | `/database/metar` | Aktif (belum di-commit) | `DatabaseMetarPage.jsx` |
 | TAF Verification | `/taf-verification` | Aktif (belum di-commit) | `TafVerificationPage.jsx` |
 | Performa | `/performa` | Aktif (belum di-commit) | `PerformaPage.jsx` |
 | Profil | `/profile` | Aktif | `ForecasterProfilePage.jsx` |
 | Jadwal Dinas & Tukar Shift (user) | `/jadwal-dinas` | **Disembunyikan** (route & nav dikomentari); API tetap aktif | `JadwalDinasPage.jsx` |
-| TAF Validator | `/taf-validator` | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
-| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, Met Report, ME45 GET, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
+| TAF Validator | `/taf-validator` & modal Tools | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
+| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, METAR AUTO LOG, METAR Validator, Synop Validator, Get Wxrev, GenME45, Met Report Generator, Metar Doc Generator | masing-masing | Placeholder `UnderConstructionPage` | — |
 | Login admin / login forecaster | `/login`, `/forecaster-login` | Aktif | `LoginPage.jsx`, `ForecasterLoginPage.jsx` |
 
 ## 2. Produk operasional
@@ -104,7 +104,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); gambar peta & layer bawah di `uploads/lewotobi/`, PDF di `uploads/pdfs/`, batas wilayah di `server/data/geo/`.
 
 ### 2.6 Nowcasting (sementara tidak dipakai — Under Construction)
-> Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengganti tab Nowcasting di `NowcastingHubPage.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
+> Kode di bawah masih ada dan dapat diaktifkan kembali dengan mengganti isi `NowcastingHubPage.jsx` dan `implemented: true` di `navConfig.js`. Arsip dashboard yang bertipe nowcasting tetap tampil, tetapi tautannya membuka halaman Under Construction.
 
 - **Form**: mode BARU/UPDATE, wilayah, tanggal, jam buat, zona waktu, fenomena (wajib), jam berlaku/berakhir, daftar kab/kec peringatan & meluas (pilih dari peta SVG atau manual, dengan saran), narasi WA & plain, verifikator.
 - **Fitur**: peta dari shapefile/GeoJSON yang di-upload (`/upload-map`, `/map-config`), copy narasi, infografis, arsip & muat ulang.
@@ -147,6 +147,10 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **API**: `POST /api/taf-validator/validate`, `GET /api/taf-validator/aerodromes` (login, hanya baca). Logika: `server/utils/tafValidator.js` (parser TAF lengkap, terpisah dari engine verifikasi); route `server/routes/tafValidator.js`.
 
 ## 3. Dashboard & statistik
+- **Kartu Tools** (2026-12-24, `ToolsCard` di bawah jam, perlu login): semua alat berupa kisi ikon; klik = modal (`ToolModal`, hampir selebar layar, penuh di HP), lalu **Buka halaman** = halaman penuh. Ikon alat yang belum jadi lebih redup dan modalnya berisi Under Construction.
+  - Modal memakai komponen halaman yang sama (`embedded`), dan draf `useFormSession` berlanjut antara modal dan halaman.
+  - Esc, klik di luar, atau ✕ menutup modal; saat peta Helper layar penuh, Esc pertama hanya menutup layar penuh.
+  - Menambah alat: buat halamannya, set `implemented: true` di `TOOLS_NAV`, ganti rutenya di `App.jsx`, dan daftarkan di `TOOL_VIEWS` (`ToolsCard.jsx`).
 - **Arsip Seluruh Produk** (`ArsipTable`, sejak 2026-12-15 mengambil `GET /api/dashboard/archive`; perlu login):
   - Kolom: Produk | Tanggal | Ringkasan (+ forecaster on duty) | Dibuat Oleh | Terakhir Diedit | Status (QC & dokumen terpisah) | Aksi. Tampil selebar halaman di bawah grid Dashboard. Status sosmed berupa satu pill (ikon + teks) yang sekaligus tombol kirim/kirim ulang (aktif bila QC PASS, ERROR, atau Belum Dikonfirmasi).
   - Pencarian (produk, tanggal, ringkasan/isi, petugas, pembuat, pengedit), chip kategori dengan jumlah aktual, filter lanjutan (`ArchiveFilterPanel`), sort tanggal & terakhir diedit, paginasi 10/25/50 di server, Ekspor CSV.

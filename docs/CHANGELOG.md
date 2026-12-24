@@ -7,6 +7,10 @@ Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumn
   - Download DOCX dan unduhan PDF/DOCX dari Preview kini menyimpan dokumen lebih dulu; sebelumnya file terunduh tanpa dokumen tersimpan. Bila simpan gagal, unduhan dibatalkan.
   - Setelah Cetak / Generate PDF, form langsung masuk Mode Edit.
   - `POST /api/flight-doc/generate-pdf` menolak (409) dokumen yang belum tersimpan; sebelumnya melaporkan berhasil tanpa menyimpan apa pun.
+- **Grup menu Tools & kartu Tools di dashboard** (2026-12-24, permintaan pengguna; hanya client, tanpa migration):
+  - Sidebar dan tombol cepat punya grup Tools: Helper Nowcasting, TAF Validator, serta METAR Validator, Synop Validator, Get Wxrev, GenME45, Met Report Generator, dan Metar Doc Generator (Under Construction).
+  - Helper Nowcasting pindah dari `/nowcasting` ke `/helper-nowcasting`; `/nowcasting` kini halaman Under Construction dengan tombol ke Helper. TAF Validator, ME45, dan Met Report pindah dari Produk Lainnya tanpa mengubah alamat, dan tidak lagi muncul di Admin → Produk Dashboard.
+  - Kartu Tools di bawah jam membuka alat sebagai modal atau halaman penuh; draf isian berlanjut.
 - **Infografis Bandara dirombak** (2026-12-24, permintaan pengguna): gaya Ringkasan Harian, mode biru & putih dengan toggle di preview form, dan supergrafis resmi BMKG. Olahan data tidak berubah. Lihat INFOGRAPHICS.md §4e.
 - **Editor visual infografis: isi tiap item pada elemen berulang bisa diganti** (2026-12-24, permintaan pengguna): ikon per item (ikon lain, gambar sendiri, atau kosong) dan teks data per item, dengan tombol kembali ke asli. Lihat INFOGRAPHICS.md §4k.
 - **Posisi gulir panel admin tidak lagi melompat ke atas** (2026-12-24, laporan pengguna): di Infografis, Jadwal Dinas, dan SOP Dinas, muat ulang setelah aksi tidak lagi mengosongkan daftar. Menutup editor Kode EJS atau Visual kembali ke slide yang tadi dibuka.

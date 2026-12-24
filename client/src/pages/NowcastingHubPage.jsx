@@ -1,27 +1,19 @@
 import React from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { SegmentedTabs } from '@/components/form';
-import NowcastingHelperPage from './NowcastingHelperPage';
+import { useNavigate } from 'react-router-dom';
+import { MapPinned } from 'lucide-react';
+import { Button } from '@/components/form';
 import UnderConstructionPage from './UnderConstructionPage';
 
-const TABS = [
-  { id: 'helper', label: 'Helper Nowcasting' },
-  { id: 'nowcasting', label: 'Nowcasting', hint: 'Under Construction' },
-];
-
-/** /nowcasting: tab Helper (aktif) + tab Nowcasting lama yang tetap Under Construction. */
+/** /nowcasting: form Nowcasting tetap Under Construction. Helper pindah ke Tools (/helper-nowcasting); alamat lama tetap menunjukkan jalannya. */
 export default function NowcastingHubPage() {
-  const [params, setParams] = useSearchParams();
-  // Tautan arsip lama (/nowcasting?id=…) tetap menuju Nowcasting yang Under Construction.
-  const tab = params.get('id') || params.get('view') === 'nowcasting' ? 'nowcasting' : 'helper';
+  const navigate = useNavigate();
   return (
     <>
-      <div className="px-3 sm:px-4 mt-4">
-        <SegmentedTabs size="sm" items={TABS} value={tab} onChange={(id) => setParams(id === 'helper' ? {} : { view: id }, { replace: true })} />
+      <div className="mx-3 sm:mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#4D99D3]/30 bg-[#4D99D3]/10 px-4 py-2.5">
+        <p className="text-sm text-[#182168]">Helper Nowcasting (teks peringatan dini → peta kecamatan) sekarang ada di menu Tools.</p>
+        <Button size="sm" icon={MapPinned} onClick={() => navigate('/helper-nowcasting')}>Buka Helper Nowcasting</Button>
       </div>
-      {tab === 'helper'
-        ? <NowcastingHelperPage />
-        : <UnderConstructionPage title="NOWCASTING" subtitle="Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)" iconClass="fas fa-bolt" />}
+      <UnderConstructionPage title="NOWCASTING" subtitle="Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)" iconClass="fas fa-bolt" />
     </>
   );
 }

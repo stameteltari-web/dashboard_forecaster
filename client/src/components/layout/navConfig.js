@@ -34,6 +34,9 @@ import {
   Award,
   PlaneTakeoff,
   CloudRain,
+  MapPinned,
+  Thermometer,
+  DownloadCloud,
 } from 'lucide-react';
 
 export const DASHBOARD_NAV = {
@@ -152,12 +155,12 @@ export const MAIN_PRODUCTS = [
   {
     id: 'nowcasting',
     path: '/nowcasting',
-    label: 'Nowcasting & Helper',
-    subtitle: 'Helper: teks peringatan dini menjadi peta kecamatan NTT',
-    shortSubtitle: 'HELPER PETA KECAMATAN',
+    label: 'Nowcasting',
+    subtitle: 'Peringatan Dini Cuaca Ekstrem Sesaat (Perban No. 9 Tahun 2022)',
+    shortSubtitle: 'UNDER CONSTRUCTION',
     icon: Zap,
     accentColor: 'orange',
-    implemented: false, // form Nowcasting tetap Under Construction; hanya tab Helper yang aktif
+    implemented: false, // Helper Nowcasting ada di TOOLS_NAV
   },
 ];
 
@@ -193,16 +196,6 @@ export const OTHER_PRODUCTS = [
     implemented: false,
   },
   {
-    id: 'taf-validator',
-    path: '/taf-validator',
-    label: 'Taf Validator',
-    subtitle: 'Validasi Format & Sandi Terminal Aerodrome Forecast (TAF)',
-    shortSubtitle: 'VALIDASI SOP TAF 2025',
-    icon: CheckSquare,
-    accentColor: 'emerald',
-    implemented: true,
-  },
-  {
     id: 'taf-verification',
     path: '/taf-verification',
     label: 'Taf Verification',
@@ -233,32 +226,101 @@ export const OTHER_PRODUCTS = [
     implemented: false,
   },
   {
-    id: 'met-report',
-    path: '/met-report',
-    label: 'Met Report Doc Generate',
-    subtitle: 'Generator Dokumen Laporan Meteorologi',
-    shortSubtitle: 'UNDER CONSTRUCTION',
-    icon: FileCode2,
-    accentColor: 'slate',
-    implemented: false,
-  },
-  {
-    id: 'me45-get',
-    path: '/me45-get',
-    label: 'ME45 GET',
-    subtitle: 'Pengambilan & Pengolahan Data Form ME45',
-    shortSubtitle: 'UNDER CONSTRUCTION',
-    icon: Database,
-    accentColor: 'blue',
-    implemented: false,
-  },
-  {
     id: 'metar-auto-log',
     path: '/metar-auto-log',
     label: 'METAR AUTO LOG',
     subtitle: 'Pencatatan & Monitoring Otomatis Sandi METAR',
     shortSubtitle: 'UNDER CONSTRUCTION',
     icon: ScrollText,
+    accentColor: 'slate',
+    implemented: false,
+  },
+];
+
+/**
+ * Alat bantu (tanpa QC, arsip, atau sosmed). Semua tampil di kartu Tools dashboard; yang belum `implemented` lebih redup;
+ * isi modalnya didaftarkan di components/dashboard/ToolsCard.jsx.
+ */
+export const TOOLS_NAV = [
+  {
+    id: 'nowcasting-helper',
+    path: '/helper-nowcasting',
+    label: 'Helper Nowcasting',
+    subtitle: 'Teks peringatan dini menjadi peta kecamatan NTT',
+    shortSubtitle: 'Teks peringatan → peta',
+    icon: MapPinned,
+    accentColor: 'orange',
+    implemented: true,
+  },
+  {
+    id: 'taf-validator',
+    path: '/taf-validator',
+    label: 'TAF Validator',
+    subtitle: 'Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim',
+    shortSubtitle: 'Cek sandi SOP 2025',
+    icon: CheckSquare,
+    accentColor: 'emerald',
+    implemented: true,
+  },
+  {
+    id: 'metar-validator',
+    path: '/metar-validator',
+    label: 'METAR Validator',
+    subtitle: 'Validasi sandi METAR/SPECI sebelum dikirim',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: CloudRain,
+    accentColor: 'sky',
+    implemented: false,
+  },
+  {
+    id: 'synop-validator',
+    path: '/synop-validator',
+    label: 'Synop Validator',
+    subtitle: 'Validasi sandi SYNOP sebelum dikirim',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Thermometer,
+    accentColor: 'emerald',
+    implemented: false,
+  },
+  {
+    id: 'get-wxrev',
+    path: '/get-wxrev',
+    label: 'Get Wxrev',
+    subtitle: 'Pengambilan data Wxrev',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: DownloadCloud,
+    accentColor: 'blue',
+    implemented: false,
+  },
+  {
+    id: 'me45-get',
+    path: '/me45-get',
+    label: 'GenME45',
+    subtitle: 'Pengambilan & pengolahan data form ME45',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: Database,
+    accentColor: 'blue',
+    implemented: false,
+  },
+  {
+    id: 'met-report',
+    path: '/met-report',
+    label: 'Met Report Generator',
+    tileLabel: 'Met Report', // label pendek di kartu Tools
+    subtitle: 'Pembuatan dokumen laporan meteorologi',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: FileCode2,
+    accentColor: 'slate',
+    implemented: false,
+  },
+  {
+    id: 'metar-doc',
+    path: '/metar-doc',
+    label: 'Metar Doc Generator',
+    tileLabel: 'Metar Doc', // label pendek di kartu Tools
+    subtitle: 'Pembuatan dokumen METAR',
+    shortSubtitle: 'UNDER CONSTRUCTION',
+    icon: FileText,
     accentColor: 'slate',
     implemented: false,
   },
@@ -271,6 +333,7 @@ export const OPERATIONAL_NAV = [
   PERFORMA_NAV,
   ...MAIN_PRODUCTS,
   ...DATABASE_NAV,
+  ...TOOLS_NAV,
   ...OTHER_PRODUCTS,
 ];
 
