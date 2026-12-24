@@ -955,4 +955,8 @@ module.exports = {
   buildBulletin,
   tokenize,
   fmtDdhh,
+  // dipakai juga oleh utils/metarValidator.js
+  resolveDdhh,
+  wxToId,
+  elementsToId,
 };

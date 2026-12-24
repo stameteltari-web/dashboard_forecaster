@@ -131,6 +131,11 @@ app.use('/api/taf-db', require('./routes/tafDatabase'));
 app.use('/api/metar-db', require('./routes/metarDatabase'));
 app.use('/api/taf-verification', require('./routes/tafVerification'));
 app.use('/api/taf-validator', require('./routes/tafValidator'));
+app.use('/api/metar-validator', require('./routes/metarValidator'));
+app.use('/api/met-report', require('./routes/metReport'));
+app.use('/api/me45', require('./routes/me45'));
+app.use('/api/metar-doc', require('./routes/metarDoc'));
+app.use('/api/wxrev', require('./routes/wxrev'));
 app.use('/api/database-webhooks-admin', require('./routes/databaseWebhooksAdmin'));
 
 // Health check

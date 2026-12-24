@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–036), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–037), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -82,7 +82,7 @@ Status standar (divalidasi di `utils/security.js`):
 | Tabel | Catatan |
 |---|---|
 | `database_taf` | `taf_key UNIQUE` (`YYYY-MM-DD_HH`), `jam_utc` ∈ 00/06/12/18, `sandi_taf`, `source` (N8N/MANUAL), `forecaster_id`, `forecaster_name`, `assigned_by/at` |
-| `database_metar` | `metar_key UNIQUE`, `jam_utc`, `sandi_metar`, `observed_at`, `source` (N8N_AUTO/N8N_MANUAL/MANUAL), `observer_id/name`, `assigned_by/at` |
+| `database_metar` | Satu baris = satu versi laporan (migration 037; DB lokal sudah, produksi belum). `metar_key UNIQUE` (`GTS_<id>`, jam GTS, atau `MANUAL_…`), `jam_utc`, `sandi_metar`, `observed_at`, `slot_at` (jam data GTS), `received_at` (waktu terima GTS; NULL = data lama), `report_type` (METAR/SPECI), `source` (N8N_AUTO/N8N_MANUAL/MANUAL), `observer_id/name`, `assigned_by/at` |
 | `taf_verification_results` | 1:1 dengan `database_taf`; persentase per parameter (`pct_arah`, `pct_kec`, `pct_vis`, `pct_precip`, `pct_jml_awan`, `pct_tinggi_awan`), `rata_total`, error/wx/critical/detail JSON |
 | `metar_sync_logs` | `trigger_type` (AUTO_CRON/MANUAL/WEBHOOK), `status`, jumlah fetched/inserted/updated |
 | `database_webhook_settings` | singleton `id = 1`: URL webhook METAR/TAF, `n8n_secret_key`, `metar_auto_sync_enabled`, `metar_sync_minute_offset`, `taf_schedule_auto_assign_enabled` |

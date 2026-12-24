@@ -11,6 +11,12 @@ import lazyWithRetry from '@/utils/lazyWithRetry';
 const TOOL_VIEWS = {
   'nowcasting-helper': lazyWithRetry(() => import('@/pages/NowcastingHelperPage')),
   'taf-validator': lazyWithRetry(() => import('@/pages/TafValidatorPage')),
+  'metar-validator': lazyWithRetry(() => import('@/pages/MetarValidatorPage')),
+  'metar-doc': lazyWithRetry(() => import('@/pages/MetarDocPage')),
+  'me45-get': lazyWithRetry(() => import('@/pages/Me45Page')),
+  'get-wxrev': lazyWithRetry(() => import('@/pages/WxrevPage')),
+  'met-report': lazyWithRetry(() => import('@/pages/MetReportPage')),
+  'met-report-teks': lazyWithRetry(() => import('@/pages/MetReportTextPage')),
 };
 
 /** Kartu Tools dashboard: klik = modal (di dalamnya ada "Buka halaman"). memo: dashboard dirender ulang tiap detik oleh jam. */

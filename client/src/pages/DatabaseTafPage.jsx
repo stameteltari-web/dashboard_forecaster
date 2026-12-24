@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Fragment } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   PlaneTakeoff,
   Plus,
@@ -17,8 +18,10 @@ import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import CsvImportButton from '@/components/shared/CsvImportButton';
+import { QualityBadge, QualityDetail } from '@/components/shared/QualityScore';
 
 export default function DatabaseTafPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { forecasters } = useApp();
   const isAdmin =
@@ -31,6 +34,7 @@ export default function DatabaseTafPage() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [openQualityId, setOpenQualityId] = useState(null);
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
 
   // Filters
@@ -302,17 +306,18 @@ export default function DatabaseTafPage() {
                 <th className="py-3 px-4">Sandi TAF</th>
                 <th className="py-3 px-4">Forecaster (Pembuat)</th>
                 <th className="py-3 px-3 text-center">Skor Verif</th>
+                <th className="py-3 px-3 text-center" title="Kesesuaian penulisan sandi dengan SOP, dari TAF Validator">Kualitas</th>
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 font-semibold">Memuat data TAF...</td>
+                  <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">Memuat data TAF...</td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 font-semibold">
+                  <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">
                     Belum ada data TAF pada filter ini.
                   </td>
                 </tr>
@@ -321,7 +326,8 @@ export default function DatabaseTafPage() {
                   const tglDisplay = String(item.tanggal_utc).slice(0, 10);
                   const isUnassigned = !item.forecaster_name;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 align-top">
+                    <Fragment key={item.id}>
+                    <tr className="hover:bg-slate-50/70 align-top">
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="font-bold text-[#182168]">{tglDisplay}</div>
                         <div className="text-[11px] font-bold text-[#4D99D3]">{item.jam_utc}:00 UTC • {item.station_icao}</div>
@@ -363,6 +369,13 @@ export default function DatabaseTafPage() {
                           <span className="text-[11px] text-slate-400">-</span>
                         )}
                       </td>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <QualityBadge
+                          quality={item.quality}
+                          open={openQualityId === item.id}
+                          onToggle={() => setOpenQualityId(openQualityId === item.id ? null : item.id)}
+                        />
+                      </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {isUnassigned || isAdmin ? (
@@ -403,6 +416,21 @@ export default function DatabaseTafPage() {
                         </div>
                       </td>
                     </tr>
+                    {openQualityId === item.id && item.quality && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={7} className="py-3 px-4">
+                          <QualityDetail
+                            quality={item.quality}
+                            refPrefix="SOP"
+                            validatorLabel="TAF Validator"
+                            onOpenValidator={() => navigate('/taf-validator', {
+                              state: { tafSlot: { tanggal: tglDisplay, jam: item.jam_utc }, sandi: item.sandi_taf, refDate: tglDisplay },
+                            })}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })
               )}

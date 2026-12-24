@@ -10,7 +10,8 @@ const pool = require('../db');
 const dispatchTracker = require('./sosmedDispatchTracker');
 const { getConfig } = require('./dashboardProductsService');
 const { UTC_HOURS, ONE_HOUR_MS, getHourSlotStatus } = require('../utils/flightDocSlots');
-const { validateTaf } = require('../utils/tafValidator');
+const { evaluateTafQuality } = require('./tafQuality');
+const { metarRelation } = require('./metarVersions');
 
 const SEVERITY_ORDER = { danger: 0, warn: 1, info: 2, ok: 3, off: 4 };
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -351,9 +352,9 @@ const hm = (ms) => { const d = new Date(ms); return `${String(d.getUTCHours()).p
 
 function validateStoredTaf(sandi, startMs) {
   try {
-    // nowMs di dalam jendela kirim agar aturan waktu kirim (K1) tidak menilai jam sekarang.
-    const r = validateTaf(sandi, { nowMs: startMs - 50 * 60000, refMs: startMs });
-    return { error: r.summary?.error || 0, warning: r.summary?.warning || 0, firstIssue: r.issues?.find((i) => i.level !== 'info') || null };
+    const d = new Date(startMs);
+    const q = evaluateTafQuality(sandi, utcDateStr(d), d.getUTCHours());
+    return { error: q?.errors || 0, warning: q?.warnings || 0, firstIssue: q?.issues[0] || null };
   } catch {
     return null;
   }
@@ -471,7 +472,7 @@ async function metarCard(now = new Date()) {
   const today = utcDateStr(now);
   const [logRes, countRes, setRes] = await Promise.all([
     pool.query(`SELECT trigger_type, status, message, created_at FROM metar_sync_logs ORDER BY created_at DESC LIMIT 1`),
-    pool.query(`SELECT COUNT(*)::int n FROM database_metar WHERE tanggal_utc = $1`, [today]),
+    pool.query(`SELECT COUNT(*)::int n FROM ${await metarRelation({ withSpeci: true })} m WHERE tanggal_utc = $1`, [today]),
     pool.query(`SELECT metar_auto_sync_enabled FROM database_webhook_settings WHERE id = 1`).catch(() => ({ rows: [] })),
   ]);
   const last = logRes.rows[0];

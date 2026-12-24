@@ -24,7 +24,13 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Profil | `/profile` | Aktif | `ForecasterProfilePage.jsx` |
 | Jadwal Dinas & Tukar Shift (user) | `/jadwal-dinas` | **Disembunyikan** (route & nav dikomentari); API tetap aktif | `JadwalDinasPage.jsx` |
 | TAF Validator | `/taf-validator` & modal Tools | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
-| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, METAR AUTO LOG, METAR Validator, Synop Validator, Get Wxrev, GenME45, Met Report Generator, Metar Doc Generator | masing-masing | Placeholder `UnderConstructionPage` | — |
+| METAR Validator | `/metar-validator` & modal Tools | Aktif (2026-12-24) | `MetarValidatorPage.jsx` |
+| Met Report Generator | `/met-report` & modal Tools | Aktif (2026-12-24) | `MetReportPage.jsx` |
+| Met Report Teks | `/met-report-teks` & modal Tools | Aktif (2026-12-24) | `MetReportTextPage.jsx` |
+| GenME45 | `/me45-get` & modal Tools | Aktif (2026-12-24) | `Me45Page.jsx` |
+| Metar Doc Generator | `/metar-doc` & modal Tools | Aktif (2026-12-24; perlu migration 037) | `MetarDocPage.jsx` |
+| Get Wxrev | `/get-wxrev` & modal Tools | Aktif (2026-12-24) | `WxrevPage.jsx` |
+| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
 | Login admin / login forecaster | `/login`, `/forecaster-login` | Aktif | `LoginPage.jsx`, `ForecasterLoginPage.jsx` |
 
 ## 2. Produk operasional
@@ -129,6 +135,8 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Cetak PDF** (2026-12-13): sebelum mengunduh, portal memeriksa TAF tanggal itu yang verifikasinya belum genap 12 jam. Bila ada, muncul peringatan (daftar TAF + status BERJALAN) dengan pilihan Batal / Tetap Cetak. PDF diunduh lewat fetch (error tampil di halaman, tidak membuka tab JSON).
 - **Ringkasan Rekapitulasi** (2026-12-13): tombol **Buat Ringkasan AI** di tab Rekapitulasi & Analitik mengirim 5 tabel rekap yang tampil ke Gemini. Bila AI gagal / kunci tidak ada, server membuat **ringkasan sistem** berbasis aturan dari angka yang sama (`services/tafRecapSummary.js`). Label sumber ditampilkan; ringkasan hilang saat filter berubah dan tidak disimpan.
 - Performa: ringkasan kinerja per forecaster dari `taf_verification_results`.
+- **Kualitas TAF** (2026-12-24): skor TAF Validator untuk setiap TAF, otomatis. Data TAF: kolom **Kualitas**, klik untuk melihat temuan dan **Buka di TAF Validator**. Performa: kartu Kualitas Sandi, baris tren bulanan, dan kolom di peringkat. Rumus: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6b-1.
+- **Kualitas METAR/SPECI** (2026-12-24): sama untuk Data METAR (skor METAR Validator, **Buka di METAR Validator**). Performa punya pilihan **TAF | METAR**; tab METAR berisi skor, tren bulanan, dan tabel per observer. Rumus: §6c-1.
 
 ### 2.9 TAF Validator (2026-12-15)
 - Memvalidasi sandi TAF **sebelum** dikirim ke GTS/BMKGsatu; pengiriman tetap di luar portal. Acuan: SOP Penyediaan, Penyebaran, dan Verifikasi TAF BMKG 2025. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6b.
@@ -145,6 +153,61 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Siap kirim**: buletin `FTID33 WATT DDHHmm [BBB]` + TAF (FTID40 untuk bandara lain); BBB disarankan otomatis (AMD → AAA, COR → CCA, terlambat → RRA) dan dapat diubah. Tombol **Salin TAF**, **Salin Buletin**, **Simpan ke Data TAF** (memakai `POST /api/taf-db` yang sudah ada, slot dari periode validitas, forecaster = akun login, konfirmasi bila slot sudah terisi). Bila masih ada galat, salin/simpan meminta konfirmasi.
 - Simpan hanya untuk **WATT**: `database_taf.taf_key` unik per tanggal+jam tanpa ICAO, sehingga TAF bandara lain akan menimpa slot WATT.
 - **API**: `POST /api/taf-validator/validate`, `GET /api/taf-validator/aerodromes` (login, hanya baca). Logika: `server/utils/tafValidator.js` (parser TAF lengkap, terpisah dari engine verifikasi); route `server/routes/tafValidator.js`.
+
+### 2.10 METAR Validator (2026-12-24)
+- Memvalidasi sandi METAR/SPECI **sebelum** dikirim; pengiriman tetap di luar portal. Acuan: Perdeputi BMKG No. 1/2017. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6c.
+- **Header**: bandara, METAR/SPECI, Baru/COR, dan tanggal. Pilihan dan sandi saling mengikuti (mis. klik COR menyisipkan `COR`). Mengubah tanggal = cek METAR terdahulu.
+- **Editor** sama dengan TAF Validator: sorotan token, Template (METAR: slot 30 menit terdekat; SPECI: menit sekarang), Rapikan, Kosongkan. Draf di `useFormSession` (`metar-validator`).
+- **Hasil validasi**: galat/peringatan/info dengan nomor butir dan **Perbaiki otomatis** (salah ketik NOSIG, pembulatan, urutan, gust, variasi arah, posisi COR, tanda `=`).
+- **Pembanding** (WATT saja): laporan sebelumnya (≤ 3 jam) dari Data METAR + kriteria SPECI yang terpenuhi, dan laporan pada jam yang sama beserta perbedaannya. Bila laporan 30 menit sebelumnya belum ada, METAR diambil dari n8n sekali otomatis (endpoint yang sama dengan TAF Validator), atau lewat tombol.
+- **TREND**, **Terjemahan**, dan **Siap kirim** (Salin METAR; Salin Buletin `SAID33 WATT DDHHmm [CCA]` hanya untuk METAR WATT).
+- **Tidak menyimpan ke Data METAR**: METAR yang terkirim masuk dari GTS lewat n8n dengan kunci berbeda, sehingga simpan manual akan tercatat dua kali.
+- Uji (2026-12-24): 2.237 METAR WATT di DB lokal tanpa crash; 46 berisi galat (salah ketik, variasi arah saat < 3 kt, NCD pada METAR manual, `-TS`, TREND di luar 2 jam, dsb.).
+
+### 2.11 Met Report Teks (2026-12-24)
+- Teks MET REPORT / SPECIAL REPORT dalam format yang dikirim petugas di WhatsApp (label, spasi, dan tab sama). Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6d.
+- Satu form panjang tanpa judul bagian (label di kiri, isian + tombol pilihan di kanan; di HP label di atas), muat satu layar 1366×768; **Hasil** di samping, atau di bawah form bila sempit. Dua cara input dengan form yang sama:
+  - **Input manual** (bawaan): tanggal & jam terisi slot 30 menit terdekat (SPECIAL: menit sekarang), kolom lain kosong.
+  - **Bantuan METAR**: baris METAR di paling atas form. METAR WATT terbaru dimuat otomatis selama isian belum diubah, 6 laporan terakhir bisa dipilih, atau tempel sandi lain. Bila METAR slot itu belum ada, diambil dari n8n sekali (endpoint yang sama dengan TAF Validator).
+- **Input cepat** (`client/src/utils/metReportInput.js`): sandi singkat diubah ke penulisan laporan, mis. `32018G32 280V350`, `10`, `4500`, `+TSRA`, `TEMPO TL0730 1500 +TSRA`, QNH `1008.4` atau `1008/29.78`. Tersedia tombol pilihan untuk isian umum. Enter pindah ke kolom wajib berikutnya sampai tombol Salin; kolom opsional lewat Tab atau klik. Tab hanya menuju kolom isian (tombol pilihan dilewati), lalu ke tombol Salin.
+- **Awan per lapisan**: jumlah, tinggi (`017` = 1700 FT), CB/TCU, dengan tombol tambah (atau tombol `+` di keyboard) dan hapus; menempel sandi `FEW012CB BKN015` di kolom tinggi langsung menjadi lapisan. Kosong = NSC.
+- **Jarak pandang**: pilihan cepat 10–3 KM dan CAVOK, serta tombol ±1000/500/100/50 M yang hasilnya dibulatkan menurut SOP; langkah yang tidak berlaku dinonaktifkan.
+- **Cuaca**: tombol yang sering dipakai, intensitas FBL/MOD/HVY, dan daftar **Cuaca lain** berisi fenomena pada tabel WX SOP AWOS (termasuk VC). Bisa lebih dari satu kelompok.
+- **Pemeriksaan**: kolom kosong, salah format (merah), dan hal yang perlu dinilai (kuning). Tidak memblokir, tetapi salin dan Buat Dokumen meminta konfirmasi.
+- **Tekanan**: hPa → inHg otomatis, bisa diganti manual. Nilai yang belum dari barometer ditandai perkiraan.
+- Tombol **Buat Dokumen** membuka Met Report Generator dengan teks ini.
+- Tidak menyimpan ke server. Draf di `useFormSession` (`met-report-teks`), hanya dilanjutkan ± 34 menit sejak jam pengamatan.
+- Uji (2026-12-24): 2.244 METAR WATT di DB lokal, sandi yang diketik menghasilkan isian yang sama dengan pembacaan METAR di server, kecuali 2 METAR yang TREND-nya salah ketik; contoh petugas 06.00 UTC diketik ulang dengan Enter saja dan hasilnya sama.
+
+### 2.12 Met Report Generator (2026-12-24)
+- Teks MET REPORT / SPECIAL REPORT yang dikirim petugas → dokumen **PDF A4 1 halaman** sesuai contoh dokumen petugas (tabel berkop BMKG, *Local Routine (MET REPORT) and Local Special (SPECIAL REPORT)*). Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6e.
+- **Teks laporan** ditempel dari WhatsApp apa adanya (`client/src/utils/metReportParser.js`): toleran terhadap spasi/tab, huruf kecil, tanda `*`, dan baris terpotong. Bila berisi beberapa laporan, hanya yang pertama dipakai (dengan pemberitahuan).
+- **Isian dokumen** bisa dikoreksi. Diperiksa: kolom kosong, tanggal/jam tidak valid, hPa tidak cocok dengan inHg, QFE > QNH, titik embun > suhu. Tidak memblokir unduhan, tetapi meminta konfirmasi.
+- **Observer**: bawaan akun login, bisa dipilih. Tanda tangan berupa tulisan "ttd" (bawaan, seperti contoh) atau gambar TTD akun.
+- **Pratinjau** memakai template yang sama dengan PDF. Tidak menyimpan ke server dan tidak masuk Arsip. Draf di `useFormSession` (`met-report`).
+- Uji (2026-12-24): contoh teks petugas; 2.244 METAR lokal → teks → isian tanpa beda; isian maksimum tetap 1 halaman.
+
+### 2.13 Get Wxrev (2026-12-24)
+- Mengambil WXREV 11 stasiun NTT dari webhook n8n (`POST`, bawaan `…/webhook/WXREV-NTT`, bisa diganti lewat env `N8N_WXREV_WEBHOOK_URL`) saat halaman dibuka atau tombol **Ambil terbaru**. Tidak menyimpan ke database.
+- Tiap stasiun tampil dengan nomor WMO, nama, sandi, dan status. **Belum mengirim** = baris berisi "Tidak ada/Belum Mengirim", NIL, kosong, atau stasiun tidak tercantum. **Cek format** = ada kelompok yang bukan 5 angka/garis miring atau tanpa `=`; isi sandi tidak diperiksa.
+- **Salin pemberitahuan** (pesan WhatsApp berisi nama stasiun yang belum mengirim) dan **Salin WXREV** (teks asli).
+- Nama stasiun di `server/config/wxrevStations.js`, dicocokkan dengan WMO OSCAR; 97374 dari profil Stasiun Klimatologi Kupang BMKG. 97370 (Maritim Tenau) dikonfirmasi pengguna. Nomor di luar daftar ditampilkan tanpa nama.
+- **Sudah lengkap = tidak diambil lagi** (permintaan pengguna): bila WXREV bertanggal kemarin (WITA) sudah masuk dari semua stasiun dengan format wajar, server memakai hasil itu untuk semua pengguna sampai 00.00 WITA. Halaman yang tetap terbuka mengambil lagi sendiri setelahnya. Disimpan di memori, jadi restart server = ambil sekali lagi.
+- WXREV yang ditunggu tiap hari bertanggal **kemarin** **[ASUMSI]** (tinjauan 24 jam yang lalu); yang lebih lama diberi peringatan dan tidak dianggap lengkap.
+
+### 2.14 GenME45 (2026-12-24)
+- Sandi SYNOP, kelembapan, suhu bola basah, dan keadaan tanah per jam dari webhook n8n → baris formulir ME.45 untuk **satu hari (UTC)**, dengan pilihan rentang jam. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6f. Tidak menyimpan ke database.
+- Webhook: `POST` (bawaan `…/webhook/get-synop`, env `N8N_SYNOP_WEBHOOK_URL`) dengan body `{ start, end }` ISO UTC. Balasan: array `{ datetime, wetbulb, rh, landcond, encoded_synop }`. Data di luar tanggal yang diminta tidak dipakai dan tanggalnya diberitahukan. Per 2026-12-24 workflow masih memakai waktu sekarang (testing), jadi hanya hari ini yang berisi.
+- **Melanjutkan dari jam kosong** (permintaan pengguna): data yang sudah diambil disimpan per tanggal dan jam di memori server, dipakai bersama semua pengguna. Pengambilan berikutnya meminta n8n mulai dari jam pertama yang kosong; bila tidak ada yang kosong, n8n tidak dipanggil. **Ambil ulang semua** dipakai bila ada koreksi sandi. Bila n8n gagal, data tersimpan tetap tampil. Restart server mengosongkan simpanan (maks. 20 tanggal).
+- Tabel mengikuti urutan 51 kolom Excel ME45 stasiun. Jam tanpa data ditandai, dan nilai janggal masuk daftar **Perlu dicek**.
+- **Salin untuk Excel** (baris tanpa judul, mulai kolom Year; nol di depan dipertahankan) dan **Unduh Excel** (`utils/simpleXlsx.js`, tanpa library baru; lembar kedua berisi kolom Peraturan 10/2026 yang tidak ada di Excel stasiun).
+- Uji: contoh sandi SOP (halaman 82) dan 13 jam data 24-12-2026 terbaca sesuai; 1.288 sandi synop AWOS lama terbaca tanpa gagal; berkas dibuka di Microsoft Excel.
+
+### 2.15 Metar Doc Generator (2026-12-24)
+- Arsip METAR/SPECI perorangan: pilih waktu mulai–selesai (UTC, maks. 31 hari) dan observer → daftar → **PDF A4** dengan form stasiun `NO | METAR/SPECI | sandi | KIRIM VIA | PARAF` (acuan: lembar `PDF` pada `METAR_RAW.xlsx` stasiun; SOP METAR 003/2014 dan Perdeputi 1/2017 tidak memuat form arsip).
+- Sumber: Data METAR, semua versi. n8n dihubungi bila ada jam kosong, waktu terima belum tercatat, atau rentang mencakup 24 jam terakhir (jeda 60 detik per rentang).
+- Baris bisa dikecualikan. METAR milik observer lain tidak dimasukkan dan jumlahnya diberitahukan. Yang belum punya observer di-assign **saat unduh**, setelah konfirmasi. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §7.
+- Paraf = gambar TTD akun atau kosong; Kirim via bawaan `BMKGSATU`. PDF tidak disimpan di server.
 
 ## 3. Dashboard & statistik
 - **Kartu Tools** (2026-12-24, `ToolsCard` di bawah jam, perlu login): semua alat berupa kisi ikon; klik = modal (`ToolModal`, hampir selebar layar, penuh di HP), lalu **Buka halaman** = halaman penuh. Ikon alat yang belum jadi lebih redup dan modalnya berisi Under Construction.

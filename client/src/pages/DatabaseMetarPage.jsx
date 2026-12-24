@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Fragment } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   CloudRain,
   RefreshCw,
@@ -17,8 +18,10 @@ import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import CsvImportButton from '@/components/shared/CsvImportButton';
+import { QualityBadge, QualityDetail } from '@/components/shared/QualityScore';
 
 export default function DatabaseMetarPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { forecasters } = useApp();
   const isAdmin =
@@ -27,6 +30,7 @@ export default function DatabaseMetarPage() {
     (Array.isArray(user?.roles) && (user.roles.includes('admin') || user.roles.includes('superadmin')));
 
   const [items, setItems] = useState([]);
+  const [openQualityId, setOpenQualityId] = useState(null);
   const [syncLogs, setSyncLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -325,17 +329,18 @@ export default function DatabaseMetarPage() {
                 <th className="py-3 px-3">Sumber</th>
                 <th className="py-3 px-4">Sandi METAR / SPECI</th>
                 <th className="py-3 px-4">Observer</th>
+                <th className="py-3 px-3 text-center" title="Kesesuaian penulisan sandi dengan Perdeputi 1/2017, dari METAR Validator">Kualitas</th>
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 font-semibold">Memuat data METAR...</td>
+                  <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">Memuat data METAR...</td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 font-semibold">
+                  <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">
                     Belum ada data METAR. Klik &quot;Get Manual dari n8n&quot; untuk mengambil data.
                   </td>
                 </tr>
@@ -344,7 +349,8 @@ export default function DatabaseMetarPage() {
                   const tglDisplay = String(item.tanggal_utc).slice(0, 10);
                   const isUnassigned = !item.observer_name;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 align-top">
+                    <Fragment key={item.id}>
+                    <tr className="hover:bg-slate-50/70 align-top">
                       <td className="py-3 px-3">
                         <input
                           type="checkbox"
@@ -363,6 +369,9 @@ export default function DatabaseMetarPage() {
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-800 max-w-md break-words">
                         {item.sandi_metar}
+                        {item.is_latest === false && (
+                          <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-md font-sans text-[11px] font-bold bg-slate-100 text-slate-600">Versi sebelumnya</span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         {isUnassigned ? (
@@ -377,6 +386,13 @@ export default function DatabaseMetarPage() {
                             )}
                           </div>
                         )}
+                      </td>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <QualityBadge
+                          quality={item.quality}
+                          open={openQualityId === item.id}
+                          onToggle={() => setOpenQualityId(openQualityId === item.id ? null : item.id)}
+                        />
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
@@ -418,6 +434,19 @@ export default function DatabaseMetarPage() {
                         </div>
                       </td>
                     </tr>
+                    {openQualityId === item.id && item.quality && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={7} className="py-3 px-4">
+                          <QualityDetail
+                            quality={item.quality}
+                            refPrefix="Perdeputi 1/2017"
+                            validatorLabel="METAR Validator"
+                            onOpenValidator={() => navigate('/metar-validator', { state: { sandi: item.sandi_metar, refDate: tglDisplay } })}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })
               )}

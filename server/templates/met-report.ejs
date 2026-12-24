@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title><%= fileName %></title>
+  <style>
+    /* Local Routine (MET REPORT) and Local Special (SPECIAL REPORT) — A4, 1 halaman. */
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 210mm; background: #fff; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.5; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page { width: 210mm; height: 296.5mm; padding: 24mm 24mm 0 25mm; overflow: hidden; }
+    .doc { border: 0.3mm solid #000; }
+    .kop { display: flex; align-items: center; gap: 7mm; padding: 2.5mm 7mm 4mm; }
+    .kop img { height: 21mm; }
+    .kop .teks { flex: 1; font-weight: bold; }
+    .kop .garis { margin-top: 1.5mm; border-top: 0.25mm solid #000; border-bottom: 0.25mm solid #000; height: 0.9mm; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    td { border-top: 0.25mm solid #000; padding: 0.5mm 1mm; vertical-align: middle; overflow-wrap: anywhere; }
+    td.lb { width: 73mm; }
+    td.sep { width: 3.4mm; padding: 0.5mm 0; text-align: center; border-left: 0.25mm solid #000; border-right: 0.25mm solid #000; }
+    tr.abu td { background: #f1f1f1; }
+    tr.tinggi td { height: 12mm; }
+    .baris { display: grid; column-gap: 2mm; }
+    .angin { grid-template-columns: 24mm 10mm 1fr 1fr; }
+    .suhu { grid-template-columns: 9mm 16mm 9mm 16mm 1fr; }
+    .tekanan { grid-template-columns: 23mm 34mm 1fr; }
+    .putus { border-top: 0.25mm dashed #000; width: 48mm; margin: 1.6mm 0; }
+    .waktu { display: flex; gap: 8mm; }
+    .kaki { border-top: 0.25mm solid #000; padding: 6mm 1mm 6mm; display: flex; justify-content: space-between; }
+    .issue { font-weight: bold; font-size: 9.5pt; }
+    .issue span { margin-left: 7mm; }
+    .req { font-style: italic; margin-top: 1mm; }
+    .ttd { width: 74mm; margin-top: 5mm; text-align: center; }
+    .ttd .gambar { height: 17mm; display: flex; align-items: center; justify-content: center; }
+    .ttd .gambar img { max-height: 17mm; max-width: 50mm; object-fit: contain; }
+    .ttd .nama { text-decoration: underline; }
+    /* Teks panjang: huruf & jarak lebih rapat supaya tetap 1 halaman. */
+    .padat { padding-top: 14mm; font-size: 8.5pt; line-height: 1.3; }
+  </style>
+</head>
+<body>
+  <% var panjang = [f.windVar, f.vis, f.rvr, f.weather, f.cloud, f.suppl, f.trend].join('').length; %>
+  <div class="page<%= panjang > 250 ? ' padat' : '' %>">
+    <div class="doc">
+      <div class="kop">
+        <% if (LOGO_URL) { %><img src="<%= LOGO_URL %>" alt="Logo BMKG" /><% } %>
+        <div class="teks">
+          <p>BADAN METEOROLOGI KLIMATOLOGI DAN GEOFISIKA</p>
+          <p>Local Routine (MET REPORT) and Local Special (SPECIAL REPORT)</p>
+          <div class="garis"></div>
+        </div>
+      </div>
+      <table>
+        <tr class="abu"><td class="lb">IDENTIFICATION OF THE TYPE OF REPORT</td><td class="sep">:</td><td><%= f.jenis %><%= f.cor ? ' COR' : '' %></td></tr>
+        <tr><td class="lb">LOCATION INDICATOR</td><td class="sep">:</td><td><%= f.icao || '-' %></td></tr>
+        <tr class="abu"><td class="lb">DATE AND TIME OF OBSERVATION</td><td class="sep">:</td><td><div class="waktu"><span><%= f.tanggal || '-' %></span><span>/</span><span><%= f.jam ? f.jam + ' UTC' : '-' %></span></div></td></tr>
+        <tr><td class="lb">SURFACE WIND DIRECTION, SPEED,<br />AND SIGNIFICANT VARIATION</td><td class="sep">:</td><td>
+          <div class="baris angin"><span><%= f.wind || '-' %></span><span><%= /\d/.test(f.wind) ? 'KT' : '' %></span><span>MAX&nbsp; <%= f.windMax %></span><span>MIN&nbsp; <%= f.windMin %></span></div>
+          <div>VRB BTN <%= f.windVar %></div>
+        </td></tr>
+        <tr class="abu"><td class="lb">VISIBILITY</td><td class="sep">:</td><td>VIS. &nbsp; <%= f.vis || '-' %></td></tr>
+        <tr><td class="lb">RUNWAY VISUAL RANGE (RVR)</td><td class="sep">:</td><td><%= f.rvr || '-' %></td></tr>
+        <tr class="abu"><td class="lb">PRESENT WEATHER</td><td class="sep">:</td><td><%= f.weather || '-' %></td></tr>
+        <tr class="tinggi"><td class="lb">CLOUD AMOUNT, TYPE AND<br />HEIGHT OF BASE</td><td class="sep">:</td><td><%= f.cloud || '-' %></td></tr>
+        <tr class="abu"><td class="lb">AIR TEMPERATURE AND<br />DEW POINT TEMPERATURE</td><td class="sep">:</td><td><div class="baris suhu"><span>T.</span><span><%= f.t || '-' %></span><span>DP.</span><span><%= f.dp || '-' %></span><b>( &deg;C )</b></div></td></tr>
+        <tr><td class="lb">PRESSURE VALUE</td><td class="sep">:</td><td>
+          <div class="baris tekanan"><span>QNH</span><span><%= f.qnh || '-' %></span><span>HPA</span></div>
+          <div class="baris tekanan"><span>QNH</span><span><%= f.qnhInch || '-' %></span><span>INCH*</span></div>
+          <div class="putus"></div>
+          <div class="baris tekanan"><span>QFE</span><span><%= f.qfe || '-' %></span><span>HPA</span></div>
+          <div class="baris tekanan"><span>QFE</span><span><%= f.qfeInch || '-' %></span><span>INCH*</span></div>
+        </td></tr>
+        <tr class="abu tinggi"><td class="lb">SUPPLEMENTARY INFORMATION</td><td class="sep">:</td><td><%= f.suppl || 'NIL' %></td></tr>
+        <tr class="tinggi"><td class="lb">TREND FORECAST</td><td class="sep">:</td><td><%= f.trend || '-' %></td></tr>
+      </table>
+      <div class="kaki">
+        <div>
+          <p class="issue">TIME OF ISSUE : <span><%= f.issue ? f.issue + ' Z' : '-' %></span></p>
+          <p class="req">*on request</p>
+        </div>
+        <div class="ttd">
+          <b>OBSERVER</b>
+          <div class="gambar"><% if (TTD_URL) { %><img src="<%= TTD_URL %>" alt="TTD observer" /><% } else { %>ttd<% } %></div>
+          <p class="nama"><%= observer %></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -35,7 +35,7 @@ Dibaca dari root `.env` (backend memuat `../.env` relatif `server/`). Template: 
 | Aset/Upload | `ASSET_PROXY_ALLOWED_HOSTS`, `ASSET_PROXY_MAX_BYTES`, `PDF_UPLOAD_DIR`, `TTD_UPLOAD_DIR` |
 | URL publik infografis (sosmed) | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` (domain publik bucket: r2.dev / custom), `R2_ENDPOINT` (opsional), `PUBLIC_BASE_URL` (cadangan tanpa R2; harus domain publik) |
 | Callback sosmed | `SOSMED_CALLBACK_URL` (opsional; default `PUBLIC_BASE_URL` + `/api/sosmed/publish-callback`, harus domain publik), `SOSMED_CALLBACK_WAIT_MINUTES` (default 5) |
-| TAF/METAR (opsional) | `N8N_TAF_WEBHOOK_URL`, `N8N_METAR_WEBHOOK_URL`, `METAR_SYNC_MINUTE_OFFSET`, `ENABLE_TAF_SCHEDULE_AUTO_ASSIGN` |
+| TAF/METAR (opsional) | `N8N_TAF_WEBHOOK_URL`, `N8N_METAR_WEBHOOK_URL`, `N8N_METAR_ALL_WEBHOOK_URL`, `N8N_WXREV_WEBHOOK_URL`, `N8N_SYNOP_WEBHOOK_URL`, `METAR_SYNC_MINUTE_OFFSET`, `ENABLE_TAF_SCHEDULE_AUTO_ASSIGN` |
 | Smoke test (tidak di compose) | `SMOKE_BASE_URL`, `SMOKE_ADMIN_USER`, `SMOKE_ADMIN_PASSWORD` |
 
 Semua variabel di atas sudah tercantum di `portal_backend.environment` (`docker-compose.yaml`) dengan default kosong `${VAR:-}`; isi nilainya di `.env` server. Image backend **tidak** membawa `.env` (di-`.dockerignore`), jadi variabel yang tidak tercantum di compose tidak sampai ke container.
@@ -72,7 +72,7 @@ Di Windows, konversi PDF→PNG memakai paket `pdf-poppler`; di Linux/Docker mema
    - **`server/templates`** (sejak 2026-12-23) juga di-bind-mount karena template PDF (EJS) dapat diedit dari Admin → Produk Dashboard. Sebelum deploy pertama dengan mount ini, ambil template yang pernah diedit dari container lama **ke folder terpisah** (`docker cp portal_backend:/app/templates ./templates_container_lama`), bandingkan, lalu salin hanya editan yang ingin dipertahankan ke `server/templates`. Jangan langsung menimpa: container lama bisa berisi versi lebih lama daripada repo.
    - Hasil edit admin kini mengubah file yang ter-track git di server. Cek `git status` sebelum `git pull`.
 3. `docker compose build portal_backend portal_frontend` lalu `docker compose up -d portal_backend portal_frontend`.
-4. Migration hanya bila disetujui.
+4. Migration hanya bila disetujui. Versi ini membutuhkan `037_metar_versions.sql`: sebelum dijalankan, METAR baru tidak bisa disimpan (sync gagal dengan pesan yang jelas), sedangkan data lama tetap terbaca.
 5. Database baru/lain: masukkan slide infografis dari file (`docker compose exec portal_backend node scripts/import-infographics.js --jalankan`, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §6). Tanpa ini infografis Harian/Mingguan/Bandara kosong.
 6. Verifikasi `/api/health`, login, dan smoke test (lihat [TESTING_GUIDE.md](TESTING_GUIDE.md)).
 

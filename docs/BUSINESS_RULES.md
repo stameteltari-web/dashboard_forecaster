@@ -137,7 +137,65 @@ Sumber: `server/utils/tafValidator.js` **[FAKTA]**. Validator hanya **memeriksa*
 - **Bulan sandi**: `DDHHmm` dibaca pada bulan terdekat ke hari ini, atau ke tanggal acuan `refDate` bila forecaster memilih tanggal slot sendiri (cek TAF terdahulu).
 - **METAR** (11.d, hanya WATT): METAR/SPECI terakhir yang diamati **pada atau sebelum jam terbit** TAF (mis. TAF 00Z terbit 2300Z → METAR ≤ 2300Z), paling lama 3 jam sebelumnya, dibandingkan dengan grup awal memakai kriteria 12.i; berbeda signifikan → peringatan. Bila METAR jam penuh terakhir sebelum jam terbit belum ada di Data METAR, Validator mengambilnya dari n8n (otomatis maks. 3 kali per jam METAR, atau tombol manual; server membatasi sekali per 45 detik).
 
+### 6b-1. Skor kualitas TAF (2026-12-24)
+Sumber: `server/services/tafQuality.js`, rumus di `server/utils/qualityScore.js` **[FAKTA]**. Menilai **penulisan sandi** menurut §6b, terpisah dari skor verifikasi (§6, kecocokan dengan METAR); keduanya tidak digabung.
+- Skor = 100 − 20 × galat − 5 × peringatan, minimum 0. Bobot ini ketentuan portal **[ASUMSI]**, bukan dari SOP; ubah di konstanta `PENALTY`.
+- Dihitung saat data dibaca, tidak disimpan: TAF lama ikut dinilai, dan skor berubah bila sandi atau aturan validator berubah.
+- Tidak dinilai: jendela kirim (K1, waktu kirim tidak tercatat), kesesuaian dengan METAR awal (L1), dan periode AMD/COR terhadap TAF yang digantikan (M1). TAF NIL/CNL tidak diberi skor.
+- Data TAF menyimpan versi terakhir per slot, jadi TAF yang sudah di-COR dinilai dari sandi koreksinya.
+- Performa: rata-rata per forecaster dari **semua** TAF yang di-assign, termasuk yang belum diverifikasi. Peringkat tetap menurut akurasi.
+
+## 6c. METAR Validator (Perdeputi BMKG No. 1/2017, 2026-12-24)
+Sumber: `server/utils/metarValidator.js` **[FAKTA]**. Hanya **memeriksa**; tidak mengubah Data METAR maupun verifikasi. Nomor butir = Lampiran Perdeputi. **Galat** = melanggar ketentuan, **peringatan** = perlu dinilai observer. RMK adalah teks bebas dan tidak divalidasi.
+- **Identifikasi** (A): `METAR|SPECI [COR] CCCC YYGGggZ [AUTO] [NIL]`; COR tepat setelah METAR/SPECI. METAR di luar menit 00/30 → peringatan.
+- **Angin** (B): KT, kelipatan 10°, `00000KT`, P99; gust ≥ rata-rata + 10 kt; VRB ≥ 3 kt → peringatan; `dddVddd` hanya bila variasi 60°–<180° dan kecepatan ≥ 3 kt.
+- **Jarak pandang** (C): dibulatkan ke bawah 50 m (< 800), 100 m (800–< 5.000), 1.000 m (5.000–< 10.000), `9999`; minimum + arah bila < 1.500 m atau < 50% dan < 5.000 m; CAVOK tidak bersama jarak pandang, cuaca, atau awan.
+- **RVR** (D): langkah 25/50/100 m, P2000, maks. 4 runway, hanya bila jarak pandang/RVR < 1.500 m (peringatan).
+- **Cuaca** (E): kombinasi Tabel 4678, maks. 3 kelompok, presipitasi digabung satu kelompok, intensitas hanya untuk presipitasi/DS/SS/FC; FG < 1.000 m, BR 1.000–5.000 m, HZ/FU/DU/SA ≤ 5.000 m; ≤ 5.000 m tanpa penyebab → peringatan.
+- **Awan** (F): maks. 3 lapisan + CB/TCU, urut naik, lapisan II ≥ SCT dan III ≥ BKN (peringatan); NCD hanya untuk AUTO; TS atau RMK CB tanpa lapisan CB → peringatan.
+- **Suhu & QNH** (G, H): titik embun ≤ suhu; QNH 4 digit hPa. Batas kewajaran NTT (suhu 5–42°C, QNH 995–1.025 hPa) → peringatan **[ASUMSI]**.
+- **RE / WS** (I): RE tanpa intensitas, sesuai Tabel 2-10; `WS Rnn` / `WS ALL RWY`.
+- **TREND** (J): 2 jam sejak pengamatan; NOSIG, BECMG (FM/TL/AT), TEMPO (FM/TL); tengah malam 0000 (FM/AT) dan 2400 (TL); tanpa PROB; isi yang tidak memenuhi kriteria J.4 → peringatan. Tanpa TREND pada METAR manual → peringatan.
+- **Kriteria SPECI** (4): dibandingkan dengan laporan sebelumnya di Data METAR; "mencapai atau melewati" batas dihitung. SPECI tanpa kriteria terpenuhi → peringatan. Ambang angin operasional lokal (4.4) **[BELUM DIKETAHUI]**, belum diperiksa.
+- **Kewajaran**: dibanding laporan ≤ 65 menit sebelumnya, suhu berubah ≥ 4°C (≥ 7°C bila ada hujan/TS) atau QNH ≥ 3 hPa → peringatan **[ASUMSI]**, ambang portal, bukan dari Perdeputi.
+
+### 6c-1. Skor kualitas METAR/SPECI (2026-12-24)
+Sumber: `server/services/metarQuality.js` **[FAKTA]**. Rumus dan bobot sama dengan skor kualitas TAF (§6b-1), aturan dari §6c, dihitung saat dibaca.
+- Tiap laporan dinilai dari sandinya sendiri. Tidak dinilai: kriteria SPECI (S1), kewajaran suhu/QNH dan RE terhadap laporan sebelumnya (T1), serta temuan tingkat info. METAR NIL tidak diberi skor.
+- Data METAR menampilkan skor semua versi; Performa hanya menghitung **versi terakhir** tiap jam dan jenis laporan, jadi METAR yang sudah di-COR dinilai dari koreksinya.
+- **METAR AUTO tidak dihitung di Performa** (permintaan pengguna, 2026-12-24) karena dibuat alat; skornya tetap tampil di Data METAR. TREND ikut dinilai pada observer yang di-assign.
+
+## 6d. Met Report Teks (2026-12-24)
+Sumber: `server/utils/metReport.js`, `client/src/utils/metReportText.js`, `client/src/utils/metReportInput.js` **[FAKTA]**. Istilah mengikuti SOP AWOS No. 001/2022 Lampiran III; tata letak mengikuti contoh WhatsApp petugas.
+- METAR → `MET REPORT`, SPECI → `SPECIAL REPORT`; `COR` ikut ditulis. Tanggal `DD/MM/YYYY`, jam `HH.MM UTC`.
+- Angin `ddd/ff KT`, gust → `MAX`, variasi → `VRB BTN ddd/ AND ddd/`, tenang → `CALM`. MNM tidak ada di METAR, diisi petugas.
+- Jarak pandang: 9999 → `10 KM`, kelipatan 1.000 mulai 3 km → `KM`, lainnya `M`; di bawah 3 km selalu `M` (`2000 M`; permintaan pengguna, SOP tidak menyebut batas satuan). Jarak terpendek + arah (`4 KM 1200 M TO SW`) bila < 1.500 m atau < 50% jarak umum. Cuaca: `-` FBL, presipitasi tanpa tanda MOD, `+` HVY; tanpa cuaca → `NIL`. CAVOK → VIS `CAVOK`, WEATHER `NIL`, CLOUD `NSC`.
+- RE dan WS dari METAR ditulis di RMK, karena format petugas tidak punya baris informasi tambahan.
+- hPa dibulatkan ke bawah (SOP); inHg = hPa × 0,02953 dibulatkan 2 desimal **[ASUMSI]**.
+- **QFE perkiraan** = QNH − selisih. Selisih awal WATT 12,8 hPa dihitung dari satu contoh laporan petugas (1008/29.78 dan 995/29.40) **[ASUMSI]**. Setelah petugas mengisi QNH desimal dan QFE lalu menyalin, selisih itu dipakai untuk laporan berikutnya di browser yang sama. Bandara lain tidak punya selisih awal.
+- **Pemeriksaan isian** (pembulatan dan ambang sama dengan METAR Validator, §6c): arah kelipatan 10°; MAX ≥ rata-rata + 10 kt; variasi 60°–<180°; jarak pandang dibulatkan ke bawah 50/100/1.000 m; FG/BR/HZ sesuai jarak pandang; cuaca sesuai kombinasi tabel WX SOP, intensitas hanya untuk endapan (dan HVY untuk DS/SS/FC), maks. 3 kelompok; awan maks. 3 lapisan + CB/TCU, lapisan II ≥ SCT dan III ≥ BKN; TS atau RMK CB tanpa awan CB; titik embun ≤ suhu; QFE ≤ QNH; hPa cocok dengan inHg (toleransi 0,02). Suhu 5–42°C dan QNH 995–1.025 hPa = batas kewajaran portal **[ASUMSI]**.
+- **Awan diisi per lapisan**; tanpa lapisan ditulis `NSC` (permintaan pengguna), jadi awan yang lupa diisi tidak lagi ditandai kosong.
+- Input manual tidak pernah terisi nilai METAR; isian METAR yang belum diubah dibuang saat kembali ke Input manual.
+
+## 6e. Met Report Generator (dokumen, 2026-12-24)
+Sumber: `client/src/utils/metReportParser.js`, `server/routes/metReport.js`, `server/templates/met-report.ejs` **[FAKTA]**. Tata letak mengikuti contoh dokumen petugas; salah ketik "METEOROMOGI KLIMATOMOGI" pada contoh ditulis benar.
+- RMK pada teks → SUPPLEMENTARY INFORMATION. TIME OF ISSUE diisi jam pengamatan dan bisa diubah. RVR kosong → `-`.
+- Nama berkas `MET_REPORT_<kode>_DDMMYYYYHHMM.pdf` (`SPECIAL_REPORT_…`, `…_COR_…`), kode bandara WATT = KOE dan WATA = ABU (pola contoh petugas); bandara lain memakai ICAO.
+- Pemeriksaan hPa–inHg menganggap hPa dibulatkan ke bawah, toleransi 0,02 inHg **[ASUMSI]**.
+
+## 6f. GenME45 (Peraturan BMKG No. 10/2026, 2026-12-24)
+Sumber: `server/utils/me45.js` **[FAKTA]**. Acuan: Lampiran II (sandi SYNOP) dan Lampiran IV huruf B (ME.45), pengganti SK.38/KT.104/KB/BMG-06.
+- Isi kolom = angka sandi apa adanya, `/` ikut ditulis; kelompok yang tidak dilaporkan dikosongkan, tidak ditebak.
+- UU, TwTwTw, dan E tidak ada di sandi SYNOP; diambil dari `rh`, `wetbulb`, dan `landcond`.
+- RRR/tR dari seksi 1, bila tidak ada dari seksi 3. p24 negatif (59ppp) ditulis dengan 5 di depan (`59015` → `515`). Radiasi dibaca dari `2FFFF` setelah 55SSS (peraturan) atau kelompok setelah `55508` (bentuk yang dikirim stasiun). Angin > 99 knot → `XX` + catatan.
+- Formulir memuat 2 lapisan awan, 1 puncak awan, dan 1 awan orografik/konvektif; sisanya ditulis di "Perlu dicek".
+- Pemeriksaan: jam di sandi vs waktu data, iR dan iX vs kelompok yang ada, titik embun ≤ suhu, bola basah di antara keduanya, dan UU vs suhu/titik embun (selisih > 3%, ambang portal **[ASUMSI]**). Hanya memberi tahu.
+- Dua data pada jam yang sama: yang terakhir di balasan n8n dipakai **[ASUMSI]**. Penulisan UU 100% di kolom 2 angka **[BELUM DIKETAHUI]**, ditulis `100`.
+
 ## 7. TAF / METAR database
+- **Versi METAR** (2026-12-24, permintaan pengguna; migration 037): satu baris `database_metar` = satu versi laporan. Laporan pada jam dan jenis yang sama dengan isi berbeda (COR) menjadi baris baru; isi yang sama persis tidak digandakan. Observer dan sumber baris lama tidak diubah **[FAKTA]** (`services/metarSyncService.js`).
+- **Saringan** (`services/metarVersions.js`): per jam pengamatan GTS dipakai versi yang terakhir diterima (aturan yang sebelumnya ada di n8n). Verifikasi TAF hanya memakai METAR menit 00/30 (baris manual/impor CSV di menit lain tetap dihitung seperti dulu) dan **tidak** memakai SPECI. TAF Validator, METAR Validator, Met Report Teks, dan kartu dashboard ikut membaca SPECI.
+- **Metar Document**: METAR yang sudah milik observer lain tidak dimasukkan dan tidak ditimpa, termasuk bila dibuat oleh admin. Assign terjadi setelah PDF berhasil dibuat; bila sebagian lebih dulu di-assign orang lain, semuanya dibatalkan.
 - Assign forecaster (TAF) / observer (METAR): bila sudah ter-assign, **hanya admin/superadmin** yang boleh mengganti (403 untuk lainnya) **[FAKTA]**.
 - Sync TAF dari n8n mempertahankan `forecaster_id/name` yang sudah di-assign **[FAKTA]** (`tafSyncService.js`).
 - **Slot TAF** (sejak 2026-12-13, sync n8n & import CSV): `tanggal_utc` + `jam_utc` diambil dari **awal masa berlaku** di sandi (`DDHH/DDHH`), bukan dari jam terbit. Contoh `TAF WATT 112300Z 1200/1300` → `2026-12-12_00`. TAF AMD yang berlaku di tengah slot masuk ke slot 6-jam yang memuatnya. Versi COR/AMD/CCA diproses setelah versi asli sehingga **versi terakhir menimpa** sandi; forecaster yang sudah di-assign tetap. Sebelumnya jam terbit (`05:00`, `11:00`, `17:00`, `23:00`) dipakai langsung sehingga semua TAF n8n dilewati ("0 TAF baru").

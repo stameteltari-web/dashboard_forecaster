@@ -70,6 +70,10 @@ async function run() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   }, 401);
+  await expectStatus('metar document without login is rejected', '/api/metar-doc/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 401);
+  await expectStatus('me45 without login is rejected', '/api/me45', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 401);
+  await expectStatus('metar quality without login is rejected', '/api/metar-db/quality', {}, 401);
+  await expectStatus('wxrev without login is rejected', '/api/wxrev', {}, 401);
   for (const path of ['/api/forecasters', '/api/dashboard-products/katim-forecaster', '/api/aerodrome/default-verifikator']) {
     await expectStatus(`NIP/TTD without login is rejected: ${path}`, path, {}, 401);
   }

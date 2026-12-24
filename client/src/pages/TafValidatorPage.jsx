@@ -52,7 +52,7 @@ export default function TafValidatorPage({ embedded = false }) {
   const [slot, setSlot] = useState(() => (navTarget ? { ...navTarget.tafSlot } : nextSlot(Date.now())));
   const [sandi, setSandi] = useState(() => String(navTarget?.sandi || '').toUpperCase());
   // Acuan tanggal untuk cek TAF terdahulu: diisi saat tanggal slot diubah manual. null = bulan terdekat ke hari ini.
-  const [refDate, setRefDate] = useState(null);
+  const [refDate, setRefDate] = useState(() => navTarget?.refDate || null);
   const [result, setResult] = useState(null);
   const [resultFor, setResultFor] = useState('');
   const [validating, setValidating] = useState(false);

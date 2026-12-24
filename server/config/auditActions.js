@@ -77,6 +77,7 @@ const AUDIT_LABELS = {
   'taf.import_csv': 'Mengimpor CSV TAF',
   'taf.recap_summary': 'Membuat ringkasan rekap TAF',
   'metar.import_csv': 'Mengimpor CSV METAR',
+  'metar.document': 'Membuat Metar Document',
   'infographic.slide.create': 'Menambah slide infografis',
   'infographic.slide.update': 'Mengubah slide infografis',
   'infographic.slide.delete': 'Menghapus slide infografis',

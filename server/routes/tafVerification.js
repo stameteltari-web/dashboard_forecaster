@@ -9,6 +9,8 @@ const {
   formatTanggalUtc,
 } = require('../services/tafVerificationEngine');
 const { buildRecapSummary } = require('../services/tafRecapSummary');
+const { buildQualityRecap } = require('../services/tafQuality');
+const { metarRelation } = require('../services/metarVersions');
 const auditLog = require('../utils/auditLog');
 
 const KOP_SURAT = {
@@ -77,7 +79,7 @@ router.post('/run', requireAuth, async (req, res) => {
     const tafWhere = tafConditions.length > 0 ? `WHERE ${tafConditions.join(' AND ')}` : '';
     const [tafRes, metarRes] = await Promise.all([
       pool.query(`SELECT t.*, TO_CHAR(t.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM database_taf t ${tafWhere} ORDER BY t.tanggal_utc ASC, t.jam_utc ASC`, tafParams),
-      pool.query(`SELECT m.*, TO_CHAR(m.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM database_metar m ORDER BY m.observed_at ASC NULLS LAST`),
+      pool.query(`SELECT m.*, TO_CHAR(m.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM ${await metarRelation()} m ORDER BY m.observed_at ASC NULLS LAST`),
     ]);
 
     if (resetAll && !date && !month) {
@@ -245,6 +247,14 @@ router.get('/performance', async (req, res) => {
 
     const { forecasterSummary, wxSkillSummary } = buildRecapitulation(filteredForMonth);
 
+    // Kualitas sandi dari TAF Validator: semua TAF tahun itu, termasuk yang belum diverifikasi terhadap METAR.
+    const { rows: tafRows } = await pool.query(
+      `SELECT TO_CHAR(tanggal_utc, 'YYYY-MM-DD') AS tanggal, jam_utc, sandi_taf, forecaster_name
+       FROM database_taf WHERE EXTRACT(YEAR FROM tanggal_utc) = $1`,
+      [parseInt(targetYear, 10)]
+    );
+    const quality = buildQualityRecap(tafRows, { year: targetYear, month, forecaster });
+
     // Monthly trend JAN..DES (Tabel VI SOP)
     const monthlyTrend = Array.from({ length: 12 }, (_, idx) => {
       const mm = String(idx + 1).padStart(2, '0');
@@ -283,7 +293,8 @@ router.get('/performance', async (req, res) => {
       month: month || null,
       forecasterSummary,
       wxSkillSummary,
-      monthlyTrend,
+      monthlyTrend: monthlyTrend.map((m, i) => ({ ...m, kualitas: quality.trend[i] })),
+      qualitySummary: quality.summary,
       personalTafs,
     });
   } catch (err) {
@@ -296,7 +307,7 @@ router.get('/performance', async (req, res) => {
 async function evaluateReportDay(dateStr, verifikatorName) {
   const [tafRes, metarRes] = await Promise.all([
     pool.query(`SELECT t.*, TO_CHAR(t.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM database_taf t WHERE t.tanggal_utc = $1 ORDER BY t.jam_utc ASC`, [dateStr]),
-    pool.query(`SELECT m.*, TO_CHAR(m.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM database_metar m ORDER BY m.observed_at ASC NULLS LAST`),
+    pool.query(`SELECT m.*, TO_CHAR(m.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc FROM ${await metarRelation()} m ORDER BY m.observed_at ASC NULLS LAST`),
   ]);
   return runVerificationBatch(tafRes.rows, metarRes.rows, verifikatorName);
 }

@@ -21,14 +21,14 @@ export function SummaryBar({ summary, validating }) {
   );
 }
 
-/** Daftar temuan; klik untuk menyorot token di editor. */
-export function IssueList({ issues, passed, onFocus, onApply }) {
+/** Daftar temuan; klik untuk menyorot token di editor. refPrefix: nama dokumen acuan di depan nomor butir. */
+export function IssueList({ issues, passed, onFocus, onApply, refPrefix = 'SOP ' }) {
   const [showPassed, setShowPassed] = useState(false);
   return (
     <div className="space-y-2">
       {issues.length === 0 && (
         <div className="flex items-center gap-2 px-3 py-3 rounded-xl border border-[#60A945]/30 bg-[#8DC341]/10 text-sm font-semibold text-[#3f7a2c]">
-          <CheckCircle2 size={18} aria-hidden="true" /> Tidak ada temuan. Sandi sesuai aturan SOP yang diperiksa.
+          <CheckCircle2 size={18} aria-hidden="true" /> Tidak ada temuan. Sandi sesuai aturan yang diperiksa.
         </div>
       )}
       {issues.map((iss, idx) => {
@@ -41,7 +41,7 @@ export function IssueList({ issues, passed, onFocus, onApply }) {
             <div className="min-w-0 flex-1">
               <p className="text-[13px] leading-snug text-[#182168]">{iss.message}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
-                <span className="font-mono text-[11px] text-slate-500">{iss.rule} · SOP {iss.ref}</span>
+                <span className="font-mono text-[11px] text-slate-500">{iss.rule} · {refPrefix}{iss.ref}</span>
                 {canFocus && (
                   <button type="button" onClick={() => onFocus(iss.tokens)} className="font-display text-[11px] font-semibold text-[#1A499A] hover:underline">
                     Lihat di sandi

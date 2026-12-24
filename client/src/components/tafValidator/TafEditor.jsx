@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 /**
- * Editor sandi TAF dengan sorotan token (overlay di belakang textarea).
+ * Editor sandi TAF/METAR dengan sorotan token (overlay di belakang textarea).
  * Sorotan hanya digambar bila `tokens` berasal dari teks yang sama (`tokensFor === value`).
  */
 const LEVEL_CLASS = {
@@ -18,7 +18,7 @@ const ROLE_CLASS = {
 
 const SHARED = 'font-mono text-[15px] leading-7 tracking-wide px-4 py-3 whitespace-pre-wrap break-words';
 
-export default function TafEditor({ value, onChange, tokens, tokensFor, activeTokens = [], textareaRef, placeholder }) {
+export default function TafEditor({ value, onChange, tokens, tokensFor, activeTokens = [], textareaRef, placeholder, label = 'Sandi TAF' }) {
   const backRef = useRef(null);
   const localRef = useRef(null);
   const ref = textareaRef || localRef;
@@ -59,7 +59,7 @@ export default function TafEditor({ value, onChange, tokens, tokensFor, activeTo
         autoComplete="off"
         rows={6}
         placeholder={placeholder}
-        aria-label="Sandi TAF"
+        aria-label={label}
         className={`${SHARED} relative block w-full min-h-[11rem] resize-y bg-transparent font-semibold text-transparent caret-[#182168] outline-none placeholder:text-slate-400 placeholder:font-sans placeholder:tracking-normal selection:bg-[#1A499A]/25 selection:text-transparent`}
       />
     </div>

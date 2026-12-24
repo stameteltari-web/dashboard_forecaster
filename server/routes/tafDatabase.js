@@ -5,6 +5,7 @@ const { formatTanggalUtc, formatJamUtc } = require('../services/tafVerificationE
 const { syncTafFromN8n, upsertTafItems } = require('../services/tafSyncService');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { evaluateTafQuality } = require('../services/tafQuality');
 const { readGtsCsv } = require('../utils/gtsCsv');
 
 function isAdminUser(user) {
@@ -127,7 +128,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     const cfg = await getTafWebhookSettings();
     res.json({
-      items: rows,
+      items: rows.map((r) => ({ ...r, quality: evaluateTafQuality(r.sandi_taf, r.tanggal_utc, r.jam_utc) })),
       scheduleAutoAssignEnabled: Boolean(cfg.taf_schedule_auto_assign_enabled),
     });
   } catch (err) {

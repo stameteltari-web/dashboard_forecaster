@@ -50,15 +50,15 @@ Struktur:
 
 | Folder/File | Isi |
 |---|---|
-| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 37 router, `/api/health`, error handler, `startMetarScheduler()` |
+| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 42 router, `/api/health`, error handler, `startMetarScheduler()` |
 | `db.js` | Satu `pg.Pool` dari `DATABASE_URL` |
 | `middleware/` | `requireAuth` (JWT dari cookie `token`), `requireRole(...roles)` (superadmin selalu lolos), `csrfProtection` (double-submit cookie) |
-| `routes/` | 37 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
+| `routes/` | 42 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
 | `services/` | PDF (Puppeteer+EJS), DOCX, job queue in-memory (p-queue), sync METAR/TAF dari n8n, engine verifikasi TAF, config produk & display (file JSON) |
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |
 | `templates/` | EJS (harian, mingguan, aerodrome-warning, flight-doc, jadwal-dinas, kop-surat), DOCX template, gambar kop/cap/TTD |
-| `migrations/` | 34 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
+| `migrations/` | 40 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
 | `data/geo/` | GeoJSON batas wilayah NTT (kab/kota, kecamatan; BPS via HDX COD-AB) untuk peta interaktif Lewotobi & infografis; dibaca `utils/geoData.js`, disajikan `GET /api/geo/:layer`. Lihat `data/geo/README.md` |
 | `seeds/seed.sql` | Seed awal (forecasters, config_sop, templates, assets) |
 | `scripts/security-smoke-test.js` | Smoke test keamanan via HTTP |

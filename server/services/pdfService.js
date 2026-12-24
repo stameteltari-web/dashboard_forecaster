@@ -599,7 +599,25 @@ async function generateLewotobiPreview(data) {
   return generatePreviewPNG(html);
 }
 
+// ── MET REPORT / SPECIAL REPORT (A4, 1 halaman). data: { fields, observer, ttdPath, fileName } ────────
+async function buildMetReportHtml({ fields, observer, ttdPath, fileName }) {
+  return renderTemplate('met-report', {
+    f: fields,
+    observer,
+    fileName,
+    LOGO_URL: getBmkgLogoBase64(),
+    TTD_URL: await resolvePersonTtdBase64(ttdPath),
+  });
+}
+
+// ── Metar Document (A4, bisa beberapa halaman). data: { bulan, periode, observer, ttdPath, via, rows[{type,text}] } ──
+async function buildMetarDocHtml({ ttdPath, ...data }) {
+  return renderTemplate('metar-doc', { ...data, TTD_URL: await resolvePersonTtdBase64(ttdPath) });
+}
+
 module.exports = {
+  buildMetarDocHtml,
+  buildMetReportHtml,
   renderTemplate,
   generatePDF,
   generateHarianPDF,

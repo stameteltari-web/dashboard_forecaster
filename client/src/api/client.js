@@ -459,6 +459,20 @@ const api = {
   // TAF Validator (SOP TAF 2025) — hanya baca
   validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
   syncTafValidatorMetar: () => postJSON(`${API_BASE}/taf-validator/sync-metar`, {}),
+  // METAR Validator (Perdeputi BMKG 1/2017) — hanya baca
+  validateMetar: (payload) => postJSON(`${API_BASE}/metar-validator/validate`, payload),
+  // Met Report Teks (METAR → teks) & Met Report Generator (teks → dokumen); tidak menyimpan ke server
+  getMetReportRecent: () => fetchWithError(`${API_BASE}/met-report/recent`),
+  previewMetReportDoc: (payload) => postJSON(`${API_BASE}/met-report/preview`, payload),
+  downloadMetReportPdf: (payload) => postForFile(`${API_BASE}/met-report/pdf`, payload, 'MET_REPORT.pdf'),
+  draftMetReport: (payload) => postJSON(`${API_BASE}/met-report/draft`, payload),
+  // GenME45 (sandi synop dari n8n → formulir ME.45) — tidak menyimpan
+  getMetarDocList: (payload) => postJSON(`${API_BASE}/metar-doc/list`, payload),
+  downloadMetarDocPdf: (payload) => postForFile(`${API_BASE}/metar-doc/pdf`, payload, 'METAR_WATT.pdf'),
+  getMe45: (range) => postJSON(`${API_BASE}/me45`, range),
+  downloadMe45Excel: (range) => postForFile(`${API_BASE}/me45/excel`, range, 'ME45.xlsx'),
+  // Get Wxrev (webhook n8n) — tidak menyimpan
+  getWxrev: () => fetchWithError(`${API_BASE}/wxrev`),
   getTafAerodromes: () => fetchWithError(`${API_BASE}/taf-validator/aerodromes`),
   syncTafFromN8n: () => postJSON(`${API_BASE}/taf-db/sync`, {}),
   importTafCsv: (csv, fileName) => postJSON(`${API_BASE}/taf-db/import-csv`, { csv, fileName }),
@@ -501,6 +515,14 @@ const api = {
     if (params.forecaster) qs.set('forecaster', params.forecaster);
     const q = qs.toString();
     return fetchWithError(`${API_BASE}/taf-verification/results${q ? `?${q}` : ''}`);
+  },
+  // Rekap kualitas sandi METAR/SPECI per observer (skor METAR Validator)
+  getMetarQuality: ({ year, month, observer } = {}) => {
+    const qs = new URLSearchParams();
+    if (year) qs.set('year', year);
+    if (month) qs.set('month', month);
+    if (observer) qs.set('observer', observer);
+    return fetchWithError(`${API_BASE}/metar-db/quality?${qs}`);
   },
   getTafPerformance: (params = {}) => {
     const qs = new URLSearchParams();

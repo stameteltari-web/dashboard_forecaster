@@ -25,7 +25,7 @@ Portal internal untuk **produksi, QC, arsip, dan distribusi produk informasi cua
 - Flight Document (dokumen penerbangan TAF/METAR/SIGMET + chart) — `/flight-doc`
 - Informasi Cuaca Kawasan G. Lewotobi Laki-Laki (Normal / Peringatan Dini, PDF 1 halaman, pemutakhiran 1–3 jam) — `/lewotobi` (sejak 2026-12-18)
 - Nowcasting (peringatan dini cuaca ekstrem sesaat, Perban 9/2022) — `/nowcasting` — **sementara Under Construction** (halaman & API dipertahankan, tidak dipakai)
-- **Tools** (alat bantu, sejak 2026-12-24): Helper Nowcasting (`/helper-nowcasting`), TAF Validator (`/taf-validator`), dan enam alat yang belum dibuat
+- **Tools** (alat bantu, sejak 2026-12-24): Helper Nowcasting (`/helper-nowcasting`), TAF Validator (`/taf-validator`), METAR Validator (`/metar-validator`), Met Report Generator (`/met-report`), Met Report Teks (`/met-report-teks`), Get Wxrev (`/get-wxrev`), GenME45 (`/me45-get`), dan Metar Doc Generator (`/metar-doc`)
 - Database TAF & METAR, Verifikasi TAF (SOP/024/DM/X/2025), Performa forecaster
 - Jadwal dinas bulanan, tukar shift, SOP per shift, logbook, ticker, quick links
 - Panel admin (pengguna, forecaster, template, infografis EJS, webhook, aset, dsb.)
@@ -74,12 +74,12 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 |---|---|---|---|
 | Helper Nowcasting | `/helper-nowcasting` | Aktif | Teks peringatan dini → peta kecamatan NTT |
 | TAF Validator | `/taf-validator` | Aktif | Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu |
-| METAR Validator | `/metar-validator` | UC | Validasi sandi METAR/SPECI |
-| Synop Validator | `/synop-validator` | UC | Validasi sandi SYNOP |
-| Get Wxrev | `/get-wxrev` | UC | Pengambilan data Wxrev (rincian **[BELUM DIKETAHUI]**) |
-| GenME45 | `/me45-get` | UC | Pengambilan & pengolahan data form ME45 (dulu "ME45 GET") |
-| Met Report Generator | `/met-report` | UC | Dokumen laporan meteorologi (dulu "Met Report Doc Generate") |
-| Metar Doc Generator | `/metar-doc` | UC | Dokumen METAR |
+| METAR Validator | `/metar-validator` | Aktif | Validasi sandi METAR/SPECI sesuai Perdeputi BMKG No. 1/2017 sebelum dikirim |
+| Get Wxrev | `/get-wxrev` | Aktif | WXREV stasiun se-NTT dari n8n dan pemberitahuan stasiun yang belum mengirim |
+| GenME45 | `/me45-get` | Aktif | Formulir ME.45 satu hari dari sandi synop (n8n), salin/unduh Excel |
+| Met Report Generator | `/met-report` | Aktif | Dokumen PDF MET REPORT / SPECIAL REPORT dari teks laporan petugas |
+| Met Report Teks | `/met-report-teks` | Aktif | Teks MET REPORT / SPECIAL REPORT format WhatsApp petugas, input manual atau bantuan METAR |
+| Metar Doc Generator | `/metar-doc` | Aktif (perlu migration 037) | PDF arsip METAR/SPECI per observer dari Data METAR |
 
 **Produk Lainnya** (`OTHER_PRODUCTS`, perlu login)
 | Menu | Path | Status | Keterangan (rencana untuk UC) |

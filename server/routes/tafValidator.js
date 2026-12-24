@@ -3,6 +3,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const { metarRelation } = require('../services/metarVersions');
 const { handleRouteError } = require('../utils/security');
 const { TAF_AERODROMES, validateTaf, applyContext } = require('../utils/tafValidator');
 const { syncMetarFromN8n } = require('../services/metarSyncService');
@@ -44,7 +45,7 @@ router.post('/validate', requireAuth, async (req, res) => {
       metarRefIso = new Date(refMs).toISOString();
       const mRes = await pool.query(
         `SELECT sandi_metar, observed_at
-           FROM database_metar
+           FROM ${await metarRelation({ withSpeci: true })} m
           WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
             AND observed_at <= $1 AND observed_at >= $2
           ORDER BY observed_at DESC
@@ -140,7 +141,7 @@ router.post('/sync-metar', requireAuth, async (req, res) => {
     const result = lastMetarSync.promise ? await lastMetarSync.promise : lastMetarSync.result;
 
     const { rows } = await pool.query(
-      `SELECT sandi_metar, observed_at FROM database_metar
+      `SELECT sandi_metar, observed_at FROM ${await metarRelation({ withSpeci: true })} m
         WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
         ORDER BY observed_at DESC LIMIT 1`
     );

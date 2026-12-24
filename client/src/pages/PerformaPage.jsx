@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Award, TrendingUp, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Award, TrendingUp, Users, CheckCircle2, AlertTriangle, SpellCheck } from 'lucide-react';
 import api from '@/api/client';
+import { SegmentedTabs } from '@/components/form';
+import MetarQualityPanel from '@/components/performa/MetarQualityPanel';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 
@@ -13,6 +15,7 @@ export default function PerformaPage() {
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
   const myName = user?.display_name || user?.name || user?.username || '';
 
+  const [view, setView] = useState('taf');
   const [year, setYear] = useState(new Date().toISOString().slice(0, 4));
   const [month, setMonth] = useState('');
   const [selectedForecaster, setSelectedForecaster] = useState(isAdmin ? '' : myName);
@@ -21,6 +24,7 @@ export default function PerformaPage() {
     wxSkillSummary: [],
     monthlyTrend: [],
     personalTafs: [],
+    qualitySummary: [],
   });
   const [loading, setLoading] = useState(true);
 
@@ -52,7 +56,21 @@ export default function PerformaPage() {
     ? data.wxSkillSummary.find((f) => f.forecaster.toLowerCase() === selectedForecaster.toLowerCase())
     : null;
 
-  const sortedLeaderboard = [...(data.forecasterSummary || [])].sort((a, b) => b.akurasiTaf - a.akurasiTaf);
+  const findQuality = (name) =>
+    (data.qualitySummary || []).find((q) => q.forecaster.toLowerCase().trim() === name.toLowerCase().trim()) || null;
+  const activeQuality = selectedForecaster ? findQuality(selectedForecaster) : null;
+
+  // Peringkat tetap menurut akurasi; forecaster yang TAF-nya belum diverifikasi tampil di bawah dengan skor kualitas saja.
+  const verified = [...(data.forecasterSummary || [])].sort((a, b) => b.akurasiTaf - a.akurasiTaf);
+  const verifiedNames = new Set(verified.map((f) => f.forecaster.toLowerCase().trim()));
+  const sortedLeaderboard = [
+    ...verified,
+    ...(data.qualitySummary || [])
+      .filter((q) => !verifiedNames.has(q.forecaster.toLowerCase().trim()))
+      .sort((a, b) => b.score - a.score)
+      .map((q) => ({ forecaster: q.forecaster, tafCount: 0, akurasiTaf: null })),
+  ];
+  const pct = (v) => (v !== null && v !== undefined ? `${v.toFixed(1)}%` : '-');
 
   return (
     <div className="w-full px-3 sm:px-4 mt-4 pb-12 space-y-5">
@@ -63,14 +81,17 @@ export default function PerformaPage() {
             <Award size={22} />
           </div>
           <div>
-            <h1 className="text-lg font-black text-[#182168]">Performa Forecaster (Verifikasi TAF)</h1>
+            <h1 className="text-lg font-black text-[#182168]">Performa {view === 'taf' ? 'Forecaster (TAF)' : 'Observer (METAR)'}</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Rekapitulasi akurasi 6 parameter &amp; tren bulanan berdasarkan hasil verifikasi TAF (SOP/024/DM/X/2025).
+              {view === 'taf'
+                ? 'Akurasi = kecocokan TAF dengan METAR (SOP/024/DM/X/2025). Kualitas = kesesuaian penulisan sandi menurut TAF Validator.'
+                : 'Kualitas = kesesuaian penulisan sandi METAR/SPECI dengan Perdeputi BMKG No. 1/2017 menurut METAR Validator. METAR AUTO tidak dihitung.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedTabs size="sm" value={view} onChange={setView} items={[{ id: 'taf', label: 'TAF' }, { id: 'metar', label: 'METAR' }]} />
           <select
             value={year}
             onChange={(e) => setYear(e.target.value)}
@@ -91,7 +112,7 @@ export default function PerformaPage() {
             onChange={(e) => setSelectedForecaster(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
           >
-            <option value="">Semua Forecaster (Stasiun)</option>
+            <option value="">{view === 'taf' ? 'Semua Forecaster (Stasiun)' : 'Semua Observer (Stasiun)'}</option>
             {forecasters.map((fc) => (
               <option key={fc.id} value={fc.name}>{fc.name}</option>
             ))}
@@ -99,16 +120,39 @@ export default function PerformaPage() {
         </div>
       </div>
 
+      {view === 'metar' ? (
+        <MetarQualityPanel year={year} month={month} observer={selectedForecaster} onSelectObserver={setSelectedForecaster} />
+      ) : (
+      <>
       {/* Personal / Selected Forecaster Highlight */}
       {selectedForecaster && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-[#182168] text-white rounded-2xl p-4 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div className="bg-[#182168] text-white rounded-2xl p-4 shadow-sm sm:col-span-2 xl:col-span-1">
             <div className="text-[10px] font-bold uppercase tracking-widest text-[#4D99D3]">Forecaster</div>
             <div className="text-base font-black mt-1 truncate">{selectedForecaster}</div>
             <div className="text-2xl font-black text-[#FAC016] mt-2">
               {activeSummary ? `${activeSummary.akurasiTaf.toFixed(1)}%` : '-'}
             </div>
             <div className="text-[11px] text-white/70">Rata-rata Akurasi TAF</div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E6E7E8] p-4 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+              <SpellCheck size={15} className="text-[#1A499A]" /> Kualitas Sandi TAF
+            </div>
+            <div className="text-2xl font-black text-[#182168] mt-2">
+              {activeQuality ? activeQuality.score.toFixed(1) : '-'}
+            </div>
+            <div className="text-xs text-slate-500 mt-1">
+              {activeQuality
+                ? `${activeQuality.cleanCount} dari ${activeQuality.tafCount} TAF tanpa temuan`
+                : 'Belum ada TAF yang di-assign'}
+            </div>
+            {activeQuality?.topIssue && (
+              <div className="text-xs text-slate-500 mt-0.5">
+                Sering dilanggar: {activeQuality.topIssue.label} ({activeQuality.topIssue.count} TAF)
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-[#E6E7E8] p-4 shadow-sm">
@@ -184,6 +228,12 @@ export default function PerformaPage() {
                   ))}
                 </tr>
               ))}
+              <tr className="border-t-2 border-slate-200 font-bold text-[#182168]">
+                <td className="p-2.5 text-left">Kualitas Sandi <span className="font-semibold text-slate-500">(TAF Validator, 0–100)</span></td>
+                {data.monthlyTrend.map((m) => (
+                  <td key={m.month} className="p-2.5">{m.kualitas != null ? m.kualitas.toFixed(1) : '-'}</td>
+                ))}
+              </tr>
             </tbody>
           </table>
         </div>
@@ -201,7 +251,7 @@ export default function PerformaPage() {
           <div className="p-8 text-center text-xs text-slate-400 font-semibold">Memuat data performa...</div>
         ) : sortedLeaderboard.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400 font-semibold">
-            Belum ada hasil verifikasi TAF pada periode ini.
+            Belum ada TAF pada periode ini.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -210,8 +260,9 @@ export default function PerformaPage() {
                 <tr>
                   <th className="p-2.5 border-b">#</th>
                   <th className="p-2.5 text-left border-b">Forecaster</th>
-                  <th className="p-2.5 border-b">Jml TAF</th>
+                  <th className="p-2.5 border-b">TAF Diverifikasi</th>
                   <th className="p-2.5 border-b">Akurasi TAF</th>
+                  <th className="p-2.5 border-b" title="Rata-rata skor TAF Validator untuk semua TAF yang di-assign">Kualitas</th>
                   <th className="p-2.5 border-b">Arah</th>
                   <th className="p-2.5 border-b">Kec</th>
                   <th className="p-2.5 border-b">Vis</th>
@@ -221,29 +272,37 @@ export default function PerformaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sortedLeaderboard.map((f, idx) => (
+                {sortedLeaderboard.map((f, idx) => {
+                  const q = findQuality(f.forecaster);
+                  return (
                   <tr
                     key={f.forecaster}
                     onClick={() => setSelectedForecaster(f.forecaster)}
                     className="hover:bg-sky-50/50 cursor-pointer"
                   >
-                    <td className="p-2.5 font-black text-[#182168]">{idx + 1}</td>
+                    <td className="p-2.5 font-black text-[#182168]">{f.akurasiTaf !== null ? idx + 1 : '-'}</td>
                     <td className="p-2.5 text-left font-bold text-[#182168]">{f.forecaster}</td>
                     <td className="p-2.5">{f.tafCount}</td>
-                    <td className="p-2.5 font-black text-emerald-700">{f.akurasiTaf.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.arah.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.kec.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.vis.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.wx.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.jmlAwan.toFixed(1)}%</td>
-                    <td className="p-2.5">{f.tinggiAwan !== null ? `${f.tinggiAwan.toFixed(1)}%` : '-'}</td>
+                    <td className="p-2.5 font-black text-emerald-700">{pct(f.akurasiTaf)}</td>
+                    <td className="p-2.5 font-black text-[#182168]" title={q ? `${q.tafCount} TAF: ${q.errors} galat, ${q.warnings} peringatan` : undefined}>
+                      {q ? q.score.toFixed(1) : '-'}
+                    </td>
+                    <td className="p-2.5">{pct(f.arah)}</td>
+                    <td className="p-2.5">{pct(f.kec)}</td>
+                    <td className="p-2.5">{pct(f.vis)}</td>
+                    <td className="p-2.5">{pct(f.wx)}</td>
+                    <td className="p-2.5">{pct(f.jmlAwan)}</td>
+                    <td className="p-2.5">{pct(f.tinggiAwan)}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

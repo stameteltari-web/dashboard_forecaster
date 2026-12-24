@@ -3,6 +3,24 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Skor kualitas METAR/SPECI** (2026-12-24, permintaan pengguna; tanpa migration): semua laporan di Data METAR otomatis divalidasi METAR Validator dan diberi skor 0–100 (`services/metarQuality.js`). Tampil di Data METAR (kolom Kualitas + rincian temuan) dan tab METAR di Performa (tanpa METAR AUTO). Endpoint baru `GET /api/metar-db/quality`. Lihat BUSINESS_RULES.md §6c-1.
+- **Skor kualitas TAF** (2026-12-24, permintaan pengguna; tanpa migration): semua TAF di Data TAF otomatis divalidasi TAF Validator dan diberi skor 0–100 (`services/tafQuality.js`). Tampil di Data TAF (kolom Kualitas + rincian temuan) dan Performa (kartu, tren bulanan, peringkat). Skor verifikasi dan urutan peringkat tidak berubah. Lihat BUSINESS_RULES.md §6b-1.
+- **Metar Doc Generator** (2026-12-24, permintaan pengguna): halaman `/metar-doc` membuat PDF arsip METAR/SPECI per observer dari Data METAR; yang belum ada diambil dari n8n, yang belum punya observer di-assign saat PDF diunduh. Endpoint baru `POST /api/metar-doc/list` & `/pdf`.
+- **Data METAR menyimpan semua versi** (asli, COR, SPECI) — migration `037_metar_versions.sql` (DB lokal sudah dijalankan 2026-12-24, produksi belum). Penyaringan versi terakhir pindah dari n8n ke portal (`services/metarVersions.js`). Webhook n8n baru `gtsmetar-all` (env `N8N_METAR_ALL_WEBHOOK_URL`), webhook lama menjadi cadangan. Hasil verifikasi 17 TAF di DB lokal tidak berubah.
+- **Synop Validator dihapus** dari menu Tools (2026-12-24, permintaan pengguna). Hanya halaman Under Construction; tidak ada data yang terpengaruh.
+- **GenME45** (2026-12-24, permintaan pengguna; tanpa migration): formulir ME.45 satu hari dari sandi synop, kelembapan, bola basah, dan keadaan tanah lewat webhook n8n (`/me45-get` dan modal dashboard), sesuai Peraturan BMKG No. 10/2026; salin atau unduh ke Excel; pengambilan melanjutkan dari jam yang masih kosong. Endpoint baru `POST /api/me45` dan `/api/me45/excel`; env opsional `N8N_SYNOP_WEBHOOK_URL`.
+- **Get Wxrev** (2026-12-24, permintaan pengguna; tanpa migration): WXREV 11 stasiun NTT dari webhook n8n (`/get-wxrev` dan modal dashboard), status per stasiun dengan nama, dan teks pemberitahuan untuk stasiun yang belum mengirim. Bila sudah lengkap, tidak diambil lagi sampai 00.00 WITA. Endpoint baru `GET /api/wxrev`; env opsional `N8N_WXREV_WEBHOOK_URL`.
+- **Met Report Generator** (2026-12-24, permintaan pengguna; tanpa migration): dokumen PDF A4 "Local Routine (MET REPORT) and Local Special (SPECIAL REPORT)" dari teks laporan yang dikirim petugas (`/met-report` dan modal dashboard).
+  - Teks WhatsApp ditempel apa adanya, isian bisa dikoreksi, pratinjau langsung, observer dipilih. Tidak menyimpan ke server.
+  - Endpoint baru `POST /api/met-report/preview` dan `POST /api/met-report/pdf`; template `server/templates/met-report.ejs`.
+- **Met Report Teks** (2026-12-24, permintaan pengguna; tanpa migration): teks MET REPORT / SPECIAL REPORT dalam format WhatsApp petugas (`/met-report-teks` dan modal dashboard); tombol **Buat Dokumen** meneruskannya ke Met Report Generator.
+  - Dua cara input: **Input manual** (bawaan) dengan sandi singkat, tombol pilihan, pindah kolom dengan Enter, dan pemeriksaan langsung; atau **Bantuan METAR** yang mengisi form dari METAR WATT terbaru. Satu form ringkas tanpa judul bagian agar tidak banyak menggulir.
+  - Awan diisi per lapisan (kosong = NSC), jarak pandang di bawah 3 km ditulis dalam M dengan tombol ± sesuai pembulatan SOP, dan pilihan cuaca lengkap menurut tabel WX SOP AWOS.
+  - QNH/QFE dari barometer diisi petugas; sebelum diisi, QFE dan inHg ditandai perkiraan.
+  - Tidak menyimpan ke server. Endpoint baru `GET /api/met-report/recent` dan `POST /api/met-report/draft`. Lihat BUSINESS_RULES.md §6d.
+- **METAR Validator** (2026-12-24, permintaan pengguna; tanpa migration): alat baru di grup Tools (`/metar-validator` dan modal dashboard).
+  - Memeriksa sandi METAR/SPECI menurut Peraturan Deputi Bidang Meteorologi BMKG No. 1/2017: format, urutan, pembulatan, konsistensi cuaca, TREND, dan kriteria SPECI terhadap laporan sebelumnya; ada perbaikan otomatis dan terjemahan.
+  - Hanya memeriksa, tidak menyimpan ke Data METAR. Endpoint baru `POST /api/metar-validator/validate`. TAF Validator tidak berubah. Lihat BUSINESS_RULES.md §6c.
 - **Flight Document tersimpan otomatis saat generate/unduh** (2026-12-24, laporan pengguna; tanpa migration):
   - Download DOCX dan unduhan PDF/DOCX dari Preview kini menyimpan dokumen lebih dulu; sebelumnya file terunduh tanpa dokumen tersimpan. Bila simpan gagal, unduhan dibatalkan.
   - Setelah Cetak / Generate PDF, form langsung masuk Mode Edit.

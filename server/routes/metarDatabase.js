@@ -2,9 +2,11 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const { syncMetarFromN8n, upsertMetarItems } = require('../services/metarSyncService');
+const { hasVersions, NEWEST } = require('../services/metarVersions');
 const { formatTanggalUtc } = require('../services/tafVerificationEngine');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
+const { evaluateMetarQuality, buildMetarQualityRecap } = require('../services/metarQuality');
 const { readGtsCsv } = require('../utils/gtsCsv');
 
 function isAdminUser(user) {
@@ -71,12 +73,17 @@ router.get('/', requireAuth, async (req, res) => {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
+    // Semua versi ditampilkan; is_latest menandai versi terakhir pada jam & jenis laporan yang sama.
+    const source = (await hasVersions())
+      ? `(SELECT *, ROW_NUMBER() OVER (PARTITION BY station_icao, slot_at, report_type ORDER BY ${NEWEST}) = 1 AS is_latest FROM database_metar)`
+      : 'database_metar';
+
     const [metarRes, logsRes] = await Promise.all([
       pool.query(
         `SELECT m.*, TO_CHAR(m.tanggal_utc, 'YYYY-MM-DD') AS tanggal_utc
-         FROM database_metar m
+         FROM ${source} m
          ${whereClause}
-         ORDER BY m.observed_at DESC NULLS LAST, m.tanggal_utc DESC, m.jam_utc DESC
+         ORDER BY m.observed_at DESC NULLS LAST, m.tanggal_utc DESC, m.jam_utc DESC, m.id DESC
          LIMIT 500`,
         params
       ),
@@ -84,11 +91,34 @@ router.get('/', requireAuth, async (req, res) => {
     ]);
 
     res.json({
-      items: metarRes.rows,
+      items: metarRes.rows.map((r) => ({ ...r, quality: evaluateMetarQuality(r.sandi_metar, r.observed_at) })),
       syncLogs: logsRes.rows,
     });
   } catch (err) {
     console.error('GET /api/metar-db error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/metar-db/quality?year=&month=YYYY-MM&observer= - Rekap skor METAR Validator per observer (halaman Performa).
+// Hanya versi terakhir tiap laporan yang dihitung, sama dengan tanda is_latest di Data METAR.
+router.get('/quality', requireAuth, async (req, res) => {
+  try {
+    const year = String(req.query.year || new Date().getUTCFullYear());
+    const month = req.query.month ? String(req.query.month) : null;
+    if (!/^\d{4}$/.test(year) || (month && !/^\d{4}-\d{2}$/.test(month))) {
+      return res.status(400).json({ error: 'Tahun atau bulan tidak valid.' });
+    }
+    const columns = "TO_CHAR(tanggal_utc, 'YYYY-MM-DD') AS tanggal, observed_at, sandi_metar, observer_name";
+    const inYear = 'tanggal_utc >= $1::date AND tanggal_utc < $2::date';
+    const sql = (await hasVersions())
+      ? `SELECT DISTINCT ON (station_icao, slot_at, report_type) ${columns} FROM database_metar
+          WHERE ${inYear} ORDER BY station_icao, slot_at, report_type, ${NEWEST}`
+      : `SELECT ${columns} FROM database_metar WHERE ${inYear}`;
+    const { rows } = await pool.query(sql, [`${year}-01-01`, `${Number(year) + 1}-01-01`]);
+    res.json({ year, month, ...buildMetarQualityRecap(rows, { year, month, observer: req.query.observer }) });
+  } catch (err) {
+    console.error('GET /api/metar-db/quality error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -137,8 +167,8 @@ router.post('/', requireAuth, async (req, res) => {
         await pool.query(
           `UPDATE database_metar
            SET observer_id = $1, observer_name = $2, assigned_by = $3, assigned_at = NOW()
-           WHERE metar_key = $4`,
-          [observerId || null, resolvedName, actor, metarKey]
+           WHERE id = ANY($4::int[]) AND ($5::boolean OR observer_name IS NULL OR TRIM(observer_name) = '')`,
+          [observerId || null, resolvedName, actor, result.ids, isAdminUser(req.user)]
         );
       }
     }
@@ -202,7 +232,7 @@ router.patch('/:id/assign', requireAuth, async (req, res) => {
 });
 
 // POST /api/metar-db/import-csv - Import METAR/SPECI dari file ekspor GTS (CSV). Khusus admin/superadmin.
-// Diproses urut waktu diterima, sehingga METAR COR menimpa versi asli pada jam yang sama.
+// Diproses urut waktu diterima, versi asli dan COR tersimpan sebagai baris terpisah.
 router.post('/import-csv', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     const { csv, fileName } = req.body || {};
@@ -224,7 +254,7 @@ router.post('/import-csv', requireAuth, requireRole('admin'), async (req, res) =
       status: 'OK',
       ...result,
       ignoredRows: parsed.otherType + parsed.invalid,
-      message: `Import CSV: ${result.insertedCount} METAR baru, ${result.updatedCount} diperbarui dari ${parsed.items.length} baris.`,
+      message: `Import CSV: ${result.insertedCount} METAR baru, ${result.updatedCount} sudah ada, dari ${parsed.items.length} baris.`,
     });
   } catch (err) {
     console.error('POST /api/metar-db/import-csv error:', err);
