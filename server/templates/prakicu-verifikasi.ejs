@@ -1,0 +1,124 @@
+<%
+var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+var namaBulan = BULAN[Number(r.month.slice(5, 7)) - 1] + ' ' + r.month.slice(0, 4);
+var tanggal = function (iso) { return Number(iso.slice(8, 10)) + ' ' + BULAN[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4); };
+var persen = function (v, na) { return v === null ? (na || 'N/A') : (v * 100).toFixed(2).replace('.', ',') + '%'; };
+var catatan = function (rows) {
+  var list = [];
+  if (rows.some(function (x) { return x.bias === null; })) list.push('* Bias (N/A): tidak terdefinisi karena tidak ada kejadian hujan observasi (a + c = 0).');
+  if (rows.some(function (x) { return x.ts === null; })) list.push('** Threat Score (N/A): tidak terdefinisi karena tidak ada kejadian hujan observasi maupun prakiraan hujan (a + b + c = 0).');
+  return list;
+};
+var METRIK = [
+  { key: 'pc', label: 'Akurasi (PC)', na: 'N/A' },
+  { key: 'bias', label: 'Bias', na: 'N/A (*)' },
+  { key: 'ts', label: 'Threat Score (TS)', na: 'N/A (**)' }
+];
+var skala = function (rows, key) {
+  var max = Math.max.apply(null, [1].concat(rows.map(function (x) { return x[key] || 0; })));
+  return key === 'bias' ? max : 1;
+};
+%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Laporan Verifikasi Prakiraan Cuaca <%= namaBulan %></title>
+  <style>
+    @page { size: A4; margin: 14mm 0 14mm; }
+    @page :first { margin-top: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .kop { width: 100%; display: block; margin-bottom: 5mm; }
+    main { padding: 0 18mm; }
+    h1 { font-size: 12pt; text-align: center; margin-bottom: 5mm; }
+    h2 { font-size: 10.5pt; margin: 7mm 0 2mm; break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th, td { border: 0.25mm solid #444; padding: 1.1mm 1.5mm; text-align: center; font-variant-numeric: tabular-nums; }
+    th { background: #E3ECF7; font-size: 8pt; }
+    .kiri { text-align: left; }
+    .catatan { font-size: 7.5pt; font-style: italic; color: #333; margin-top: 1.5mm; }
+    .grafik { margin-top: 5mm; break-inside: avoid; }
+    .grafik h3 { font-size: 9pt; margin-bottom: 1.5mm; }
+    .g { display: grid; grid-template-columns: 40mm repeat(3, 1fr); column-gap: 4mm; font-size: 7.5pt; align-items: center; }
+    .g b { font-size: 8pt; padding-bottom: 1mm; }
+    .g .nama { overflow-wrap: anywhere; line-height: 1.15; padding: 0.7mm 0; }
+    .jalur { position: relative; height: 4mm; margin-right: 15mm; border-left: 0.25mm solid #888; }
+    .batang { position: absolute; left: 0; top: 0.8mm; height: 2.4mm; background: #1A499A; border-radius: 0 0.8mm 0.8mm 0; }
+    .nilai { position: absolute; top: 0; line-height: 4mm; margin-left: 1mm; white-space: nowrap; }
+    .acuan { position: absolute; top: -0.4mm; bottom: -0.4mm; border-left: 0.3mm dashed #444; }
+    .ttd { display: flex; justify-content: space-between; margin-top: 10mm; break-inside: avoid; text-align: center; }
+    .ttd > div { width: 74mm; }
+    .ruang { height: 22mm; }
+    .nm { font-weight: bold; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <% if (KOP_SURAT_URL) { %><img class="kop" src="<%= KOP_SURAT_URL %>" alt="" /><% } %>
+  <main>
+    <h1>LAPORAN VERIFIKASI PRAKIRAAN CUACA - <%= namaBulan.toUpperCase() %></h1>
+
+    <table>
+      <thead><tr><th>Kategori Data</th><th>Hits (a)</th><th>False Alarm (b)</th><th>Misses (c)</th><th>Correct Neg (d)</th><th>Total Sampel (n)</th><th>Akurasi (PC)</th><th>Bias</th><th>Threat Score (TS)</th></tr></thead>
+      <tbody><tr>
+        <td class="kiri">Prakiraan x CH</td><td><%= r.total.a %></td><td><%= r.total.b %></td><td><%= r.total.c %></td><td><%= r.total.d %></td><td><%= r.total.n %></td>
+        <td><%= persen(r.total.pc) %></td><td><%= persen(r.total.bias, 'N/A (*)') %></td><td><%= persen(r.total.ts, 'N/A (**)') %></td>
+      </tr></tbody>
+    </table>
+    <% catatan([r.total]).forEach(function (t) { %><p class="catatan"><%= t %></p><% }); %>
+
+    <% [
+      { judul: '1. REKAPITULASI KINERJA PER FORECASTER', kolom: ['Forecaster', 'Hari Dinas'], rows: r.forecaster, jumlah: 'hari', grafik: 'per Forecaster' },
+      { judul: '2. REKAPITULASI VERIFIKASI PER WILAYAH', kolom: ['Wilayah / Kab-Kota', 'Total Sampel (n)'], rows: r.wilayah, jumlah: 'n', grafik: 'per Wilayah' }
+    ].forEach(function (t) { %>
+      <h2><%= t.judul %> (<%= namaBulan.toUpperCase() %>)</h2>
+      <table>
+        <thead><tr><th><%= t.kolom[0] %></th><th><%= t.kolom[1] %></th><th>Hits (a)</th><th>False Alarm (b)</th><th>Misses (c)</th><th>Correct Neg (d)</th><th>Akurasi (PC)</th><th>Bias</th><th>Threat Score</th></tr></thead>
+        <tbody>
+          <% t.rows.forEach(function (x) { %><tr>
+            <td class="kiri"><%= x.nama %></td><td><%= x[t.jumlah] %></td><td><%= x.a %></td><td><%= x.b %></td><td><%= x.c %></td><td><%= x.d %></td>
+            <td><%= persen(x.pc) %></td><td><%= persen(x.bias, 'N/A (*)') %></td><td><%= persen(x.ts, 'N/A (**)') %></td>
+          </tr><% }); %>
+        </tbody>
+      </table>
+      <% catatan(t.rows).forEach(function (c) { %><p class="catatan"><%= c %></p><% }); %>
+      <div class="grafik">
+        <h3>Akurasi, Bias &amp; Threat Score <%= t.grafik %> (<%= namaBulan %>)</h3>
+        <div class="g">
+          <span></span><% METRIK.forEach(function (m) { %><b><%= m.label %></b><% }); %>
+          <% t.rows.forEach(function (x) { %>
+            <span class="nama"><%= x.nama %></span>
+            <% METRIK.forEach(function (m) { var max = skala(t.rows, m.key), w = x[m.key] === null ? 0 : x[m.key] / max * 100; %>
+              <span class="jalur"><i class="batang" style="width:<%= w.toFixed(2) %>%"></i><% if (m.key === 'bias') { %><i class="acuan" style="left:<%= (100 / max).toFixed(2) %>%"></i><% } %><span class="nilai" style="left:<%= w.toFixed(2) %>%"><%= persen(x[m.key], m.na) %></span></span>
+            <% }); %>
+          <% }); %>
+        </div>
+        <p class="catatan">Garis putus-putus pada Bias = 100% (jumlah prakiraan hujan sama dengan jumlah kejadian hujan).</p>
+      </div>
+    <% }); %>
+
+    <h2>3. RINCIAN VERIFIKASI HARIAN (<%= namaBulan.toUpperCase() %>)</h2>
+    <table>
+      <thead><tr><th>Tanggal</th><th>Forecaster</th><th>Hits (a)</th><th>False Alarm (b)</th><th>Misses (c)</th><th>Correct Neg (d)</th><th>Akurasi (PC)</th></tr></thead>
+      <tbody>
+        <% r.harian.forEach(function (h) { %><tr><td style="white-space:nowrap"><%= h.tgl %></td><td class="kiri"><%= h.forecaster %></td><td><%= h.a %></td><td><%= h.b %></td><td><%= h.c %></td><td><%= h.d %></td><td><%= persen(h.pc) %></td></tr><% }); %>
+      </tbody>
+    </table>
+
+    <div class="ttd">
+      <div>
+        <p>Mengetahui,</p><p>Kepala Stasiun Meteorologi Kelas I El Tari Kupang</p>
+        <div class="ruang"></div>
+        <p class="nm"><%= kepala.nama %></p><p>NIP. <%= kepala.nip %></p>
+      </div>
+      <div>
+        <p>Kupang, <%= tanggal(today) %></p><p>Ketua Tim Prakirawan</p>
+        <div class="ruang"></div>
+        <% if (katim) { %><p class="nm"><%= katim.nama %></p><p>NIP. <%= String(katim.nip || '').replace(/^NIP\.?\s*/i, '') || '-' %></p><% } else { %><p>(..............................................)</p><% } %>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

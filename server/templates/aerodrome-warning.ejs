@@ -6,8 +6,9 @@
   <style>
     @page {
       size: A4 portrait;
-      margin: 14mm 16mm 14mm 16mm;
+      margin: 14mm 0 20mm 0; /* bawah: ruang kosong setelah TTD */
     }
+    @page :first { margin-top: 0; } /* kop surat selebar kertas */
     * {
       box-sizing: border-box;
     }
@@ -19,6 +20,8 @@
       margin: 0;
       padding: 0;
     }
+    .kop-header-img { width: 100%; display: block; margin-bottom: 10px; } /* sama dengan harian.ejs */
+    .content { padding: 0 18mm; }
     .doc-title-wrap {
       text-align: center;
       margin: 14px 0 16px 0;
@@ -88,6 +91,7 @@
       font-size: 10.5pt;
       font-weight: 700;
       margin-bottom: 18px;
+      break-after: avoid; /* TTD tidak sendirian di halaman berikutnya */
     }
     .sig-table {
       width: 100%;
@@ -130,8 +134,8 @@
   </style>
 </head>
 <body>
-  <%- include('kop-surat', { LOGO_URL: LOGO_URL }) %>
-  <div class="kop-bottom-divider"></div>
+  <% if (KOP_SURAT_URL) { %><img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat" /><% } %>
+  <div class="content">
 
   <div class="doc-title-wrap">
     <h1 class="doc-title">
@@ -168,9 +172,7 @@
     </div>
   <% } %>
 
-  <div class="icao-box">
-    <%= icaoMessage %>
-  </div>
+  <div class="icao-box"><%= icaoMessage %></div>
 
   <div class="issued-line">
     Issued: <%= issuedTimeUtc %> UTC
@@ -205,5 +207,6 @@
       </td>
     </tr>
   </table>
+  </div>
 </body>
 </html>

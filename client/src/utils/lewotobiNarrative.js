@@ -116,7 +116,8 @@ export function buildDampak(f) {
   const d = f.input?.dampak || [];
   if (!d.length) return '';
   const lokasi = f.input?.dampakLokasiMode === 'custom' ? f.input?.dampakKecamatan : f.input?.kecamatan;
-  return `${joinIndo(d)}${lokasi?.length ? ` di ${kecList(lokasi)}` : ''} dan sekitarnya.`;
+  const rincian = (f.input?.dampakRincian || '').trim();
+  return `${joinIndo(d)}${lokasi?.length ? ` di ${kecList(lokasi)}` : ''}${rincian ? ` (${rincian})` : ''} dan sekitarnya.`;
 }
 
 /** Rekomendasi bawaan; {LEVEL} → WASPADA/SIAGA/AWAS. levels = semua level terbitan (tertinggi dulu). */

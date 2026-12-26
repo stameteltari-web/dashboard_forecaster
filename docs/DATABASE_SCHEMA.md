@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–037), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–039), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -105,7 +105,7 @@ Status standar (divalidasi di `utils/security.js`):
 | `auto_format_rules` | Kata → format (bold/italic/underline), `applied_forms JSONB` |
 | `infographic_templates` | Slide EJS per `form_id`, `slide_order`, `dummy_data_json`, `is_active`, `group_id` → `infographic_groups` (SET NULL; migration 035, NULL = grup bawaan) |
 | `infographic_groups` (migration 035; DB lokal sudah dijalankan 2026-12-19, produksi belum) | Grup slide per `form_id`: `name` (UNIQUE per form), `kind` (`normal`/`event`, CHECK), `base_group_id` (self-FK SET NULL, grup dasar event), `is_active` (sakelar event), `is_default` (grup bawaan), `background_json` (latar event: `default`, `slides{slideId:file}`, `overlay{color,opacity}`; file di `uploads/infographics/groups/<id>/`), `sort_order`. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f |
-| `infographic_template_versions` (migration 036, **belum dijalankan**) | Riwayat isi slide: `slide_id` → `infographic_templates` (CASCADE), `version_no` (UNIQUE per slide), `slide_name`, `ejs_content`, `dummy_data_json`, `source` (`awal`/`visual`/`kode`/`pulihkan`/`impor`, CHECK), `user_id` → `admin_users` (SET NULL), `user_name`, `created_at`. Aplikasi menyimpan 20 terakhir per slide dan tetap berjalan tanpa tabel ini |
+| `infographic_template_versions` (migration 036; DB lokal sudah dijalankan 2026-12-25, produksi belum) | Riwayat isi slide: `slide_id` → `infographic_templates` (CASCADE), `version_no` (UNIQUE per slide), `slide_name`, `ejs_content`, `dummy_data_json`, `source` (`awal`/`visual`/`kode`/`pulihkan`/`impor`, CHECK), `user_id` → `admin_users` (SET NULL), `user_name`, `created_at`. Aplikasi menyimpan 20 terakhir per slide dan tetap berjalan tanpa tabel ini |
 | `assets` | Sumber citra atmosfer (kolom legacy + `items JSONB`, `ai_narrative`, `allowed_hosts`) |
 | `webhooks` | Nama/URL/status webhook (dipakai sosmed `ILIKE '%n8n%'`, WhatsApp, fallback flight doc) |
 | `sosmed_configs` | `type` UNIQUE, `mandatory_indices`, `default_indices` (slide yang wajib/default dikirim) |
@@ -118,7 +118,15 @@ Konfigurasi yang **tidak** di database **[FAKTA]**: `server/data_dashboard_produ
 ### 3.6 Info Cuaca Lewotobi (migration 034, 2026-12-18 — belum dijalankan)
 | Tabel | Catatan |
 |---|---|
-| `database_lewotobi` | Satu baris per terbitan (PK `id`): `tgl_id` + `jam_mulai` (`HH.MM` WITA), `durasi_jam` (1–3, CHECK), `tgl_berakhir`, `jam_berakhir`, `mode` (`NORMAL`/`PD`, CHECK), `input_json JSONB` (pilihan form untuk edit, termasuk `kecamatanLevel` = level per kecamatan bila berbeda, dan `map`: state peta interaktif + `basePath` layer bawah), `narasi`, `dampak`, `rekomendasi_json JSONB`, `radar_path` (`/uploads/lewotobi/…`, gambar komposisi peta yang dimuat di PDF), `forecaster`, `nip`, `status_qc` (default `QC PASS`), `pdf_file_path`, `created_at`, `updated_at`. Index `(tgl_id DESC, jam_mulai DESC)`. Server memeriksa keberadaan tabel (`to_regclass`), jadi Arsip & dashboard tetap jalan sebelum migration |
+| `database_lewotobi` | Satu baris per terbitan (PK `id`): `tgl_id` + `jam_mulai` (`HH.MM` WITA), `durasi_jam` (1–3, CHECK), `tgl_berakhir`, `jam_berakhir`, `mode` (`NORMAL`/`PD`, CHECK), `input_json JSONB` (pilihan form untuk edit, termasuk `dampakRincian` = rincian lokasi dampak, `kecamatanLevel` = level per kecamatan bila berbeda, dan `map`: state peta interaktif + `basePath` layer bawah), `narasi`, `dampak`, `rekomendasi_json JSONB`, `radar_path` (`/uploads/lewotobi/…`, gambar komposisi peta yang dimuat di PDF), `forecaster`, `nip`, `status_qc` (default `QC PASS`), `status_sosmed` (migration 038; DB lokal sudah, produksi belum; NULL = belum terkirim, hanya dipakai mode PD), `pdf_file_path`, `created_at`, `updated_at`. Index `(tgl_id DESC, jam_mulai DESC)`. Server memeriksa keberadaan tabel (`to_regclass`), jadi Arsip & dashboard tetap jalan sebelum migration |
+
+### 3.7 Prakicu Verifikator (migration 039; DB lokal sudah dijalankan 2026-12-25, produksi belum)
+| Tabel | Catatan |
+|---|---|
+| `prakicu_harian` | PK `tgl`; `forecaster_id` → `admin_users` (SET NULL) + `forecaster_name`, `data JSONB` (`{ "<wilayah>": { pagi, siang, malam, dini } }`), `source` (`json`/`gambar`/`manual`, CHECK), `updated_by`, `created_at`, `updated_at` |
+| `curah_hujan_harian` | PK (`tgl`, `wilayah`); `tgl` = hari kejadian; tepat satu yang terisi: `mm` atau `kode` (`-`, `TTU`, `8888`, `9999`), CHECK; `updated_by`, `updated_at` |
+
+Id wilayah ada di `server/config/prakicu.js`. Sebelum migration, `/api/prakicu/options` mengembalikan `ready: false` dan endpoint lain 409.
 
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.

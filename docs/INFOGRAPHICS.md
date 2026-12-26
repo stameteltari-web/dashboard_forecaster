@@ -156,7 +156,7 @@ Permintaan pengguna: merombak infografis Lewotobi lama (oranye, 1:1) menjadi 4:5
 - **Olahan** `computeLewotobi` (enricher), dari kolom tabel + `input_json`. Bila narasi/dampak **diedit manual**, teks forecaster ditampilkan apa adanya menggantikan kartu fakta/ikon dampak, supaya isinya tidak berbeda dari PDF.
 - **Peta** `utils/lewotobiMapSvg.js`: digambar ulang di server dari state peta form (`input_json.map`: layer bawah radar/satelit, panah, kotak, opacity), otomatis di-zoom ke kecamatan terpilih + gunung + penanda. Label yang tidak muat dilewati (nama lengkap tetap ada di baris wilayah). Bila peta disembunyikan di form atau terbitan lama tanpa state peta, gambar komposisi PDF (`radar_path`) yang dipakai.
 - **Teks panjang**: font rekomendasi 24–15 px. Bila tetap tidak muat, teks dipotong dengan "…" dan catatan "Rekomendasi lengkap ada di dokumen PDF."
-- **Pemakaian**: Arsip dashboard → baris Info Cuaca Lewotobi → Lihat/Unduh Infografis. Tidak ada alur sosmed otomatis untuk produk ini.
+- **Pemakaian**: Arsip dashboard → baris Info Cuaca Lewotobi → Lihat/Unduh Infografis atau Kirim ke Sosmed (sejak 2026-12-25, [BUSINESS_RULES.md](BUSINESS_RULES.md) §5b). PNG tiap terbitan disimpan di folder `infografis/lewotobi/<tgl>/<id>/`.
 - **Uji render** (Puppeteer): Waspada lintas tengah malam, Siaga dengan radar (baris DB), Awas 16 kecamatan + 5 dampak, campuran 3 level 16 kecamatan, narasi manual, 5 rekomendasi, kotak sebaran, peta disembunyikan — tanpa luapan atau tabrakan footer; Normal & data kosong dilewati.
 - **Status**: DB **lokal** berisi `LWT KV - Info Cuaca` (id 53, **aktif**). Produksi belum: `node scripts/import-infographics.js --form=lewotobi --jalankan` (perlu migration 034 & 035).
 

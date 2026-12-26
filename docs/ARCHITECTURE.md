@@ -50,15 +50,15 @@ Struktur:
 
 | Folder/File | Isi |
 |---|---|
-| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 42 router, `/api/health`, error handler, `startMetarScheduler()` |
+| `index.js` | Bootstrap Express: helmet, CORS allowlist (`CORS_ORIGINS`), body limit (default 1 MB; `/api/pdf` 10 MB; `/api/flight-doc` 25 MB), cookie-parser, CSRF, rate limiter, mount 43 router, `/api/health`, error handler, `startMetarScheduler()` |
 | `db.js` | Satu `pg.Pool` dari `DATABASE_URL` |
 | `middleware/` | `requireAuth` (JWT dari cookie `token`), `requireRole(...roles)` (superadmin selalu lolos), `csrfProtection` (double-submit cookie) |
-| `routes/` | 42 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
+| `routes/` | 43 file router; logika bisnis + SQL langsung di route (tidak ada layer controller/repository) |
 | `services/` | PDF (Puppeteer+EJS), DOCX, job queue in-memory (p-queue), sync METAR/TAF dari n8n, engine verifikasi TAF, config produk & display (file JSON) |
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |
 | `templates/` | EJS (harian, mingguan, aerodrome-warning, flight-doc, jadwal-dinas, kop-surat), DOCX template, gambar kop/cap/TTD |
-| `migrations/` | 40 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
+| `migrations/` | 42 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
 | `data/geo/` | GeoJSON batas wilayah NTT (kab/kota, kecamatan; BPS via HDX COD-AB) untuk peta interaktif Lewotobi & infografis; dibaca `utils/geoData.js`, disajikan `GET /api/geo/:layer`. Lihat `data/geo/README.md` |
 | `seeds/seed.sql` | Seed awal (forecasters, config_sop, templates, assets) |
 | `scripts/security-smoke-test.js` | Smoke test keamanan via HTTP |
@@ -112,6 +112,7 @@ flowchart TD
 - Modul komponen: `admin`, `bandara`, `dashboard`, `editor`, `harian`, `layout`, `mingguan`, `modals`, `nowcasting`, `shared` **[FAKTA]** (folder `layout` dan `modals` juga ada, selain daftar awal di brief).
 - State global: `AuthContext` (user dari `/api/auth/me`), `AppContext`, `ToastContext`. Hook: `useAutoSave`, `useDashboard`, `useCheckboxExclusivity`, `useFormSession` (draf form di localStorage, key `formSession:v1:<userId>:<formId>`, TTL 24 jam, dihapus saat logout via `utils/formSessionStorage.js`).
 - Komponen UI form bersama di `components/form/` (`FormCard`, `Field`, `Button`, `Badge`, `SegmentedTabs`, `SessionBanner`, `fieldClass`); aturan desain: skill `bmkg-form-ui`. Font: Poppins (`font-display`) + Nunito (`font-sans`) **[FAKTA]** (`index.css`).
+- Tema (2026-12-25): `src/theme.css` memetakan kelas warna Tailwind ke palet BMKG, menyediakan token `surface`, `ink`, `line`, `accent`, dll., dan membalik tangga warnanya di mode gelap (class `dark` di `<html>`; sakelar di menu profil `TopNavbar`, dipasang lebih awal oleh skrip di `index.html`). Warna hex langsung (`bg-[#…]`) tidak ikut berbalik: pakai token, atau tambahkan padanannya di berkas itu **[FAKTA]**.
 - Catatan: setiap route membungkus halaman dengan `MainShell` sendiri, sehingga pindah menu me-unmount halaman; karena itu state form dipertahankan lewat `useFormSession`, bukan state React **[FAKTA]**.
 
 ## 4. Aplikasi display (`client-display/`)
@@ -131,6 +132,7 @@ Satu komponen `App.jsx` (189 baris): jam, polling `GET /api/display/settings` ti
 | Nowcasting | `nowcasting` | `database_nowcasting` (+ file peta di uploads) |
 | Data TAF / METAR | `taf-db`, `metar-db` | `database_taf`, `database_metar`, `metar_sync_logs` |
 | Verifikasi TAF / Performa | `taf-verification` | `taf_verification_results` |
+| Prakicu Verifikator | `prakicu` | `prakicu_harian`, `curah_hujan_harian` |
 | Jadwal & tukar shift | `schedules`, `shift-swaps` | `monthly_schedules`, `schedule_entries`, `shift_codes`, `shift_code_sops`, `schedule_user_divisions`, `shift_swap_*` |
 
 Detail lengkap: [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md), [API_REFERENCE.md](API_REFERENCE.md).

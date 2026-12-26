@@ -13,16 +13,18 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    :root { --font: <%= fontPt %>pt; --radar: <%= radarMm %>mm; }
     .page { width: 210mm; height: 297mm; overflow: hidden; position: relative; }
-    .content { padding: 0 16mm; }
-    .judul { text-align: center; margin-top: 4mm; line-height: 1.45; }
+    .kop-header-img { width: 100%; display: block; margin-bottom: 10px; } /* sama dengan harian.ejs */
+    .content { padding: 0 18mm; }
+    .judul { text-align: center; line-height: 1.45; }
     .judul .j1, .judul .j2 { font-weight: bold; font-size: 11pt; }
     .judul .periode { font-size: 10.5pt; margin-top: 1mm; }
-    table.isi { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: <%= fontPt %>pt; line-height: 1.38; }
+    table.isi { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: var(--font); line-height: 1.38; }
     table.isi td { border: 1px solid #000; padding: 1.6mm 2.2mm; vertical-align: top; text-align: justify; }
     td.radar { text-align: center !important; padding: 1.5mm; }
-    td.radar img { max-width: 100%; max-height: <%= radarMm %>mm; object-fit: contain; display: block; margin: 0 auto; }
-    .radar-kosong { height: <%= radarMm %>mm; display: flex; align-items: center; justify-content: center; color: #888; font-style: italic; }
+    td.radar img { max-width: 100%; max-height: var(--radar); object-fit: contain; display: block; margin: 0 auto; }
+    .radar-kosong { height: var(--radar); display: flex; align-items: center; justify-content: center; color: #888; font-style: italic; }
     .label { font-weight: bold; }
     ol.rek { padding-left: 5mm; }
     ol.rek li { margin-top: 0.6mm; }
@@ -42,7 +44,7 @@
 </head>
 <body>
   <div class="page">
-    <%- include('kop-surat', { LOGO_URL: LOGO_URL }) %>
+    <% if (KOP_SURAT_URL) { %><img src="<%= KOP_SURAT_URL %>" class="kop-header-img" alt="Kop Surat" /><% } %>
     <div class="content">
       <div class="judul">
         <div class="j1">INFORMASI CUACA</div>
@@ -111,5 +113,27 @@
       </div>
     </div>
   </div>
+  <script>
+    // Sisakan ruang kosong di bawah TTD: peta dikecilkan dulu, lalu font, sampai isi muat (tetap 1 halaman).
+    window.addEventListener('load', function () {
+      var RUANG_BAWAH_MM = 20;
+      var FONT_MIN = 7, PETA_MIN = 40;
+      var root = document.documentElement;
+      var page = document.querySelector('.page');
+      var content = document.querySelector('.content');
+      var font = <%= fontPt %>, peta = <%= radarMm %>;
+      function muat() {
+        root.style.setProperty('--font', font + 'pt');
+        root.style.setProperty('--radar', peta + 'mm');
+        var p = page.getBoundingClientRect();
+        return (p.bottom - content.getBoundingClientRect().bottom) / p.width * 210 >= RUANG_BAWAH_MM;
+      }
+      // [batas peta (mm), batas font (pt)] per tahap: teks tetap terbaca selama mungkin.
+      [[68, 10.5], [68, 9.5], [58, 9.5], [58, 8.5], [PETA_MIN, 8.5], [PETA_MIN, FONT_MIN]].forEach(function (tahap) {
+        while (!muat() && peta > tahap[0]) peta -= 1;
+        while (!muat() && font > tahap[1]) font -= 0.25;
+      });
+    });
+  </script>
 </body>
 </html>

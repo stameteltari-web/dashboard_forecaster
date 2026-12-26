@@ -30,7 +30,8 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | GenME45 | `/me45-get` & modal Tools | Aktif (2026-12-24) | `Me45Page.jsx` |
 | Metar Doc Generator | `/metar-doc` & modal Tools | Aktif (2026-12-24; perlu migration 037) | `MetarDocPage.jsx` |
 | Get Wxrev | `/get-wxrev` & modal Tools | Aktif (2026-12-24) | `WxrevPage.jsx` |
-| Kemudahan Kebakaran, CLIMAT, Siaran Pers, Prakicu Verifikator, ACS, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
+| Prakicu Verifikator | `/prakicu-verifikator` | Aktif (2026-12-25; perlu migration 039) | `PrakicuVerifikatorPage.jsx` |
+| Kemudahan Kebakaran, CLIMAT, Siaran Pers, ACS, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
 | Login admin / login forecaster | `/login`, `/forecaster-login` | Aktif | `LoginPage.jsx`, `ForecasterLoginPage.jsx` |
 
 ## 2. Produk operasional
@@ -78,7 +79,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 
 ### 2.4 Aerodrome Warning & Wind Shear Warning
 - **Form**: tipe (AD_WRNG/WS_WRNG), aksi ISSUE/CANCEL, nomor urut (saran dari `next-seq`), waktu berlaku, fenomena, pesan ICAO, narasi, remark/trend, verifikator (default dari pengaturan produk), diseminasi, catatan jam operasional.
-- **Fitur**: daftar per tanggal/tipe/status, generate & unduh PDF (`aerodrome-warning.ejs`), pengakhiran (ENDED), hapus.
+- **Fitur**: daftar per tanggal/tipe/status, generate & unduh PDF (`aerodrome-warning.ejs`, kop surat sama dengan PDF Harian), pengakhiran (ENDED), hapus.
 - **API**: `/api/aerodrome/*`. **Tabel**: `database_aerodrome_warnings`.
 
 ### 2.5 Flight Document
@@ -88,12 +89,17 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 - **API**: `/api/flight-doc/*`. **Tabel**: `database_flight_doc`, `flight_doc_settings`.
 
 ### 2.5b Info Cuaca Kawasan G. Lewotobi Laki-Laki (2026-12-18)
-- Menggantikan dokumen Word manual (`11.00.docx` = Template 1 Normal, `PD 11.00.docx` = Template 2 Peringatan Dini). Hasil: **PDF A4 1 halaman** (`templates/lewotobi.ejs`: kop surat, judul, masa berlaku WITA, citra radar, narasi, potensi dampak & keterangan level untuk PD, rekomendasi, TTD Kepala Stasiun + cap dan Prakirawan). Font & tinggi radar dikecilkan otomatis bila teks panjang.
+- Menggantikan dokumen Word manual (`11.00.docx` = Template 1 Normal, `PD 11.00.docx` = Template 2 Peringatan Dini). Hasil: **PDF A4 1 halaman** (`templates/lewotobi.ejs`: kop surat, judul, masa berlaku WITA, citra radar, narasi, potensi dampak & keterangan level untuk PD, rekomendasi, TTD Kepala Stasiun + cap dan Prakirawan). Kop surat memakai gambar yang sama dengan PDF Harian. Peta lalu font dikecilkan otomatis sampai tersisa minimal 20 mm ruang kosong di bawah TTD (2026-12-25).
 - **Header**: tanggal, jam mulai (WITA, `HH.MM`), durasi **1 / 2 / 3 jam** → jam berakhir otomatis (boleh melewati tengah malam), forecaster, tombol **Pemutakhiran** (salin isian terbitan terakhir; jam mulai = jam berakhir terbitan itu; radar wajib baru), **Preview PDF**, **Simpan (QC PASS)**.
 - **Mode** Normal / Cuaca Buruk (PD):
   - Normal: cuaca umumnya Cerah / Cerah Berawan / Berawan / Berawan Tebal / Hujan Ringan (1–2 pilihan = rentang; Hujan Ringan sejak 2026-12-23) + kecamatan (bawaan Wulanggitang & Ile Bura).
-  - PD: intensitas Sedang–Lebat (Waspada) / Lebat–Sangat Lebat (Siaga) / Sangat Lebat–Ekstrem (Awas), petir, angin kencang, kecamatan terdampak, rincian lokasi (mis. desa), arah datang awan (8 arah) + pergerakan, potensi dampak (Banjir, Tanah Longsor, Jalan Licin, Pohon Tumbang, Banjir Lahar Hujan) dengan lokasi sama / kecamatan lain.
+  - PD: intensitas Sedang–Lebat (Waspada) / Lebat–Sangat Lebat (Siaga) / Sangat Lebat–Ekstrem (Awas), petir, angin kencang, kecamatan terdampak, rincian lokasi (mis. desa), arah datang awan (8 arah) + pergerakan, potensi dampak (Banjir, Tanah Longsor, Jalan Licin, Pohon Tumbang, Banjir Lahar Hujan) dengan lokasi sama / kecamatan lain dan rincian lokasi dampak opsional.
   - **Intensitas: Sama untuk semua / Berbeda per kecamatan** (2026-12-23): pada pilihan kedua, pilih level lalu klik kecamatan di daftar atau peta. Klik lagi dengan level yang sama = lepas; dengan level lain = pindah level. Chip, peta, dan legenda berwarna per level; narasi menyebut wilayah per intensitas (tertinggi dulu) dan rekomendasi berbunyi "AWAS, SIAGA dan WASPADA sesuai level di wilayah masing-masing".
+- **Tempel Teks** (2026-12-25, `LewotobiTextModal` + `utils/lewotobiTextParser.js`): teks dari Word/WhatsApp → isian form. Hanya mengisi form; simpan tetap lewat tombol Simpan.
+  - Normal/PD dikenali otomatis. Yang dibaca: tanggal, jam, durasi, cuaca atau intensitas (juga per kecamatan), petir/angin, kecamatan, rincian lokasi, arah & kecepatan awan, dampak dan lokasinya, rekomendasi. Bagian Keterangan diabaikan. Waktu yang tidak disebut mengikuti form.
+  - Nama desa dicocokkan ke kecamatannya (Wulanggitang, Ile Bura, Titehena, Demon Pagong, Talibura, Waiblama; kode wilayah Kemendagri). Beda ejaan 1–2 huruf dibetulkan dan ditampilkan. Nama yang tidak dikenal dipilih kecamatannya oleh forecaster, diingat di browser itu.
+  - Kalimat dokumen: **Rangkai dari isian** (bawaan) atau **Pakai teks asli** (menjadi "Diedit manual"). Rekomendasi yang hanya beda ejaan memakai rekomendasi bawaan.
+  - Bila terbitan lama sedang dibuka, bawaannya menjadi **Terbitan baru** tanpa citra dan penanda lama.
 - **Kecamatan** (`KecamatanPicker`): grup Terdekat + Kab. Flores Timur (19), Sikka (21), Lembata (9), pencarian, tambah kecamatan lain. Daftar diatur admin.
 - **Teks otomatis** (`utils/lewotobiNarrative.js`): narasi, potensi dampak, dan rekomendasi (kata WASPADA/SIAGA/AWAS mengikuti intensitas) dirangkai dari pilihan; bisa diedit manual (penanda "Diedit manual") dan dikembalikan ke otomatis.
 - **Citra & Peta** (`LewotobiMapComposer`, SVG tanpa library, 2026-12-18 permintaan pemilik project; menggantikan `RadarCropper`):
@@ -104,7 +110,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
   - Tanpa layer bawah, peta itu sendiri menjadi gambar PDF. Hasil komposisi diekspor JPEG 1600×1200 di browser dan disimpan sebagai gambar PDF (`radar_path`); layer bawah disimpan terpisah (`uploads/lewotobi/base-*.jpg`) dan state peta di `input_json.map`, sehingga terbitan bisa diedit ulang. Terbitan lama (sebelum fitur ini) dibuka dengan citra radarnya sebagai layer bawah dan peta disembunyikan.
   - Data batas wilayah NTT (22 kab/kota, 307 kecamatan; BPS via HDX COD-AB, CC BY-IGO) disimpan di `server/data/geo/` dan tersedia untuk fitur lain lewat `GET /api/geo/:layer`.
 - **Terbitan** per tanggal di panel samping: edit, unduh PDF, hapus. Dari Arsip dashboard: Preview/Unduh PDF, Edit (`/lewotobi?id=`), Riwayat, dan **Lihat/Unduh Infografis** (2026-12-23, 4:5 latar putih, hanya mode PD; [INFOGRAPHICS.md](INFOGRAPHICS.md) §4j).
-- Self QC: simpan langsung `QC PASS`. Tanpa sosmed. Draf form + posisi peta & penanda (tanpa gambar layer bawah) di `useFormSession('lewotobi')`.
+- Self QC: simpan langsung `QC PASS`. Setelah simpan muncul pilihan **Buka Dashboard Monitoring** atau **Tetap di Form**. Terbitan PD bisa dikirim ke sosmed dari Arsip atau Papan Produksi (2026-12-25). Draf form + posisi peta & penanda (tanpa gambar layer bawah) di `useFormSession('lewotobi')`.
 - **Admin → Produk Dashboard → Info Cuaca Lewotobi**: kabupaten yang batas kecamatannya tampil di peta (`mapKecamatanKab`), daftar kecamatan per kabupaten, kecamatan terdekat, kecamatan bawaan Normal, rekomendasi bawaan Normal & PD (`productSettings.lewotobi`).
 - **Kartu dashboard** "Info Cuaca Lewotobi" (Prioritas & Status Produk): terbitan terakhir & masa berlakunya (PD berlaku = merah, Normal berlaku = hijau, lewat masa berlaku = kuning "Siapkan pemutakhiran"); sebelum migration: "Migration 034 belum dijalankan".
 - **API**: `/api/lewotobi/*`. **Tabel**: `database_lewotobi` (migration 034); gambar peta & layer bawah di `uploads/lewotobi/`, PDF di `uploads/pdfs/`, batas wilayah di `server/data/geo/`.
@@ -209,6 +215,16 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - Baris bisa dikecualikan. METAR milik observer lain tidak dimasukkan dan jumlahnya diberitahukan. Yang belum punya observer di-assign **saat unduh**, setelah konfirmasi. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §7.
 - Paraf = gambar TTD akun atau kosong; Kirim via bawaan `BMKGSATU`. PDF tidak disimpan di server.
 
+### 2.16 Prakicu Verifikator (2026-12-25)
+Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6g. Tiga tab memakai bulan yang sama:
+- **Verifikasi Bulanan**: ringkasan (PC, Bias, Threat Score, a–d), tabel dan grafik per forecaster dan per wilayah, rincian harian (buka tanggal untuk melihat prakiraan dan curah hujan tiap wilayah), tanggal yang datanya belum ada, dan **Unduh PDF** (`templates/prakicu-verifikasi.ejs`, TTD dikosongkan untuk tanda tangan basah).
+- **Input Prakicu**: satu berkas JSON, atau 1–2 gambar infografis untuk tanggal yang sama, atau isi manual 22 wilayah × 4 periode. Hasil baca selalu bisa dikoreksi dan baru tersimpan lewat tombol Simpan; gambar ditampilkan sebagai pembanding.
+  - Ikon cuaca dikenali dari warna piksel di browser (`utils/prakicuIkon.js`), bergantung pada template 4:5 yang tetap. Ikon yang ragu dikosongkan. Bila desain template berubah, acuan di berkas itu perlu disesuaikan.
+  - Gemini hanya membaca tanggal, forecaster, dan nama lokasi. Bila jumlah baris tidak cocok dengan jumlah ikon, ikon tidak dipakai.
+- **Curah Hujan**: tabel tanggal × 22 wilayah (ketik, tempel blok dari Excel, Enter turun), impor CSV/`.xlsx` dengan pratinjau dan pemetaan kolom, dan **Unduh Template**. Hanya admin dan Ketua Tim Forecaster yang bisa mengisi.
+- Draf di `useFormSession` (`prakicu`, `prakicu-ch`).
+- Uji (2026-12-25, database sementara): rekap sama persis dengan kode GAS asli pada 400 bulan data acak; ikon pada dua gambar contoh dikenali 88 dari 88, dan pada versi terkompresinya 343 dari 352 tepat, 9 kosong, tidak ada yang salah. Berkas curah hujan asli dari stasiun belum dicoba.
+
 ## 3. Dashboard & statistik
 - **Kartu Tools** (2026-12-24, `ToolsCard` di bawah jam, perlu login): semua alat berupa kisi ikon; klik = modal (`ToolModal`, hampir selebar layar, penuh di HP), lalu **Buka halaman** = halaman penuh. Ikon alat yang belum jadi lebih redup dan modalnya berisi Under Construction.
   - Modal memakai komponen halaman yang sama (`embedded`), dan draf `useFormSession` berlanjut antara modal dan halaman.
@@ -217,14 +233,14 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Arsip Seluruh Produk** (`ArsipTable`, sejak 2026-12-15 mengambil `GET /api/dashboard/archive`; perlu login):
   - Kolom: Produk | Tanggal | Ringkasan (+ forecaster on duty) | Dibuat Oleh | Terakhir Diedit | Status (QC & dokumen terpisah) | Aksi. Tampil selebar halaman di bawah grid Dashboard. Status sosmed berupa satu pill (ikon + teks) yang sekaligus tombol kirim/kirim ulang (aktif bila QC PASS, ERROR, atau Belum Dikonfirmasi).
   - Pencarian (produk, tanggal, ringkasan/isi, petugas, pembuat, pengedit), chip kategori dengan jumlah aktual, filter lanjutan (`ArchiveFilterPanel`), sort tanggal & terakhir diedit, paginasi 10/25/50 di server, Ekspor CSV.
-  - Aksi: Preview, Edit (terkunci bila QC PASS untuk Harian/Mingguan/Bandara), Riwayat, Unduh PDF, Lainnya (Infografis, QC PASS, Kirim/Ulang Sosmed, Salin info). QC PASS & tombol sosmed juga tetap di kolom Status.
+  - Aksi: Preview, Edit (terkunci bila QC PASS untuk Harian/Mingguan/Bandara), Riwayat, Unduh PDF (Bandara: ZIP infografis), Lainnya (Infografis, QC PASS, Kirim/Ulang Sosmed, Salin info). QC PASS & tombol sosmed juga tetap di kolom Status.
   - **Riwayat** (`ArchiveHistoryDrawer`): Revision History (Konten, QC, Sosmed, PDF, Unduhan, status warning, hapus) dan Version History (snapshot isi tiap simpan, v1..vN, Latest, penanda field berubah). Simpan beruntun oleh akun yang sama ≤ 10 menit digabung jadi satu versi.
   - "Dibuat Oleh" = akun pertama yang menyimpan; "Terakhir Diedit" = akun terakhir yang menyimpan ulang. Data lama tanpa riwayat: nama forecaster + `created_at` bertanda "data lama", dan "Belum pernah diedit".
   - File PDF/PNG lama tidak disimpan per versi (PDF Harian/Mingguan bernama tetap per tanggal; infografis dirender dari data terbaru).
 - **Kirim sosmed** (2026-12-13): tombol kirim membuka preview infografis dengan tombol **Kirim ke Sosmed** (`POST /api/sosmed/publish`; caption AI → manual acak). Lihat [BUSINESS_RULES.md](BUSINESS_RULES.md) §3a.
 - **Pilihan grup infografis** (2026-12-19): bila lebih dari 1 grup infografis aktif (termasuk grup event), modal infografis arsip dan preview Kirim ke Sosmed menampilkan tombol grup; slide grup terpilih yang diunduh/dikirim. Sama untuk Preview Infografis di form Bandara. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f.
 - **Mode warna Biru/Putih** (2026-12-20): bila grup berisi slide yang mendukung (saat ini Ringkasan 1 Halaman), modal infografis arsip dan preview Kirim ke Sosmed menampilkan toggle **Warna: Biru | Putih**. Pilihan ikut ke Unduh PNG/ZIP dan PNG yang dikirim ke sosmed. Lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §4i.
-- **Prioritas & Status Produk** (2026-12-15, `ProductionTile` + `GET /api/dashboard/production-status`, perlu login). Status dihitung di server (`services/productionStatusService.js`), satu kartu per produk yang dicentang di Admin → Produk Dashboard (`visibleIds`; grup baru **Database TAF & METAR** agar kartu Data TAF/METAR bisa ditampilkan):
+- **Papan Produksi** (dulu Prioritas & Status Produk; `ProductionBoard`, sejak 2026-12-25; `GET /api/dashboard/production-status`, perlu login). Status dihitung di server (`services/productionStatusService.js`), satu kartu per produk yang dicentang di Admin → Produk Dashboard (`visibleIds`; grup baru **Database TAF & METAR** agar kartu Data TAF/METAR bisa ditampilkan):
   - **Harian** (target hari ini WITA), **Mingguan** (Selasa/Jumat; hari lain "Libur"), **Bandara** (H+1, QC otomatis): langkah Simpan → QC → Sosmed. Peringatan isi: Dinamika Atmosfer / Himbauan belum diisi (Harian), field wajib Mingguan (A. Musim, D. Suhu Muka Laut, E. Tekanan Udara, F. General Condition — sama dengan validasi form), periode Bandara yang belum diisi. "Selesai" tetap = QC PASS + sosmed Terkirim.
   - **Aerodrome**: jumlah AD/WS WRNG aktif (nomor, fenomena, berlaku s/d) dan jam operasional dari `opsConfig`.
   - **Flight Doc**: slot 00/03/06/21 UTC dengan jendela ±1 jam yang sama dengan form (`utils/flightDocSlots.js` di server & client): ✓ tersimpan/PDF, ◐ jendela ±1 jam ("Siapkan"), ○ belum waktunya, ✕ terlewat tanpa dokumen; hitung mundur ke jendela berikutnya.
@@ -232,12 +248,9 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
   - Kartu `urgent` (tenggat dekat; saat ini hanya TAF Hari Ini) selalu paling depan. Selebihnya urutan kartu menurut severity: merah (sosmed ERROR, slot terlewat, AD aktif, sync METAR gagal) → kuning (perlu QC, siap kirim, Belum Dikonfirmasi, isian wajib kosong, jendela Flight Doc) → biru (proses) → hijau (selesai) → abu (libur). Tanpa jam tenggat.
   - Satu tombol aksi utama (Buat / QC PASS / Kirim Sosmed / Kirim Ulang / Buat Dokumen … UTC / Assign Forecaster) + menu ⋯ (Lanjutkan edit, Preview, Unduh PDF, Kirim Ulang Sosmed, Riwayat). Tombol "Cetak via GAS" dihapus dari kartu. Kartu dimuat ulang tiap 60 detik.
   - Produk lain yang dicentang tampil sebagai kartu modul sederhana (tanpa status).
-  - **Tampilan** (revisi 2026-12-15, dari contoh desain pengguna): seksi berbingkai putih dengan ringkasan "perlu tindakan | proses | selesai"; grid **maksimal 3 kartu per baris** (1 di HP, 2 di tablet). Kartu 4 zona:
-    1. ikon + badge status (pill);
-    2. judul utuh (maks. 2 baris, tidak terpotong) + target/jadwal;
-    3. isi: alur publikasi "Tahap n/3" dengan bar 3 segmen, slot berbentuk pill 4 kolom, peringatan, atau kotak ringkasan;
-    4. tombol berbobot sesuai urgensi + menu ⋯. Merah solid hanya untuk kondisi kritis, biru lembut untuk tindakan rutin, outline untuk kondisi normal atau buka halaman.
-- Jam (`ClockWidget`), carousel citra atmosfer (`AtmosferCarousel`, via proxy aset & analisis AI), logbook 24 jam + SOP shift hari ini (`LogbookSopCard`), quick links, ticker, kartu performa forecaster (`ForecasterPerformanceCard`).
+  - **Tampilan** (2026-12-25, permintaan pengguna): satu papan putih (navy di mode gelap) dengan warna status kartu lama: ubin ikon, pil status, slot, dan tombol; satu baris per produk, jam UTC & WITA di kepala papan bersama ringkasan "perlu tindakan / proses / selesai". Kolom: produk + target, tahap (Simpan-QC-Sosmed) atau slot UTC, status + peringatan, tombol aksi + menu ⋯. Susunan baris mengikuti lebar papan (container query). Tombol dan baris merah hanya untuk yang kritis; baris kuning untuk tenggat dekat; tindakan rutin biru muda.
+  - **Susunan dashboard**: kiri Papan Produksi; kanan Tools, Quick Links, Performa, Dinamika Atmosfer, Logbook & SOP. Arsip di bawah papan bila lebar isi ≥ 1440 px, selain itu selebar halaman. Tamu melihat jam, ajakan login, Dinamika Atmosfer, dan Quick Links.
+- Carousel citra atmosfer (`AtmosferCarousel`, via proxy aset & analisis AI), logbook 24 jam + SOP shift hari ini (`LogbookSopCard`), quick links, ticker, kartu performa forecaster (`ForecasterPerformanceCard`).
 
 ## 4. Administrasi (`/admin/*`)
 

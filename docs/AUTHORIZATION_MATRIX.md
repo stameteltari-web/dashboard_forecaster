@@ -20,7 +20,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | `observer` | Akun operasional observasi (catatan: migration 014 mengonversi `observer` → `forecaster`; dengan pencatat migration hal ini tidak terulang setelah baseline) |
 | `teknisi` | Akun operasional teknisi |
 
-`team_role` (mis. KETUA_TIM_FCT, KOORBID, KEPALA_STASIUN) dan `division` dipakai untuk jadwal/verifikator; **tidak** dipakai untuk otorisasi API **[FAKTA]** (tidak ada middleware yang memeriksanya).
+`team_role` (mis. KETUA_TIM_FCT, KOORBID, KEPALA_STASIUN) dan `division` dipakai untuk jadwal/verifikator; **tidak** dipakai untuk otorisasi API **[FAKTA]**, kecuali Prakicu Verifikator: `KETUA_TIM_FCT` boleh mengisi curah hujan (`canManage` di `services/prakicuService.js`, dibaca dari DB).
 
 ## 3. Matriks akses API (ringkas)
 
@@ -33,6 +33,8 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Data ber-NIP/TTD: `GET /forecasters`, `/dashboard-products/katim-forecaster`, `/aerodrome/default-verifikator` (sejak 2026-12-23) | — | ✔ | ✔ | ✔ |
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
 | TAF/METAR DB CRUD, rekap kualitas METAR (`GET /metar-db/quality`), sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca kecuali `sync-metar` yang mengisi Data METAR dari n8n), METAR Validator (`/metar-validator/validate`, hanya baca), Met Report Teks & Generator (`/met-report/*`, tidak menyimpan), Get Wxrev (`GET /wxrev`, tidak menyimpan), GenME45 (`/me45`, tidak menyimpan), Metar Doc Generator (`/metar-doc/*`, meng-assign METAR yang belum punya observer) | — | ✔ | ✔ | ✔ |
+| Prakicu Verifikator: rekap, PDF, baca berkas, simpan prakicu (`/prakicu/*`) | — | ✔ (prakicu terkunci setelah curah hujan terisi) | ✔ | ✔ |
+| Prakicu Verifikator: isi & impor curah hujan, hapus prakicu, ubah prakicu yang terkunci | — | hanya `team_role` `KETUA_TIM_FCT` | ✔ | ✔ |
 | Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |
 | Re-assign TAF/METAR yang sudah ter-assign | — | — | ✔ | ✔ |
 | Jadwal: `my`, `today-sop`, archives, PDF, shift-codes GET; tukar shift (ajukan, respon peer, batal) | — | ✔ | ✔ | ✔ |

@@ -84,9 +84,18 @@ function mingguanRequiredWarnings(data) {
   return warnings;
 }
 
-function sosmedStatus(type, row) {
-  if (row.status_sosmed === 'Sending' && !dispatchTracker.isActive(type, row.tgl)) return 'Belum Dikonfirmasi';
+function sosmedStatus(type, row, key = row.tgl) {
+  if (row.status_sosmed === 'Sending' && !dispatchTracker.isActive(type, key)) return 'Belum Dikonfirmasi';
   return row.status_sosmed || 'Belum Terkirim';
+}
+
+/** Status langkah Sosmed di papan. ready = boleh dikirim (sudah QC PASS). */
+function sosmedStep(sosmed, ready) {
+  if (sosmed === 'Terkirim') return 'done';
+  if (sosmed === 'ERROR') return 'error';
+  if (sosmed === 'Sending' || sosmed === 'On Process') return 'running';
+  if (sosmed === 'Belum Dikonfirmasi') return 'warn';
+  return ready ? 'current' : 'todo';
 }
 
 /**
@@ -113,12 +122,7 @@ function buildDatedCard({ id, label, subtitle, type, tgl, row, selfQc, alerts = 
   const qcPass = row.status_qc === 'QC PASS';
   const sosmed = sosmedStatus(type, row);
   const qcState = qcPass ? 'done' : (row.status_qc === 'REJECTED' || row.status_qc === 'REVISION') ? 'error' : 'current';
-  let sosmedState = 'todo';
-  if (sosmed === 'Terkirim') sosmedState = 'done';
-  else if (sosmed === 'ERROR') sosmedState = 'error';
-  else if (sosmed === 'Sending' || sosmed === 'On Process') sosmedState = 'running';
-  else if (sosmed === 'Belum Dikonfirmasi') sosmedState = 'warn';
-  else if (qcPass) sosmedState = 'current';
+  const sosmedState = sosmedStep(sosmed, qcPass);
 
   const steps = [
     { key: 'save', label: 'Simpan', state: 'done' },
@@ -518,9 +522,10 @@ async function lewotobiCard(now = new Date()) {
   }
   const today = witaDateStr(now);
   const { rows } = await pool.query(
-    `SELECT id, mode, jam_mulai, jam_berakhir, input_json->>'level' AS level,
+    `SELECT id, mode, jam_mulai, jam_berakhir, input_json->>'level' AS level, forecaster, status_qc,
+            to_jsonb(lw)->>'status_sosmed' AS status_sosmed, to_char(tgl_id, 'YYYY-MM-DD') AS tgl,
             to_char(tgl_berakhir, 'YYYY-MM-DD') AS tgl_akhir, (tgl_id = $1::date) AS is_today
-       FROM database_lewotobi ORDER BY tgl_id DESC, jam_mulai DESC, id DESC LIMIT 6`, [today]
+       FROM database_lewotobi lw ORDER BY tgl_id DESC, jam_mulai DESC, id DESC LIMIT 6`, [today]
   );
   const todayRows = rows.filter((r) => r.is_today);
   const last = rows[0];
@@ -535,16 +540,37 @@ async function lewotobiCard(now = new Date()) {
   const endMs = Date.parse(`${last.tgl_akhir}T${String(last.jam_berakhir).replace('.', ':')}:00+08:00`);
   const valid = Number.isFinite(endMs) && endMs > now.getTime();
   const pd = last.mode === 'PD';
+  // Cuaca buruk yang masih berlaku: infografisnya dikirim ke sosmed (Simpan → QC otomatis → Sosmed).
+  let publish = null;
+  if (valid && pd) {
+    const sosmed = sosmedStatus('lewotobi', last, last.id);
+    const resend = sosmed === 'ERROR' || sosmed === 'Belum Dikonfirmasi';
+    publish = {
+      steps: [
+        { key: 'save', label: 'Simpan', state: 'done' },
+        { key: 'qc', label: 'QC (otomatis)', state: 'done', detail: last.status_qc },
+        { key: 'sosmed', label: 'Sosmed', state: sosmedStep(sosmed, true), detail: sosmed },
+      ],
+      alerts: resend ? [sosmed === 'ERROR' ? 'Sosmed gagal terkirim' : 'Sosmed belum dikonfirmasi'] : [],
+      rowRef: { type: 'lewotobi', tglId: last.tgl, recordId: last.id },
+      meta: { forecaster: last.forecaster || '', statusQC: last.status_qc, statusSosmed: sosmed },
+      primaryAction: ['Terkirim', 'Sending', 'On Process'].includes(sosmed)
+        ? { key: 'open', label: 'Buka Form' }
+        : { key: 'send', label: resend ? 'Kirim Ulang' : 'Kirim Sosmed' },
+    };
+  }
   return {
     ...base,
     targetLabel: `${todayRows.length} terbitan hari ini`,
     stage: valid ? 'active' : 'expired',
     stageLabel: valid ? `Berlaku s/d ${last.jam_berakhir} WITA` : 'Masa berlaku lewat',
     severity: valid ? (pd ? 'danger' : 'ok') : 'warn',
-    alerts: valid ? (pd ? [`Cuaca buruk (PD ${last.level || ''}) berlaku`.replace(' )', ')')] : []) : ['Siapkan pemutakhiran'],
+    steps: publish?.steps || [],
+    rowRef: publish?.rowRef || null,
+    alerts: valid ? (pd ? [`Cuaca buruk (PD ${last.level || ''}) berlaku`.replace(' )', ')'), ...publish.alerts] : []) : ['Siapkan pemutakhiran'],
     info: info.length ? info : ['Belum ada terbitan hari ini'],
-    meta: { lastId: last.id, mode: last.mode },
-    primaryAction: { key: 'open', label: valid ? 'Buka Form' : 'Buat Pemutakhiran' },
+    meta: { lastId: last.id, mode: last.mode, ...publish?.meta },
+    primaryAction: publish?.primaryAction || { key: 'open', label: valid ? 'Buka Form' : 'Buat Pemutakhiran' },
   };
 }
 

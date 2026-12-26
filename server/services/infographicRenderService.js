@@ -215,10 +215,12 @@ async function publishArchiveInfographics({ type, tglId, recordId, groupId, them
   if (!result.slides.length) return { images: [], storage: null, missingImages: result.missingImages };
   const pngs = await renderSlidesToPng(result.slides);
   const images = [];
+  // Produk per terbitan (recordId) punya folder sendiri agar terbitan lain di tanggal yang sama tidak tertimpa.
+  const folder = `infografis/${type}/${result.tglId}${recordId ? `/${recordId}` : ''}`;
   let storage = null;
   for (let i = 0; i < pngs.length; i++) {
     const p = pngs[i];
-    const saved = await putPublicObject(`infografis/${type}/${result.tglId}/${slideFileName(i, p.slideName)}`, p.png, 'image/png');
+    const saved = await putPublicObject(`${folder}/${slideFileName(i, p.slideName)}`, p.png, 'image/png');
     storage = saved.mode;
     images.push({ order: i + 1, slide_id: p.id, slide_name: p.slideName, url: saved.url });
   }

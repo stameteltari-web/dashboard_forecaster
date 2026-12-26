@@ -13,6 +13,7 @@ const PRODUCT_LABELS = {
   harian: 'Peringatan Dini Cuaca 3 Harian NTT',
   mingguan: 'Prospek Cuaca Mingguan NTT',
   bandara: 'Prakiraan Cuaca Bandara El Tari Kupang',
+  lewotobi: 'Peringatan Dini Cuaca Kawasan G. Lewotobi Laki-Laki',
 };
 
 const COMMON_KEYS = [
@@ -43,6 +44,15 @@ const CAPTION_KEYS = {
     { key: 'ringkasan_periode', label: 'Cuaca per periode Pagi/Siang/Malam/Dini Hari (beberapa baris)', example: 'Pagi (06-12): 24-30°C, Cerah Berawan, NOSIG' },
     { key: 'peringatan', label: 'Poin peringatan dini (daftar)', example: '• Waspada hujan disertai petir' },
   ],
+  lewotobi: [
+    ...COMMON_KEYS,
+    { key: 'masa_berlaku', label: 'Masa berlaku (WITA)', example: 'Jumat, 18 Desember 2026 pukul 11.00 - 14.00 WITA' },
+    { key: 'level', label: 'Level tertinggi', example: 'SIAGA' },
+    { key: 'wilayah', label: 'Kecamatan per level & intensitas (beberapa baris)', example: '- SIAGA (Hujan Lebat – Sangat Lebat): Kec. Wulanggitang dan Kec. Ile Bura' },
+    { key: 'narasi', label: 'Narasi kondisi cuaca', example: 'Berpotensi terjadi hujan sedang – lebat …' },
+    { key: 'dampak', label: 'Potensi dampak', example: 'Banjir dan Jalan Licin di Kec. Wulanggitang' },
+    { key: 'rekomendasi', label: 'Poin rekomendasi (daftar)', example: '• Menjauhi bantaran sungai' },
+  ],
 };
 
 const DEFAULT_CAPTIONS = {
@@ -61,12 +71,18 @@ const DEFAULT_CAPTIONS = {
     'Sobat BMKG, berikut prakiraan cuaca Bandara El Tari Kupang untuk {{tanggal}}.\n\n{{ringkasan_periode}}\n\nSelamat beraktivitas dan tetap utamakan keselamatan.\n#BMKG #ElTari #Kupang',
     'Cuaca Bandara El Tari, {{tanggal}}:\n\n{{ringkasan_periode}}\n\n{{peringatan}}\n\n#BMKG #StametElTari #Aviation',
   ],
+  lewotobi: [
+    '{{produk}}\nBerlaku {{masa_berlaku}}\n\n{{wilayah}}\n\nPotensi dampak: {{dampak}}\n\nRekomendasi:\n{{rekomendasi}}\n\nInfo lengkap: www.bmkg.go.id | Aplikasi InfoBMKG\n#BMKG #Lewotobi #PeringatanDini',
+    'Sobat BMKG di sekitar G. Lewotobi Laki-Laki, waspadai potensi cuaca buruk {{masa_berlaku}}.\n\n{{wilayah}}\n\nPotensi dampak: {{dampak}}\n\nTetap pantau info cuaca terkini dan ikuti arahan Pemerintah Daerah setempat.\n#BMKG #InfoBMKG #FloresTimur',
+    'Update cuaca Kawasan G. Lewotobi Laki-Laki ({{masa_berlaku}}):\n\n{{narasi}}\n\n{{wilayah}}\n\n{{rekomendasi}}\n\n#BMKG #StametElTari #Lewotobi',
+  ],
 };
 
 const DEFAULT_WA_CAPTION = {
   harian: '*{{produk}}*\nBerlaku {{periode}}\n\n{{ringkasan_peringatan}}\n\n*Himbauan:*\n{{himbauan}}\n\nForecaster: {{forecaster}}',
   mingguan: '*{{produk}}*\nPeriode {{periode}}\n\n{{ringkasan_cuaca}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
   bandara: '*{{produk}}*\n{{tanggal}}\n\n{{ringkasan_periode}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
+  lewotobi: '*{{produk}}*\nBerlaku {{masa_berlaku}}\n\n{{wilayah}}\n\n*Potensi dampak:* {{dampak}}\n\n*Rekomendasi:*\n{{rekomendasi}}\n\nForecaster: {{forecaster}}',
 };
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -90,6 +106,7 @@ function formatTanggal(iso) {
   return `${HARI[d.getUTCDay()]}, ${+m[3]} ${BULAN[+m[2] - 1]} ${m[1]}`;
 }
 
+const joinDan = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} dan ${list[list.length - 1]}` : list[0] || '-');
 const bullets = (list) => (Array.isArray(list) && list.length ? list.map((t) => `• ${t}`).join('\n') : '-');
 
 /** Nilai semua key caption untuk satu baris data produk. */
@@ -144,6 +161,17 @@ function buildCaptionVars(type, row) {
       })
       .join('\n') || '-';
     vars.peringatan = bullets(c.peringatan_list);
+  } else if (type === 'lewotobi') {
+    vars.masa_berlaku = c.beda_hari
+      ? `${c.tgl_label} pukul ${c.jam_mulai} s/d ${c.tgl_akhir_label} pukul ${c.jam_berakhir} WITA`
+      : `${c.tgl_label} pukul ${c.jam_mulai} - ${c.jam_berakhir} WITA`;
+    vars.level = c.level || '-';
+    vars.wilayah = (c.level_groups || [])
+      .map((g) => `- ${g.level} (Hujan ${g.intensitas_text}): ${joinDan(g.kecamatan.map((k) => `Kec. ${k}`))}`)
+      .join('\n') || '-';
+    vars.narasi = String(row.narasi || '').trim() || '-';
+    vars.dampak = String(row.dampak || '').trim().replace(/\.$/, '') || '-';
+    vars.rekomendasi = bullets(c.rekomendasi_list);
   }
   return vars;
 }

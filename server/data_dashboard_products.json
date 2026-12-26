@@ -6,7 +6,8 @@
     "flight",
     "database-taf",
     "database-metar",
-    "aerodrome"
+    "aerodrome",
+    "lewotobi"
   ],
   "productSettings": {
     "harian": {
@@ -99,6 +100,100 @@
       "webhooks": [],
       "sosmedEnabled": true,
       "formAssets": []
+    },
+    "lewotobi": {
+      "pdfTemplate": "",
+      "sosmedEnabled": true,
+      "kecamatanGroups": [
+        {
+          "kabupaten": "Flores Timur",
+          "kecamatan": [
+            "Wulanggitang",
+            "Ile Bura",
+            "Titehena",
+            "Demon Pagong",
+            "Larantuka",
+            "Ile Mandiri",
+            "Lewolema",
+            "Tanjung Bunga",
+            "Kelubagolit",
+            "Adonara",
+            "Adonara Barat",
+            "Adonara Tengah",
+            "Adonara Timur",
+            "Ile Boleng",
+            "Witihama",
+            "Wotan Ulumado",
+            "Solor Barat",
+            "Solor Selatan",
+            "Solor Timur"
+          ]
+        },
+        {
+          "kabupaten": "Sikka",
+          "kecamatan": [
+            "Talibura",
+            "Waiblama",
+            "Waigete",
+            "Doreng",
+            "Bola",
+            "Mapitara",
+            "Hewokloang",
+            "Kangae",
+            "Kewapante",
+            "Koting",
+            "Lela",
+            "Alok",
+            "Alok Barat",
+            "Alok Timur",
+            "Magepanda",
+            "Mego",
+            "Nelle",
+            "Nita",
+            "Paga",
+            "Palue",
+            "Tanawawo"
+          ]
+        },
+        {
+          "kabupaten": "Lembata",
+          "kecamatan": [
+            "Nubatukan",
+            "Ile Ape",
+            "Ile Ape Timur",
+            "Lebatukan",
+            "Atadei",
+            "Wulandoni",
+            "Nagawutung",
+            "Omesuri",
+            "Buyasuri"
+          ]
+        }
+      ],
+      "mapKecamatanKab": [
+        "Flores Timur",
+        "Sikka",
+        "Lembata"
+      ],
+      "nearest": [
+        "Wulanggitang",
+        "Ile Bura",
+        "Titehena",
+        "Talibura",
+        "Waiblama",
+        "Demon Pagong"
+      ],
+      "normalDefault": [
+        "Wulanggitang",
+        "Ile Bura"
+      ],
+      "rekomendasiNormal": [
+        "Masyarakat dan pihak terkait agar terus mengikuti update informasi dari BMKG dan arahan/panduan dari Pemerintah Daerah setempat."
+      ],
+      "rekomendasiPd": [
+        "Masyarakat dihimbau untuk {LEVEL} (menjauhi bantaran sungai, menghindari beraktivitas di sekitar lereng rawan longsor, serta terus memonitor perkembangan informasi cuaca dari BMKG dan mematuhi arahan/panduan dari Pemerintah Daerah setempat).",
+        "Pemerintah Daerah dan pihak terkait agar segera melakukan upaya mitigasi/pengurangan risiko bencana di lokasi berpotensi terdampak, terutama dengan menyebarluaskan peringatan dini ini ke warga masyarakat, serta dengan menutup sementara lokasi rawan tersebut di atas."
+      ]
     }
   }
 }

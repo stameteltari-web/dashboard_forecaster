@@ -836,7 +836,7 @@ export default function AdminDashboardProducts() {
               </div>
             </div>
 
-            {['harian', 'mingguan', 'bandara'].includes(selectedProduct) && (
+            {['harian', 'mingguan', 'bandara', 'lewotobi'].includes(selectedProduct) && (
               <SosmedCaptionSettings
                 key={selectedProduct}
                 productId={selectedProduct}

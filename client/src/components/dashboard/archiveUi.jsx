@@ -17,9 +17,9 @@ export const QC_OPTIONS = ['NEED QC', 'QC PASS', 'REJECTED', 'REVISION'];
 
 // Status dokumen per jenis produk (tidak sama dengan status QC).
 export const DOC_STATUS_GROUPS = [
-  { label: 'Sosmed (Harian, Mingguan, Bandara, Nowcasting)', options: ['Belum Terkirim', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi'] },
+  { label: 'Sosmed (Harian, Mingguan, Bandara, Lewotobi PD, Nowcasting)', options: ['Belum Terkirim', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi'] },
   { label: 'Aerodrome & WS Warning', options: ['ACTIVE', 'CANCELLED', 'ENDED'] },
-  { label: 'Flight Document & Info Lewotobi', options: ['PDF SIAP', 'TERSIMPAN'] },
+  { label: 'Flight Document & Lewotobi Normal', options: ['PDF SIAP', 'TERSIMPAN'] },
 ];
 
 export const PRODUCT_BADGE = {

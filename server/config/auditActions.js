@@ -8,7 +8,7 @@ const AUDIT_GROUPS = [
   {
     id: 'produk',
     label: 'Produk cuaca',
-    prefixes: ['daily.', 'weekly.', 'bandara.', 'aerodrome.', 'flight_doc.', 'lewotobi.', 'nowcasting.', 'qc.', 'pdf.', 'sosmed.', 'history.', 'archive.', 'taf.', 'metar.'],
+    prefixes: ['daily.', 'weekly.', 'bandara.', 'aerodrome.', 'flight_doc.', 'lewotobi.', 'nowcasting.', 'qc.', 'pdf.', 'sosmed.', 'history.', 'archive.', 'taf.', 'metar.', 'prakicu.'],
   },
   {
     id: 'konten',
@@ -78,6 +78,10 @@ const AUDIT_LABELS = {
   'taf.recap_summary': 'Membuat ringkasan rekap TAF',
   'metar.import_csv': 'Mengimpor CSV METAR',
   'metar.document': 'Membuat Metar Document',
+  'prakicu.save': 'Menyimpan prakicu harian',
+  'prakicu.delete': 'Menghapus prakicu harian',
+  'prakicu.ch_save': 'Menyimpan curah hujan',
+  'prakicu.pdf': 'Membuat laporan verifikasi prakicu',
   'infographic.slide.create': 'Menambah slide infografis',
   'infographic.slide.update': 'Mengubah slide infografis',
   'infographic.slide.delete': 'Menghapus slide infografis',

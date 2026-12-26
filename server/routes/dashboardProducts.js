@@ -83,16 +83,16 @@ router.post('/ejs-preview', requireAuth, requireRole('admin'), (req, res) => {
     if (typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ status: 'error', message: 'Konten EJS kosong' });
     }
-    const logoPath = path.join(TEMPLATE_DIR, 'bmkg-logo.png');
-    const logoUrl = fs.existsSync(logoPath)
-      ? `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`
-      : '';
+    const imageUrl = (name) => {
+      const file = path.join(TEMPLATE_DIR, name);
+      return fs.existsSync(file) ? `data:image/png;base64,${fs.readFileSync(file).toString('base64')}` : '';
+    };
 
     const html = ejs.render(
       content,
       {
-        LOGO_URL: logoUrl,
-        KOP_SURAT_URL: '',
+        LOGO_URL: imageUrl('bmkg-logo.png'),
+        KOP_SURAT_URL: imageUrl('kop-surat.png'),
         CAP_URL: '',
         TTD_URL: '',
         VERIFIKATOR_TTD_URL: '',

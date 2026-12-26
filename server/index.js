@@ -72,6 +72,7 @@ app.use('/api/lewotobi', express.json({ limit: '10mb' }));
 app.use('/api/infographics', express.json({ limit: '5mb' })); // slide EJS berisi gambar base64
 // Import CSV GTS (TAF/METAR) bisa > 1 MB untuk rentang beberapa minggu
 app.use(['/api/taf-db/import-csv', '/api/metar-db/import-csv'], express.json({ limit: '5mb' }));
+app.use('/api/prakicu/ch', express.json({ limit: '2mb' })); // curah hujan beberapa bulan sekaligus
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
@@ -94,6 +95,7 @@ app.use('/api', generalLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/ai', aiLimiter);
 app.use('/api/taf-verification/ai-summary', aiLimiter);
+app.use('/api/prakicu/baca-gambar', aiLimiter);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
@@ -136,6 +138,7 @@ app.use('/api/met-report', require('./routes/metReport'));
 app.use('/api/me45', require('./routes/me45'));
 app.use('/api/metar-doc', require('./routes/metarDoc'));
 app.use('/api/wxrev', require('./routes/wxrev'));
+app.use('/api/prakicu', require('./routes/prakicu'));
 app.use('/api/database-webhooks-admin', require('./routes/databaseWebhooksAdmin'));
 
 // Health check

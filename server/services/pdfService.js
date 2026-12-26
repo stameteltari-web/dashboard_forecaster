@@ -527,7 +527,7 @@ async function generateAerodromeWarningPDF(data, outputPath) {
 
   const html = renderTemplate('aerodrome-warning', {
     ...data,
-    LOGO_URL: getBmkgLogoBase64(),
+    KOP_SURAT_URL: loadLocalImageBase64('kop-surat.png'),
     VERIFIKATOR_TTD_URL: verifikatorTtdUrl,
     FORECASTER_TTD_URL: forecasterTtdUrl,
     narrativeHtml,
@@ -560,27 +560,17 @@ async function generateAerodromeWarningPDF(data, outputPath) {
 }
 
 // ── Info Cuaca Kawasan G. Lewotobi Laki-Laki (A4, 1 halaman) ────────────────
-// Font & tinggi radar mengecil bila teks panjang supaya PDF tetap 1 halaman.
+// fontPt & radarMm = ukuran terbesar; skrip di template mengecilkannya sampai muat 1 halaman dengan ruang kosong di bawah TTD.
 async function buildLewotobiHtml(data) {
-  const textLen = [data.narasi, data.dampak, ...(data.rekomendasi || [])].join(' ').length;
-  let fontPt = 10.5;
-  let radarMm = data.mode === 'PD' ? 84 : 100;
-  if (data.mode === 'PD') {
-    if (textLen > 2400) { fontPt = 8; radarMm = 58; }
-    else if (textLen > 1900) { fontPt = 8.5; radarMm = 66; }
-    else if (textLen > 1400) { fontPt = 9.5; radarMm = 74; }
-  } else if (textLen > 900) {
-    fontPt = 9.5; radarMm = 88;
-  }
   const forecasterTtd = await resolvePersonTtdBase64(data.forecasterTtd);
   return renderTemplate('lewotobi', {
     ...data,
     rekomendasi: data.rekomendasi || [],
     keterangan: data.keterangan || [],
     radarSrc: loadUploadImageBase64(data.radarSrc),
-    fontPt,
-    radarMm,
-    LOGO_URL: getBmkgLogoBase64(),
+    fontPt: 10.5,
+    radarMm: data.mode === 'PD' ? 84 : 100,
+    KOP_SURAT_URL: loadLocalImageBase64('kop-surat.png'),
     CAP_URL: loadLocalImageBase64('cap-stasiun.png'),
     KEPALA_TTD_URL: loadLocalImageBase64('kepala-ttd.png'),
     KEPALA_NAMA: KEPALA_STASIUN.nama,
@@ -615,8 +605,20 @@ async function buildMetarDocHtml({ ttdPath, ...data }) {
   return renderTemplate('metar-doc', { ...data, TTD_URL: await resolvePersonTtdBase64(ttdPath) });
 }
 
+// ── Laporan verifikasi prakicu bulanan (A4, beberapa halaman). TTD dikosongkan untuk tanda tangan basah. ──
+function buildPrakicuReportHtml({ rekap, katim, today }) {
+  return renderTemplate('prakicu-verifikasi', {
+    r: rekap,
+    today,
+    katim,
+    kepala: { nama: "Sti Nenot'ek, S.Si., M.Si.", nip: KEPALA_STASIUN.nip },
+    KOP_SURAT_URL: loadLocalImageBase64('kop-surat.png'),
+  });
+}
+
 module.exports = {
   buildMetarDocHtml,
+  buildPrakicuReportHtml,
   buildMetReportHtml,
   renderTemplate,
   generatePDF,

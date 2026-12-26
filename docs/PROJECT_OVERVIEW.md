@@ -88,7 +88,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | CLIMAT | `/climat` | UC | Pelaporan & pengolahan data klimatologi bulanan |
 | Siaran Pers | `/siaran-pers` | UC | Penyusunan & publikasi siaran pers cuaca |
 | Taf Verification | `/taf-verification` | Aktif | Verifikasi akurasi TAF terhadap METAR (SOP/024/DM/X/2025) |
-| Prakicu Verifikator | `/prakicu-verifikator` | UC | Verifikasi akurasi prakiraan cuaca |
+| Prakicu Verifikator | `/prakicu-verifikator` | Aktif (perlu migration 039) | Verifikasi prakiraan hujan harian 22 kab/kota terhadap curah hujan |
 | ACS | `/acs` | UC | Aviation Climatological Summary |
 | METAR AUTO LOG | `/metar-auto-log` | UC | Pencatatan & monitoring otomatis sandi METAR |
 

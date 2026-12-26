@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
 import { parseRecalledDailyData, parseRecalledWeeklyData } from '@/utils/wilayahHelpers';
+import { saveBlob } from '@/utils/saveBlob';
 import html2canvas from 'html2canvas';
 
 export function useDashboard() {
@@ -103,39 +104,53 @@ export function useDashboard() {
   const handlePrintPuppeteer = async (row) => {
     setLoading(true);
     try {
-      showToast('Memulai pembuatan PDF via Puppeteer...', 'info');
+      showToast('Membuat PDF, mohon tunggu...', 'info');
       const res = await api.generatePDFPuppeteer(row.tglId, row.type);
       
       if (res.status === 'queued' && res.jobId) {
-        showToast('Job PDF masuk antrean (' + res.jobId + '). Mohon tunggu...', 'info');
-        
         // Polling logic
         const pollInterval = setInterval(async () => {
           try {
             const pollRes = await api.pollJobStatus(res.jobId);
             if (pollRes.status === 'completed') {
               clearInterval(pollInterval);
+              const { blob, fileName } = await api.downloadPdfFile(pollRes.result.url);
+              saveBlob(blob, fileName);
               setLoading(false);
-              showToast('PDF (Puppeteer) Berhasil Dibuat!', 'success');
-              window.open(pollRes.result.url, '_blank');
+              showToast(`PDF berhasil diunduh: ${fileName}`, 'success');
             } else if (pollRes.status === 'failed' || pollRes.status === 'error') {
               clearInterval(pollInterval);
               setLoading(false);
-              showToast('Gagal generate PDF (Puppeteer): ' + (pollRes.error || pollRes.message), 'error');
+              showToast('Gagal membuat PDF: ' + (pollRes.error || pollRes.message), 'error');
             }
             // If running or queued, keep polling
           } catch (pollErr) {
             clearInterval(pollInterval);
             setLoading(false);
-            showToast('Error polling job status: ' + pollErr.message, 'error');
+            showToast('Gagal mengunduh PDF: ' + pollErr.message, 'error');
           }
         }, 2000);
       } else {
-        showToast('Gagal memproses ke Puppeteer: ' + (res.message || 'Error unknown'), 'error');
+        showToast('Gagal membuat PDF: ' + (res.message || 'Error tidak diketahui'), 'error');
         setLoading(false);
       }
     } catch (e) {
       showToast('Error: ' + e.message, 'error');
+      setLoading(false);
+    }
+  };
+
+  // Bandara tidak punya PDF: yang diunduh semua slide infografisnya (ZIP), sama dengan Unduh & Simpan di form.
+  const handleDownloadBandara = async (row) => {
+    setLoading(true);
+    try {
+      showToast('Membuat infografis Bandara, mohon tunggu...', 'info');
+      const { blob, fileName } = await api.downloadInfographicZip({ type: 'bandara', tglId: row.tglId });
+      saveBlob(blob, fileName);
+      showToast(`Infografis berhasil diunduh: ${fileName}`, 'success');
+    } catch (e) {
+      showToast('Gagal mengunduh infografis: ' + e.message, 'error');
+    } finally {
       setLoading(false);
     }
   };
@@ -322,6 +337,7 @@ export function useDashboard() {
     handleNavHarian,
     handleNavMingguan,
     handleNavBandara,
-    handlePrintPuppeteer
+    handlePrintPuppeteer,
+    handleDownloadBandara
   };
 }

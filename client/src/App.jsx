@@ -27,6 +27,7 @@ const NowcastingHubPage = lazyWithRetry(() => import('@/pages/NowcastingHubPage'
 const NowcastingHelperPage = lazyWithRetry(() => import('@/pages/NowcastingHelperPage'));
 const DatabaseTafPage = lazyWithRetry(() => import('@/pages/DatabaseTafPage'));
 const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'));
+const PrakicuVerifikatorPage = lazyWithRetry(() => import('@/pages/PrakicuVerifikatorPage'));
 const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
 const PerformaPage = lazyWithRetry(() => import('@/pages/PerformaPage'));
 const UnderConstructionPage = lazyWithRetry(() => import('@/pages/UnderConstructionPage'));
@@ -108,7 +109,7 @@ export default function App() {
             <Route path="/database/taf" element={<ProtectedRoute><MainShell><DatabaseTafPage /></MainShell></ProtectedRoute>} />
             <Route path="/database/metar" element={<ProtectedRoute><MainShell><DatabaseMetarPage /></MainShell></ProtectedRoute>} />
             <Route path="/performa" element={<ProtectedRoute><MainShell><PerformaPage /></MainShell></ProtectedRoute>} />
-            <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakicu Verifikator" subtitle="Verifikasi Akurasi Prakiraan Cuaca" iconClass="fas fa-shield-alt" /></MainShell></ProtectedRoute>} />
+            <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><PrakicuVerifikatorPage /></MainShell></ProtectedRoute>} />
             <Route path="/acs" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ACS" subtitle="Aviation Climatological Summary" iconClass="fas fa-file-excel" /></MainShell></ProtectedRoute>} />
             <Route path="/met-report" element={<ProtectedRoute><MainShell><MetReportPage /></MainShell></ProtectedRoute>} />
             <Route path="/met-report-teks" element={<ProtectedRoute><MainShell><MetReportTextPage /></MainShell></ProtectedRoute>} />

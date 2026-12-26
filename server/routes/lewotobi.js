@@ -11,6 +11,7 @@ const { recordActivity } = require('../utils/productActivity');
 const { requireDate, handleRouteError } = require('../utils/security');
 const { generateLewotobiPDF, generateLewotobiPreview } = require('../services/pdfService');
 const { getConfig, DEFAULT_PRODUCT_SETTINGS } = require('../services/dashboardProductsService');
+const dispatchTracker = require('../services/sosmedDispatchTracker');
 const { INTENSITAS, KETERANGAN_LEVEL, DAMPAK, ARAH, KECEPATAN, MAP_VOLCANO, MAP_BBOX } = require('../config/lewotobi');
 const { loadLayer, normalizeName, featureBbox, bboxIntersects } = require('../utils/geoData');
 
@@ -184,6 +185,7 @@ function normalizePayload(p) {
     dampak: plainList(input.dampak, 10, 60),
     dampakLokasiMode: input.dampakLokasiMode === 'custom' ? 'custom' : 'same',
     dampakKecamatan: plainList(input.dampakKecamatan, 60, 60),
+    dampakRincian: plain(input.dampakRincian, 500),
     narasiManual: Boolean(input.narasiManual),
     dampakManual: Boolean(input.dampakManual),
     radarArrow: plain(input.radarArrow, 20),
@@ -482,6 +484,11 @@ router.post('/save', requireAuth, async (req, res) => {
          WHERE id = $13 RETURNING *`, [...values, id]
       );
       row = rows[0];
+      // Isi berubah → kirim ulang ke sosmed, sama seperti simpan ulang Harian/Mingguan/Bandara.
+      if (row.status_sosmed && !dispatchTracker.isActive('lewotobi', String(id))) {
+        await pool.query('UPDATE database_lewotobi SET status_sosmed = NULL WHERE id = $1', [id]);
+        row.status_sosmed = null;
+      }
     } else {
       const { rows } = await pool.query(
         `INSERT INTO database_lewotobi (tgl_id, jam_mulai, durasi_jam, tgl_berakhir, jam_berakhir, mode, input_json,

@@ -249,9 +249,9 @@ export default function Sidebar({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md shrink-0 ring-2 ring-[#4D99D3]/30">
+          <div className="w-10 h-10 rounded-xl bg-[#EDEDED] p-1 flex items-center justify-center shadow-md shrink-0 ring-2 ring-[#4D99D3]/30">
             <img
-              src="/favicon.svg"
+              src="/bmkg-logo.png"
               alt="Logo BMKG"
               className="w-full h-full object-contain"
             />

@@ -85,7 +85,7 @@ const DEFAULT_PRODUCT_SETTINGS = {
   // Info Cuaca Kawasan G. Lewotobi Laki-Laki: daftar kecamatan & rekomendasi bawaan (config/lewotobi.js).
   lewotobi: {
     pdfTemplate: '', // PDF memakai templates/lewotobi.ejs (tidak diedit dari admin)
-    sosmedEnabled: false,
+    sosmedEnabled: true, // hanya terbitan Cuaca Buruk (PD)
     ...LEWOTOBI_DEFAULTS,
   },
 };

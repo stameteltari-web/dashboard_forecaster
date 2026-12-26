@@ -526,7 +526,7 @@ router.post('/generate-puppeteer', requireAuth, async (req, res) => {
     const pdfDir = path.join(__dirname, '..', 'uploads', 'pdfs');
     if (!fs.existsSync(pdfDir)) fs.mkdirSync(pdfDir, { recursive: true });
 
-    const pdfFileName = `PERINGATAN_DINI_${tglId}_puppeteer.pdf`;
+    const pdfFileName = `PERINGATAN_DINI_${tglId}.pdf`;
     const pdfFilePath = path.join(pdfDir, pdfFileName);
 
     // 2. Prepare payload (same as GAS version)
@@ -710,7 +710,7 @@ router.post('/generate-mingguan-puppeteer', requireAuth, async (req, res) => {
     const pdfDir = path.join(__dirname, '..', 'uploads', 'pdfs');
     if (!fs.existsSync(pdfDir)) fs.mkdirSync(pdfDir, { recursive: true });
 
-    const pdfFileName = `PROSPEK_MINGGUAN_${tglId}_puppeteer.pdf`;
+    const pdfFileName = `PROSPEK_MINGGUAN_${tglId}.pdf`;
     const pdfFilePath = path.join(pdfDir, pdfFileName);
 
     let rawJson = {};

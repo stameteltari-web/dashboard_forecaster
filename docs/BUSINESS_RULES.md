@@ -34,7 +34,7 @@ stateDiagram-v2
 ### 3a. Alur aktif (2026-12-13, keputusan pemilik project)
 n8n tidak lagi mengirim balik gambar preview. Alurnya:
 1. Dashboard → tombol kirim → **preview infografis** (slide aktif grup infografis terpilih; pilihan grup muncul bila lebih dari 1 grup aktif, sejak 2026-12-19 — [INFOGRAPHICS.md](INFOGRAPHICS.md) §4f).
-2. Tombol **Kirim ke Sosmed** → `POST /api/sosmed/publish` (produk harian/mingguan/bandara, harus `QC PASS`, `sosmedEnabled` tidak false).
+2. Tombol **Kirim ke Sosmed** → `POST /api/sosmed/publish` (produk harian/mingguan/bandara dan Lewotobi PD, harus `QC PASS`, `sosmedEnabled` tidak false).
 3. Server membuat **caption**: AI (Gemini, `aiCaptionEnabled` default aktif) dulu; bila gagal → salah satu caption manual dipilih **acak**. Bila admin belum mengisi caption manual, dipakai 3 caption contoh bawaan.
 4. Status `Sending`; di background slide dirender ke PNG, diunggah ke R2/`uploads/public`, lalu payload `{ produk, produk_label, tanggal, links[], caption, caption_source }` dikirim ke webhook.
 5. Status ditentukan dari **response** n8n (keputusan pemilik project, 2026-12-13; workflow < 90 detik), ditunggu maks. **90 detik**. Workflow n8n perlu node **Respond to Webhook** di akhir:
@@ -51,7 +51,7 @@ n8n tidak lagi mengirim balik gambar preview. Alurnya:
    - Rekomendasi workflow: Webhook node respond **Immediately**, lalu HTTP Request ke `callback_url` di akhir (cabang sukses & gagal).
 - Webhook: `productSettings[type].webhookUrl` (Admin → Produk Dashboard) → tabel `webhooks` n8n aktif → env `N8N_WEBHOOK_URL`.
 - Caption WhatsApp (`waCaption`, satu template) disimpan tetapi **tidak** dikirim ke sosmed; disiapkan untuk tombol Kirim ke WA.
-- Key caption `{{...}}`: umum `produk`, `tanggal`, `forecaster`; Harian `periode`, `ringkasan_peringatan`, `dinamika`, `himbauan`; Mingguan `periode`, `periode_1`, `periode_2`, `ringkasan_cuaca`, `dinamika`, `peringatan`; Bandara `ringkasan_periode`, `peringatan`.
+- Key caption `{{...}}`: umum `produk`, `tanggal`, `forecaster`; Harian `periode`, `ringkasan_peringatan`, `dinamika`, `himbauan`; Mingguan `periode`, `periode_1`, `periode_2`, `ringkasan_cuaca`, `dinamika`, `peringatan`; Bandara `ringkasan_periode`, `peringatan`; Lewotobi `masa_berlaku`, `level`, `wilayah`, `narasi`, `dampak`, `rekomendasi`.
 
 ### 3b. Alur lama (tidak dipakai UI sejak 2026-12-13; endpoint dipertahankan)
 
@@ -103,7 +103,8 @@ sequenceDiagram
 - Mode Normal mencakup cuaca **Cerah sampai Hujan Ringan** (permintaan pengguna, 2026-12-23); hujan sedang ke atas memakai mode PD.
 - **Level per kecamatan** (2026-12-23, permintaan pengguna; opsional): satu terbitan PD boleh memuat beberapa level. Rinciannya disimpan di `input_json.kecamatanLevel`; `intensitas` dan `level` terbitan = yang **tertinggi** (dipakai arsip & kartu dashboard). Kecamatan tanpa level memakai intensitas terbitan. Bila semua kecamatan ternyata satu level, terbitan disimpan sebagai satu level biasa **[FAKTA]** (`resolveLevels`, `routes/lewotobi.js`).
 - Wilayah disebut per **kecamatan** (keputusan pemilik project), bukan desa; desa boleh ditulis di "rincian lokasi".
-- **Self QC**: simpan = `QC PASS`; tidak ada alur sosmed **[FAKTA]**.
+- **Self QC**: simpan = `QC PASS` **[FAKTA]**.
+- **Sosmed** (2026-12-25, permintaan pengguna; migration 038): hanya terbitan **PD**, dikirim per terbitan dari Arsip atau Papan Produksi lewat alur §3a. Mode Normal ditolak server. Menyimpan ulang terbitan mengembalikan status ke `Belum Terkirim`. Terbitan yang masa berlakunya lewat tetap bisa dikirim, dengan peringatan di preview **[FAKTA]**.
 - Gambar PDF = komposisi peta interaktif (layer bawah radar/satelit opsional + peta batas wilayah + penanda) yang diekspor di browser; data URL PNG/JPEG ≤ 3 MB. Screenshot radar **tidak lagi wajib**: tanpa layer bawah, peta saja yang dimuat (keputusan pemilik project 2026-12-18). Layer bawah (≤ 4 MB) disimpan terpisah untuk edit ulang; Pemutakhiran menyalin posisi peta & penanda, tetapi tidak menyalin layer bawah. PDF dibuat ulang setiap simpan; bila gagal, data tetap tersimpan dan pesan `pdfError` dikembalikan **[FAKTA]**.
 - Narasi/dampak/rekomendasi disimpan sebagai **teks polos** (tag HTML dibuang).
 
@@ -191,6 +192,17 @@ Sumber: `server/utils/me45.js` **[FAKTA]**. Acuan: Lampiran II (sandi SYNOP) dan
 - Formulir memuat 2 lapisan awan, 1 puncak awan, dan 1 awan orografik/konvektif; sisanya ditulis di "Perlu dicek".
 - Pemeriksaan: jam di sandi vs waktu data, iR dan iX vs kelompok yang ada, titik embun ≤ suhu, bola basah di antara keduanya, dan UU vs suhu/titik embun (selisih > 3%, ambang portal **[ASUMSI]**). Hanya memberi tahu.
 - Dua data pada jam yang sama: yang terakhir di balasan n8n dipakai **[ASUMSI]**. Penulisan UU 100% di kolom 2 angka **[BELUM DIKETAHUI]**, ditulis `100`.
+
+## 6g. Verifikasi prakicu (2026-12-25)
+Sumber: `server/utils/prakicuVerification.js`, `server/routes/prakicu.js` **[FAKTA]**. Rumus sama dengan aplikasi GAS sebelumnya.
+- **Prakiraan hujan** bila salah satu dari 4 periode berisi jenis hujan (termasuk Hujan Petir). **Petir** saja bukan hujan. Wilayah tanpa isian dilewati.
+- **Curah hujan**: > 0 = hujan; `0` atau `-` = tidak hujan; `8888` atau `TTU` (tidak terukur) = hujan; `9999` atau kosong = tidak ada data, dilewati. Batas atas 1.000 mm **[ASUMSI]**. `TTU` dan `9999` adalah ketentuan portal, tidak ada di GAS.
+- **Tanggal** curah hujan = hari kejadian (08.00 WITA sampai 08.00 esoknya), sama dengan tanggal prakicu. Berkas yang memakai tanggal penakaran digeser satu hari saat impor.
+- a = hit, b = false alarm, c = miss, d = correct negative. PC = (a+d)/n; Bias = (a+b)/(a+c), N/A bila a+c = 0; TS = a/(a+b+c), N/A bila a+b+c = 0.
+- **Peringkat**: PC tertinggi, lalu Bias terdekat ke 100%, lalu TS tertinggi, lalu abjad.
+- Dihitung saat dibaca, tidak disimpan. Hanya tanggal yang punya prakicu dan curah hujan yang dihitung.
+- **Hak isi**: prakicu oleh semua akun login (satu per tanggal, menimpa perlu konfirmasi); curah hujan oleh admin dan `KETUA_TIM_FCT`. Setelah curah hujan suatu tanggal terisi, prakicunya hanya bisa diubah oleh admin atau katim.
+- Penanda tangan laporan: Kepala Stasiun (tetap di `pdfService.js`) dan akun `KETUA_TIM_FCT`.
 
 ## 7. TAF / METAR database
 - **Versi METAR** (2026-12-24, permintaan pengguna; migration 037): satu baris `database_metar` = satu versi laporan. Laporan pada jam dan jenis yang sama dengan isi berbeda (COR) menjadi baris baru; isi yang sama persis tidak digandakan. Observer dan sumber baris lama tidak diubah **[FAKTA]** (`services/metarSyncService.js`).

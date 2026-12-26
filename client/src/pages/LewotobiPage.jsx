@@ -5,11 +5,13 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import api from '@/api/client';
 import ProductFormLayout from '@/components/shared/ProductFormLayout';
+import { StatusModal } from '@/components/Modals';
 import { useFormSession } from '@/hooks/useFormSession';
 import { FormCard, Field, Button, Badge, SegmentedTabs, fieldClass } from '@/components/form';
 import LewotobiMapComposer, { EMPTY_MAP, urlToBaseImage } from '@/components/lewotobi/LewotobiMapComposer';
 import { normalizeName } from '@/utils/geoProject';
 import KecamatanPicker from '@/components/lewotobi/KecamatanPicker';
+import LewotobiTextModal from '@/components/lewotobi/LewotobiTextModal';
 import { resolveDefaultForecasterName } from '@/utils/forecasterDefault';
 import {
   DURASI_OPTIONS, CUACA_CODES, normalizeJam, computeEnd, cuacaText, orderCuaca,
@@ -41,6 +43,7 @@ const EMPTY_INPUT = {
   dampak: [],
   dampakLokasiMode: 'same',
   dampakKecamatan: [],
+  dampakRincian: '',
 };
 
 const LEVEL_STYLE = {
@@ -83,8 +86,10 @@ export default function LewotobiPage() {
   const composerRef = useRef(null);
 
   const [todayList, setTodayList] = useState([]);
+  const [textOpen, setTextOpen] = useState(false);
   const [preview, setPreview] = useState({ open: false, loading: false, image: '' });
   const [saving, setSaving] = useState(false);
+  const [savedModal, setSavedModal] = useState({ open: false, title: '', message: '' });
 
   const settings = opts?.settings;
   const ready = opts?.ready;
@@ -217,6 +222,7 @@ export default function LewotobiPage() {
       dampak: Array.isArray(inp.dampak) ? inp.dampak : [],
       dampakLokasiMode: inp.dampakLokasiMode === 'custom' ? 'custom' : 'same',
       dampakKecamatan: Array.isArray(inp.dampakKecamatan) ? inp.dampakKecamatan : [],
+      dampakRincian: inp.dampakRincian || '',
     });
     setNarasiManual(inp.narasiManual ? item.narasi : null);
     setDampakManual(inp.dampakManual ? item.dampak : null);
@@ -296,6 +302,33 @@ export default function LewotobiPage() {
     } catch (err) {
       showToast(err.message || 'Gagal memuat terbitan terakhir', 'error');
     }
+  };
+
+  /** Isi form dari teks yang ditempel. Waktu yang tidak disebut di teks mengikuti form. */
+  const applyText = (r, { asli, baru }) => {
+    const pd = r.mode === 'PD';
+    setMode(r.mode);
+    setInput((prev) => ({
+      ...prev,
+      ...r.input,
+      ...(!pd && !r.input.kecNormal.length ? { kecNormal: settings?.normalDefault || [] } : {}),
+    }));
+    if (r.date) setDate(r.date);
+    if (r.jamMulai) { setJamMulai(r.jamMulai); setJamDraft(r.jamMulai); }
+    if (r.durasiJam) setDurasiJam(r.durasiJam);
+    setNarasiManual(asli ? r.asli.narasi : null);
+    setDampakManual(pd && r.asli.dampak && (asli || r.dampakAsli) ? r.asli.dampak : null);
+    setRekManual(r.asli.rekomendasi.length && (asli || !r.rekBawaan) ? r.asli.rekomendasi : null);
+    if (editId && baru) {
+      // Citra dan penanda milik terbitan lama tidak ikut; posisi peta tetap.
+      setEditId(null);
+      setMapState((prev) => ({ ...EMPTY_MAP, view: prev.view }));
+      setBaseImg(null);
+      setBaseIsNew(false);
+    }
+    setIsLocked(false);
+    setIsDirty(true);
+    showToast('Form diisi dari teks. Periksa isian dan peta sebelum disimpan.', 'success');
   };
 
   const commitJam = () => {
@@ -379,9 +412,13 @@ export default function LewotobiPage() {
       setEditId(res.item.id);
       setBaseIsNew(false);
       setIsDirty(false);
-      showToast(res.message || 'Tersimpan (QC PASS)', 'success');
       if (res.pdfError) showToast(res.pdfError, 'error');
       refreshList(date);
+      setSavedModal({
+        open: true,
+        title: 'Berhasil!',
+        message: `Terbitan ${res.item.jamMulai}–${res.item.jamBerakhir} WITA tersimpan (QC PASS).${mode === 'PD' ? ' Infografisnya bisa dikirim ke sosmed dari Dashboard.' : ''}`,
+      });
       if (download && !res.pdfError) await downloadPdf(res.item.id);
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan', 'error');
@@ -505,10 +542,16 @@ export default function LewotobiPage() {
           onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         } : null}
         extraActions={(
+          <>
+          <Button variant="secondary" size="sm" icon="fas fa-paste" onClick={() => setTextOpen(true)} disabled={!settings}
+            title="Isi form dari teks info cuaca yang sudah jadi">
+            Tempel Teks
+          </Button>
           <Button variant="secondary" size="sm" icon="fas fa-sync-alt" onClick={handlePemutakhiran} disabled={!ready || !isAuthenticated}
             title="Salin isian terbitan terakhir; jam mulai = jam berakhir terbitan itu">
             Pemutakhiran
           </Button>
+          </>
         )}
         onPreview={handlePreview}
         previewLabel="Preview PDF"
@@ -604,7 +647,7 @@ export default function LewotobiPage() {
                       groups={settings?.kecamatanGroups || []} nearest={settings?.nearest || []} disabled={isLocked} />
                   </Field>
                   <Field label="Rincian lokasi (opsional)" htmlFor="lw-rincian" hint="Mis. nama desa; ikut ditulis di narasi.">
-                    <input id="lw-rincian" value={input.rincian} onChange={(e) => patch({ rincian: e.target.value })} className={fieldClass()} maxLength={300} />
+                    <input id="lw-rincian" value={input.rincian} onChange={(e) => patch({ rincian: e.target.value })} className={fieldClass()} maxLength={500} />
                   </Field>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="Awan hujan bergerak dari" htmlFor="lw-arah" hint="Tombol &quot;Panah dari …&quot; di peta membuat panah sesuai arah ini.">
@@ -638,6 +681,8 @@ export default function LewotobiPage() {
                           <KecamatanPicker idPrefix="kec-dampak" value={input.dampakKecamatan} onChange={(v) => patch({ dampakKecamatan: v })}
                             groups={settings?.kecamatanGroups || []} nearest={settings?.nearest || []} disabled={isLocked} />
                         )}
+                        <input value={input.dampakRincian} onChange={(e) => patch({ dampakRincian: e.target.value })} className={fieldClass()} maxLength={500}
+                          placeholder="Rincian lokasi dampak, mis. nama desa (opsional)" aria-label="Rincian lokasi dampak" />
                       </div>
                     )}
                   </Field>
@@ -739,6 +784,9 @@ export default function LewotobiPage() {
         </div>
       </ProductFormLayout>
 
+      <LewotobiTextModal isOpen={textOpen} onClose={() => setTextOpen(false)} options={opts} editing={Boolean(editId)}
+        isDirty={isDirty} today={witaToday()} onApply={applyText} />
+
       {preview.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#182168]/60 p-4" role="dialog" aria-modal="true" aria-label="Preview PDF Info Cuaca Lewotobi">
           <div className="flex max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
@@ -768,6 +816,15 @@ export default function LewotobiPage() {
           </div>
         </div>
       )}
+
+      <StatusModal
+        isOpen={savedModal.open}
+        title={savedModal.title}
+        message={savedModal.message}
+        showRedirect
+        onClose={() => setSavedModal((prev) => ({ ...prev, open: false }))}
+        onRedirect={() => navigate('/')}
+      />
     </>
   );
 }

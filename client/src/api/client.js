@@ -136,7 +136,8 @@ const api = {
   previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
 
   // Sosmed (alur baru: preview infografis → Kirim). Payload n8n: produk, links, caption.
-  publishSosmed: ({ type, tglId, groupId, theme }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, groupId: groupId || undefined, theme: theme || undefined }),
+  // recordId = id terbitan, hanya untuk Info Cuaca Lewotobi (banyak terbitan per tanggal).
+  publishSosmed: ({ type, tglId, recordId, groupId, theme }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, recordId: type === 'lewotobi' ? recordId : undefined, groupId: groupId || undefined, theme: theme || undefined }),
   getSosmedCaptionKeys: () => fetchWithError(`${API_BASE}/sosmed/caption-keys`),
   previewSosmedCaption: ({ type, template }) => postJSON(`${API_BASE}/sosmed/caption-preview`, { type, template }),
 
@@ -222,6 +223,7 @@ const api = {
   },
   previewHarianPuppeteer: (payload) => postJSON(`${API_BASE}/pdf/preview-harian-puppeteer`, payload),
   previewMingguanPuppeteer: (payload) => postJSON(`${API_BASE}/pdf/preview-mingguan-puppeteer`, payload),
+  downloadPdfFile: (url) => getForFile(url, decodeURIComponent(url.split('/').pop())),
   pollJobStatus: (jobId) => fetchWithError(`${API_BASE}/pdf/job/${jobId}`),
 
   // Sosmed
@@ -537,6 +539,36 @@ const api = {
   downloadTafReportPdf: (date) =>
     getForFile(`${API_BASE}/taf-verification/report-pdf?date=${encodeURIComponent(date)}`, `Laporan_Verifikasi_TAFOR_${date}.pdf`),
   summarizeTafRecap: (recap, period) => postJSON(`${API_BASE}/taf-verification/ai-summary`, { recap, period }),
+
+  // Prakicu Verifikator. month: 'YYYY-MM'
+  getPrakicuOptions: () => fetchWithError(`${API_BASE}/prakicu/options`),
+  getPrakicuVerifikasi: (month) => fetchWithError(`${API_BASE}/prakicu/verifikasi?month=${month}`),
+  downloadPrakicuPdf: (month) => getForFile(`${API_BASE}/prakicu/verifikasi/pdf?month=${month}`, `Verifikasi_Prakicu_${month}.pdf`),
+  getPrakicuHarian: (month) => fetchWithError(`${API_BASE}/prakicu/harian?month=${month}`),
+  savePrakicuHarian: (payload) => postJSON(`${API_BASE}/prakicu/harian`, payload),
+  deletePrakicuHarian: (tgl) => fetchWithError(`${API_BASE}/prakicu/harian/${tgl}`, { method: 'DELETE' }),
+  bacaPrakicuJson: (text) => postJSON(`${API_BASE}/prakicu/baca-json`, { text }),
+  bacaPrakicuGambar: (files, ikon) => {
+    const formData = new FormData();
+    formData.append('ikon', JSON.stringify(ikon));
+    files.forEach((f) => formData.append('images', f));
+    return fetchWithError(`${API_BASE}/prakicu/baca-gambar`, { method: 'POST', body: formData });
+  },
+  getCurahHujan: (month) => fetchWithError(`${API_BASE}/prakicu/ch?month=${month}`),
+  downloadTemplateCh: (month) => getForFile(`${API_BASE}/prakicu/ch/template?month=${month}`, `Curah_Hujan_${month}.xlsx`),
+  bacaCurahHujan: ({ file, month, penakaran, mapping }) => {
+    const formData = new FormData();
+    formData.append('month', month);
+    formData.append('penakaran', penakaran ? '1' : '0');
+    formData.append('mapping', JSON.stringify(mapping || {}));
+    formData.append('file', file);
+    return fetchWithError(`${API_BASE}/prakicu/ch/baca`, { method: 'POST', body: formData });
+  },
+  saveCurahHujan: (items) => fetchWithError(`${API_BASE}/prakicu/ch`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  }),
 
   // Admin Database Webhooks (TAF & METAR)
   getDatabaseWebhooksAdmin: () => fetchWithError(`${API_BASE}/database-webhooks-admin`),

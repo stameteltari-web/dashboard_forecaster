@@ -73,7 +73,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/pdf/preview-harian-puppeteer`, `/pdf/preview-mingguan-puppeteer` | Auth | PNG preview + watermark QC |
 | POST | `/pdf/convert-png` | Auth | PDF → PNG (poppler) |
 | GET | `/pdf/job/:jobId` | — | Status job |
-| POST | `/sosmed/publish` | Auth | **Alur baru** (2026-12-13). Body `{ type, tglId, groupId?, theme? }` (`groupId` = grup infografis yang dikirim, kosong = bawaan; tidak aktif → 400; `theme` = mode warna `biru`/`putih` untuk slide yang mendukung) (harian/mingguan/bandara, harus QC PASS). Membuat caption (AI → manual acak), set `Sending`, lalu di background render PNG → R2/uploads → POST ke webhook n8n `{ produk, produk_label, tanggal, links[], caption, caption_source }`; status dari response n8n (maks. 90 detik): `Terkirim` / `ERROR` / `Belum Dikonfirmasi`. Respons: `caption`, `captionSource`. `api.publishSosmed` |
+| POST | `/sosmed/publish` | Auth | **Alur baru** (2026-12-13). Body `{ type, tglId, groupId?, theme? }`; untuk `type: 'lewotobi'` wajib `recordId` (id terbitan PD; Normal → 400, sebelum migration 038 → 409) (`groupId` = grup infografis yang dikirim, kosong = bawaan; tidak aktif → 400; `theme` = mode warna `biru`/`putih` untuk slide yang mendukung) (harian/mingguan/bandara, harus QC PASS). Membuat caption (AI → manual acak), set `Sending`, lalu di background render PNG → R2/uploads → POST ke webhook n8n `{ produk, produk_label, tanggal, links[], caption, caption_source }`; status dari response n8n (maks. 90 detik): `Terkirim` / `ERROR` / `Belum Dikonfirmasi`. Respons: `caption`, `captionSource`. `api.publishSosmed` |
 | POST | `/sosmed/publish-callback` | Token per kirim (`token`/header `x-callback-token` = `callback_token` dari payload publish; HMAC, 24 jam) | Dipanggil n8n: `{ send_id, token, status: Terkirim/ERROR, pesan }` → set `status_sosmed`. 401 token salah, 400 status tidak dikenal, 409 pengiriman lama. Dikecualikan dari CSRF. Dicatat `sosmed.callback` |
 | GET | `/sosmed/caption-keys` | Admin | Key `{{...}}` per produk + caption contoh bawaan |
 | POST | `/sosmed/caption-preview` | Admin | `{ type, template }` → template diisi data terbaru produk (tanpa AI) |
@@ -87,8 +87,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | Method | Path | Auth |
 |---|---|---|
 | GET | `/dashboard` | — (arsip terpadu semua produk; dipakai tile produksi — bentuk tidak diubah) |
-| GET | `/dashboard/production-status` | Auth, hanya baca. Kartu "Prioritas & Status Produk" untuk produk di `visibleIds`: `{ generatedAt, today, cards[{ id, label, type, target, targetLabel, stage, stageLabel, severity (danger/warn/info/ok/off), steps[{key,label,state}], alerts[], info[], primaryAction{key,label}, rowRef{type,tglId}|null, meta{slots[], forecaster, statusQC, statusSosmed,…} }], others[], summary{action,progress,done} }`. Adapter: harian, mingguan, bandara, aerodrome, flight, database-taf (kartu "TAF Hari Ini": slot berisi `state` valid/warning/error/unassigned/missing/window/upcoming, `errors`, `warnings`; kartu boleh berisi `menu[{label, params}]` dan `urgent: true` — kartu urgent diurutkan paling depan), database-metar. `api.getProductionStatus` |
-| GET | `/dashboard/archive` | Auth. Arsip terpaginasi. Query: `type`, `q`, `from`, `to` (YYYY-MM-DD), `createdBy`, `editedBy` (id akun), `forecaster`, `qc`, `doc`, `sort` (`tgl_desc`/`tgl_asc`/`edited_desc`/`edited_asc`), `page`, `pageSize` (≤ 100). Respons `{ items, total, page, pageSize, counts{Semua,…}, users[{id,name}], forecasters[], historyEnabled }`. Item berbentuk sama dengan `/dashboard` + `recordKey`, `typeLabel`, `summaryFull`, `docStatus`, `createdBy{name,at,legacy}`, `lastEdited{name,at}|null`. `api.getArchive` |
+| GET | `/dashboard/production-status` | Auth, hanya baca. Kartu "Prioritas & Status Produk" untuk produk di `visibleIds`: `{ generatedAt, today, cards[{ id, label, type, target, targetLabel, stage, stageLabel, severity (danger/warn/info/ok/off), steps[{key,label,state}], alerts[], info[], primaryAction{key,label}, rowRef{type,tglId,recordId?}|null, meta{slots[], forecaster, statusQC, statusSosmed,…} }], others[], summary{action,progress,done} }`. Adapter: harian, mingguan, bandara, aerodrome, flight, database-taf (kartu "TAF Hari Ini": slot berisi `state` valid/warning/error/unassigned/missing/window/upcoming, `errors`, `warnings`; kartu boleh berisi `menu[{label, params}]` dan `urgent: true` — kartu urgent diurutkan paling depan), database-metar. `api.getProductionStatus` |
+| GET | `/dashboard/archive` | Auth. Arsip terpaginasi. Query: `type`, `q`, `from`, `to` (YYYY-MM-DD), `createdBy`, `editedBy` (id akun), `forecaster`, `qc`, `doc`, `sort` (`tgl_desc`/`tgl_asc`/`edited_desc`/`edited_asc`), `page`, `pageSize` (≤ 100). Respons `{ items, total, page, pageSize, counts{Semua,…}, users[{id,name}], forecasters[], historyEnabled }`. Item berbentuk sama dengan `/dashboard` + `recordKey`, `typeLabel`, `summaryFull`, `docStatus`, `canPublish` (boleh dikirim ke sosmed), `expired` (masa berlaku Lewotobi lewat), `createdBy{name,at,legacy}`, `lastEdited{name,at}|null`. `api.getArchive` |
 | GET | `/dashboard/archive/export.csv` | Auth. Filter sama, maks. 5.000 baris, CSV UTF-8 BOM pemisah `;`. Dicatat `archive.export`. `api.exportArchiveCsv` |
 | GET | `/dashboard/archive/:type/:key/history` | Auth. `{ activities[], versions[{versionNo,isLatest,hasSnapshot,…}], historyEnabled }`. `key` = tgl (Harian/Mingguan/Bandara) atau id. `api.getArchiveHistory` |
 | GET | `/dashboard/archive/:type/:key/versions/:versionNo` | Auth. Snapshot isi satu versi (read-only). `api.getArchiveVersion` |
@@ -209,6 +209,24 @@ Kualitas sandi (2026-12-24): tiap item `GET /taf-db` dan `GET /metar-db` memuat 
 | GET | `/taf-validator/aerodromes` | Auth. Daftar bandara Lampiran 22 SOP (ICAO, nama, heading, validitas). `api.getTafAerodromes` |
 | GET/PUT | `/database-webhooks-admin` | Admin |
 | POST | `/database-webhooks-admin/test-metar`, `/test-taf` | Admin |
+
+## Prakicu Verifikator (2026-12-25)
+Semua endpoint `Auth`. Sebelum migration 039, `options` mengembalikan `ready: false` dan lainnya 409. **Kelola** = admin, superadmin, atau `KETUA_TIM_FCT` (selain itu 403). `month` = `YYYY-MM`.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/prakicu/options` | `{ ready, canManage, today, wilayah[22]{id,nama,singkat,lokasi}, periode[], cuaca[] }`. `api.getPrakicuOptions` |
+| GET | `/prakicu/verifikasi?month=` | `{ total, forecaster[], wilayah[], harian[{tgl,forecaster,a,b,c,d,pc,hasil{}}], tanpaPrakicu[], tanpaCh[], prakiraan{}, ch{} }`; `null` = N/A. `api.getPrakicuVerifikasi` |
+| GET | `/prakicu/verifikasi/pdf?month=` | Laporan PDF; 404 bila belum ada hasil. Dicatat `prakicu.pdf`. `api.downloadPrakicuPdf` |
+| GET | `/prakicu/harian?month=` | `{ items[{tgl,forecasterId,forecaster,data,source,updatedAt}], adaCh[] }`. `api.getPrakicuHarian` |
+| POST | `/prakicu/harian` | `{ tgl, forecasterId, data, source, timpa? }`; 409 bila tanggal sudah ada tanpa `timpa`, 403 bila terkunci. Dicatat `prakicu.save`. `api.savePrakicuHarian` |
+| DELETE | `/prakicu/harian/:tgl` | Kelola. Dicatat `prakicu.delete`. `api.deletePrakicuHarian` |
+| POST | `/prakicu/baca-json` | `{ text }` → `{ tgl, forecaster, data, masalah[] }`, tidak menyimpan. `api.bacaPrakicuJson` |
+| POST | `/prakicu/baca-gambar` | Multipart `images` (1–2, ≤ 5 MB) + `ikon` (JSON per gambar, per baris, 4 nama cuaca dari browser). Teks dibaca Gemini, rate limit AI 5/menit, tidak menyimpan. `api.bacaPrakicuGambar` |
+| GET | `/prakicu/ch?month=` | `{ nilai{ tgl: { wilayah: isi } } }`. `api.getCurahHujan` |
+| PUT | `/prakicu/ch` | Kelola. `{ items[{tgl,wilayah,isi}] }`, isi kosong = hapus; satu nilai salah menolak semuanya (400). Body maks. 2 MB. Dicatat `prakicu.ch_save`. `api.saveCurahHujan` |
+| POST | `/prakicu/ch/baca` | Kelola. Multipart `file` (.csv/.xlsx ≤ 5 MB), `month`, `penakaran` (`1`), `mapping` (JSON kolom → wilayah) → pratinjau `{ nilai[], masalah[], kolomAsing[], menimpa, … }`. `api.bacaCurahHujan` |
+| GET | `/prakicu/ch/template?month=` | Template `.xlsx`. `api.downloadTemplateCh` |
 
 ## Lainnya
 | Method | Path | Auth |

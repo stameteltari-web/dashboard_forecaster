@@ -9,7 +9,7 @@ const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
 const { requireDate, normalizeStatus, STATUS_SOSMED, handleRouteError } = require('../utils/security');
-const { publishArchiveInfographics } = require('../services/infographicRenderService');
+const { publishArchiveInfographics, toIsoDateString } = require('../services/infographicRenderService');
 const { resolveRenderGroup } = require('../services/infographicGroupService');
 const { getPublicStorageStatus } = require('../services/publicStorage');
 const { getConfig: getProductsConfig } = require('../services/dashboardProductsService');
@@ -30,7 +30,9 @@ function requireWebhookSecret(req, res, next) {
   next();
 }
 
-const SOSMED_PUBLISH_TYPES = new Set(['harian', 'mingguan', 'bandara']);
+const SOSMED_PUBLISH_TYPES = new Set(['harian', 'mingguan', 'bandara', 'lewotobi']);
+// Kolom kunci record: Lewotobi satu baris per terbitan (id), produk lain satu baris per tanggal.
+const keyColumn = (type) => (type === 'lewotobi' ? 'id' : 'tgl_id');
 
 /** URL webhook sosmed: pengaturan produk (Admin → Produk Dashboard) → tabel webhooks (n8n aktif) → env. */
 async function resolveSosmedWebhook(type, productSettings) {
@@ -108,22 +110,33 @@ async function sendToN8n(webhookUrl, payload) {
 //   3. Tidak ada callback sampai batas, atau callback_url tidak tersedia (portal belum publik) → 'Belum Dikonfirmasi'.
 // Caption: AI (Gemini) dulu, bila gagal → caption manual acak dari Admin → Produk Dashboard.
 router.post('/publish', requireAuth, async (req, res) => {
-  const { tglId, type, groupId } = req.body || {};
+  const { type, groupId, recordId } = req.body || {};
   // Mode warna slide (biru/putih) yang dipilih di preview; hanya berlaku untuk slide yang mendukung.
   const theme = req.body?.theme === 'putih' ? 'putih' : 'biru';
   try {
-    requireDate(tglId);
     if (!SOSMED_PUBLISH_TYPES.has(type)) {
       return res.status(400).json({ status: 'error', error: 'Produk ini belum mendukung kirim sosmed.' });
     }
+    const isLewotobi = type === 'lewotobi';
+    if (!isLewotobi) requireDate(req.body.tglId);
+    else if (!/^\d{1,9}$/.test(String(recordId ?? ''))) return res.status(400).json({ status: 'error', error: 'Terbitan tidak valid.' });
+    const key = isLewotobi ? String(recordId) : req.body.tglId;
+    const keyCol = keyColumn(type);
     const table = getTableForType(type);
-    const { rows } = await pool.query(`SELECT * FROM ${table} WHERE tgl_id = $1`, [tglId]);
-    if (!rows.length) return res.status(404).json({ status: 'error', error: 'Data tanggal ini tidak ditemukan.' });
+    const { rows } = await pool.query(`SELECT * FROM ${table} WHERE ${keyCol} = $1`, [key]);
+    if (!rows.length) return res.status(404).json({ status: 'error', error: isLewotobi ? 'Terbitan tidak ditemukan.' : 'Data tanggal ini tidak ditemukan.' });
     const row = rows[0];
+    const tglId = isLewotobi ? toIsoDateString(row.tgl_id) : key;
+    if (isLewotobi && row.mode !== 'PD') {
+      return res.status(400).json({ status: 'error', error: 'Hanya terbitan Cuaca Buruk (PD) yang dikirim ke sosmed.' });
+    }
+    if (isLewotobi && row.status_sosmed === undefined) {
+      return res.status(409).json({ status: 'error', error: 'Kirim sosmed Lewotobi belum siap. Minta admin menjalankan migration 038 (npm run db:migrate).' });
+    }
     if (row.status_qc !== 'QC PASS') {
       return res.status(400).json({ status: 'error', error: 'Produk belum QC PASS.' });
     }
-    if (row.status_sosmed === 'Sending' && dispatchTracker.isActive(type, tglId)) {
+    if (row.status_sosmed === 'Sending' && dispatchTracker.isActive(type, key)) {
       return res.status(409).json({ status: 'error', error: 'Produk sedang dikirim. Tunggu hingga selesai.' });
     }
 
@@ -148,36 +161,36 @@ router.post('/publish', requireAuth, async (req, res) => {
     const chosenGroupId = chosen.group ? chosen.group.id : undefined;
 
     const { caption, source, aiError } = await buildSosmedCaption(type, row, productSettings);
-    await pool.query(`UPDATE ${table} SET status_sosmed = 'Sending' WHERE tgl_id = $1`, [tglId]);
-    await auditLog(req, 'sosmed.publish', { tglId, type, caption_source: source, group: chosen.group ? chosen.group.name : null, theme });
+    await pool.query(`UPDATE ${table} SET status_sosmed = 'Sending' WHERE ${keyCol} = $1`, [key]);
+    await auditLog(req, 'sosmed.publish', { tglId, type, ...(isLewotobi ? { id: row.id } : {}), caption_source: source, group: chosen.group ? chosen.group.name : null, theme });
     await recordActivity(req, {
-      type, key: tglId, activity: 'sosmed',
+      type, key, activity: 'sosmed',
       description: `Kirim ke sosmed dimulai (caption ${source === 'ai' ? 'AI' : 'manual'})`,
       details: { to: 'Sending', caption_source: source },
     });
     const logSosmedResult = (status) => recordActivity(null, {
-      type, key: tglId, activity: 'sosmed', actorName: 'Sistem (n8n)',
+      type, key, activity: 'sosmed', actorName: 'Sistem (n8n)',
       description: `Status sosmed: ${status}`, details: { to: status },
     });
 
     const baseUrl = `${req.protocol}://${req.get('host')}`;
-    const sendId = dispatchTracker.createSendId(type, tglId);
+    const sendId = dispatchTracker.createSendId(type, key);
     const callbackUrl = resolveCallbackUrl();
-    dispatchTracker.start(type, tglId, { sendId, waitMs: RENDER_BUDGET_MS + N8N_RESPONSE_TIMEOUT_MS });
+    dispatchTracker.start(type, key, { sendId, waitMs: RENDER_BUDGET_MS + N8N_RESPONSE_TIMEOUT_MS });
     // Hanya ubah status bila pengiriman ini masih yang terakhir (kirim ulang tidak ditimpa proses lama).
-    const isCurrent = () => dispatchTracker.current(type, tglId)?.sendId === sendId;
+    const isCurrent = () => dispatchTracker.current(type, key)?.sendId === sendId;
     const setStatus = (status) => (isCurrent()
-      ? pool.query(`UPDATE ${table} SET status_sosmed = $1 WHERE tgl_id = $2`, [status, tglId])
+      ? pool.query(`UPDATE ${table} SET status_sosmed = $1 WHERE ${keyCol} = $2`, [status, key])
         .then(() => logSosmedResult(status))
       : Promise.resolve());
     let waitingCallback = false;
     (async () => {
       let published;
       try {
-        published = await publishArchiveInfographics({ type, tglId, baseUrl, groupId: chosenGroupId, theme });
+        published = await publishArchiveInfographics({ type, tglId, recordId: isLewotobi ? row.id : undefined, baseUrl, groupId: chosenGroupId, theme });
         if (!published.images.length) throw new Error('Tidak ada slide infografis aktif untuk dikirim');
       } catch (err) {
-        console.error(`[SOSMED] publish ${type} ${tglId}: render/unggah gagal:`, err.message);
+        console.error(`[SOSMED] publish ${type} ${key}: render/unggah gagal:`, err.message);
         return setStatus('ERROR');
       }
       const payload = {
@@ -192,37 +205,37 @@ router.post('/publish', requireAuth, async (req, res) => {
         callback_token: callbackUrl ? dispatchTracker.signSendId(sendId) : null,
       };
       const finalStatus = await sendToN8n(webhookUrl, payload);
-      const cur = dispatchTracker.current(type, tglId);
+      const cur = dispatchTracker.current(type, key);
       if (!cur || cur.sendId !== sendId || cur.done) {
         // Callback sudah masuk lebih dulu (atau ada kirim ulang) → jangan timpa.
-        console.log(`[SOSMED] publish ${type} ${tglId}: response n8n diabaikan (status sudah dari callback / kirim ulang)`);
+        console.log(`[SOSMED] publish ${type} ${key}: response n8n diabaikan (status sudah dari callback / kirim ulang)`);
         return;
       }
       if (finalStatus.pending && callbackUrl) {
         waitingCallback = true;
-        dispatchTracker.extend(type, tglId, sendId, CALLBACK_WAIT_MS);
-        console.log(`[SOSMED] publish ${type} ${tglId}: menunggu callback n8n maks. ${CALLBACK_WAIT_MS / 60000} menit (${finalStatus.detail})`);
+        dispatchTracker.extend(type, key, sendId, CALLBACK_WAIT_MS);
+        console.log(`[SOSMED] publish ${type} ${key}: menunggu callback n8n maks. ${CALLBACK_WAIT_MS / 60000} menit (${finalStatus.detail})`);
         setTimeout(() => {
-          const cur = dispatchTracker.current(type, tglId);
+          const cur = dispatchTracker.current(type, key);
           if (!cur || cur.sendId !== sendId || cur.done) return;
-          dispatchTracker.finish(type, tglId, sendId);
-          pool.query(`UPDATE ${table} SET status_sosmed = 'Belum Dikonfirmasi' WHERE tgl_id = $1 AND status_sosmed = 'Sending'`, [tglId])
+          dispatchTracker.finish(type, key, sendId);
+          pool.query(`UPDATE ${table} SET status_sosmed = 'Belum Dikonfirmasi' WHERE ${keyCol} = $1 AND status_sosmed = 'Sending'`, [key])
             .then(() => {
-              console.log(`[SOSMED] publish ${type} ${tglId}: callback tidak datang → Belum Dikonfirmasi`);
+              console.log(`[SOSMED] publish ${type} ${key}: callback tidak datang → Belum Dikonfirmasi`);
               return logSosmedResult('Belum Dikonfirmasi');
             })
             .catch((err) => console.error('[SOSMED] gagal set Belum Dikonfirmasi:', err.message));
         }, CALLBACK_WAIT_MS).unref();
         return;
       }
-      console.log(`[SOSMED] publish ${type} ${tglId}: ${payload.links.length} link → ${finalStatus.status}${finalStatus.detail ? ` (${finalStatus.detail})` : ''}`);
+      console.log(`[SOSMED] publish ${type} ${key}: ${payload.links.length} link → ${finalStatus.status}${finalStatus.detail ? ` (${finalStatus.detail})` : ''}`);
       await setStatus(finalStatus.status);
     })()
       .catch((err) => {
-        console.error(`[SOSMED] publish ${type} ${tglId} gagal:`, err.message);
+        console.error(`[SOSMED] publish ${type} ${key} gagal:`, err.message);
         return setStatus('ERROR').catch(() => {});
       })
-      .finally(() => { if (!waitingCallback) dispatchTracker.finish(type, tglId, sendId); });
+      .finally(() => { if (!waitingCallback) dispatchTracker.finish(type, key, sendId); });
 
     return res.json({
       status: 'success',
@@ -256,7 +269,10 @@ router.post('/publish-callback', async (req, res) => {
     }
 
     const table = getTableForType(check.type);
-    const result = await pool.query(`UPDATE ${table} SET status_sosmed = $1 WHERE tgl_id = $2`, [status, check.tglId]);
+    const result = await pool.query(
+      `UPDATE ${table} SET status_sosmed = $1 WHERE ${keyColumn(check.type)} = $2 RETURNING to_char(tgl_id, 'YYYY-MM-DD') AS tgl`,
+      [status, check.tglId]
+    );
     if (!result.rowCount) return res.status(404).json({ status: 'error', error: 'Data produk tidak ditemukan.' });
     dispatchTracker.finish(check.type, check.tglId, sendId);
     const pesan = body.pesan || body.message ? String(body.pesan || body.message).slice(0, 300) : null;
@@ -266,7 +282,7 @@ router.post('/publish-callback', async (req, res) => {
       description: `Status sosmed: ${status}${pesan ? ` — ${pesan}` : ''}`, details: { to: status, pesan },
     });
     console.log(`[SOSMED] callback ${check.type} ${check.tglId}: ${status}${pesan ? ` (${pesan})` : ''}`);
-    res.json({ status: 'success', produk: check.type, tanggal: check.tglId, status_sosmed: status });
+    res.json({ status: 'success', produk: check.type, tanggal: result.rows[0].tgl, status_sosmed: status });
   } catch (err) {
     handleRouteError(res, err, 'Gagal memproses callback sosmed');
   }
@@ -283,7 +299,9 @@ router.post('/caption-preview', requireAuth, requireRole('admin'), async (req, r
     const { type, template } = req.body || {};
     if (!SOSMED_PUBLISH_TYPES.has(type)) return res.status(400).json({ status: 'error', error: 'Produk tidak dikenal.' });
     const table = getTableForType(type);
-    const { rows } = await pool.query(`SELECT * FROM ${table} ORDER BY tgl_id DESC LIMIT 1`);
+    const { rows } = await pool.query(type === 'lewotobi'
+      ? `SELECT * FROM ${table} WHERE mode = 'PD' ORDER BY tgl_id DESC, jam_mulai DESC, id DESC LIMIT 1`
+      : `SELECT * FROM ${table} ORDER BY tgl_id DESC LIMIT 1`);
     let row = rows[0];
     let source = 'latest';
     if (!row) {

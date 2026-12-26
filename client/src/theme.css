@@ -1,0 +1,222 @@
+/*
+ * Tema Portal Forecaster. Palet: skill bmkg-key-visual §2.
+ * Kelas warna bawaan Tailwind (slate, emerald, amber, …) dipetakan ke turunan palet BMKG,
+ * lalu tangga yang sama dibalik di mode gelap (class `dark` di <html>, diatur TopNavbar).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Token semantik: bg-surface, text-ink, border-line, dst. */
+  --color-page: #F3F5F8;
+  --color-surface: #FFFFFF;
+  --color-sunken: #F5F7FA;
+  --color-line: #E6E7E8;
+  --color-ink: #182168;
+  --color-ink-soft: #3F5270;
+  --color-accent: #1A499A;
+  --color-tab: #D9E8F6;
+  --color-field: #F1F6FB;
+  --color-field-line: #8CA5C6;
+
+  --color-slate-50: #F3F8FC;
+  --color-slate-100: #E6EFF7;
+  --color-slate-200: #CCDBEB;
+  --color-slate-300: #AABFD8;
+  --color-slate-400: #5F7694;
+  --color-slate-500: #506581;
+  --color-slate-600: #3F5270;
+  --color-slate-700: #2C3C5C;
+  --color-slate-800: #1F2C4E;
+  --color-slate-900: #141B52;
+  --color-slate-950: #0E1440;
+
+  --color-blue-50: #EDF4FB;
+  --color-blue-100: #D9E8F6;
+  --color-blue-200: #B5D3EC;
+  --color-blue-300: #86B9E0;
+  --color-blue-400: #4D99D3;
+  --color-blue-500: #2F78BC;
+  --color-blue-600: #1A499A;
+  --color-blue-700: #163F87;
+  --color-blue-800: #182168;
+  --color-blue-900: #131A55;
+  --color-sky-50: #EDF4FB;
+  --color-sky-100: #D9E8F6;
+  --color-sky-200: #B5D3EC;
+  --color-sky-300: #86B9E0;
+  --color-sky-400: #4D99D3;
+  --color-sky-500: #2F78BC;
+  --color-sky-600: #1F67A8;
+  --color-sky-700: #1A499A;
+  --color-sky-800: #182168;
+  --color-sky-900: #131A55;
+  --color-indigo-50: #EDF4FB;
+  --color-indigo-100: #D9E8F6;
+  --color-indigo-200: #B5D3EC;
+  --color-indigo-500: #2F78BC;
+  --color-indigo-600: #1A499A;
+  --color-indigo-700: #182168;
+  --color-purple-50: #EDF4FB;
+  --color-purple-100: #D9E8F6;
+  --color-purple-200: #B5D3EC;
+  --color-purple-600: #1A499A;
+  --color-purple-700: #182168;
+  --color-purple-800: #131A55;
+
+  --color-emerald-50: #F0F8EA;
+  --color-emerald-100: #E0F0D3;
+  --color-emerald-200: #C1DFA9;
+  --color-emerald-300: #A5D17E;
+  --color-emerald-400: #8DC341;
+  --color-emerald-500: #60A945;
+  --color-emerald-600: #3F7A2C;
+  --color-emerald-700: #356925;
+  --color-emerald-800: #2A541E;
+  --color-emerald-900: #1F4017;
+  --color-green-50: #F0F8EA;
+  --color-green-100: #E0F0D3;
+  --color-green-200: #C1DFA9;
+  --color-green-500: #60A945;
+  --color-green-600: #3F7A2C;
+  --color-green-700: #356925;
+  --color-green-800: #2A541E;
+
+  --color-amber-50: #FFF8E1;
+  --color-amber-100: #FEEFBF;
+  --color-amber-200: #FBDD84;
+  --color-amber-300: #FBCF4D;
+  --color-amber-400: #FAC016;
+  --color-amber-500: #E0A800;
+  --color-amber-600: #8F6500;
+  --color-amber-700: #7A5A00;
+  --color-amber-800: #634800;
+  --color-amber-900: #4A3600;
+  --color-yellow-400: #FAC016;
+  --color-yellow-500: #E0A800;
+
+  --color-orange-50: #FFF3EB;
+  --color-orange-100: #FDE3D2;
+  --color-orange-200: #FBC6A4;
+  --color-orange-500: #F36821;
+  --color-orange-600: #C24E0F;
+  --color-orange-700: #A8410C;
+  --color-orange-800: #84330A;
+
+  --color-red-50: #FDEEEF;
+  --color-red-100: #FBD9DB;
+  --color-red-200: #F5B3B7;
+  --color-red-300: #EE868B;
+  --color-red-400: #E8474F;
+  --color-red-500: #DD101A;
+  --color-red-600: #C60E17;
+  --color-red-700: #A30B13;
+  --color-red-800: #7F0910;
+  --color-red-900: #5C060B;
+  --color-rose-50: #FDEEEF;
+  --color-rose-100: #FBD9DB;
+  --color-rose-200: #F5B3B7;
+  --color-rose-500: #DD101A;
+  --color-rose-600: #C60E17;
+  --color-rose-700: #A30B13;
+}
+
+/* Keping papan jadwal (jam Papan Produksi): dua belahan dengan lipatan di tengah. */
+.flap {
+  background: linear-gradient(180deg, #2A3789 0 49%, #0F1650 49% 52%, #222D7A 52%);
+  border-radius: 0.25rem;
+}
+/* Garis biru → hijau di atas footer (key visual §5). */
+.seam { height: 3px; background: linear-gradient(90deg, #4D99D3, #60A945); }
+
+/* ── Mode gelap ───────────────────────────────────────────────── */
+html.dark {
+  color-scheme: dark;
+  --color-page: #0D1338;
+  --color-surface: #18214F;
+  --color-sunken: #121A44;
+  --color-line: #33427A;
+  --color-ink: #EAF1FB;
+  --color-ink-soft: #B9C9E2;
+  --color-accent: #8FC3EC;
+  --color-tab: #26347A;
+  --color-field: #121A44;
+  --color-field-line: #5B72AC;
+
+  --color-slate-50: #141C49;
+  --color-slate-100: #222D66;
+  --color-slate-200: #33427A;
+  --color-slate-300: #5B72AC;
+  --color-slate-400: #97ABCD;
+  --color-slate-500: #A5B8D6;
+  --color-slate-600: #BCCBE3;
+  --color-slate-700: #D5E0F0;
+  --color-slate-800: #EAF1FB;
+
+  --color-blue-50: #1B2A66;
+  --color-blue-100: #22367C;
+  --color-blue-200: #35509C;
+  --color-sky-50: #1B2A66;
+  --color-sky-100: #22367C;
+  --color-sky-200: #35509C;
+  --color-sky-700: #A9D2F1;
+  --color-sky-900: #CFE5F7;
+  --color-indigo-50: #1B2A66;
+  --color-indigo-200: #35509C;
+  --color-indigo-700: #A9D2F1;
+  --color-purple-50: #1B2A66;
+  --color-purple-100: #22367C;
+  --color-purple-200: #35509C;
+  --color-purple-700: #A9D2F1;
+  --color-emerald-50: #1C3630;
+  --color-emerald-100: #23443A;
+  --color-emerald-200: #3C6B4C;
+  --color-emerald-800: #C5E5A8;
+  --color-amber-50: #38321F;
+  --color-amber-100: #463D1F;
+  --color-amber-200: #7A671F;
+  --color-amber-700: #FBD565;
+  --color-amber-800: #FBDD84;
+  --color-amber-900: #FEEFBF;
+  --color-red-50: #3A1B3B;
+  --color-red-100: #4A1F3D;
+  --color-red-200: #7F2F4B;
+  --color-orange-50: #3A2836;
+  --color-orange-100: #4A3037;
+  --color-yellow-50: #38321F;
+  --color-teal-50: #1C3630;
+  --color-teal-900: #C5E5A8;
+  --color-indigo-950: #EAF1FB;
+  --color-amber-950: #FEEFBF;
+}
+html.dark :is(.bg-white, .bg-white\/60, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95) { background-color: var(--color-surface); }
+html.dark :is(.bg-slate-700, .bg-slate-800) { background-color: #0E1440; }
+html.dark .text-\[\#182168\]:not(.bg-\[\#FAC016\], .from-\[\#FAC016\], .bg-\[\#E7F6DF\]) { color: var(--color-ink); }
+html.dark .text-\[\#1A499A\] { color: var(--color-accent); }
+html.dark :is(.text-\[\#3f7a2c\], .text-\[\#3F7A2C\], .text-\[\#4f8a37\], .text-\[\#60A945\], .text-\[\#24481a\], .text-\[\#2E7D32\]) { color: #B4DB8A; }
+/* Teks di atas panel yang memang gelap. */
+html.dark :is(.text-slate-200, .text-slate-300) { color: #BCCBE3; }
+html.dark :is(.border-slate-700, .border-slate-800) { border-color: var(--color-line); }
+html.dark :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900) { color: var(--color-accent); }
+html.dark :is(.text-emerald-600, .text-emerald-700) { color: #B4DB8A; }
+html.dark :is(.text-\[\#7a5a00\], .text-\[\#7A5A00\], .text-\[\#7F4924\], .text-\[\#6b4f00\], .text-amber-600) { color: #FBD565; }
+html.dark :is(.text-\[\#a8410c\], .text-\[\#c4541a\], .text-\[\#9a3412\]) { color: #F9A066; }
+html.dark :is(.text-\[\#DD101A\], .text-\[\#9b0b12\], .text-red-500, .text-red-600, .text-red-700, .text-red-800, .text-rose-600, .text-rose-700) { color: #FF9CA1; }
+/* Navy di atas latar navy: tombol, tab aktif, dan badge dinaikkan ke biru. Sidebar & papan tetap Deep Navy. */
+html.dark .bg-\[\#182168\]:not(aside, header, section) { background-color: #2A4FA3; }
+html.dark :is(button, a, span).bg-\[\#1A499A\] { background-color: #2A4FA3; }
+html.dark :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) {
+  background-color: var(--color-field);
+  color: var(--color-ink);
+}
+html.dark :is(.bg-\[\#F3F5F8\], .bg-\[\#f5f7f9\]) { background-color: var(--color-page); }
+html.dark :is(.bg-\[\#F5F7FA\], .bg-\[\#F3F5F8\]\/80) { background-color: var(--color-sunken); }
+html.dark :is(.bg-\[\#E6E7E8\]\/50, .bg-\[\#E6E7E8\]\/70) { background-color: var(--color-tab); }
+html.dark .bg-\[\#FFF3D0\] { background-color: #463D1F; }
+html.dark .border-\[\#E6E7E8\]:not(:hover, :focus) { border-color: var(--color-line); }
+html.dark .divide-\[\#E6E7E8\] > * { border-color: var(--color-line); }
+html.dark [class*="text-[#182168]/"]:not([class*="hover:text-[#182168]/"]) { color: var(--color-ink-soft); }
+html.dark label:is([class*="text-[#182168]"], [class*="bg-[#8DC341]"]) { color: var(--color-ink); }
+html.dark .bg-\[\#182168\] .text-\[\#4D99D3\] { color: #9CC8EC; }
+
+/* Dokumen (preview PDF/PNG) selalu terang, apa pun tema portal. */
+html.dark :is(#doc_render_area, .preview-doc-wrapper) { color-scheme: light; color: #000; background: #fff; }

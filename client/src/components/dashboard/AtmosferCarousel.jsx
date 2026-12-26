@@ -300,7 +300,7 @@ export default function AtmosferCarousel({ onIndexChange, isLocked, onConfigLoad
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6 flex flex-col items-center justify-center gap-3 text-[#1A499A] h-[290px]">
+      <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-6 flex flex-col items-center justify-center gap-3 text-[#1A499A] h-[255px]">
         <i className="fas fa-circle-notch fa-spin text-3xl"></i>
         <span className="text-[10px] font-black tracking-widest uppercase text-slate-400">
           Menghubungkan Satelit...
@@ -330,20 +330,17 @@ export default function AtmosferCarousel({ onIndexChange, isLocked, onConfigLoad
           </div>
           <div className="min-w-0">
             <h3 className="text-[15px] font-black text-[#182168] uppercase tracking-widest leading-none mb-1 flex items-center gap-2">
-              <span className="truncate">Dinamika Atmosfer & Radar</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#8DC341]/20 text-[#60A945] uppercase font-black shrink-0">
-                Live
-              </span>
+              <span className="truncate">Dinamika Atmosfer</span>
             </h3>
             <p className="text-[10px] text-slate-500 font-bold tracking-tight leading-none truncate">
-              Menampilkan {visibleCount} dari {slides.length} produk • Klik peta untuk layar penuh
+              {slides.length} produk • Klik peta untuk layar penuh
             </p>
           </div>
         </div>
 
         <div className="relative z-10 flex items-center gap-2 shrink-0">
           {/* Dots */}
-          {canSlide && (
+          {canSlide && visibleCount > 1 && (
             <div className="hidden sm:flex items-center gap-1 mr-1">
               {slides.map((_, idx) => (
                 <button
@@ -408,7 +405,7 @@ export default function AtmosferCarousel({ onIndexChange, isLocked, onConfigLoad
                     setLightboxIndex(slide.actualIndex);
                     setIsFullscreenOpen(true);
                   }}
-                  className="group/item relative bg-white rounded-xl border border-[#E6E7E8] hover:border-[#4D99D3] hover:shadow-md overflow-hidden cursor-zoom-in transition-all flex flex-col h-[225px]"
+                  className="group/item relative bg-white rounded-xl border border-[#E6E7E8] hover:border-[#4D99D3] hover:shadow-md overflow-hidden cursor-zoom-in transition-all flex flex-col h-[190px]"
                 >
                   {/* Top label strip */}
                   <div className="px-2.5 py-1.5 bg-[#182168]/[0.03] border-b border-slate-100 flex items-center justify-between gap-1.5 shrink-0">

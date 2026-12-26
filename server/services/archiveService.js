@@ -70,15 +70,16 @@ const BASE_SQL = `
 `;
 
 // Info Cuaca Lewotobi (migration 034) — hanya digabung bila tabelnya sudah ada.
+// status_sosmed dibaca lewat to_jsonb supaya query tetap jalan sebelum migration 038 (hasilnya NULL).
 const LEWOTOBI_SQL = `
   UNION ALL
   SELECT 'lewotobi', id::text, tgl_id, created_at, forecaster, '',
-         status_qc, NULL, NULL, pdf_file_path, NULL,
+         status_qc, to_jsonb(lw)->>'status_sosmed', NULL, pdf_file_path, NULL,
          jsonb_build_object('mode', mode, 'jamMulai', jam_mulai, 'jamBerakhir', jam_berakhir,
            'level', input_json->>'level', 'cuaca', input_json->>'cuacaText',
            'kecamatan', COALESCE(input_json->'kecamatan', '[]'::jsonb)),
          concat_ws(' ', forecaster, narasi, dampak, 'Lewotobi', CASE WHEN mode = 'PD' THEN 'Cuaca Buruk PD ' || COALESCE(input_json->>'level', '') ELSE 'Normal' END)
-    FROM database_lewotobi
+    FROM database_lewotobi lw
 `;
 
 function baseSql(hasLw) {
@@ -150,7 +151,7 @@ function enrichedSql(hasPal, hasLw) {
         e.user_id AS edited_uid, e.user_name AS edited_name, e.created_at AS edited_at,
         CASE
           WHEN b.type = 'aerodrome' THEN COALESCE(b.lifecycle, 'ACTIVE')
-          WHEN b.type IN ('flight', 'lewotobi') THEN CASE WHEN COALESCE(b.pdf_file_path, '') <> '' THEN 'PDF SIAP' ELSE 'TERSIMPAN' END
+          WHEN b.type = 'flight' OR (b.type = 'lewotobi' AND b.extra->>'mode' <> 'PD') THEN CASE WHEN COALESCE(b.pdf_file_path, '') <> '' THEN 'PDF SIAP' ELSE 'TERSIMPAN' END
           WHEN b.status_sosmed = 'Sending' AND NOT ((b.type || ':' || b.record_key) = ANY($1::text[])) THEN 'Belum Dikonfirmasi'
           ELSE COALESCE(b.status_sosmed, 'Belum Terkirim')
         END AS doc_status,
@@ -276,8 +277,16 @@ async function loadSummaries(items) {
 }
 
 // Bentuk item mengikuti GET /api/dashboard agar aksi lama (preview, PDF, QC, sosmed) tetap bekerja.
+/** Masa berlaku terbitan sudah lewat? Jam berakhir <= jam mulai berarti melewati tengah malam (durasi maks. 3 jam). */
+function lewotobiExpired(tgl, { jamMulai, jamBerakhir }) {
+  const end = Date.parse(`${tgl}T${String(jamBerakhir).replace('.', ':')}:00+08:00`);
+  return end + (jamBerakhir <= jamMulai ? 86400000 : 0) <= Date.now();
+}
+
 function toItem(r, summaries) {
   const x = r.extra || {};
+  // Kirim sosmed: Harian/Mingguan/Bandara dan Lewotobi Cuaca Buruk (PD).
+  const canPublish = HMB.includes(r.type) || (r.type === 'lewotobi' && x.mode === 'PD');
   const base = {
     id: `${r.type}_${r.record_key}`,
     recordKey: r.record_key,
@@ -289,7 +298,9 @@ function toItem(r, summaries) {
     verifikator: r.verifikator || '',
     statusQC: r.qc_status,
     docStatus: r.doc_status,
-    statusSosmed: HMB.includes(r.type) || r.type === 'nowcasting' ? r.doc_status : '-',
+    canPublish,
+    expired: r.type === 'lewotobi' && lewotobiExpired(r.tgl_key, x),
+    statusSosmed: canPublish || r.type === 'nowcasting' ? r.doc_status : '-',
     lifecycleStatus: r.type === 'aerodrome' || r.type === 'flight' ? r.doc_status : r.qc_status,
     pdfUrl: null,
     hasInfographic: false,

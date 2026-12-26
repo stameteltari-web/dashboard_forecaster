@@ -146,6 +146,7 @@ function SosmedPill({ row, onClick, pill }) {
 
 function StatusCell({ row, onApproveQC, onSosmed }) {
   const isHmb = HMB.includes(row.type);
+  const canPublish = isHmb || row.canPublish; // termasuk Lewotobi Cuaca Buruk (PD)
   const pill = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap';
   return (
     <div className="space-y-1">
@@ -166,9 +167,9 @@ function StatusCell({ row, onApproveQC, onSosmed }) {
       </div>
       <div className="flex items-center gap-1.5">
         <span className="w-10 shrink-0 text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">
-          {isHmb || row.type === 'nowcasting' ? 'Sosmed' : 'Dok'}
+          {canPublish || row.type === 'nowcasting' ? 'Sosmed' : 'Dok'}
         </span>
-        {isHmb ? (
+        {canPublish ? (
           <SosmedPill row={row} pill={pill} onClick={() => onSosmed(row)} />
         ) : (
           <span className={`${pill} ${docBadgeClass(row.docStatus)} min-w-0 max-w-[150px] truncate`} title={row.docStatus}>{row.docStatus}</span>
@@ -383,7 +384,7 @@ export default function ArsipTable({
     if (isHmb && row.statusQC !== 'QC PASS') {
       list.push({ label: 'Tandai QC PASS', icon: CheckCircle2, onClick: () => onApproveQC(row) });
     }
-    if (isHmb) {
+    if (isHmb || row.canPublish) {
       const canSend = row.statusQC === 'QC PASS' && !['Terkirim', 'Sending', 'On Process'].includes(row.statusSosmed);
       list.push({
         label: row.statusSosmed === 'ERROR' || row.statusSosmed === 'Belum Dikonfirmasi' ? 'Kirim Ulang ke Sosmed' : 'Kirim ke Sosmed',
@@ -574,6 +575,7 @@ export default function ArsipTable({
               items.map((row) => {
                 const isHmb = HMB.includes(row.type);
                 const canPrint = isHmb ? row.statusQC === 'QC PASS' : !!row.pdfUrl;
+                const downloadLabel = row.type === 'bandara' ? 'Unduh infografis (ZIP)' : 'Unduh PDF';
                 const canEdit = !isHmb || row.statusQC !== 'QC PASS';
                 const date = formatProductDate(row.tglId);
 
@@ -645,7 +647,7 @@ export default function ArsipTable({
                         <IconAction icon={History} label="Riwayat & versi" tone="blue" onClick={() => setHistoryRow(row)} />
                         <IconAction
                           icon={Download}
-                          label={canPrint ? 'Unduh PDF' : isHmb ? 'Unduh PDF (menunggu QC PASS)' : 'PDF belum tersedia'}
+                          label={canPrint ? downloadLabel : isHmb ? `${downloadLabel} — menunggu QC PASS` : 'PDF belum tersedia'}
                           tone="green"
                           disabled={!canPrint}
                           onClick={() => handleDownload(row)}

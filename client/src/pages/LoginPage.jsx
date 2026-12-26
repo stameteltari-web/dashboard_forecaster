@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import LoginFrame from '../components/shared/LoginFrame';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 
 export default function LoginPage() {
@@ -28,13 +29,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#182168] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Decorative BMKG Glow & Supergraphic */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#1A499A]/40 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[40%] h-[40%] bg-[#4D99D3]/25 blur-[100px] rounded-full pointer-events-none" />
-      <SupergraphicPattern position="bottom-right" size="lg" variant="dark" opacity={0.07} />
-      <SupergraphicPattern position="top-left" size="md" variant="dark" opacity={0.05} />
-
+    <LoginFrame background="bg-[#182168]">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 relative z-10 animate-fade-in-up overflow-hidden border border-[#E6E7E8]">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#182168] via-[#4D99D3] to-[#FAC016]" />
         <SupergraphicPattern position="top-right" size="sm" variant="light" opacity={0.04} />
@@ -113,6 +108,6 @@ export default function LoginPage() {
           </button>
         </div>
       </div>
-    </div>
+    </LoginFrame>
   );
 }

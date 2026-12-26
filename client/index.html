@@ -8,11 +8,16 @@
   <meta name="description"
     content="Sistem Portal Forecaster Stasiun Meteorologi Kelas I El Tari Kupang - Peringatan Dini & Prospek Cuaca NTT" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=bmkg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
     rel="stylesheet">
+  <script>
+    // Tema & ukuran huruf dipasang sebelum halaman digambar supaya tidak berkedip (diubah di TopNavbar).
+    document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
+    document.documentElement.style.setProperty('--base-font-size', (localStorage.getItem('global_font_size') || 15) + 'px');
+  </script>
 </head>
 
 <body>
