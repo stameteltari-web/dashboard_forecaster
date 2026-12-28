@@ -5,7 +5,9 @@ import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useFormSession } from '@/hooks/useFormSession';
-import { FormCard, Field, Button, Badge, SegmentedTabs, SessionBanner, fieldClass, PANEL_CLASS } from '@/components/form';
+import { useEditPresence } from '@/hooks/useEditPresence';
+import GtsSendModal from '@/components/modals/GtsSendModal';
+import { FormCard, Field, Button, Badge, SegmentedTabs, SessionBanner, EditPresenceBanner, fieldClass, PANEL_CLASS } from '@/components/form';
 import TafEditor from '@/components/tafValidator/TafEditor';
 import StructureTimeline from '@/components/tafValidator/StructureTimeline';
 import { SummaryBar, IssueList, ContextPanel } from '@/components/tafValidator/TafPanels';
@@ -60,6 +62,7 @@ export default function TafValidatorPage({ embedded = false }) {
   const [activeTokens, setActiveTokens] = useState([]);
   const [bbb, setBbb] = useState(null); // null = ikuti saran server
   const [saving, setSaving] = useState(false);
+  const [gtsOpen, setGtsOpen] = useState(false);
   const textareaRef = useRef(null);
   const reqId = useRef(0);
   // Ambil METAR terbaru dari n8n bila METAR jam penuh terakhir belum ada di Data METAR (GTS mengirim menit 00–03).
@@ -286,7 +289,18 @@ export default function TafValidatorPage({ embedded = false }) {
   // Mode cek TAF terdahulu aktif bila tanggal acuan bukan bulan berjalan / lebih dari 1 hari dari sekarang.
   const archiveMode = Boolean(refDate) && Math.abs(Date.parse(`${refDate}T12:00:00Z`) - now) > 36 * HOUR;
 
+  const presence = useEditPresence({
+    form: 'taf',
+    kunci: `${slot.tanggal}_${slot.jam}`,
+    label: `TAF ${slot.jam}Z tanggal ${slot.tanggal.split('-').reverse().join('-')}`,
+    active: Boolean(sandi.trim()) && icao === 'WATT' && !archiveMode,
+  });
+
   const P = result?.parsed;
+  const nError = result?.summary?.error || 0;
+  const gtsBlocked = !resultFresh || !result?.bulletin
+    ? 'Sandi belum lengkap'
+    : P?.endIso && Date.parse(P.endIso) <= now ? 'Masa berlaku TAF ini sudah lewat' : '';
 
   return (
     <div className="max-w-[1600px] mx-auto p-4 md:p-6 space-y-5">
@@ -297,7 +311,7 @@ export default function TafValidatorPage({ embedded = false }) {
             <span className="w-11 h-11 rounded-xl bg-[#60A945]/15 text-[#3f7a2c] flex items-center justify-center shrink-0"><CheckSquare size={22} /></span>
             <div className="min-w-0">
               <h1 className="font-display text-lg font-bold text-[#182168] leading-tight">TAF Validator</h1>
-              <p className="text-[13px] text-slate-600">Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu (pengiriman di luar portal).</p>
+              <p className="text-[13px] text-slate-600">Validasi sandi TAF sesuai SOP TAF BMKG 2025 dan kirim buletinnya ke GTS.</p>
             </div>
           </div>
           <div className={embedded ? 'flex flex-wrap items-center gap-3' : 'flex flex-col items-end gap-1 text-right'}>
@@ -337,6 +351,7 @@ export default function TafValidatorPage({ embedded = false }) {
       </section>
 
       <SessionBanner restoredAt={formSession.restoredAt} label="draf sandi TAF" onReset={resetAll} />
+      <EditPresenceBanner presence={presence} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start">
         {/* Kolom kiri */}
@@ -416,7 +431,7 @@ export default function TafValidatorPage({ embedded = false }) {
             />
           </FormCard>
 
-          <FormCard title="5. Siap kirim" subtitle="Salin ke GTS/BMKGsatu; pengiriman tetap dari aplikasi resmi" icon={Send}>
+          <FormCard title="5. Siap kirim" subtitle="Kirim ke GTS lewat n8n, atau salin ke BMKGsatu" icon={Send}>
             {result?.normalized ? (
               <div className="space-y-3">
                 <pre className={`${PANEL_CLASS} px-3 py-2.5 font-mono text-[12.5px] font-semibold text-[#182168] whitespace-pre-wrap break-words`}>{bulletinText || result.normalized}</pre>
@@ -428,9 +443,10 @@ export default function TafValidatorPage({ embedded = false }) {
                   </Field>
                 )}
                 <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" icon={Send} onClick={() => setGtsOpen(true)} disabled={Boolean(gtsBlocked)} title={gtsBlocked || undefined}>Kirim ke GTS</Button>
                   <Button variant="secondary" icon={Copy} onClick={() => doCopy('taf')} disabled={!resultFresh}>Salin TAF</Button>
                   <Button variant="secondary" icon={Copy} onClick={() => doCopy('bulletin')} disabled={!resultFresh || !result.bulletin}>Salin Buletin</Button>
-                  <Button variant="primary" icon={Save} onClick={doSave} loading={saving} disabled={!canSave}>Simpan ke Data TAF</Button>
+                  <Button variant="secondary" icon={Save} onClick={doSave} loading={saving} disabled={!canSave}>Simpan ke Data TAF</Button>
                 </div>
                 <p className="text-[12px] text-slate-500">
                   {P?.icao && P.icao !== 'WATT'
@@ -446,6 +462,15 @@ export default function TafValidatorPage({ embedded = false }) {
           </FormCard>
         </div>
       </div>
+      {gtsOpen && bulletinText && (
+        <GtsSendModal
+          title={`${P?.jenis === 'TAF' ? 'TAF' : `TAF ${P?.jenis}`} ${P?.icao}`}
+          buletin={bulletinText}
+          warning={nError > 0 ? `Masih ada ${nError} galat pada sandi ini. Perbaiki dulu, kecuali memang harus dikirim apa adanya.` : ''}
+          send={(force) => api.sendTafGts({ sandi, icao, jenis, bbb: bulletinBbb, allowErrors: nError > 0, force })}
+          onClose={() => setGtsOpen(false)}
+        />
+      )}
     </div>
   );
 }

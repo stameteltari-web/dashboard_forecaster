@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboard } from '@/hooks/useDashboard';
+import { useDataChange } from '@/hooks/useRealtime';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/api/client';
 import { ALL_PRODUCTS, DATABASE_NAV } from '@/components/layout/navConfig';
@@ -170,6 +171,10 @@ export default function DashboardPage() {
   // Dimuat ulang tiap 60 detik dan setiap kali data arsip berubah (setelah QC/kirim sosmed).
   const [prodStatus, setProdStatus] = useState({ loading: true, cards: [], others: [], summary: null, error: '' });
   const [historyRow, setHistoryRow] = useState(null);
+  const [statusTick, setStatusTick] = useState(0);
+  const [contentTick, setContentTick] = useState(0);
+  useDataChange(['taf', 'metar'], () => setStatusTick((n) => n + 1), { includeOwn: true });
+  useDataChange(['konten'], () => setContentTick((n) => n + 1));
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let alive = true;
@@ -179,7 +184,7 @@ export default function DashboardPage() {
     load();
     const interval = setInterval(load, 60000);
     return () => { alive = false; clearInterval(interval); };
-  }, [isAuthenticated, data]);
+  }, [isAuthenticated, data, statusTick]);
 
   useEffect(() => {
     const fetchAuxiliaryData = async () => {
@@ -198,7 +203,7 @@ export default function DashboardPage() {
     fetchAuxiliaryData();
     const interval = setInterval(fetchAuxiliaryData, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [contentTick]);
 
   const sendLog = async (e) => {
     e.preventDefault();

@@ -89,6 +89,12 @@ Pola umum route **[FAKTA]**:
 - `jobQueue.js`: antrean in-memory (konkurensi PDF = 1), status hilang saat restart **[FAKTA]**.
 - `startMetarScheduler()`: `setInterval` 60 detik; sync METAR dari n8n pada jam 00/06/12/18 UTC + offset menit (default 2) bila `metar_auto_sync_enabled` **[FAKTA]**.
 
+### Pembaruan langsung (2026-12-28)
+- `services/realtimeHub.js` + `routes/realtime.js`: Server-Sent Events. Server hanya mengirim pemberitahuan kecil (apa yang berubah, siapa sedang mengedit); data tetap diambil lewat endpoint biasa **[FAKTA]**.
+- Sumber pemberitahuan: `recordActivity` (semua produk), `realtimeMiddleware` untuk TAF/METAR DB, logbook, quick links, dan pengaturan produk (`utils/realtimeEvents.js`), serta sync METAR.
+- Status edit dan 100 perubahan terakhir ada di memori: hilang saat restart, dan hanya untuk satu instance backend.
+- Client: `utils/realtime.js` (satu koneksi per tab, putus bila tab tersembunyi > 1 menit karena browser membatasi ±6 koneksi per alamat), `hooks/useRealtime.js`, `hooks/useEditPresence.js`. Polling 60 detik dashboard tetap jalan sebagai cadangan.
+
 ## 3. Frontend utama (`client/`)
 
 ```mermaid

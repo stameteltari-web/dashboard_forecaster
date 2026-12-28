@@ -259,5 +259,19 @@ stateDiagram-v2
 - `audit_logs` hanya bisa dibaca dari portal; tidak ada tombol hapus atau batas umur data **[FAKTA]**. Kegagalan mencatat tidak membatalkan aksi utama.
 - Password, hash, dan gambar TTD tidak boleh masuk `details`.
 
+## 11d. Edit bersamaan (2026-12-28, permintaan pengguna)
+- Hanya **peringatan**, tidak mengunci: semua akun tetap bisa membuka dan menyimpan **[FAKTA]**.
+- Dianggap sama bila tanggal sama (Harian, Mingguan, Bandara), tanggal + jam sama (Flight Doc, Lewotobi, slot TAF Validator WATT), atau tanggal UTC + jenis sama (Aerodrome).
+- Tab yang tidak disentuh 10 menit tidak lagi dihitung sedang mengedit. Akun yang sama di komputer lain ikut diperingatkan.
+- Bila orang lain menyimpan data yang sedang diedit: auto-save dijeda (Harian, Mingguan, Bandara) dan Simpan meminta konfirmasi sebelum menimpa.
+
+## 11e. Kirim GTS (2026-12-28, permintaan pengguna)
+Sumber: `server/services/gtsService.js` **[FAKTA]**.
+- TAF Validator dan Aerodrome/WS Warning (termasuk CNL) mengirim buletin ke webhook n8n setelah konfirmasi. Tidak ada pengiriman otomatis.
+- Webhook: tabel `webhooks` aktif yang namanya memuat **GTS**; bila memuat juga `TAF` atau `AERODROME`, hanya untuk produk itu. Nama ber-GTS tidak pernah dipakai untuk sosmed, WhatsApp, atau Flight Document.
+- Balasan n8n: `{ "status": "success" | "error", "message": "..." }` (node **Respond to Webhook** di akhir workflow), ditunggu maks. 60 detik. Timeout, gateway error, atau balasan tanpa status = **belum pasti**, tidak dianggap terkirim.
+- Ditolak: masa berlaku sudah lewat, sandi tanpa heading, warning yang sudah dibatalkan/diakhiri. TAF bergalat bisa dikirim setelah peringatan.
+- Buletin yang sama persis meminta konfirmasi sebelum dikirim lagi (dicek dari `audit_logs`), kecuali pengiriman sebelumnya error.
+
 ## 12. Hal yang belum dapat diverifikasi
 - Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

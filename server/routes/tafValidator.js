@@ -1,5 +1,5 @@
 // TAF Validator — validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu.
-// Hanya baca: tidak menyimpan apa pun. Simpan ke Data TAF memakai POST /api/taf-db yang sudah ada.
+// Validasi hanya baca; POST /send-gts mengirim buletin ke GTS lewat webhook n8n. Simpan ke Data TAF memakai POST /api/taf-db yang sudah ada.
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
@@ -7,6 +7,7 @@ const { metarRelation } = require('../services/metarVersions');
 const { handleRouteError } = require('../utils/security');
 const { TAF_AERODROMES, validateTaf, applyContext } = require('../utils/tafValidator');
 const { syncMetarFromN8n } = require('../services/metarSyncService');
+const { sendBulletin, respondGtsError, httpError } = require('../services/gtsService');
 
 const MAX_LEN = 2000;
 const HOUR = 3600000;
@@ -117,6 +118,33 @@ router.post('/validate', requireAuth, async (req, res) => {
     });
   } catch (err) {
     handleRouteError(res, err, 'Gagal memvalidasi TAF');
+  }
+});
+
+// POST /api/taf-validator/send-gts — { sandi, icao, jenis, bbb, allowErrors, force }
+// Buletin dirangkai ulang di server dari hasil validasi, bukan dari teks buletin kiriman browser.
+router.post('/send-gts', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const sandi = typeof b.sandi === 'string' ? b.sandi.slice(0, MAX_LEN) : '';
+    const bbb = String(b.bbb || '').toUpperCase();
+    if (bbb && !/^(AA|CC|RR)[A-X]$/.test(bbb)) throw httpError(400, 'Kelompok BBB tidak valid.');
+    const icao = typeof b.icao === 'string' ? b.icao.trim().toUpperCase().slice(0, 4) : '';
+    const jenis = ['TAF', 'AMD', 'COR'].includes(b.jenis) ? b.jenis : undefined;
+    const r = applyContext(validateTaf(sandi, { nowMs: Date.now(), icao: icao || undefined, jenis }), { metar: null, slotTaf: null });
+    if (!r?.bulletin || !r.parsed) throw httpError(400, 'Sandi TAF belum lengkap: heading buletin tidak bisa dibuat.');
+    if (r.parsed.endIso && Date.parse(r.parsed.endIso) <= Date.now()) throw httpError(400, 'Masa berlaku TAF ini sudah lewat.');
+    if (r.summary.error > 0 && b.allowErrors !== true) {
+      throw httpError(409, `Masih ada ${r.summary.error} galat pada sandi.`, { code: 'ADA_GALAT' });
+    }
+    const { ttaaii, time } = r.bulletin;
+    const buletin = `${ttaaii} ${r.parsed.icao} ${time}${bbb ? ` ${bbb}` : ''}\n${r.normalized}`;
+    res.json(await sendBulletin(req, {
+      action: 'taf.gts_send', produk: 'taf', jenis: r.parsed.jenis === 'TAF' ? 'TAF' : `TAF ${r.parsed.jenis}`,
+      icao: r.parsed.icao, buletin, detail: { galat: r.summary.error }, force: b.force === true,
+    }));
+  } catch (err) {
+    if (!respondGtsError(res, err)) handleRouteError(res, err, 'Gagal mengirim TAF ke GTS');
   }
 });
 

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const pool = require('../db');
+const hub = require('./realtimeHub');
 const { hasVersions } = require('./metarVersions');
 const { formatTanggalUtc, formatJamUtc, parseMetarRecord } = require('./tafVerificationEngine');
 
@@ -134,6 +135,7 @@ async function upsertMetarItems(items, { source = 'N8N_AUTO', triggerType = 'MAN
     );
 
     await client.query('COMMIT');
+    hub.publish({ topic: 'metar' });
     return { fetchedCount: items.length, insertedCount, updatedCount, message, ids };
   } catch (err) {
     await client.query('ROLLBACK');

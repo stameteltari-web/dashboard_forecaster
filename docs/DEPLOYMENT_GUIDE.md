@@ -73,6 +73,7 @@ Di Windows, konversi PDF→PNG memakai paket `pdf-poppler`; di Linux/Docker mema
    - Hasil edit admin kini mengubah file yang ter-track git di server. Cek `git status` sebelum `git pull`.
 3. `docker compose build portal_backend portal_frontend` lalu `docker compose up -d portal_backend portal_frontend`.
 4. Migration hanya bila disetujui. Versi ini membutuhkan `037_metar_versions.sql`: sebelum dijalankan, METAR baru tidak bisa disimpan (sync gagal dengan pesan yang jelas), sedangkan data lama tetap terbaca. `038_lewotobi_sosmed.sql` diperlukan untuk kirim sosmed Lewotobi; sebelum dijalankan, hanya tombol kirim itu yang menolak. Aktifkan juga sakelar sosmed Lewotobi di Admin → Produk Dashboard, dan pastikan workflow n8n mengenali `produk: "lewotobi"`. `039_prakicu_verifikator.sql` diperlukan untuk Prakicu Verifikator; sebelum dijalankan, hanya halaman itu yang menampilkan pemberitahuan.
+   - Kirim GTS (2026-12-28): tambahkan webhook bernama memuat `GTS` di Admin → Webhook Umum (superadmin). Pembaruan langsung memakai Server-Sent Events; bila ada reverse proxy lain di depan port 3001, pastikan `/api/realtime/stream` tidak ditampung (buffering).
 5. Database baru/lain: masukkan slide infografis dari file (`docker compose exec portal_backend node scripts/import-infographics.js --jalankan`, lihat [INFOGRAPHICS.md](INFOGRAPHICS.md) §6). Tanpa ini infografis Harian/Mingguan/Bandara kosong.
 6. Verifikasi `/api/health`, login, dan smoke test (lihat [TESTING_GUIDE.md](TESTING_GUIDE.md)).
 

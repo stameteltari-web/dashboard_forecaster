@@ -17,6 +17,8 @@ import {
 import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
+import { useDataChange } from '@/hooks/useRealtime';
 import CsvImportButton from '@/components/shared/CsvImportButton';
 import { QualityBadge, QualityDetail } from '@/components/shared/QualityScore';
 
@@ -24,6 +26,7 @@ export default function DatabaseMetarPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { forecasters } = useApp();
+  const { showToast } = useToast();
   const isAdmin =
     user?.role === 'admin' ||
     user?.role === 'superadmin' ||
@@ -66,7 +69,8 @@ export default function DatabaseMetarPage() {
       });
       setItems(res.items || []);
       setSyncLogs(res.syncLogs || []);
-      setSelectedIds([]);
+      const ids = new Set((res.items || []).map((i) => i.id));
+      setSelectedIds((prev) => prev.filter((id) => ids.has(id)));
     } catch (err) {
       setError(err.message || 'Gagal memuat database METAR.');
     } finally {
@@ -77,6 +81,8 @@ export default function DatabaseMetarPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useDataChange(['metar'], loadData); // data masuk atau di-assign dari komputer lain
 
   const handleManualSync = async () => {
     setSyncing(true);
@@ -127,10 +133,10 @@ export default function DatabaseMetarPage() {
   const handleSelfAssign = async (id) => {
     try {
       await api.assignMetarObserver(id, { selfAssign: true });
-      setNotice('Observer METAR berhasil di-assign ke akun Anda.');
+      showToast('Observer METAR berhasil di-assign ke akun Anda.', 'success');
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -138,10 +144,10 @@ export default function DatabaseMetarPage() {
     if (!observerId) return;
     try {
       await api.assignMetarObserver(id, { observerId: Number(observerId) });
-      setNotice('Observer METAR berhasil diperbarui.');
+      showToast('Observer METAR berhasil diperbarui.', 'success');
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -149,10 +155,11 @@ export default function DatabaseMetarPage() {
     if (selectedIds.length === 0) return;
     try {
       const res = await api.assignMetarObserverBulk({ ids: selectedIds, selfAssign: true });
-      setNotice(`${res.updatedCount} data METAR berhasil di-assign ke Anda.`);
+      setSelectedIds([]);
+      showToast(`${res.updatedCount} data METAR berhasil di-assign ke Anda.`, 'success');
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -162,7 +169,7 @@ export default function DatabaseMetarPage() {
       await api.deleteMetarDb(id);
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -333,8 +340,8 @@ export default function DatabaseMetarPage() {
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {loading ? (
+            <tbody className={`divide-y divide-slate-100 text-xs transition-opacity ${loading && items.length ? 'opacity-60' : ''}`}>
+              {loading && items.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">Memuat data METAR...</td>
                 </tr>

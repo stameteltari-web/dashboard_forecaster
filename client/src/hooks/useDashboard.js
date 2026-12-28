@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
 import { parseRecalledDailyData, parseRecalledWeeklyData } from '@/utils/wilayahHelpers';
+import { useDataChange } from '@/hooks/useRealtime';
 import { saveBlob } from '@/utils/saveBlob';
 import html2canvas from 'html2canvas';
 
@@ -33,6 +34,11 @@ export function useDashboard() {
   useEffect(() => {
     refreshData();
   }, []);
+
+  // Data produk berubah (dari komputer lain atau proses di server): muat ulang tanpa mengunci tombol.
+  useDataChange(['produk'], () => {
+    api.getDashboardData().then(setData).catch((e) => console.error('Realtime refresh error:', e));
+  }, { includeOwn: true });
 
   // Compute a stable boolean — only changes when pending state actually changes
   const hasPending = useMemo(() => data.some(row =>

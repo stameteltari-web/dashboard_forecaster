@@ -110,7 +110,7 @@ async function resolveWebhookUrl(settingUrl, fallbackPattern, keyword = '') {
   }
   // Fallback 2: Tabel webhooks lama
   const { rows } = await pool.query(
-    "SELECT url FROM webhooks WHERE name ILIKE $1 AND status = 'active' LIMIT 1",
+    "SELECT url FROM webhooks WHERE name ILIKE $1 AND name NOT ILIKE '%gts%' AND status = 'active' LIMIT 1",
     [fallbackPattern]
   );
   return rows.length > 0 ? rows[0].url : '';

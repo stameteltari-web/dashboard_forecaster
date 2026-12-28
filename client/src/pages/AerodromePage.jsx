@@ -28,7 +28,10 @@ import api from '../api/client';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 import { useFormSession } from '../hooks/useFormSession';
-import { SessionBanner } from '../components/form';
+import { useEditPresence } from '../hooks/useEditPresence';
+import { useDataChange } from '../hooks/useRealtime';
+import GtsSendModal from '../components/modals/GtsSendModal';
+import { EditPresenceBanner, SessionBanner } from '../components/form';
 import {
   DEFAULT_STATION,
   DEFAULT_AIRPORT_NAME,
@@ -107,6 +110,24 @@ function createInitialForm(warningType = 'AD_WRNG', forecaster = '') {
   };
 }
 
+/** Hasil pengiriman GTS terakhir (item.gts dari server). */
+function GtsStatus({ gts }) {
+  if (!gts) return null;
+  const [text, cls] = {
+    success: ['GTS success', 'bg-emerald-100 text-emerald-700'],
+    error: ['GTS error', 'bg-red-100 text-red-700'],
+  }[gts.status] || ['GTS belum pasti', 'bg-amber-100 text-amber-700'];
+  const at = new Date(gts.at);
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-display font-bold ${cls}`} title={`Dikirim ${at.toLocaleString('id-ID')}`}>
+      {text} {pad2(at.getUTCHours())}.{pad2(at.getUTCMinutes())} UTC
+    </span>
+  );
+}
+
+const canSendGts = (item, nowMs) => (item.actionType === 'CANCEL' || item.status === 'ACTIVE') && new Date(item.validTo).getTime() > nowMs;
+const gtsTitle = (item) => `${item.warningType === 'WS_WRNG' ? 'WS WRNG' : 'AD WRNG'} #${item.seqNo}${item.actionType === 'CANCEL' ? ' (CNL)' : ''}`;
+
 export default function AerodromePage() {
   const { forecasters } = useApp();
   const { user } = useAuth();
@@ -135,6 +156,7 @@ export default function AerodromePage() {
   const [defaultVerifikator, setDefaultVerifikator] = useState({ name: 'Ni Putu Nonik Prianti, SST.,M.Si', nip: '' });
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [gtsItem, setGtsItem] = useState(null); // peringatan yang akan dikirim ke GTS
 
   // Fetch default Verifikator (Katim Forecaster / Admin config) + Jam OPS from Admin Panel
   useEffect(() => {
@@ -265,6 +287,16 @@ export default function AerodromePage() {
   useEffect(() => {
     fetchWarnings();
   }, [fetchWarnings]);
+
+  useDataChange(['produk'], fetchWarnings); // peringatan dari komputer lain
+
+  const formDateUtc = getUtcDateString(fromUtcInputValue(form.validFromUtc) || new Date());
+  const presence = useEditPresence({
+    form: 'aerodrome',
+    kunci: `${formDateUtc}_${form.warningType}`,
+    label: `${form.warningType === 'WS_WRNG' ? 'WS WRNG' : 'AD WRNG'} tanggal ${formDateUtc.split('-').reverse().join('-')} UTC`,
+    active: touched,
+  });
 
   useEffect(() => {
     const fromDt = fromUtcInputValue(form.validFromUtc);
@@ -533,6 +565,7 @@ export default function AerodromePage() {
         } catch (pdfErr) {
           showToast(`Tersimpan, namun gagal membuat PDF: ${pdfErr.message}`, 'error');
         }
+        if (canSendGts(res.item, Date.now())) setGtsItem(res.item);
       }
 
       setManualOverride(false);
@@ -682,6 +715,12 @@ export default function AerodromePage() {
         restoredAt={formSession.restoredAt}
         label={`${form.warningType === 'WS_WRNG' ? 'WS WRNG' : 'AD WRNG'} No. ${form.seqNo || '-'}`}
         onReset={handleSessionReset}
+      />
+      <EditPresenceBanner
+        presence={presence}
+        onReload={() => fetchNextSeq(form.warningType, formDateUtc)}
+        reloadLabel="Perbarui nomor urut"
+        savedNote="Nomor urut di form mungkin sudah terpakai."
       />
 
       {/* ─── Unified Mode Switcher: AD WRNG vs WS WRNG ───────────────────────── */}
@@ -1366,7 +1405,7 @@ export default function AerodromePage() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E7E8]">
               <span className="text-[11px] text-slate-500">
-                Saat klik <strong>Simpan & Terbitkan</strong>, dokumen PDF resmi akan otomatis diunduh.
+                Saat klik <strong>Simpan & Terbitkan</strong>, dokumen PDF resmi otomatis diunduh, lalu Anda bisa mengirim sandinya ke GTS.
               </span>
               <button
                 type="button"
@@ -1554,6 +1593,15 @@ export default function AerodromePage() {
                     >
                       <FileDown className="w-3 h-3" /> PDF
                     </button>
+                    {canSendGts(item, nowMs) && (
+                      <button
+                        type="button"
+                        onClick={() => setGtsItem(item)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#F36821] hover:bg-orange-600 text-white text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <Send className="w-3 h-3" /> {item.gts?.status === 'success' ? 'Kirim ulang GTS' : 'Kirim GTS'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleStartCancelFromItem(item)}
@@ -1568,6 +1616,7 @@ export default function AerodromePage() {
                     >
                       <Power className="w-3 h-3" /> Akhiri
                     </button>
+                    <GtsStatus gts={item.gts} />
                   </div>
                 </div>
               ))}
@@ -1639,6 +1688,7 @@ export default function AerodromePage() {
                             <CheckCircle2 className="w-3 h-3" /> ENDED
                           </span>
                         )}
+                        {w.gts && <div className="mt-1"><GtsStatus gts={w.gts} /></div>}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 max-w-md break-words whitespace-pre-wrap">
                         {w.icaoMessage}
@@ -1663,6 +1713,17 @@ export default function AerodromePage() {
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
+                        {canSendGts(w, nowMs) && (
+                          <button
+                            type="button"
+                            onClick={() => setGtsItem(w)}
+                            className="p-1.5 text-slate-500 hover:text-[#F36821] ml-1"
+                            title="Kirim ke GTS"
+                            aria-label={`Kirim ${gtsTitle(w)} ke GTS`}
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDeleteWarning(w.id)}
@@ -1680,6 +1741,16 @@ export default function AerodromePage() {
           </div>
         </div>
       </div>
+
+      {gtsItem && (
+        <GtsSendModal
+          title={gtsTitle(gtsItem)}
+          buletin={gtsItem.icaoMessage}
+          send={(force) => api.sendAerodromeGts(gtsItem.id, force)}
+          onDone={fetchWarnings}
+          onClose={() => setGtsItem(null)}
+        />
+      )}
     </main>
   );
 }

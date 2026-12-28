@@ -1,3 +1,5 @@
+import { CLIENT_ID } from '@/utils/clientId';
+
 const API_BASE = '/api';
 
 function getCookie(name) {
@@ -13,6 +15,7 @@ function withSecurityHeaders(options = {}) {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     const csrfToken = getCookie('csrfToken');
     if (csrfToken) headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
+    headers['X-Client-Id'] = CLIENT_ID; // agar tab ini mengenali perubahan yang dibuatnya sendiri
   }
   return { ...options, headers, credentials: 'same-origin' };
 }
@@ -49,6 +52,7 @@ async function fetchWithError(url, options = {}) {
     const err = new Error(body.error || body.message || `HTTP ${res.status}: ${res.statusText}`);
     err.status = res.status;
     err.isUnauthorized = is401;
+    err.data = body;
     throw err;
   }
   return res.json();
@@ -459,6 +463,10 @@ const api = {
   },
   saveTafDb: (payload) => postJSON(`${API_BASE}/taf-db`, payload),
   // TAF Validator (SOP TAF 2025) — hanya baca
+  // keepalive: laporan "selesai mengedit" tetap terkirim saat tab ditutup
+  setEditing: (payload) => fetchWithError(`${API_BASE}/realtime/editing`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+  sendTafGts: (payload) => postJSON(`${API_BASE}/taf-validator/send-gts`, payload),
+  sendAerodromeGts: (id, force) => postJSON(`${API_BASE}/aerodrome/${id}/send-gts`, { force }),
   validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
   syncTafValidatorMetar: () => postJSON(`${API_BASE}/taf-validator/sync-metar`, {}),
   // METAR Validator (Perdeputi BMKG 1/2017) — hanya baca

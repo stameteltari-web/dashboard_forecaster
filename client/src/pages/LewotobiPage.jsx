@@ -7,6 +7,8 @@ import api from '@/api/client';
 import ProductFormLayout from '@/components/shared/ProductFormLayout';
 import { StatusModal } from '@/components/Modals';
 import { useFormSession } from '@/hooks/useFormSession';
+import { useEditPresence } from '@/hooks/useEditPresence';
+import { useDataChange } from '@/hooks/useRealtime';
 import { FormCard, Field, Button, Badge, SegmentedTabs, fieldClass } from '@/components/form';
 import LewotobiMapComposer, { EMPTY_MAP, urlToBaseImage } from '@/components/lewotobi/LewotobiMapComposer';
 import { normalizeName } from '@/utils/geoProject';
@@ -118,6 +120,10 @@ export default function LewotobiPage() {
     }
   }, []);
   useEffect(() => { refreshList(date); }, [date, refreshList]);
+  useDataChange(['produk'], () => refreshList(date));
+  const presence = useEditPresence({
+    form: 'lewotobi', kunci: `${date}_${jamMulai}`, label: `Tanggal ${tglDmy(date)}, ${jamMulai} WITA`, active: !isLocked,
+  });
 
   const patch = (p) => { setInput((prev) => ({ ...prev, ...p })); setIsDirty(true); };
 
@@ -406,6 +412,7 @@ export default function LewotobiPage() {
   const handleSave = async ({ download = false } = {}) => {
     const msg = validate();
     if (msg) { showToast(msg, 'error'); return; }
+    if (editId && !presence.confirmOverwrite()) return;
     setSaving(true);
     try {
       const res = await api.saveLewotobi(await buildPayload());
@@ -541,6 +548,10 @@ export default function LewotobiPage() {
           label: 'Info Cuaca Lewotobi',
           onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         } : null}
+        editPresence={{
+          presence,
+          savedNote: 'Cek daftar terbitan tanggal ini sebelum menyimpan, supaya tidak terbit dua kali.',
+        }}
         extraActions={(
           <>
           <Button variant="secondary" size="sm" icon="fas fa-paste" onClick={() => setTextOpen(true)} disabled={!settings}

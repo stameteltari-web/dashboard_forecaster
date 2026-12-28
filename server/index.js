@@ -96,10 +96,12 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/ai', aiLimiter);
 app.use('/api/taf-verification/ai-summary', aiLimiter);
 app.use('/api/prakicu/baca-gambar', aiLimiter);
+app.use(require('./utils/realtimeEvents').realtimeMiddleware);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/realtime', require('./routes/realtime'));
 app.use('/api/forecasters', require('./routes/forecasters'));
 app.use('/api/daily', require('./routes/daily'));
 app.use('/api/weekly', require('./routes/weekly'));

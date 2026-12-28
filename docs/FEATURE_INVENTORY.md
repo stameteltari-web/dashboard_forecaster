@@ -80,6 +80,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 ### 2.4 Aerodrome Warning & Wind Shear Warning
 - **Form**: tipe (AD_WRNG/WS_WRNG), aksi ISSUE/CANCEL, nomor urut (saran dari `next-seq`), waktu berlaku, fenomena, pesan ICAO, narasi, remark/trend, verifikator (default dari pengaturan produk), diseminasi, catatan jam operasional.
 - **Fitur**: daftar per tanggal/tipe/status, generate & unduh PDF (`aerodrome-warning.ejs`, kop surat sama dengan PDF Harian), pengakhiran (ENDED), hapus.
+- **Kirim GTS** (2026-12-28): ditawarkan setelah Simpan & Terbitkan, dan lewat tombol di Peringatan Aktif serta Riwayat; hasil terakhir tampil sebagai `GTS success` / `GTS error` / `GTS belum pasti`. [BUSINESS_RULES.md](BUSINESS_RULES.md) §11e.
 - **API**: `/api/aerodrome/*`. **Tabel**: `database_aerodrome_warnings`.
 
 ### 2.5 Flight Document
@@ -145,7 +146,7 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Kualitas METAR/SPECI** (2026-12-24): sama untuk Data METAR (skor METAR Validator, **Buka di METAR Validator**). Performa punya pilihan **TAF | METAR**; tab METAR berisi skor, tren bulanan, dan tabel per observer. Rumus: §6c-1.
 
 ### 2.9 TAF Validator (2026-12-15)
-- Memvalidasi sandi TAF **sebelum** dikirim ke GTS/BMKGsatu; pengiriman tetap di luar portal. Acuan: SOP Penyediaan, Penyebaran, dan Verifikasi TAF BMKG 2025. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6b.
+- Memvalidasi sandi TAF **sebelum** dikirim ke GTS/BMKGsatu; sejak 2026-12-28 buletinnya bisa dikirim ke GTS dari portal (**Kirim ke GTS**, webhook n8n; [BUSINESS_RULES.md](BUSINESS_RULES.md) §11e). Acuan: SOP Penyediaan, Penyebaran, dan Verifikasi TAF BMKG 2025. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6b.
 - **Header**: bandara (WATT + 13 bandara tanggung jawab El Tari, Lampiran 22 SOP), jenis TAF/AMD/COR, slot 00/06/12/18 + tanggal UTC, jam UTC, dan jendela kirim slot (mis. 11.00–11.15 UTC untuk TAF 12Z).
 - **Editor**: sandi dinormalkan ke huruf besar; heading GTS (`FTID33 …`) diabaikan. Token bersorot: merah = galat, kuning = peringatan, biru = waktu, oranye = kelompok perubahan. Tombol **Template slot** (TAF/AMD/COR, periode 24 jam), **Rapikan**, **Kosongkan**. Draf disimpan di `useFormSession` (`taf-validator`).
 - **Hasil validasi**: daftar galat/peringatan/info dengan kode aturan + butir SOP, tombol **Lihat di sandi** (menyorot token), **Perbaiki otomatis** untuk pembulatan visibilitas, tanda `=`, dan spasi di dalam periode. Daftar aturan yang lolos dapat dibuka.
@@ -226,6 +227,8 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 - Uji (2026-12-25, database sementara): rekap sama persis dengan kode GAS asli pada 400 bulan data acak; ikon pada dua gambar contoh dikenali 88 dari 88, dan pada versi terkompresinya 343 dari 352 tepat, 9 kosong, tidak ada yang salah. Berkas curah hujan asli dari stasiun belum dicoba.
 
 ## 3. Dashboard & statistik
+- **Pembaruan langsung** (2026-12-28): Papan Produksi, Arsip, logbook, dan quick links berubah sendiri saat ada input dari komputer lain (penanda **Langsung** di judul papan). Baris papan menampilkan siapa yang **sedang mengedit** dan tanggal/jamnya. Data TAF, Data METAR, daftar Aerodrome, dan daftar Lewotobi ikut diperbarui.
+- **Peringatan edit bersamaan** di 6 form produk dan TAF Validator (`EditPresenceBanner`): sedang diedit siapa, dan siapa yang baru menyimpan (**Muat data terbaru** / **Tetap pakai isian saya**). Isi yang belum disimpan tidak terlihat di komputer lain. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §11d.
 - **Kartu Tools** (2026-12-24, `ToolsCard` di bawah jam, perlu login): semua alat berupa kisi ikon; klik = modal (`ToolModal`, hampir selebar layar, penuh di HP), lalu **Buka halaman** = halaman penuh. Ikon alat yang belum jadi lebih redup dan modalnya berisi Under Construction.
   - Modal memakai komponen halaman yang sama (`embedded`), dan draf `useFormSession` berlanjut antara modal dan halaman.
   - Esc, klik di luar, atau ✕ menutup modal; saat peta Helper layar penuh, Esc pertama hanya menutup layar penuh.

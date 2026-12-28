@@ -160,6 +160,20 @@ Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready
 | GET | `/geo` | Auth | Daftar layer `{ layers[], source }` |
 | GET | `/geo/:layer` | Auth | GeoJSON apa adanya (`application/geo+json`, cache 1 hari). Layer: `ntt_kabkota` (22), `ntt_kecamatan` (307). Atribut `adm2_pcode`, `adm2_name`, `adm3_pcode`, `adm3_name`. Sumber BPS (HDX COD-AB), CC BY-IGO. Layer lain → 404. `api.getGeoLayer` |
 
+## Pembaruan langsung & GTS (2026-12-28)
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/realtime/stream?cid=` | Auth | `text/event-stream`. Event `hello` `{ presence[], recent[] }`, `presence` `[{ cid, userId, name, form, kunci, label, since }]`, `change` `{ id, at, topic: produk/taf/metar/konten, form?, kunci?, activity?, cid, by{id,name} }`. Ditutup saat sesi login habis. `utils/realtime.js` |
+| POST | `/realtime/editing` | Auth | `{ cid, form, kunci, label }`, atau `form: null` bila selesai; diulang tiap 60 detik, kedaluwarsa 150 detik. `api.setEditing` |
+| POST | `/taf-validator/send-gts` | Auth | `{ sandi, icao, jenis, bbb, allowErrors?, force? }`; buletin dirangkai server. `api.sendTafGts` |
+| POST | `/aerodrome/:id/send-gts` | Auth | `{ force? }`; memakai sandi tersimpan. `api.sendAerodromeGts` |
+
+Respons kirim GTS: `{ status: success/error/unknown, message, buletin, sentAt }`. 409 `code: SUDAH_DIKIRIM` (+ `last`) atau `ADA_GALAT`; 409 tanpa `code` bila webhook belum diatur. Dicatat `taf.gts_send` / `aerodrome.gts_send`. `GET /aerodrome/list` menambah `gts { status, at }` per item.
+
+Payload ke n8n: `{ send_id, produk: taf/aerodrome, jenis, icao, heading, ttaaii, waktu, bbb, sandi, buletin, pengirim, dikirim_pada }` (`buletin` = heading + baris baru + sandi).
+
+Request non-GET dari client membawa header `X-Client-Id` (pengenal tab).
+
 ## Jadwal & tukar shift
 | Method | Path | Auth |
 |---|---|---|

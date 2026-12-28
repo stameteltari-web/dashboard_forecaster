@@ -7,6 +7,7 @@ import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useFormSession } from '../hooks/useFormSession';
+import { useEditPresence } from '../hooks/useEditPresence';
 import { FormCard, Button } from '../components/form';
 
 import PeriodCard from '../components/bandara/PeriodCard';
@@ -77,6 +78,9 @@ export default function BandaraPage() {
     shouldRestore: (d) => !autoStartState || autoStartState.tglId === d.date,
   });
 
+  // ========== EDIT BERSAMAAN (peringatan, tidak mengunci) ==========
+  const presence = useEditPresence({ form: 'bandara', kunci: date, label: date ? `Tanggal ${date.split('-').reverse().join('-')}` : '', active: !isLocked });
+
   // Auto-save
   const handleAutoSave = useCallback(async () => {
     if (!isAuthenticated || !date || !forecaster) return;
@@ -93,7 +97,7 @@ export default function BandaraPage() {
   const autoSave = useAutoSave({
     onSave: handleAutoSave,
     isDirty,
-    isLocked,
+    isLocked: isLocked || Boolean(presence.saved), // dijeda agar tidak menimpa simpanan orang lain tanpa terlihat
     interval: 30000,
     storageKey: 'autosave-bandara',
   });
@@ -357,6 +361,8 @@ export default function BandaraPage() {
       return;
     }
 
+    if (!presence.confirmOverwrite()) return;
+
     setLoading(true);
     setSaving(download ? 'download' : 'save');
     try {
@@ -445,6 +451,7 @@ export default function BandaraPage() {
           label: date ? `Tanggal ${date}` : '',
           onReset: () => { formSession.clearSession(); resetForm(); setIsLocked(true); },
         }}
+        editPresence={{ presence, onReload: handleStartWork, savedNote: 'Isian Anda belum memuat perubahan itu. Auto-save dijeda, dan menyimpan akan menimpanya.' }}
         onSave={() => handleSimpan()}
         onPreview={() => handlePreview()}
         previewLabel="Preview Infografis"

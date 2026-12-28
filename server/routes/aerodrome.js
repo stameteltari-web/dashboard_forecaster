@@ -8,6 +8,7 @@ const { recordActivity } = require('../utils/productActivity');
 const { requireDate, handleRouteError } = require('../utils/security');
 const { generateAerodromeWarningPDF } = require('../services/pdfService');
 const dashboardProductsService = require('../services/dashboardProductsService');
+const { sendBulletin, respondGtsError, httpError } = require('../services/gtsService');
 
 const WARNING_TYPES = new Set(['AD_WRNG', 'WS_WRNG']);
 const ACTION_TYPES = new Set(['ISSUE', 'CANCEL']);
@@ -110,7 +111,16 @@ router.get('/list', async (req, res) => {
       params
     );
 
-    res.json({ status: 'success', items: rows.map(mapRow) });
+    // Pengiriman GTS terakhir tiap peringatan, dari audit log.
+    const { rows: sends } = rows.length ? await pool.query(
+      `SELECT DISTINCT ON (details->>'id') details->>'id' AS id, details->>'status' AS status, created_at
+         FROM audit_logs WHERE action = 'aerodrome.gts_send' AND details->>'id' = ANY($1)
+        ORDER BY details->>'id', created_at DESC`,
+      [rows.map((r) => String(r.id))]
+    ) : { rows: [] };
+    const gts = Object.fromEntries(sends.map((s) => [s.id, { status: s.status, at: s.created_at }]));
+
+    res.json({ status: 'success', items: rows.map((r) => ({ ...mapRow(r), gts: gts[r.id] || null })) });
   } catch (err) {
     handleRouteError(res, err);
   }
@@ -440,6 +450,37 @@ router.get('/:id/pdf', async (req, res) => {
     res.download(fullPath, path.basename(fullPath));
   } catch (err) {
     handleRouteError(res, err);
+  }
+});
+
+// POST /api/aerodrome/:id/send-gts — { force } kirim sandi tersimpan ke GTS lewat webhook n8n
+router.post('/:id/send-gts', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) throw httpError(400, 'ID tidak valid');
+    const { rows } = await pool.query('SELECT * FROM database_aerodrome_warnings WHERE id = $1', [id]);
+    const w = rows[0];
+    if (!w) throw httpError(404, 'Peringatan tidak ditemukan');
+    const label = w.warning_type === 'WS_WRNG' ? 'WS WRNG' : 'AD WRNG';
+    const cancel = w.action_type === 'CANCEL';
+    if (!cancel && w.status !== 'ACTIVE') throw httpError(409, 'Peringatan ini sudah dibatalkan atau diakhiri.');
+    if (new Date(w.valid_to) <= new Date()) throw httpError(409, 'Masa berlaku peringatan ini sudah lewat.');
+    const buletin = String(w.icao_message).replace(/\r\n?/g, '\n').trim();
+    if (!/^[A-Z]{4}\d{2} [A-Z]{4} \d{6}( [A-Z]{3})?\n\S/.test(buletin)) {
+      throw httpError(400, 'Sandi belum memiliki heading GTS (mis. WOID42 WATT DDHHmm) di baris pertama.');
+    }
+    const result = await sendBulletin(req, {
+      action: 'aerodrome.gts_send', produk: 'aerodrome', jenis: cancel ? `${label} CNL` : label,
+      icao: w.station_icao, buletin, detail: { id }, force: req.body?.force === true,
+    });
+    const hasil = { success: 'success', error: 'error', unknown: 'belum pasti' }[result.status];
+    await recordActivity(req, {
+      type: 'aerodrome', key: id, activity: 'lifecycle',
+      description: `Kirim GTS: ${hasil}. ${result.message}`, details: { gts: result.status },
+    });
+    res.json(result);
+  } catch (err) {
+    if (!respondGtsError(res, err)) handleRouteError(res, err, 'Gagal mengirim peringatan ke GTS');
   }
 });
 

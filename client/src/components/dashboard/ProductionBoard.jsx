@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import Clock from '@/components/shared/Clock';
 import useDismiss from '@/hooks/useDismiss';
+import { useRealtimeState } from '@/hooks/useRealtime';
+import { CLIENT_ID } from '@/utils/clientId';
 
 /**
  * Papan produksi: status semua produk dalam bentuk papan jadwal bandara. Satu baris = satu produk,
@@ -138,7 +140,18 @@ function menuFor(card, row, h) {
   ];
 }
 
-function BoardRow({ card, row, icon, busy, handlers: h }) {
+/** Siapa yang sedang membuka form produk ini, di komputer mana pun. */
+function Editors({ editors }) {
+  if (!editors.length) return null;
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-xs text-accent">
+      <Pencil size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>Sedang diedit: {editors.map((e) => `${e.name} (${e.label})`).join(', ')}</span>
+    </p>
+  );
+}
+
+function BoardRow({ card, row, icon, busy, editors, handlers: h }) {
   const Icon = icon;
   const sev = SEVERITY[card.severity] || SEVERITY.info;
   const action = card.primaryAction;
@@ -192,6 +205,7 @@ function BoardRow({ card, row, icon, busy, handlers: h }) {
             {notes.slice(0, 2).join(' · ')}{notes.length > 2 && ` · +${notes.length - 2} lainnya`}
           </p>
         )}
+        <Editors editors={editors} />
       </div>
 
       <div className="flex items-center justify-end gap-1 @2xl:order-2 @4xl:order-none">
@@ -223,12 +237,20 @@ function Tally({ value, label, dot, text }) {
 }
 
 /** Rangka papan (jam + judul). Tamu melihat rangka yang sama dengan ajakan login di dalamnya. */
-export function BoardFrame({ summary, children }) {
+export function BoardFrame({ summary, online, children }) {
   return (
     <section className="relative flex h-full flex-col rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-ink">Papan Produksi</h2>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <h2 className="font-display text-xl font-bold text-ink">Papan Produksi</h2>
+            {online !== undefined && (
+              <span className="flex items-center gap-1.5 text-xs text-slate-500" title={online ? 'Status berubah sendiri saat ada input dari komputer mana pun' : 'Status tetap diperbarui tiap 60 detik'}>
+                <span className={`size-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
+                {online ? 'Langsung' : 'Menyambung'}
+              </span>
+            )}
+          </div>
           {summary && (
             <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
               <Tally value={summary.action} label="perlu tindakan" dot="bg-amber-500" text="text-amber-700" />
@@ -245,8 +267,9 @@ export function BoardFrame({ summary, children }) {
 }
 
 export default function ProductionBoard({ status, getRow, getIcon, getHandlers, busy, others, onOpenModule }) {
+  const { presence, online } = useRealtimeState();
   return (
-    <BoardFrame summary={status.summary}>
+    <BoardFrame summary={status.summary} online={online}>
       {status.error && <p role="alert" className="border-t border-line px-4 py-3 text-sm text-red-700">{status.error}</p>}
       <div className={`hidden gap-x-5 border-t border-line bg-slate-50 px-4 py-2 font-display text-xs font-semibold text-slate-500 @4xl:grid ${COLS}`} aria-hidden="true">
         <span>Produk</span><span>Tahap atau slot</span><span>Status</span><span>Tindakan</span>
@@ -257,7 +280,7 @@ export default function ProductionBoard({ status, getRow, getIcon, getHandlers, 
         ))}
         {status.cards.map((card) => {
           const row = getRow(card);
-          return <BoardRow key={card.id} card={card} row={row} icon={getIcon(card.id)} busy={busy && !!row} handlers={getHandlers(card, row)} />;
+          return <BoardRow key={card.id} card={card} row={row} icon={getIcon(card.id)} busy={busy && !!row} editors={presence.filter((p) => p.form === card.type && p.cid !== CLIENT_ID)} handlers={getHandlers(card, row)} />;
         })}
       </ul>
       {others.length > 0 && (

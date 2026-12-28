@@ -6,7 +6,8 @@ import PreviewFlightDocModal from '../components/modals/PreviewFlightDocModal';
 import SupergraphicPattern from '../components/shared/SupergraphicPattern';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 import { useFormSession } from '../hooks/useFormSession';
-import { SessionBanner } from '../components/form';
+import { useEditPresence } from '../hooks/useEditPresence';
+import { EditPresenceBanner, SessionBanner } from '../components/form';
 // Slot jam & jendela ±1 jam dipakai bersama dengan kartu status dashboard.
 import { UTC_HOURS, ONE_HOUR_MS, getHourSlotStatus } from '../utils/flightDocSlots';
 
@@ -242,6 +243,12 @@ export default function FlightDocPage() {
         applyRestoredFields(d);
       }
     },
+  });
+  const presence = useEditPresence({
+    form: 'flight',
+    kunci: isDateTimeSelected ? `${tglId}_${jamUtc}` : '',
+    label: `Tanggal ${tglId.split('-').reverse().join('-')}, ${jamUtc} UTC`,
+    active: isDateTimeSelected && !isEditLocked,
   });
   const isFormDisabled = !isDateTimeSelected || isEditLocked;
   const hasIncompleteAssets = assets.length === 0 || assets.some((a) => a.status !== 'ok');
@@ -560,6 +567,7 @@ export default function FlightDocPage() {
 
   /** Simpan isi form ke server dan tandai form sebagai dokumen tersimpan (Mode Edit). */
   const saveDocument = async () => {
+    if (!presence.confirmOverwrite()) throw new Error('Simpan dibatalkan.');
     const payload = buildPayload();
     try {
       const res = await api.saveFlightDoc(payload);
@@ -752,6 +760,7 @@ export default function FlightDocPage() {
         label={isDateTimeSelected ? `${tglId} · ${jamUtc} UTC` : ''}
         onReset={handleResetToNewForm}
       />
+      <EditPresenceBanner presence={presence} onReload={() => loadRecallForDateTime(tglId, jamUtc)} />
 
       {/* Status Banner: Belum pilih tanggal/jam atau Mode Edit / Lock */}
       {!isDateTimeSelected && (

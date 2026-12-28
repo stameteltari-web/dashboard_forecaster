@@ -158,7 +158,7 @@ export default function AdminWebhooks() {
 
       {panelOpen && (
         <AdminFormPanel title={isEditing ? 'Edit Webhook' : 'Tambah Webhook'} onClose={closePanel} onSubmit={handleSubmit} saving={isSaving}>
-          <Field label="Nama" htmlFor="wh-name" required>
+          <Field label="Nama" htmlFor="wh-name" required hint="Untuk kirim TAF & Aerodrome Warning, nama harus memuat GTS. Pakai GTS TAF dan GTS AERODROME bila webhook-nya terpisah.">
             <input id="wh-name" required value={formData.name} onChange={setField('name')} placeholder="Contoh: Grup WhatsApp Staklim" className={fieldClass()} />
           </Field>
           <Field label="URL" htmlFor="wh-url" required>

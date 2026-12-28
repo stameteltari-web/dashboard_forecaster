@@ -17,6 +17,8 @@ import {
 import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
+import { useDataChange } from '@/hooks/useRealtime';
 import CsvImportButton from '@/components/shared/CsvImportButton';
 import { QualityBadge, QualityDetail } from '@/components/shared/QualityScore';
 
@@ -24,6 +26,7 @@ export default function DatabaseTafPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { forecasters } = useApp();
+  const { showToast } = useToast();
   const isAdmin =
     user?.role === 'admin' ||
     user?.role === 'superadmin' ||
@@ -75,6 +78,8 @@ export default function DatabaseTafPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useDataChange(['taf'], loadData); // data masuk atau di-assign dari komputer lain
 
   const handleManualSync = async () => {
     setSyncing(true);
@@ -135,10 +140,10 @@ export default function DatabaseTafPage() {
   const handleSelfAssign = async (id) => {
     try {
       await api.assignTafForecaster(id, { selfAssign: true });
-      setNotice('TAF berhasil di-assign ke akun Anda.');
+      showToast('TAF berhasil di-assign ke akun Anda.', 'success');
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -146,10 +151,10 @@ export default function DatabaseTafPage() {
     if (!forecasterId) return;
     try {
       await api.assignTafForecaster(id, { forecasterId: Number(forecasterId) });
-      setNotice('Forecaster TAF berhasil diperbarui.');
+      showToast('Forecaster TAF berhasil diperbarui.', 'success');
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -159,7 +164,7 @@ export default function DatabaseTafPage() {
       await api.deleteTafDb(id);
       await loadData();
     } catch (err) {
-      setError(err.message);
+      showToast(err.message, 'error');
     }
   };
 
@@ -310,8 +315,8 @@ export default function DatabaseTafPage() {
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {loading ? (
+            <tbody className={`divide-y divide-slate-100 text-xs transition-opacity ${loading && items.length ? 'opacity-60' : ''}`}>
+              {loading && items.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-slate-400 font-semibold">Memuat data TAF...</td>
                 </tr>

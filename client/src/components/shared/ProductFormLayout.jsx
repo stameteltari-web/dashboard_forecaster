@@ -1,6 +1,6 @@
 import React from 'react';
 import FormHeader from './FormHeader';
-import { Button, SessionBanner } from '../form';
+import { Button, EditPresenceBanner, SessionBanner } from '../form';
 
 /**
  * ProductFormLayout — Shared layout for all weather product form pages.
@@ -25,6 +25,9 @@ export default function ProductFormLayout({
 
   // Sesi form di browser (useFormSession): { restoredAt, label, onReset }
   session,
+
+  // Peringatan edit bersamaan: props EditPresenceBanner, { presence: useEditPresence(), onReload, … }
+  editPresence,
 
   // Actions
   onSave,
@@ -77,6 +80,8 @@ export default function ProductFormLayout({
 
       {/* Sesi dipulihkan */}
       {session && <SessionBanner restoredAt={session.restoredAt} label={session.label} onReset={session.onReset} />}
+
+      {editPresence && <EditPresenceBanner {...editPresence} />}
 
       {/* Form Body — locked overlay */}
       <div className={`transition-all duration-300 ${isLocked ? lockClass : ''}`}>

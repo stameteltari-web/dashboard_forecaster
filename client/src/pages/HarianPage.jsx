@@ -6,6 +6,7 @@ import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useFormSession } from '../hooks/useFormSession';
+import { useEditPresence } from '../hooks/useEditPresence';
 import { FormCard, SegmentedTabs, Button } from '../components/form';
 
 import DayTabs from '../components/harian/DayTabs';
@@ -74,6 +75,9 @@ export default function HarianPage() {
   // Status modal
   const [statusModal, setStatusModal] = useState({ open: false, title: '', message: '', showRedirect: false });
 
+  // ========== EDIT BERSAMAAN (peringatan, tidak mengunci) ==========
+  const presence = useEditPresence({ form: 'harian', kunci: date, label: date ? `Tanggal ${date.split('-').reverse().join('-')}` : '', active: !isLocked });
+
   // Auto-save (silent save without modal)
   const handleAutoSave = useCallback(async () => {
     if (!isAuthenticated || !date || !forecaster) return;
@@ -91,7 +95,7 @@ export default function HarianPage() {
   const autoSave = useAutoSave({
     onSave: handleAutoSave,
     isDirty,
-    isLocked,
+    isLocked: isLocked || Boolean(presence.saved), // dijeda agar tidak menimpa simpanan orang lain tanpa terlihat
     interval: 30000,
     storageKey: 'autosave-harian',
   });
@@ -245,6 +249,8 @@ export default function HarianPage() {
       return;
     }
 
+    if (!presence.confirmOverwrite()) return;
+
     // Find forecaster NIP
     const fc = forecasters.find(f => f.name === forecaster);
     const nip = fc?.nip || '';
@@ -345,6 +351,7 @@ export default function HarianPage() {
         isLocked={isLocked}
         autoSave={autoSave}
         session={{ restoredAt: formSession.restoredAt, label: date ? `Tanggal ${date}` : '', onReset: handleSessionReset }}
+        editPresence={{ presence, onReload: handleStartWork, savedNote: 'Isian Anda belum memuat perubahan itu. Auto-save dijeda, dan menyimpan akan menimpanya.' }}
         onPreview={() => setPreviewOpen(true)}
         onSave={handleSave}
         fullWidth

@@ -4,6 +4,7 @@ import MainShell from '@/components/layout/MainShell';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import GlobalLoginModal from '@/components/modals/GlobalLoginModal';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeConnection } from '@/hooks/useRealtime';
 import lazyWithRetry from '@/utils/lazyWithRetry';
 
 // Lazy loaded pages
@@ -81,6 +82,8 @@ function AuthReady({ children }) {
 }
 
 export default function App() {
+  const { user } = useAuth();
+  useRealtimeConnection(user?.id);
   return (
     <div className="bg-[#F3F5F8] text-slate-800 font-sans min-h-screen">
       <GlobalLoginModal />

@@ -2,6 +2,7 @@
 // Pencatatan tidak pernah memblokir aksi utama: kegagalan hanya di-log (pola sama dengan auditLog).
 const pool = require('../db');
 const { TABLE_MAP } = require('./tableHelper');
+const { publishProduct } = require('./realtimeEvents');
 
 const ACTIVITIES = ['create', 'update', 'qc', 'sosmed', 'pdf', 'download', 'lifecycle', 'delete'];
 const CONTENT_ACTIVITIES = ['create', 'update'];
@@ -69,6 +70,7 @@ function actorOf(req, fallbackName) {
  * @param {object} opts - { type, key | row, activity, description, details, snapshotRow, actorName }
  */
 async function recordActivity(req, opts) {
+  publishProduct(req, opts); // dashboard & form lain ikut diperbarui
   try {
     const { type, activity } = opts;
     if (!TABLE_MAP[type] || !ACTIVITIES.includes(activity)) return;
