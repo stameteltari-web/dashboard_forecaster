@@ -9,6 +9,7 @@ Jangan mengubah aturan di bawah tanpa persetujuan pemilik project.
 - Tanggal wajib format `YYYY-MM-DD` (`requireDate`) **[FAKTA]**.
 - Narasi disanitasi: hanya tag `b, strong, i, em, u, br, p, ul, ol, li`; atribut dibuang **[FAKTA]** (`utils/security.js`).
 - Pemisah baris di dalam poin hanya `<br>` (di PDF menjadi poin tersendiri). Baris baru mentah (`\n`) dianggap spasi, sama seperti yang terlihat di editor (`flattenNarrative`, 2026-12-30). Sel cuaca Mingguan tetap memakai `\n` **[FAKTA]**.
+- **Harian**: kalimat yang memuat "waspada" (termasuk waspadai, diwaspadai, kewaspadaan) seharusnya di Himbauan, bukan Dinamika Atmosfer (permintaan pengguna, 2026-12-30). Form hanya memperingatkan dan menawarkan pemindahan; server dan auto-save tidak menolak **[FAKTA]** (`client/src/utils/waspadaNarrative.js`).
 - Nilai default status: `status_qc = 'NEED QC'`, `status_sosmed = 'Belum Terkirim'` **[FAKTA]**.
 - Endpoint `recall` (GET) **tidak memerlukan login** **[FAKTA]**.
 - Recall Harian & Mingguan mengembalikan **array berurutan** (meniru format GAS), bukan objek; client bergantung pada indeks (mis. `data[18]` = status sosmed harian, `data[19]` mingguan) **[FAKTA]** (`SosmedQCModal.jsx`). Mengubah urutan kolom akan merusak client.
@@ -275,6 +276,23 @@ Sumber: `server/services/gtsService.js` **[FAKTA]**.
 - Balasan n8n: `{ "status": "success" | "error", "message": "..." }` (node **Respond to Webhook** di akhir workflow), ditunggu maks. 60 detik. Timeout, gateway error, atau balasan tanpa status = **belum pasti**, tidak dianggap terkirim.
 - Ditolak: masa berlaku sudah lewat, sandi tanpa heading, warning yang sudah dibatalkan/diakhiri. TAF bergalat bisa dikirim setelah peringatan.
 - Buletin yang sama persis meminta konfirmasi sebelum dikirim lagi (dicek dari `audit_logs`), kecuali pengiriman sebelumnya error.
+
+## 11f. Alarm produk (2026-12-30, permintaan pengguna)
+Sumber: `server/services/alarmService.js` **[FAKTA]**. Hanya mengingatkan; tidak mengunci atau mengirim apa pun.
+
+| Produk | Mulai berbunyi | Berhenti sendiri bila | Paling lama |
+|---|---|---|---|
+| Harian, Bandara (H+1) | jam WITA dari admin (bawaan kosong = nonaktif) | QC PASS dan sosmed `Terkirim` atau sedang dikirim; cukup QC PASS bila sosmed produk dimatikan | 24.00 WITA |
+| Mingguan | sama, hanya Selasa dan Jumat | sama | 24.00 WITA |
+| TAF WATT 00/06/12/18Z | 10 menit sebelum jam kirim (22.50/04.50/10.50/16.50 UTC) | TAF slot itu ada di Data TAF, atau Kirim ke GTS berbalas success | alarm slot berikutnya |
+| Flight Document 00/03/06/21 UTC | 30 menit sebelum jam dokumen | dokumen jam itu tersimpan | 1 jam setelah jam dokumen |
+| Lewotobi | masa berlaku terbitan terakhir habis | ada terbitan yang masih berlaku | 3 jam |
+
+- Mute berlaku untuk **satu produk pada satu waktu**, di **browser itu saja** (keputusan pengguna). Waktu berikutnya tetap berbunyi.
+- **Bunyi per akun** (permintaan pengguna): Standar (bawaan), Jam digital, Bel, Lembut, Sirene, atau bunyi sendiri, berlaku untuk semua produk. Volume 30–100% (bawaan 60%); tidak bisa nol supaya alarm tidak mati tanpa disadari **[ASUMSI]**.
+- **Bunyi sendiri**: file MP3/WAV/OGG/M4A maks. 5 MB, minimal 0,5 detik dan terdengar. Browser mengambil 10 detik pertama dan mengubahnya ke WAV mono 22 kHz (maks. ± 430 KB); server menolak format lain. Satu file per akun, unggahan baru mengganti yang lama, dan ikut terhapus bersama akun. Bila file gagal dimuat, alarm memakai bunyi Standar.
+- Berbunyi untuk semua akun yang login; tidak melihat jadwal dinas.
+- Batas "paling lama" untuk Lewotobi dan hari WITA adalah ketentuan portal **[ASUMSI]**.
 
 ## 12. Hal yang belum dapat diverifikasi
 - Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

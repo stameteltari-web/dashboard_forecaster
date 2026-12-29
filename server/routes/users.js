@@ -1,3 +1,4 @@
+const { deleteClip } = require('../services/alarmClip');
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
@@ -153,6 +154,7 @@ router.delete('/:id', requireAuth, requireRole('superadmin', 'admin'), async (re
     }
     const { rows: deleted, rowCount } = await pool.query('DELETE FROM admin_users WHERE id = $1 RETURNING username', [req.params.id]);
     if (rowCount === 0) return res.status(404).json({ error: 'User tidak ditemukan' });
+    await deleteClip(Number(req.params.id));
     await auditLog(req, 'users.delete', { id: req.params.id, username: deleted[0].username });
     res.json({ message: 'Deleted successfully' });
   } catch (err) {

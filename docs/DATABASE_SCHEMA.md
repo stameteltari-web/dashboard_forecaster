@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–039), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–040), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -59,7 +59,7 @@ Relasi **implisit** (tanpa FK) **[FAKTA]**:
 ### 3.1 Pengguna & identitas
 | Tabel | Kolom kunci | Catatan |
 |---|---|---|
-| `admin_users` | `id`, `username` UNIQUE, `password_hash`, `role` (default `admin`), `roles TEXT[]` (default `{forecaster}`), `division` (FORECAST/OBSERVASI/TEKNISI/MANAJEMEN), `team_role` (NONE, KETUA_TIM_FCT, KETUA_TIM_OBS, KETUA_TIM_TEKNISI, KOORBID, KEPALA_STASIUN — nilai terlihat di migration), `display_name`, `avatar_path`, `motto`, `nip`, `ttd_path`, `schedule_order`, `is_active_schedule`, `last_login` | Semua akun (admin & operasional) ada di tabel ini meskipun namanya `admin_users` |
+| `admin_users` | `id`, `username` UNIQUE, `password_hash`, `role` (default `admin`), `roles TEXT[]` (default `{forecaster}`), `division` (FORECAST/OBSERVASI/TEKNISI/MANAJEMEN), `team_role` (NONE, KETUA_TIM_FCT, KETUA_TIM_OBS, KETUA_TIM_TEKNISI, KOORBID, KEPALA_STASIUN — nilai terlihat di migration), `display_name`, `avatar_path`, `motto`, `nip`, `ttd_path`, `schedule_order`, `is_active_schedule`, `last_login`, `alarm_sound JSONB` (bunyi alarm; migration 040, **belum dijalankan**) | Semua akun (admin & operasional) ada di tabel ini meskipun namanya `admin_users` |
 | `forecasters` | `id`, `name`, `nip`, `ttd_path` | Data penanda tangan dokumen/PDF |
 | `audit_logs` | `user_id`, `username`, `action`, `details JSONB`, `ip_address`, `created_at` | Index pada `action`, `created_at` |
 

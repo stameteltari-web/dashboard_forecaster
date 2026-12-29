@@ -18,7 +18,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8005',
-        changeOrigin: true,
+        changeOrigin: false, // Host asli diteruskan agar login dari HP dikenali (corsPolicy.js)
         proxyTimeout: 300000, // 5 minutes
         timeout: 300000,      // 5 minutes
       },

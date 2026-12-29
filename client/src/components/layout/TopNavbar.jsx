@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Menu,
   Bell,
+  BellRing,
   ChevronDown,
   Shield,
   LogOut,
@@ -17,6 +18,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import { ADMIN_HOME_NAV, getActiveRouteMeta } from './navConfig';
+import AlarmSoundModal from '../alarm/AlarmSoundModal';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
 
 export default function TopNavbar({ onOpenMobileMenu }) {
@@ -26,6 +28,7 @@ export default function TopNavbar({ onOpenMobileMenu }) {
 
   const [time, setTime] = useState(() => new Date());
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isAlarmSoundOpen, setIsAlarmSoundOpen] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [tickerCount, setTickerCount] = useState(0);
 
@@ -367,6 +370,17 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                         type="button"
                         onClick={() => {
                           setIsProfileOpen(false);
+                          setIsAlarmSoundOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#182168] hover:bg-[#FAC016]/20 transition-colors"
+                      >
+                        <BellRing size={15} className="text-[#1A499A]" />
+                        Bunyi Alarm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileOpen(false);
                           setLoading(true);
                           logout().finally(() => setLoading(false));
                         }}
@@ -392,6 +406,7 @@ export default function TopNavbar({ onOpenMobileMenu }) {
           )}
         </div>
       </div>
+      {isAlarmSoundOpen && user && <AlarmSoundModal userId={user.id} onClose={() => setIsAlarmSoundOpen(false)} />}
     </header>
   );
 }

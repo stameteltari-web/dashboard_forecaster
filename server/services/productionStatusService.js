@@ -3,7 +3,7 @@
  * Setiap produk punya adapter yang mengembalikan kartu berbentuk seragam:
  *   { id, label, subtitle, target, targetLabel, stage, stageLabel, severity, steps[], alerts[], info[],
  *     primaryAction{key,label}, rowRef{type,tglId}|null, meta{} }
- * severity: danger | warn | info | ok | off. Tidak memakai jam tenggat (keputusan pemilik project, 2026-12-15).
+ * severity: danger | warn | info | ok | off. Tidak memakai jam tenggat (keputusan pemilik project, 2026-12-15); jam alarm ada di alarmService.js.
  * Aturan "Selesai" Harian/Mingguan/Bandara tetap: QC PASS + sosmed Terkirim (BUSINESS_RULES §2).
  */
 const pool = require('../db');
@@ -613,4 +613,7 @@ async function getProductionStatus({ visibleIds } = {}) {
   return { generatedAt: now.toISOString(), today: ctx.today, cards, others: ids.filter((id) => !ADAPTERS[id]), summary };
 }
 
-module.exports = { getProductionStatus, mingguanRequiredWarnings, inOpsHours };
+module.exports = {
+  harianCard, mingguanCard, bandaraCard, witaDateStr, dayOfWeek, MINGGUAN_DAYS, // alarmService
+  getProductionStatus, mingguanRequiredWarnings, inOpsHours,
+};

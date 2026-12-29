@@ -90,6 +90,16 @@ const DEFAULT_PRODUCT_SETTINGS = {
   },
 };
 
+// Alarm jam produk (services/alarmService.js). jam: WITA, kosong = nonaktif. menit: sebelum jam kirim/jam dokumen.
+const ALARM_DEFAULTS = {
+  harian: { jam: '' },
+  mingguan: { jam: '' },
+  bandara: { jam: '' },
+  taf: { enabled: true, menit: 10 },
+  flight: { enabled: true, menit: 30 },
+  lewotobi: { enabled: true },
+};
+
 function getConfig() {
   if (fs.existsSync(CONFIG_FILE)) {
     try {
@@ -100,6 +110,7 @@ function getConfig() {
           ...DEFAULT_PRODUCT_SETTINGS,
           ...(data.productSettings || {}),
         },
+        alarms: { ...ALARM_DEFAULTS, ...(data.alarms || {}) },
       };
     } catch (err) {
       console.error('[Dashboard Products Config] Error reading file:', err.message);
@@ -108,6 +119,7 @@ function getConfig() {
   return {
     visibleIds: DEFAULT_VISIBLE_IDS,
     productSettings: DEFAULT_PRODUCT_SETTINGS,
+    alarms: ALARM_DEFAULTS,
   };
 }
 
@@ -121,7 +133,8 @@ function saveConfig(newConfig) {
     ? { ...current.productSettings, ...newConfig.productSettings }
     : current.productSettings;
 
-  const payload = { visibleIds, productSettings };
+  const alarms = { ...current.alarms, ...(newConfig?.alarms || {}) };
+  const payload = { visibleIds, productSettings, alarms };
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(payload, null, 2), 'utf-8');
   return payload;
 }
@@ -131,4 +144,5 @@ module.exports = {
   saveConfig,
   DEFAULT_VISIBLE_IDS,
   DEFAULT_PRODUCT_SETTINGS,
+  ALARM_DEFAULTS,
 };

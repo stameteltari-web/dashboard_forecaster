@@ -1,12 +1,12 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const express = require('express');
-const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const cookieParser = require('cookie-parser');
 const pool = require('./db');
+const { createCors } = require('./middleware/corsPolicy');
 const { csrfProtection } = require('./middleware/csrfProtection');
 
 if (!process.env.JWT_SECRET) {
@@ -59,13 +59,7 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3001,http:
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean);
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('Not allowed by CORS'));
-  },
-  credentials: true,
-}));
+app.use(createCors(allowedOrigins));
 app.use('/api/pdf', express.json({ limit: '10mb' }));
 app.use('/api/flight-doc', express.json({ limit: '25mb' }));
 app.use('/api/lewotobi', express.json({ limit: '10mb' }));
@@ -84,6 +78,7 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 if (!fs.existsSync(path.join(uploadsDir, 'pdfs'))) fs.mkdirSync(path.join(uploadsDir, 'pdfs'));
 if (!fs.existsSync(path.join(uploadsDir, 'ttd'))) fs.mkdirSync(path.join(uploadsDir, 'ttd'));
 if (!fs.existsSync(path.join(uploadsDir, 'atmos_cache'))) fs.mkdirSync(path.join(uploadsDir, 'atmos_cache'));
+app.use('/uploads/alarm', (req, res) => res.sendStatus(404)); // bunyi alarm pribadi: hanya lewat /api/alarms/sound/file
 app.use('/uploads', express.static(uploadsDir));
 
 // Serve frontend from public/ directory
@@ -102,6 +97,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/realtime', require('./routes/realtime'));
+app.use('/api/alarms', require('./routes/alarms'));
 app.use('/api/forecasters', require('./routes/forecasters'));
 app.use('/api/daily', require('./routes/daily'));
 app.use('/api/weekly', require('./routes/weekly'));
@@ -155,6 +151,7 @@ app.get('*', (req, res) => {
 
 // Error handler
 app.use((err, req, res, next) => {
+  if (err.statusCode === 403) return res.status(403).json({ status: 'error', error: err.message });
   console.error('Server Error:', err);
   res.status(500).json({
     status: 'error',

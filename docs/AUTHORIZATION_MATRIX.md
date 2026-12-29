@@ -34,6 +34,8 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
 | TAF/METAR DB CRUD, rekap kualitas METAR (`GET /metar-db/quality`), sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca kecuali `sync-metar` yang mengisi Data METAR dari n8n), METAR Validator (`/metar-validator/validate`, hanya baca), Met Report Teks & Generator (`/met-report/*`, tidak menyimpan), Get Wxrev (`GET /wxrev`, tidak menyimpan), GenME45 (`/me45`, tidak menyimpan), Metar Doc Generator (`/metar-doc/*`, meng-assign METAR yang belum punya observer) | — | ✔ | ✔ | ✔ |
 | Pembaruan langsung (`/realtime/*`: nama yang sedang mengedit), kirim GTS TAF & Aerodrome (`/taf-validator/send-gts`, `/aerodrome/:id/send-gts`) | — | ✔ | ✔ | ✔ |
+| Alarm produk (`GET /alarms`, hanya baca), bunyi alarm akun sendiri (`/alarms/sound`, `/alarms/sound/file`) | — | ✔ | ✔ | ✔ |
+| Pengaturan alarm produk (`/alarms/settings`) | — | — | ✔ | ✔ |
 | Prakicu Verifikator: rekap, PDF, baca berkas, simpan prakicu (`/prakicu/*`) | — | ✔ (prakicu terkunci setelah curah hujan terisi) | ✔ | ✔ |
 | Prakicu Verifikator: isi & impor curah hujan, hapus prakicu, ubah prakicu yang terkunci | — | hanya `team_role` `KETUA_TIM_FCT` | ✔ | ✔ |
 | Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |

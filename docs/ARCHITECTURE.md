@@ -58,7 +58,7 @@ Struktur:
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |
 | `templates/` | EJS (harian, mingguan, aerodrome-warning, flight-doc, jadwal-dinas, kop-surat), DOCX template, gambar kop/cap/TTD |
-| `migrations/` | 42 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
+| `migrations/` | 43 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
 | `data/geo/` | GeoJSON batas wilayah NTT (kab/kota, kecamatan; BPS via HDX COD-AB) untuk peta interaktif Lewotobi & infografis; dibaca `utils/geoData.js`, disajikan `GET /api/geo/:layer`. Lihat `data/geo/README.md` |
 | `seeds/seed.sql` | Seed awal (forecasters, config_sop, templates, assets) |
 | `scripts/security-smoke-test.js` | Smoke test keamanan via HTTP |
@@ -146,7 +146,7 @@ Detail lengkap: [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md), [API_REFERENCE.md]
 ## 6. Catatan arsitektur & risiko (observasi)
 
 1. Dua file konfigurasi disimpan sebagai JSON, bukan di database:
-   - `server/data_dashboard_products.json` — diedit dari **Admin → Produk Dashboard**: produk yang tampil di dashboard (`visibleIds`), template PDF per produk, mode verifikator, webhook, sosmed on/off, caption sosmed/WA & opsi AI, aset form, jam operasional aerodrome.
+   - `server/data_dashboard_products.json` — diedit dari **Admin → Produk Dashboard**: produk yang tampil di dashboard (`visibleIds`), template PDF per produk, mode verifikator, webhook, sosmed on/off, caption sosmed/WA & opsi AI, aset form, jam operasional aerodrome, jam alarm produk (`alarms`).
    - `server/data_display_config.json` — diedit dari **Admin → Display Manager**: tema, layout, dan widget untuk `client-display`.
    Keduanya ter-track git dan ikut di-COPY ke image. Sejak 2026-12-13 `docker-compose.yaml` mem-bind-mount keduanya dari `server/` di host, sehingga perubahan dari UI admin (termasuk caption sosmed) tidak hilang saat image di-rebuild **[FAKTA]**.
 2. Job queue & status METAR scheduler in-memory; tidak aman untuk multi-instance.

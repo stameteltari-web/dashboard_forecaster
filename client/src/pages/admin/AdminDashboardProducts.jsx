@@ -26,6 +26,7 @@ import { FlightAssetConfigs, FlightDefaultsFields } from '@/components/admin/Fli
 import { flightDefaultsFrom } from '@/utils/flightDocDefaults';
 import AdminTemplates from './AdminTemplates';
 import AdminInfographics from './AdminInfographics';
+import AlarmSettingsPanel from '../../components/admin/AlarmSettingsPanel';
 import NowcastingSettingsPanel from '../../components/admin/NowcastingSettingsPanel';
 import LewotobiSettingsPanel from '../../components/admin/LewotobiSettingsPanel';
 import PhenomenonRulesPanel from '../../components/admin/PhenomenonRulesPanel';
@@ -440,6 +441,7 @@ export default function AdminDashboardProducts() {
           {renderGroup('Produk Utama (Dashboard)', 'bg-[#60A945]', MAIN_PRODUCTS)}
           {renderGroup('Produk & Modul Lainnya', 'bg-[#FAC016]', OTHER_PRODUCTS)}
           {renderGroup('Database TAF & METAR', 'bg-[#4D99D3]', DATABASE_NAV)}
+          <AlarmSettingsPanel />
         </>
       ) : (
       <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-5 space-y-5">

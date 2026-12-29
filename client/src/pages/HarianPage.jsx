@@ -1,7 +1,8 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import api from '../api/client';
 import ProductFormLayout from '../components/shared/ProductFormLayout';
 import { useAutoSave } from '../hooks/useAutoSave';
@@ -11,6 +12,7 @@ import { FormCard, SegmentedTabs, Button } from '../components/form';
 
 import DayTabs from '../components/harian/DayTabs';
 import WarningCategoryGrid from '../components/harian/WarningCategoryGrid';
+import { WaspadaBanner, WaspadaConfirmModal } from '../components/harian/WaspadaNotice';
 import NarrativeList from '../components/editor/NarrativeList';
 import TemplatePickerModal from '../components/modals/TemplatePickerModal';
 import BulkInputModal from '../components/modals/BulkInputModal';
@@ -23,6 +25,7 @@ import {
   buildDailySavePayload,
   parseRecalledDailyData
 } from '../utils/wilayahHelpers';
+import { findWaspada, moveWaspada } from '../utils/waspadaNarrative';
 import { resolveDefaultForecasterName } from '../utils/forecasterDefault';
 
 export default function HarianPage() {
@@ -30,6 +33,7 @@ export default function HarianPage() {
   const location = useLocation();
   const { forecasters, setLoading } = useApp();
   const { user, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
 
   // Form header state
   const [date, setDate] = useState('');
@@ -62,6 +66,10 @@ export default function HarianPage() {
   // Narrative points
   const [dinamikaPoints, setDinamikaPoints] = useState([]);
   const [himbauanPoints, setHimbauanPoints] = useState([]);
+
+  // Kalimat "waspada" di Dinamika Atmosfer seharusnya di Himbauan
+  const waspadaItems = useMemo(() => findWaspada(dinamikaPoints), [dinamikaPoints]);
+  const [waspadaPending, setWaspadaPending] = useState(null); // 'save' | 'preview'
 
   // Template modal
   const [templateModal, setTemplateModal] = useState({ open: false, category: '', target: '' });
@@ -234,7 +242,31 @@ export default function HarianPage() {
     setIsDirty(false);
   };
 
-  const handleSave = async () => {
+  const applyWaspadaMove = () => {
+    const next = moveWaspada(dinamikaPoints, himbauanPoints);
+    setDinamikaPoints(next.dinamikaPoints);
+    setHimbauanPoints(next.himbauanPoints);
+    setIsDirty(true);
+    showToast(`${waspadaItems.length} kalimat dipindahkan ke Himbauan.`, 'success');
+    return next;
+  };
+
+  // Simpan/Preview menunggu keputusan bila masih ada kalimat "waspada" di Dinamika Atmosfer.
+  const runOrAskWaspada = (action) => {
+    if (waspadaItems.length) { setWaspadaPending(action); return; }
+    if (action === 'preview') setPreviewOpen(true);
+    else handleSave();
+  };
+
+  const resolveWaspada = (move) => {
+    const action = waspadaPending;
+    setWaspadaPending(null);
+    const narasi = move ? applyWaspadaMove() : undefined;
+    if (action === 'preview') setPreviewOpen(true);
+    else handleSave(narasi);
+  };
+
+  const handleSave = async (narasi = { dinamikaPoints, himbauanPoints }) => {
     if (!isAuthenticated) {
       window.dispatchEvent(new Event('unauthorized'));
       return;
@@ -260,8 +292,8 @@ export default function HarianPage() {
       forecaster,
       nip,
       checkboxState,
-      dinamikaPoints,
-      himbauanPoints
+      dinamikaPoints: narasi.dinamikaPoints,
+      himbauanPoints: narasi.himbauanPoints
     });
 
     setLoading(true);
@@ -352,8 +384,8 @@ export default function HarianPage() {
         autoSave={autoSave}
         session={{ restoredAt: formSession.restoredAt, label: date ? `Tanggal ${date}` : '', onReset: handleSessionReset }}
         editPresence={{ presence, onReload: handleStartWork, savedNote: 'Isian Anda belum memuat perubahan itu. Auto-save dijeda, dan menyimpan akan menimpanya.' }}
-        onPreview={() => setPreviewOpen(true)}
-        onSave={handleSave}
+        onPreview={() => runOrAskWaspada('preview')}
+        onSave={() => runOrAskWaspada('save')}
         fullWidth
         headerExtra={
           <DayTabs
@@ -407,6 +439,7 @@ export default function HarianPage() {
           {/* Narrative Sections */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
             <FormCard title="Dinamika Atmosfer" icon="fas fa-cloud-sun" tone="info">
+              <WaspadaBanner items={waspadaItems} onMove={applyWaspadaMove} disabled={isLocked} />
               <NarrativeList
                 points={dinamikaPoints}
                 onChange={handleDinamikaChange}
@@ -457,6 +490,16 @@ export default function HarianPage() {
         onApply={handleApplyBulk}
       />
 
+      {waspadaPending && (
+        <WaspadaConfirmModal
+          items={waspadaItems}
+          actionLabel={waspadaPending === 'preview' ? 'Preview' : 'Simpan'}
+          onMove={() => resolveWaspada(true)}
+          onSkip={() => resolveWaspada(false)}
+          onClose={() => setWaspadaPending(null)}
+        />
+      )}
+
       {/* Status Modal */}
       <StatusModal
         isOpen={statusModal.open}
@@ -471,7 +514,7 @@ export default function HarianPage() {
       <PreviewHarianModal
         isOpen={previewOpen}
         onClose={() => setPreviewOpen(false)}
-        onSave={handleSave}
+        onSave={() => handleSave()}
         date={date}
         forecaster={forecaster}
         checkboxState={checkboxState}

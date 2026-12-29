@@ -85,6 +85,16 @@ export const TUTORIAL_GROUPS = [
             gambar: 'arsipAksi',
           },
           {
+            judul: 'Saat alarm produk berbunyi',
+            isi: [
+              'Kotak alarm muncul di bagian bawah halaman mana pun. [[Buka]] membawa Anda ke tempat mengerjakannya, dan alarm berhenti sendiri setelah produknya selesai.',
+              '[[Mute]] mematikan alarm itu saja, hanya di browser Anda. Alarm untuk waktu berikutnya tetap berbunyi.',
+              'Untuk mengganti bunyi atau volumenya, klik nama Anda di kanan atas, lalu [[Bunyi Alarm]]. Pilihan ini hanya untuk akun Anda.',
+              'Untuk memakai bunyi sendiri, klik [[Unggah]] di jendela itu. Boleh MP3, WAV, OGG, atau M4A sampai 5 MB; yang dipakai 10 detik pertama.',
+            ],
+            catatan: { tone: 'info', teks: 'Biarkan tab portal tetap terbuka supaya alarm bisa berbunyi.' },
+          },
+          {
             judul: 'Pakai kartu di sisi kanan',
             isi: [
               '**Tools** membuka alat bantu tanpa meninggalkan Dashboard. Klik [[Buka halaman]] untuk tampilan penuh.',
@@ -94,6 +104,7 @@ export const TUTORIAL_GROUPS = [
         ],
         masalah: [
           { t: 'Apakah halaman perlu dimuat ulang?', j: 'Tidak. Selama ada tanda **Langsung** di judul Papan Produksi, status berubah sendiri saat rekan lain menyimpan.' },
+          { t: 'Alarm muncul, tetapi tidak bersuara', j: 'Setelah halaman dimuat ulang, browser menahan suara sampai Anda mengeklik halaman. Periksa juga volume komputer dan apakah tabnya dibisukan.' },
           { t: 'Ikon pensil di Arsip berubah menjadi gembok', j: 'Dokumen itu sudah QC PASS. Lihat ((qc-sosmed)) untuk mengubahnya.' },
         ],
       },
@@ -143,6 +154,7 @@ export const TUTORIAL_GROUPS = [
             isi: [
               'Klik [[+ Tambah Poin]] untuk mengetik, atau [[CARI TEMPLATE]] untuk memakai template dan poin dari input terakhir.',
               'Teks dari PDF atau Word boleh langsung ditempel. Baris yang terpotong disambung otomatis.',
+              'Bila ada kata "waspada" di Dinamika Atmosfer, muncul peringatan. Klik [[Pindahkan ke Himbauan]] untuk memindahkan kalimatnya.',
             ],
           },
           {

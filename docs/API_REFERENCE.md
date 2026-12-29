@@ -160,6 +160,14 @@ Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready
 | GET | `/geo` | Auth | Daftar layer `{ layers[], source }` |
 | GET | `/geo/:layer` | Auth | GeoJSON apa adanya (`application/geo+json`, cache 1 hari). Layer: `ntt_kabkota` (22), `ntt_kecamatan` (307). Atribut `adm2_pcode`, `adm2_name`, `adm3_pcode`, `adm3_name`. Sumber BPS (HDX COD-AB), CC BY-IGO. Layer lain → 404. `api.getGeoLayer` |
 
+## Alarm produk (2026-12-30)
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/alarms` | Auth | `{ serverNow, items[{ key, product, label, detail, startAt, endAt, link{path,state?} }] }`: alarm yang sedang berbunyi atau mulai dalam 5 menit. Hanya baca. `api.getAlarms` |
+| GET/PUT | `/alarms/sound` | Auth | Bunyi alarm akun sendiri: `{ bunyi: standar/digital/bel/lembut/sirene/sendiri, volume: 30–100, nama? }`. Respons `{ ready, sound, clip }` (`clip` = versi file unggahan atau null); `ready: false` = migration 040 belum dijalankan, tidak tersimpan di server. `api.getAlarmSound`, `api.saveAlarmSound` |
+| GET/PUT | `/alarms/sound/file` | Auth | File bunyi milik akun sendiri. PUT body `audio/wav` (PCM 16-bit mono 22.050 Hz, 0,5–10 detik; lebih besar → 413). `api.getAlarmClip`, `api.uploadAlarmClip` |
+| GET/PUT | `/alarms/settings` | Admin | `{ harian/mingguan/bandara: { jam: 'JJ:MM' atau '' }, taf/flight: { enabled, menit 0–60 }, lewotobi: { enabled } }`, disimpan di `data_dashboard_products.json` (`alarms`). Dicatat `dashboard.alarm.update`. `api.getAlarmSettings`, `api.saveAlarmSettings` |
+
 ## Pembaruan langsung & GTS (2026-12-28)
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
@@ -246,4 +254,4 @@ Semua endpoint `Auth`. Sebelum migration 039, `options` mengembalikan `ready: fa
 | Method | Path | Auth |
 |---|---|---|
 | GET | `/health` | — |
-| GET | `/uploads/*` (static, di luar `/api`) | — (semua file upload dapat diakses publik bila path diketahui) |
+| GET | `/uploads/*` (static, di luar `/api`) | — (kecuali `/uploads/alarm`, selalu 404; semua file upload dapat diakses publik bila path diketahui) |

@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainShell from '@/components/layout/MainShell';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
+import ProductAlarm from '@/components/alarm/ProductAlarm';
 import GlobalLoginModal from '@/components/modals/GlobalLoginModal';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeConnection } from '@/hooks/useRealtime';
@@ -88,6 +89,7 @@ export default function App() {
   return (
     <div className="bg-[#F3F5F8] text-slate-800 font-sans min-h-screen">
       <GlobalLoginModal />
+      {user && <ProductAlarm />}
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>

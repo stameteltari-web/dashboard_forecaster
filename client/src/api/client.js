@@ -150,6 +150,13 @@ const api = {
   renderArchiveInfographic: (payload) => postJSON(`${API_BASE}/dashboard/render-infographic`, payload),
   // Arsip Seluruh Produk: daftar terpaginasi + filter server, riwayat, versi, catat unduhan, ekspor CSV.
   // Kartu "Prioritas & Status Produk" (hanya baca, butuh login).
+  getAlarms: () => fetchWithError(`${API_BASE}/alarms`),
+  getAlarmSound: () => fetchWithError(`${API_BASE}/alarms/sound`),
+  saveAlarmSound: (sound) => fetchWithError(`${API_BASE}/alarms/sound`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sound) }),
+  getAlarmClip: (v) => getForFile(`${API_BASE}/alarms/sound/file?v=${v}`, 'alarm.wav').then((r) => r.blob),
+  uploadAlarmClip: (blob) => fetchWithError(`${API_BASE}/alarms/sound/file`, { method: 'PUT', headers: { 'Content-Type': 'audio/wav' }, body: blob }),
+  getAlarmSettings: () => fetchWithError(`${API_BASE}/alarms/settings`),
+  saveAlarmSettings: (settings) => fetchWithError(`${API_BASE}/alarms/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }),
   getProductionStatus: () => fetchWithError(`${API_BASE}/dashboard/production-status`),
   getArchive: (params = {}) => {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();

@@ -117,6 +117,7 @@ const AUDIT_LABELS = {
   'ticker.delete': 'Menghapus teks berjalan',
   'display.settings.update': 'Mengubah layar display',
   'dashboard.products.update': 'Mengubah Produk Dashboard',
+  'dashboard.alarm.update': 'Mengubah alarm produk',
   'dashboard.products.ejs.update': 'Mengubah template PDF',
   'webhooks.create': 'Menambah webhook',
   'webhooks.update': 'Mengubah webhook',

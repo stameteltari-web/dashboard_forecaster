@@ -42,10 +42,10 @@ function publishProduct(req, { type, row, key, activity }) {
 
 // Route yang tidak lewat recordActivity: diberitahukan setelah respons berhasil.
 const ROUTE_TOPICS = [
-  [/^\/api\/taf-db(\/|$)/, 'taf'],
+  [/^\/api\/(taf-db|taf-validator\/send-gts)(\/|$)/, 'taf'],
   [/^\/api\/(metar-db|metar-doc\/pdf)(\/|$)/, 'metar'],
   [/^\/api\/(logbook|quicklinks)(\/|$)/, 'konten'],
-  [/^\/api\/(dashboard-products|webhook\/callback|sosmed\/(send|status|resume|callback|finalize))(\/|$)/, 'produk'],
+  [/^\/api\/(dashboard-products|alarms\/settings|webhook\/callback|sosmed\/(send|status|resume|callback|finalize))(\/|$)/, 'produk'],
 ];
 
 function realtimeMiddleware(req, res, next) {

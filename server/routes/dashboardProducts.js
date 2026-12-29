@@ -134,7 +134,7 @@ router.post('/', requireAuth, requireRole('admin'), async (req, res) => {
         setting.phenomenonRules = normalizePhenomenonRules(setting.phenomenonRules) || [];
       });
     }
-    const saved = dashboardProductsService.saveConfig(body);
+    const saved = dashboardProductsService.saveConfig({ visibleIds: body.visibleIds, productSettings: body.productSettings });
     await auditLog(req, 'dashboard.products.update', { count: saved.visibleIds.length });
     res.json({ status: 'success', data: saved });
   } catch (err) {
