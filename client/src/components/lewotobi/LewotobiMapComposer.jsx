@@ -10,7 +10,9 @@ import { geometryToPath, labelPoint, normalizeName, project, viewForBbox } from 
  * peta batas wilayah (opacity isi diatur, garis batas selalu 100%), penanda panah & kotak putus-putus.
  * Hasil akhir = JPEG 1600×1200 lewat ref.exportImage() → dipakai sebagai gambar PDF.
  *
- * value (disimpan di input.map): { view{x,y,s}|null, base{x,y,w,opacity}|null, fillOpacity, showMap, showLabels, annotations[] }
+ * Setelah ada layer bawah, tampilannya dipilih (TAMPILAN): gambar unggahan saja, overlay, atau peta bawaan saja.
+ *
+ * value (disimpan di input.map): { view{x,y,s}|null, base{x,y,w,opacity}|null, tampilan, fillOpacity, showMap, showLabels, annotations[] }
  * Koordinat view/base/annotations dalam satuan proyeksi (utils/geoProject.js) → ikut peta saat digeser/zoom.
  */
 export const MAP_W = 1200;
@@ -33,7 +35,20 @@ const COLORS = [
   { id: '#F36821', label: 'Oranye' },
 ];
 
-export const EMPTY_MAP = { view: null, base: null, fillOpacity: 1, showMap: true, showLabels: false, annotations: [] };
+export const EMPTY_MAP = { view: null, base: null, tampilan: 'overlay', fillOpacity: 1, showMap: true, showLabels: false, annotations: [] };
+
+export const TAMPILAN = [
+  { id: 'upload', label: 'Peta Upload', icon: 'fas fa-image', info: 'Hanya gambar yang diunggah dan penanda. Batas wilayah, simbol gunung, skala, dan legenda portal tidak ikut.' },
+  { id: 'overlay', label: 'Overlay', icon: 'fas fa-layer-group', info: 'Peta batas wilayah ditumpuk di atas gambar yang diunggah.' },
+  { id: 'bawaan', label: 'Peta Lokasi Bawaan', icon: 'fas fa-map', info: 'Hanya peta lokasi portal. Gambar yang diunggah tetap tersimpan, tetapi tidak dimuat.' },
+];
+
+/** Tampilan yang berlaku. Tanpa gambar unggahan selalu peta bawaan; terbitan lama ditentukan dari showMap. */
+export function tampilanOf(map, baseImage) {
+  if (!baseImage) return 'bawaan';
+  if (map?.showMap === false) return 'upload';
+  return map?.tampilan === 'bawaan' ? 'bawaan' : 'overlay';
+}
 
 let mapCache = null;
 function loadMapData() {
@@ -165,8 +180,10 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
   const multiLevel = mode === 'PD' && levelGroups.length > 1;
   const levelByKey = useMemo(() => new Map(levelGroups.flatMap((g) => g.kecamatan.map((k) => [normalizeName(k), g.level]))), [levelGroups]);
   const colorOf = (k) => (multiLevel ? LEVEL_COLOR[levelByKey.get(k.key) || levelByKey.get(k.keyBps)] || selColor : selColor);
-  const fillOp = state.fillOpacity ?? 1;
-  const base = baseImage && state.base ? state.base : null;
+  const tampilan = tampilanOf(state, baseImage);
+  const uploadOnly = tampilan === 'upload';
+  const fillOp = baseImage && tampilan === 'bawaan' ? 1 : (state.fillOpacity ?? 1);
+  const base = baseImage && state.base && tampilan !== 'bawaan' ? state.base : null;
   const baseH = base ? base.w * (baseImage.h / baseImage.w) : 0;
 
   // ── Layer bawah ─────────────────────────────────────────────────────
@@ -183,6 +200,28 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
     }
     return { x: pos.x, y: pos.y, w: pos.w, opacity: stateRef.current.base?.opacity ?? 1 };
   }, []);
+
+  /** Bingkai peta yang memuat seluruh gambar unggahan (mode Peta Upload). */
+  const frameBase = useCallback((b, img) => {
+    const h = b.w * (img.h / img.w);
+    return { x: b.x + b.w / 2, y: b.y + h / 2, s: Math.min(MAP_W / b.w, MAP_H / h) };
+  }, []);
+
+  // Posisi peta sebelum masuk mode Peta Upload, dikembalikan saat keluar.
+  const mapViewRef = useRef(null);
+  const pickTampilan = (id) => {
+    if (id === tampilan) return;
+    const patch = { tampilan: id, showMap: id !== 'upload' };
+    if (id === 'upload') {
+      mapViewRef.current = viewRef.current;
+      const b = stateRef.current.base || placeBase(baseImage, 'fit');
+      Object.assign(patch, { base: b, view: frameBase(b, baseImage) });
+    } else if (uploadOnly) {
+      patch.view = mapViewRef.current;
+    }
+    commit(patch);
+    setTool('peta');
+  };
 
   const loadFile = useCallback(async (file) => {
     setError('');
@@ -202,23 +241,29 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
       const img = { src: cv.toDataURL('image/jpeg', 0.9), w: cv.width, h: cv.height };
       onBaseImageChange(img, { isNew: true });
       const cur = stateRef.current;
+      const pos = placeBase(img, readSavedBase() ? 'saved' : 'fit');
+      const keepUpload = Boolean(cur.base) && cur.showMap === false; // mengganti gambar tidak mengubah pilihan Peta Upload
       commit({
-        base: placeBase(img, readSavedBase() ? 'saved' : 'fit'),
+        base: pos,
         fillOpacity: cur.base || (cur.fillOpacity ?? 1) < 1 ? (cur.fillOpacity ?? 1) : 0.3,
-        showMap: true,
+        tampilan: keepUpload ? 'upload' : 'overlay',
+        showMap: !keepUpload,
+        ...(keepUpload ? { view: frameBase(pos, img) } : {}),
       });
-      setTool('base');
+      setTool(keepUpload ? 'peta' : 'base');
     } catch {
       setError('Gambar tidak dapat dibaca.');
     } finally {
       URL.revokeObjectURL(url);
     }
-  }, [commit, onBaseImageChange, placeBase]);
+  }, [commit, onBaseImageChange, placeBase, frameBase]);
 
   // Layer bawah tanpa posisi (terbitan lama / dimuat dari server) → paskan ke tampilan peta.
   useEffect(() => {
-    if (data && baseImage && !stateRef.current.base) commit({ base: placeBase(baseImage, 'fit') });
-  }, [data, baseImage, commit, placeBase]);
+    if (!data || !baseImage || stateRef.current.base) return;
+    const pos = placeBase(baseImage, 'fit');
+    commit({ base: pos, ...(stateRef.current.showMap === false ? { view: frameBase(pos, baseImage) } : {}) });
+  }, [data, baseImage, commit, placeBase, frameBase]);
 
   // Tempel (Ctrl+V) di mana saja selama form terbuka.
   useEffect(() => {
@@ -440,7 +485,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
   const anns = state.annotations || [];
   const hasArrow = anns.some((a) => a.type === 'arrow');
   const hasRect = anns.some((a) => a.type === 'rect');
-  const legend = [
+  const legend = uploadOnly ? [] : [
     ...(multiLevel ? levelGroups.map((g) => ({ kind: 'fill', color: LEVEL_COLOR[g.level], text: `Wilayah ${titleLevel(g.level)}` })) : []),
     !multiLevel && selected.length ? { kind: 'fill', color: selColor, text: mode === 'PD' ? `Wilayah terdampak${level ? ` (${titleLevel(level)})` : ''}` : 'Kecamatan yang disebut' } : null,
     { kind: 'volcano', text: 'G. Lewotobi Laki-Laki' },
@@ -456,7 +501,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
 
   const toolItems = [
     { id: 'peta', label: 'Geser & pilih', icon: 'fas fa-hand-paper' },
-    { id: 'base', label: 'Atur layer bawah', icon: 'fas fa-layer-group' },
+    ...(tampilan === 'overlay' ? [{ id: 'base', label: 'Atur layer bawah', icon: 'fas fa-layer-group' }] : []),
     { id: 'arrow', label: 'Panah', icon: 'fas fa-long-arrow-alt-right' },
     { id: 'rect', label: 'Kotak', icon: 'far fa-square' },
   ];
@@ -468,7 +513,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
         <div className="flex items-center gap-1" role="group" aria-label="Zoom peta">
           <Button variant="secondary" size="sm" icon="fas fa-search-plus" aria-label="Perbesar peta" title="Perbesar" onClick={() => zoomView(1.25)} disabled={disabled || !data} />
           <Button variant="secondary" size="sm" icon="fas fa-search-minus" aria-label="Perkecil peta" title="Perkecil" onClick={() => zoomView(0.8)} disabled={disabled || !data} />
-          <Button variant="secondary" size="sm" icon="fas fa-compress-arrows-alt" aria-label="Tampilan bawaan" title="Tampilan bawaan" onClick={() => commit({ view: defaultView })} disabled={disabled || !data} />
+          <Button variant="secondary" size="sm" icon="fas fa-compress-arrows-alt" aria-label="Tampilan bawaan" title="Tampilan bawaan" onClick={() => commit({ view: uploadOnly && base ? frameBase(base, baseImage) : defaultView })} disabled={disabled || !data} />
         </div>
       </div>
 
@@ -481,6 +526,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
         </Button>
         {baseImage ? (
           <>
+            {tampilan === 'overlay' && (<>
             <Button variant="ghost" size="sm" icon="fas fa-history" disabled={disabled || !hasSavedPos}
               title="Posisi & skala layer bawah terakhir (screenshot dari sumber yang sama)"
               onClick={() => commit({ base: placeBase(baseImage, 'saved') })}>Pakai posisi terakhir</Button>
@@ -493,13 +539,24 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
               <input type="range" min="0" max="100" value={Math.round((state.base?.opacity ?? 1) * 100)} disabled={disabled}
                 onChange={(e) => commit({ base: { ...state.base, opacity: Number(e.target.value) / 100 } })} className="w-24 accent-[#1A499A]" aria-label="Opacity layer bawah" />
             </label>
+            </>)}
             <Button variant="ghost" size="sm" icon="fas fa-trash" disabled={disabled}
-              onClick={() => { onBaseImageChange(null, { isNew: false }); commit({ base: null, fillOpacity: 1, showMap: true }); if (tool === 'base') setTool('peta'); }}>Hapus</Button>
+              onClick={() => { onBaseImageChange(null, { isNew: false }); commit({ base: null, fillOpacity: 1, tampilan: 'overlay', showMap: true, ...(uploadOnly ? { view: mapViewRef.current } : {}) }); setTool('peta'); }}>Hapus</Button>
           </>
         ) : (
           <span className="text-xs text-slate-600">Tempel (Ctrl+V) atau unggah screenshot radar / citra satelit. Tanpa layer bawah, peta dipakai apa adanya.</span>
         )}
       </div>
+
+      {baseImage && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="font-display text-xs font-semibold text-[#182168]">Tampilan peta</span>
+          <div className={disabled ? 'pointer-events-none opacity-60' : ''}>
+            <SegmentedTabs size="sm" value={tampilan} onChange={(id) => !disabled && pickTampilan(id)} items={TAMPILAN} />
+          </div>
+          <p className="text-xs text-slate-600">{TAMPILAN.find((t) => t.id === tampilan).info}</p>
+        </div>
+      )}
 
       {(loadError || error) && <p className="text-sm font-semibold text-[#DD101A]">{loadError || error}</p>}
 
@@ -520,13 +577,13 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
             onPointerLeave={() => !dragRef.current && setHover(null)}
             onKeyDown={onKeyDown}
           >
-            <rect x="0" y="0" width={MAP_W} height={MAP_H} fill={SEA} />
+            <rect x="0" y="0" width={MAP_W} height={MAP_H} fill={uploadOnly ? '#FFFFFF' : SEA} />
             <g transform={`translate(${tx} ${ty}) scale(${s})`}>
               {base && (
                 <image href={baseImage.src} x={base.x} y={base.y} width={base.w} height={baseH}
-                  opacity={base.opacity ?? 1} preserveAspectRatio="none" />
+                  opacity={uploadOnly ? 1 : (base.opacity ?? 1)} preserveAspectRatio="none" />
               )}
-              {geo && state.showMap !== false && (
+              {geo && !uploadOnly && (
                 <>
                   <g fill={LAND} fillOpacity={fillOp} stroke="none">
                     {geo.kab.map((k) => <path key={`kf-${k.name}`} d={k.d} />)}
@@ -553,7 +610,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
                   ))}
                 </>
               )}
-              {geo && (
+              {geo && !uploadOnly && (
                 <g pointerEvents="none">
                   <polygon
                     points={`${geo.volcano[0]},${geo.volcano[1] - 13 / s} ${geo.volcano[0] - 12 / s},${geo.volcano[1] + 9 / s} ${geo.volcano[0] + 12 / s},${geo.volcano[1] + 9 / s}`}
@@ -578,6 +635,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
             </g>
 
             {/* Elemen tetap (koordinat layar): mata angin, skala, legenda, atribusi. */}
+            {!uploadOnly && (
             <g fontFamily="Arial, Helvetica, sans-serif" pointerEvents="none">
               <g transform={`translate(${MAP_W - 52} 56)`}>
                 <circle r="30" fill="#FFFFFF" fillOpacity="0.85" stroke="#182168" strokeWidth="1.5" />
@@ -607,6 +665,7 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
                 </g>
               )}
             </g>
+            )}
             {!data && !loadError && (
               <text x={MAP_W / 2} y={MAP_H / 2} fontSize="22" textAnchor="middle" fill="#4A5568" data-ui="loading">Memuat peta…</text>
             )}
@@ -616,6 +675,8 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
               ? <>Kec. <strong>{hover}</strong> — klik untuk memilih/melepas</>
               : tool === 'base'
                 ? 'Seret = geser layer bawah · roda mouse / tombol ± = skala · panah keyboard = geser halus (Shift = 10×)'
+                : tool === 'peta' && uploadOnly
+                  ? 'Seret = geser gambar · roda mouse = zoom · seret penanda = pindahkan · pilih kecamatan lewat daftar'
                 : tool === 'peta'
                   ? 'Seret = geser peta · roda mouse = zoom · klik kecamatan = pilih/lepas · seret penanda = pindahkan'
                   : 'Seret di peta untuk menggambar penanda'}
@@ -623,24 +684,23 @@ const LewotobiMapComposer = forwardRef(function LewotobiMapComposer({
         </div>
 
         <div className="space-y-3">
+          {!uploadOnly && (
           <div className="space-y-2 rounded-xl border border-[#E6E7E8] p-3">
-            <label className="flex items-center gap-2 text-sm text-[#182168]">
-              <input type="checkbox" checked={state.showMap !== false} disabled={disabled}
-                onChange={(e) => commit({ showMap: e.target.checked })} className="h-4 w-4 accent-[#1A499A]" />
-              Tampilkan peta batas wilayah
-            </label>
+            {!(baseImage && tampilan === 'bawaan') && (
             <label className="block text-xs text-[#182168]">
               <span className="font-display font-semibold">Opacity isi peta: {Math.round(fillOp * 100)}%</span>
-              <input type="range" min="0" max="100" value={Math.round(fillOp * 100)} disabled={disabled || state.showMap === false}
+              <input type="range" min="0" max="100" value={Math.round(fillOp * 100)} disabled={disabled}
                 onChange={(e) => commit({ fillOpacity: Number(e.target.value) / 100 })} className="mt-1 w-full accent-[#1A499A]" aria-label="Opacity isi peta" />
               <span className="text-slate-500">Garis batas tetap 100%.</span>
             </label>
+            )}
             <label className="flex items-center gap-2 text-sm text-[#182168]">
-              <input type="checkbox" checked={Boolean(state.showLabels)} disabled={disabled || state.showMap === false}
+              <input type="checkbox" checked={Boolean(state.showLabels)} disabled={disabled}
                 onChange={(e) => commit({ showLabels: e.target.checked })} className="h-4 w-4 accent-[#1A499A]" />
               Label semua kecamatan
             </label>
           </div>
+          )}
 
           <div className="space-y-2 rounded-xl border border-[#E6E7E8] p-3">
             <p className="font-display text-xs font-semibold text-[#182168]">Penanda</p>

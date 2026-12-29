@@ -119,6 +119,8 @@ function normalizeMap(m) {
       : null,
     fillOpacity: clampNum(m.fillOpacity, 0, 1, 1),
     showMap: m.showMap !== false,
+    // upload = gambar unggahan saja, overlay = peta di atas gambar, bawaan = peta portal saja (gambar tetap disimpan)
+    tampilan: m.showMap === false ? 'upload' : m.tampilan === 'bawaan' ? 'bawaan' : 'overlay',
     showLabels: Boolean(m.showLabels),
     annotations,
     basePath: '',

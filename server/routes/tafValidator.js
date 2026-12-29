@@ -5,15 +5,17 @@ const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const { metarRelation } = require('../services/metarVersions');
 const { handleRouteError } = require('../utils/security');
-const { TAF_AERODROMES, validateTaf, applyContext } = require('../utils/tafValidator');
-const { syncMetarFromN8n } = require('../services/metarSyncService');
+const { TAF_AERODROMES, AERODROME_BY_ICAO, validateTaf, applyContext } = require('../utils/tafValidator');
+const { syncMetarFromN8n, fetchStationMetar } = require('../services/metarSyncService');
 const { sendBulletin, respondGtsError, httpError } = require('../services/gtsService');
 
 const MAX_LEN = 2000;
 const HOUR = 3600000;
 // Ambil METAR terbaru dari n8n paling sering sekali per 45 detik (semua pengguna), agar validasi otomatis tidak membanjiri n8n.
 const METAR_SYNC_MIN_GAP = 45000;
-let lastMetarSync = { at: 0, promise: null, result: null };
+const metarSyncs = new Map(); // icao → { at, promise, result }
+// METAR bandara bersumber 'langsung' (WATA): hanya di memori server, tidak disimpan ke database.
+const liveMetar = new Map(); // icao → [{ sandi, observedAt }] terbaru dulu
 
 // GET /api/taf-validator/aerodromes — daftar bandara tanggung jawab (Lampiran 22 SOP)
 router.get('/aerodromes', requireAuth, (req, res) => {
@@ -33,27 +35,36 @@ router.post('/validate', requireAuth, async (req, res) => {
     const result = validateTaf(sandi, { nowMs: Date.now(), refMs: Number.isFinite(refMs) ? refMs : undefined, icao: icao || undefined, jenis });
     const P = result.parsed;
 
-    // Konteks dari database hanya untuk WATT (Data TAF & Data METAR hanya berisi WATT).
+    // METAR pembanding: WATT dari Data METAR, WATA dari memori (diambil lewat /sync-metar), WATW tidak punya.
+    // Data TAF hanya berisi WATT.
     let metar = null;
     let slotTaf = null;
     let previousSlotTaf = null;
     let metarRefIso = null;
     let metarExpectedIso = null;
     let metarStale = false;
-    if (P && P.icao === 'WATT' && !P.nil) {
+    const metarSource = AERODROME_BY_ICAO[P?.icao]?.metar || null;
+    if (P && !P.nil && (metarSource === 'database' || metarSource === 'langsung')) {
       // METAR pembanding: terakhir yang diamati pada/sebelum waktu terbit TAF (mis. TAF 00Z terbit 2300Z → METAR ≤ 2300Z).
       const refMs = Math.min(P.issueMs ?? Date.now(), Date.now());
       metarRefIso = new Date(refMs).toISOString();
-      const mRes = await pool.query(
-        `SELECT sandi_metar, observed_at
-           FROM ${await metarRelation({ withSpeci: true })} m
-          WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
-            AND observed_at <= $1 AND observed_at >= $2
-          ORDER BY observed_at DESC
-          LIMIT 1`,
-        [new Date(refMs), new Date(refMs - 3 * HOUR)]
-      );
-      if (mRes.rows[0]) metar = { sandi: mRes.rows[0].sandi_metar, observedAt: mRes.rows[0].observed_at };
+      if (metarSource === 'langsung') {
+        metar = (liveMetar.get(P.icao) || []).find((m) => {
+          const t = Date.parse(m.observedAt);
+          return t <= refMs && t >= refMs - 3 * HOUR;
+        }) || null;
+      } else {
+        const mRes = await pool.query(
+          `SELECT sandi_metar, observed_at
+             FROM ${await metarRelation({ withSpeci: true })} m
+            WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
+              AND observed_at <= $1 AND observed_at >= $2
+            ORDER BY observed_at DESC
+            LIMIT 1`,
+          [new Date(refMs), new Date(refMs - 3 * HOUR)]
+        );
+        if (mRes.rows[0]) metar = { sandi: mRes.rows[0].sandi_metar, observedAt: mRes.rows[0].observed_at };
+      }
 
       // METAR rutin jam penuh terakhir yang seharusnya sudah ada pada waktu terbit (dikirim GTS menit 00–03).
       // Bila belum ada di Data METAR (sync otomatis hanya tiap 6 jam), client menawarkan/menjalankan "Ambil METAR terbaru".
@@ -63,7 +74,7 @@ router.post('/validate', requireAuth, async (req, res) => {
       const live = Date.now() - refMs <= 3 * HOUR;
       metarStale = live && (!metar || new Date(metar.observedAt).getTime() < expectedMs);
 
-      if (P.slot) {
+      if (P.slot && P.icao === 'WATT') {
         const key = `${P.slot.tanggal}_${P.slot.jam}`;
         const prevMs = Date.parse(`${P.slot.tanggal}T${P.slot.jam}:00:00Z`) - 6 * HOUR;
         const prevDate = new Date(prevMs);
@@ -81,7 +92,7 @@ router.post('/validate', requireAuth, async (req, res) => {
     }
 
     applyContext(result, { metar, slotTaf });
-    if (result.context) Object.assign(result.context, { previousSlotTaf, metarRefIso, metarExpectedIso, metarStale });
+    if (result.context) Object.assign(result.context, { previousSlotTaf, metarRefIso, metarExpectedIso, metarStale, metarSource });
 
     res.json({
       issues: result.issues,
@@ -113,7 +124,7 @@ router.post('/validate', requireAuth, async (req, res) => {
       normalized: result.normalized,
       translation: result.translation,
       bulletin: result.bulletin,
-      context: result.context || { metar: null, slotTaf: null, previousSlotTaf, metarRefIso, metarExpectedIso, metarStale },
+      context: result.context || { metar: null, slotTaf: null, previousSlotTaf, metarRefIso, metarExpectedIso, metarStale, metarSource },
       serverTime: new Date().toISOString(),
     });
   } catch (err) {
@@ -148,41 +159,60 @@ router.post('/send-gts', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/taf-validator/sync-metar — ambil METAR terbaru dari n8n ke Data METAR (sama dengan "Get METAR" di Data METAR),
-// dibatasi sekali per 45 detik; permintaan dalam jeda itu memakai hasil terakhir.
+// Ambil METAR satu bandara: WATT disimpan ke Data METAR, sumber 'langsung' (WATA) hanya ke memori.
+async function pullMetar(icao, actor) {
+  if (AERODROME_BY_ICAO[icao].metar === 'database') {
+    return syncMetarFromN8n({ triggerType: 'MANUAL', triggeredBy: `TAF Validator · ${actor}`.slice(0, 100) });
+  }
+  const now = Date.now();
+  // Waktu terbit paling lama 3 jam lalu dan METAR paling lama 3 jam sebelumnya
+  liveMetar.set(icao, await fetchStationMetar(icao, { start: new Date(now - 6 * HOUR), end: new Date(now) }));
+  return { insertedCount: 0, updatedCount: 0 };
+}
+
+// POST /api/taf-validator/sync-metar — { icao? } (bawaan WATT). Ambil METAR terbaru dari n8n,
+// dibatasi sekali per 45 detik per bandara; permintaan dalam jeda itu memakai hasil terakhir.
 router.post('/sync-metar', requireAuth, async (req, res) => {
   try {
-    const now = Date.now();
-    let reused = false;
-    if (lastMetarSync.promise) {
-      reused = true;
-    } else if (now - lastMetarSync.at < METAR_SYNC_MIN_GAP && lastMetarSync.result) {
-      reused = true;
-    } else {
-      const actor = req.user?.display_name || req.user?.username || 'manual';
-      lastMetarSync.at = now;
-      lastMetarSync.promise = syncMetarFromN8n({ triggerType: 'MANUAL', triggeredBy: `TAF Validator · ${actor}`.slice(0, 100) })
-        .then((r) => { lastMetarSync.result = { ...r, error: null }; return lastMetarSync.result; })
-        .catch((err) => { lastMetarSync.result = { error: err.message || 'Gagal mengambil METAR' }; return lastMetarSync.result; })
-        .finally(() => { lastMetarSync.promise = null; });
+    const icao = String(req.body?.icao || 'WATT').trim().toUpperCase();
+    const source = Object.hasOwn(AERODROME_BY_ICAO, icao) ? AERODROME_BY_ICAO[icao].metar : null;
+    if (source !== 'database' && source !== 'langsung') {
+      return res.status(400).json({ status: 'error', error: 'METAR untuk bandara ini tidak tersedia.' });
     }
-    const result = lastMetarSync.promise ? await lastMetarSync.promise : lastMetarSync.result;
+    if (!metarSyncs.has(icao)) metarSyncs.set(icao, { at: 0, promise: null, result: null });
+    const last = metarSyncs.get(icao);
+    const now = Date.now();
+    const reused = Boolean(last.promise || (now - last.at < METAR_SYNC_MIN_GAP && last.result));
+    if (!reused) {
+      last.at = now;
+      last.promise = pullMetar(icao, req.user?.display_name || req.user?.username || 'manual')
+        .then((r) => { last.result = { ...r, error: null }; return last.result; })
+        .catch((err) => { last.result = { error: err.message || 'Gagal mengambil METAR' }; return last.result; })
+        .finally(() => { last.promise = null; });
+    }
+    const result = last.promise ? await last.promise : last.result;
 
-    const { rows } = await pool.query(
-      `SELECT sandi_metar, observed_at FROM ${await metarRelation({ withSpeci: true })} m
-        WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
-        ORDER BY observed_at DESC LIMIT 1`
-    );
-    const latest = rows[0] ? { sandi: rows[0].sandi_metar, observedAt: rows[0].observed_at } : null;
+    let latest = null;
+    if (source === 'langsung') {
+      latest = liveMetar.get(icao)?.[0] || null;
+    } else {
+      const { rows } = await pool.query(
+        `SELECT sandi_metar, observed_at FROM ${await metarRelation({ withSpeci: true })} m
+          WHERE station_icao = 'WATT' AND observed_at IS NOT NULL
+          ORDER BY observed_at DESC LIMIT 1`
+      );
+      if (rows[0]) latest = { sandi: rows[0].sandi_metar, observedAt: rows[0].observed_at };
+    }
+    const syncedAt = new Date(last.at).toISOString();
     if (result?.error) {
-      return res.status(502).json({ status: 'error', error: `Gagal mengambil METAR dari n8n: ${result.error}`, latest, syncedAt: new Date(lastMetarSync.at).toISOString() });
+      return res.status(502).json({ status: 'error', error: `Gagal mengambil METAR dari n8n: ${result.error}`, latest, syncedAt });
     }
     res.json({
       status: 'ok',
       reused,
       insertedCount: result?.insertedCount ?? 0,
       updatedCount: result?.updatedCount ?? 0,
-      syncedAt: new Date(lastMetarSync.at).toISOString(),
+      syncedAt,
       latest,
     });
   } catch (err) {

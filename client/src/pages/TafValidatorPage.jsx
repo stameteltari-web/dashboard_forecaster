@@ -65,7 +65,7 @@ export default function TafValidatorPage({ embedded = false }) {
   const [gtsOpen, setGtsOpen] = useState(false);
   const textareaRef = useRef(null);
   const reqId = useRef(0);
-  // Ambil METAR terbaru dari n8n bila METAR jam penuh terakhir belum ada di Data METAR (GTS mengirim menit 00–03).
+  // Ambil METAR terbaru dari n8n bila METAR jam penuh terakhir belum ada (GTS mengirim menit 00–03). WATA tidak disimpan.
   const [metarSync, setMetarSync] = useState({ state: 'idle' });
   const [metarTick, setMetarTick] = useState(0);
   const autoMetar = useRef({ key: '', count: 0 });
@@ -123,28 +123,30 @@ export default function TafValidatorPage({ embedded = false }) {
     return () => clearTimeout(t);
   }, [sandi, icao, jenis, refDate, runValidate, metarTick]);
 
-  const syncMetar = useCallback(async ({ auto = false } = {}) => {
-    setMetarSync({ state: 'loading', auto });
+  const syncMetar = useCallback(async (station, { auto = false } = {}) => {
+    setMetarSync({ state: 'loading', auto, icao: station });
     try {
-      const r = await api.syncTafValidatorMetar();
-      setMetarSync({ state: 'done', auto, at: r.syncedAt, inserted: r.insertedCount || 0 });
+      const r = await api.syncTafValidatorMetar(station);
+      setMetarSync({ state: 'done', auto, icao: station, at: r.syncedAt, inserted: r.insertedCount || 0 });
     } catch (err) {
-      setMetarSync({ state: 'error', auto, message: err.message || 'Gagal mengambil METAR terbaru.' });
+      setMetarSync({ state: 'error', auto, icao: station, message: err.message || 'Gagal mengambil METAR terbaru.' });
     }
-    setMetarTick((n) => n + 1); // validasi ulang dengan Data METAR terbaru
+    setMetarTick((n) => n + 1); // validasi ulang dengan METAR terbaru
   }, []);
 
   // Otomatis: maksimal 3 kali per jam METAR (langsung, lalu tiap 60 detik) selama METAR jam itu belum ada.
   const metarStale = Boolean(result?.context?.metarStale);
   const metarExpected = result?.context?.metarExpectedIso || '';
+  const metarIcao = result?.parsed?.icao || '';
+  const metarKey = metarExpected ? `${metarIcao}_${metarExpected}` : '';
   useEffect(() => {
-    if (!metarStale || !metarExpected || metarSync.state === 'loading') return undefined;
+    if (!metarStale || !metarKey || metarSync.state === 'loading') return undefined;
     const tries = autoMetar.current;
-    if (tries.key !== metarExpected) { tries.key = metarExpected; tries.count = 0; }
+    if (tries.key !== metarKey) { tries.key = metarKey; tries.count = 0; }
     if (tries.count >= 3) return undefined;
-    const t = setTimeout(() => { tries.count += 1; syncMetar({ auto: true }); }, tries.count === 0 ? 0 : 60000);
+    const t = setTimeout(() => { tries.count += 1; syncMetar(metarIcao, { auto: true }); }, tries.count === 0 ? 0 : 60000);
     return () => clearTimeout(t);
-  }, [metarStale, metarExpected, metarSync.state, syncMetar]);
+  }, [metarStale, metarKey, metarIcao, metarSync.state, syncMetar]);
 
   useEffect(() => { setBbb(null); }, [result?.bulletin?.suggestedBbb]);
 
@@ -425,9 +427,9 @@ export default function TafValidatorPage({ embedded = false }) {
               context={result?.context}
               icao={P?.icao || icao}
               onLoad={loadToEditor}
-              metarSync={metarSync}
-              autoTries={metarExpected && autoMetar.current.key === metarExpected ? autoMetar.current.count : 0}
-              onSyncMetar={() => syncMetar()}
+              metarSync={metarSync.icao === metarIcao ? metarSync : null}
+              autoTries={metarKey && autoMetar.current.key === metarKey ? autoMetar.current.count : 0}
+              onSyncMetar={() => syncMetar(metarIcao)}
             />
           </FormCard>
 
@@ -450,7 +452,7 @@ export default function TafValidatorPage({ embedded = false }) {
                 </div>
                 <p className="text-[12px] text-slate-500">
                   {P?.icao && P.icao !== 'WATT'
-                    ? `Simpan ke Data TAF hanya untuk WATT (Data TAF belum membedakan bandara). ${P.icao} cukup disalin.`
+                    ? `Simpan ke Data TAF hanya untuk WATT (Data TAF belum membedakan bandara). TAF ${P.icao} tetap bisa dikirim ke GTS atau disalin.`
                     : P?.slot
                       ? `Disimpan ke slot ${P.slot.tanggal} jam ${P.slot.jam} UTC atas nama ${user?.display_name || user?.username || 'akun login'}.`
                       : 'Slot ditentukan dari periode validitas.'}

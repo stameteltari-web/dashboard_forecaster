@@ -468,7 +468,7 @@ const api = {
   sendTafGts: (payload) => postJSON(`${API_BASE}/taf-validator/send-gts`, payload),
   sendAerodromeGts: (id, force) => postJSON(`${API_BASE}/aerodrome/${id}/send-gts`, { force }),
   validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
-  syncTafValidatorMetar: () => postJSON(`${API_BASE}/taf-validator/sync-metar`, {}),
+  syncTafValidatorMetar: (icao = 'WATT') => postJSON(`${API_BASE}/taf-validator/sync-metar`, { icao }),
   // METAR Validator (Perdeputi BMKG 1/2017) — hanya baca
   validateMetar: (payload) => postJSON(`${API_BASE}/metar-validator/validate`, payload),
   // Met Report Teks (METAR → teks) & Met Report Generator (teks → dokumen); tidak menyimpan ke server

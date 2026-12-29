@@ -10,7 +10,7 @@ import { useFormSession } from '@/hooks/useFormSession';
 import { useEditPresence } from '@/hooks/useEditPresence';
 import { useDataChange } from '@/hooks/useRealtime';
 import { FormCard, Field, Button, Badge, SegmentedTabs, fieldClass } from '@/components/form';
-import LewotobiMapComposer, { EMPTY_MAP, urlToBaseImage } from '@/components/lewotobi/LewotobiMapComposer';
+import LewotobiMapComposer, { EMPTY_MAP, TAMPILAN, tampilanOf, urlToBaseImage } from '@/components/lewotobi/LewotobiMapComposer';
 import { normalizeName } from '@/utils/geoProject';
 import KecamatanPicker from '@/components/lewotobi/KecamatanPicker';
 import LewotobiTextModal from '@/components/lewotobi/LewotobiTextModal';
@@ -28,6 +28,9 @@ import {
 const witaNow = () => new Date(Date.now() + 8 * 3600 * 1000);
 const witaToday = () => witaNow().toISOString().slice(0, 10);
 const witaHour = () => `${String(witaNow().getUTCHours()).padStart(2, '0')}.00`;
+
+/** State peta tanpa gambar unggahan; bingkai mode Peta Upload mengikuti gambarnya, jadi ikut dikosongkan. */
+const withoutBase = (m) => ({ base: null, tampilan: 'overlay', showMap: true, view: m?.showMap === false ? null : (m?.view ?? null) });
 
 const EMPTY_INPUT = {
   kecNormal: [],
@@ -177,7 +180,8 @@ export default function LewotobiPage() {
       setRekManual(d.rekManual ?? null);
       setEditId(d.editId || null);
       // Gambar layer bawah tidak disimpan di sesi browser; posisinya tetap.
-      if (d.mapState) setMapState({ ...EMPTY_MAP, ...d.mapState, base: null, fillOpacity: d.mapState.base ? 1 : (d.mapState.fillOpacity ?? 1) });
+      // Gambar layer bawah tidak ikut draf, jadi tampilan kembali ke peta bawaan.
+      if (d.mapState) setMapState({ ...EMPTY_MAP, ...d.mapState, ...withoutBase(d.mapState), fillOpacity: d.mapState.base ? 1 : (d.mapState.fillOpacity ?? 1) });
       setIsDirty(Boolean(d.isDirty));
       setIsLocked(false);
     },
@@ -238,7 +242,7 @@ export default function LewotobiPage() {
     const savedMap = inp.map && typeof inp.map === 'object' ? inp.map : null;
     if (asUpdate) {
       // Pemutakhiran: posisi peta & penanda disalin, layer bawah wajib baru.
-      setMapState(savedMap ? { ...EMPTY_MAP, ...savedMap, base: null, fillOpacity: 1, showMap: true } : EMPTY_MAP);
+      setMapState(savedMap ? { ...EMPTY_MAP, ...savedMap, ...withoutBase(savedMap), fillOpacity: 1 } : EMPTY_MAP);
     } else if (savedMap) {
       setMapState({ ...EMPTY_MAP, ...savedMap });
       if (item.baseUrl) {
@@ -328,7 +332,7 @@ export default function LewotobiPage() {
     if (editId && baru) {
       // Citra dan penanda milik terbitan lama tidak ikut; posisi peta tetap.
       setEditId(null);
-      setMapState((prev) => ({ ...EMPTY_MAP, view: prev.view }));
+      setMapState((prev) => ({ ...EMPTY_MAP, view: withoutBase(prev).view }));
       setBaseImg(null);
       setBaseIsNew(false);
     }
@@ -368,7 +372,7 @@ export default function LewotobiPage() {
         levelMode: undefined,
         narasiManual: narasiManual != null,
         dampakManual: dampakManual != null,
-        map: { ...map, base: baseImg ? map.base : null },
+        map: baseImg ? { ...map, tampilan: tampilanOf(map, baseImg) } : { ...map, ...withoutBase(map) },
       },
     };
   };
@@ -786,7 +790,8 @@ export default function LewotobiPage() {
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Berlaku</dt><dd className="text-right">{tglDmy(date)} {jamMulai} – {end.tgl !== date ? `${tglDmy(end.tgl)} ` : ''}{end.jam} WITA</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Kondisi</dt><dd className="text-right">{mode === 'PD' ? `Cuaca Buruk${level ? ` (${levelGroups.length > 1 ? levelGroups.map((g) => `${g.level} ${g.kecamatan.length}`).join(', ') : level})` : ''}` : 'Normal'}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Kecamatan</dt><dd>{kecamatan.length}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-600">Layer bawah</dt><dd>{baseImg ? (baseIsNew ? 'Baru' : 'Tersimpan') : 'Tidak ada (peta saja)'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-600">Layer bawah</dt><dd>{baseImg ? (baseIsNew ? 'Baru' : 'Tersimpan') : 'Tidak ada'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-600">Tampilan peta</dt><dd>{TAMPILAN.find((t) => t.id === tampilanOf(mapState, baseImg)).label}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">Penanda</dt><dd>{(mapState.annotations || []).length}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-slate-600">QC</dt><dd>Self QC (QC PASS saat simpan)</dd></div>
               </dl>

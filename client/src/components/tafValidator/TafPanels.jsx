@@ -102,11 +102,11 @@ function TafBox({ title, item, onLoad, loadLabel = 'Muat ke editor', extra }) {
   );
 }
 
-/** Konteks: METAR terakhir & TAF di Data TAF (hanya WATT). */
-/** Status & tombol "Ambil METAR terbaru" (sync n8n → Data METAR). */
+/** Status & tombol "Ambil METAR terbaru" dari n8n (WATT → Data METAR; WATA tidak disimpan). */
 function MetarSyncLine({ context, metarSync, autoTries, onSyncMetar }) {
   if (!onSyncMetar) return null;
   const loading = metarSync?.state === 'loading';
+  const live = context?.metarSource === 'langsung';
   const expected = context?.metarExpectedIso;
   const hhmm = (iso) => {
     const d = new Date(iso);
@@ -120,14 +120,14 @@ function MetarSyncLine({ context, metarSync, autoTries, onSyncMetar }) {
   } else if (context?.metarStale && expected) {
     msg = (
       <span className="text-[#7a5a00]">
-        METAR {fmtObs(expected)} belum ada di Data METAR (GTS biasanya mengirim menit 00–03).
+        METAR {fmtObs(expected)} belum {live ? 'diterima dari GTS' : 'ada di Data METAR'} (GTS biasanya mengirim menit 00–03).
         {autoTries > 0 && autoTries < 3 ? ' Dicoba ulang otomatis tiap 60 detik.' : autoTries >= 3 ? ' Coba lagi dengan tombol di samping.' : ''}
       </span>
     );
   } else if (metarSync?.state === 'done' && metarSync.at) {
     msg = (
       <span className="text-slate-500">
-        Data METAR diperbarui {hhmm(metarSync.at)} UTC{metarSync.inserted ? ` · ${metarSync.inserted} METAR baru` : ''}.
+        {live ? 'METAR diambil dari GTS' : 'Data METAR diperbarui'} {hhmm(metarSync.at)} UTC{live ? ', tidak disimpan ke Data METAR' : ''}{metarSync.inserted ? ` · ${metarSync.inserted} METAR baru` : ''}.
       </span>
     );
   }
@@ -146,9 +146,13 @@ function MetarSyncLine({ context, metarSync, autoTries, onSyncMetar }) {
   );
 }
 
+/** Konteks: METAR terakhir (WATT, WATA) & TAF di Data TAF (hanya WATT). */
 export function ContextPanel({ context, icao, onLoad, metarSync, autoTries = 0, onSyncMetar }) {
-  if (icao && icao !== 'WATT') {
-    return <p className="text-[13px] text-slate-600">Data METAR & Data TAF portal hanya berisi WATT; pembanding tidak tersedia untuk {icao}.</p>;
+  if (icao === 'WATW') {
+    return <p className="text-[13px] text-slate-600">WATW tidak memiliki METAR, jadi pembandingan dengan METAR dilewati. Aturan SOP lainnya tetap diperiksa.</p>;
+  }
+  if (icao && icao !== 'WATT' && icao !== 'WATA') {
+    return <p className="text-[13px] text-slate-600">METAR pembanding belum tersedia untuk {icao}; perbandingan dilewati.</p>;
   }
   if (!context) return <p className="text-[13px] text-slate-500">Konteks muncul setelah sandi divalidasi.</p>;
   const { metar, slotTaf, previousSlotTaf, metarRefIso } = context;
@@ -168,7 +172,7 @@ export function ContextPanel({ context, icao, onLoad, metarSync, autoTries = 0, 
             )}
           </>
         ) : (
-          <p className="text-[12px] text-slate-500">Tidak ada METAR/SPECI di Data METAR dalam 3 jam sampai waktu terbit{refLabel ? ` (${refLabel})` : ''}.</p>
+          <p className="text-[12px] text-slate-500">Tidak ada METAR/SPECI {icao === 'WATA' ? 'WATA' : 'di Data METAR'} dalam 3 jam sampai waktu terbit{refLabel ? ` (${refLabel})` : ''}{icao === 'WATA' ? '; pembandingan dilewati' : ''}.</p>
         )}
       </div>
       <TafBox
@@ -185,7 +189,7 @@ export function ContextPanel({ context, icao, onLoad, metarSync, autoTries = 0, 
         }
       />
       <TafBox title="TAF slot sebelumnya" item={previousSlotTaf} onLoad={onLoad} />
-      {!slotTaf && !previousSlotTaf && <p className="text-[12px] text-slate-500">Belum ada TAF di Data TAF untuk slot ini maupun slot sebelumnya.</p>}
+      {icao !== 'WATA' && !slotTaf && !previousSlotTaf && <p className="text-[12px] text-slate-500">Belum ada TAF di Data TAF untuk slot ini maupun slot sebelumnya.</p>}
     </div>
   );
 }

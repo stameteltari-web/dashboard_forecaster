@@ -145,13 +145,38 @@ async function upsertMetarItems(items, { source = 'N8N_AUTO', triggerType = 'MAN
   }
 }
 
-/** Semua versi METAR & SPECI WATT dari GTS. Webhook yang sama bisa memuat TAF, jadi disaring di sini. */
-async function fetchAllVersions({ start, end }) {
+/** Panggil webhook lengkap untuk satu bandara (POST { start, end, icao }), urut waktu terima. */
+async function postMetarWebhook({ start, end, icao }) {
   const url = process.env.N8N_METAR_ALL_WEBHOOK_URL || DEFAULT_METAR_ALL_WEBHOOK;
-  const { data } = await axios.post(url, { start: start.toISOString(), end: end.toISOString() }, { timeout: 60000 });
+  const { data } = await axios.post(url, { start: start.toISOString(), end: end.toISOString(), icao }, { timeout: 60000 });
   return (Array.isArray(data) ? data : [data])
-    .filter((x) => x && toDate(x.data_timestamp) && /^(METAR|SPECI)\b.*\bWATT\b/.test(extractSandiLine(x.sandi)))
+    .filter((x) => x && toDate(x.data_timestamp))
     .sort((a, b) => (Date.parse(a.received_timestamp) || 0) - (Date.parse(b.received_timestamp) || 0));
+}
+
+/** Semua versi METAR & SPECI WATT dari GTS. Webhook yang sama bisa memuat TAF atau bandara lain, jadi disaring di sini. */
+async function fetchAllVersions({ start, end }) {
+  return (await postMetarWebhook({ start, end, icao: 'WATT' }))
+    .filter((x) => /^(METAR|SPECI)\b.*\bWATT\b/.test(extractSandiLine(x.sandi)));
+}
+
+/**
+ * METAR/SPECI bandara lain langsung dari n8n, TIDAK disimpan ke database. Satu versi per jam pengamatan dan jenis
+ * (yang terakhir diterima); NIL dilewati. Hasil urut dari pengamatan terbaru: [{ sandi, observedAt }].
+ */
+async function fetchStationMetar(icao, { start, end }) {
+  if (!/^[A-Z]{4}$/.test(icao)) throw new Error('ICAO tidak valid');
+  const re = new RegExp(`\\b(METAR|SPECI)\\s+(?:COR\\s+)?${icao}\\s+\\d{6}Z\\b[^=]*=?`);
+  const latest = new Map();
+  for (const x of await postMetarWebhook({ start, end, icao })) {
+    const m = String(x.sandi || '').match(re);
+    if (!m) continue;
+    const sandi = m[0].replace(/\s+/g, ' ').trim();
+    const iso = toDate(x.data_timestamp).toISOString();
+    const parsed = parseMetarRecord({ tanggal_utc: iso.slice(0, 10), jam_utc: iso.slice(11, 13), sandi_metar: sandi });
+    if (parsed) latest.set(`${m[1]}_${parsed.timestamp.toISOString()}`, { sandi, observedAt: parsed.timestamp.toISOString() });
+  }
+  return [...latest.values()].filter((x) => !/\bNIL\b/.test(x.sandi)).sort((a, b) => b.observedAt.localeCompare(a.observedAt));
 }
 
 /**
@@ -220,6 +245,7 @@ function startMetarScheduler() {
 
 module.exports = {
   syncMetarFromN8n,
+  fetchStationMetar,
   upsertMetarItems,
   startMetarScheduler,
 };

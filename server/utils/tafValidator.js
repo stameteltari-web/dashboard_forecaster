@@ -11,10 +11,12 @@
  */
 
 // ── Lampiran 22: bandara tanggung jawab Stasiun Meteorologi El Tari ──────────────────────────
+// metar = sumber METAR pembanding: 'database' (Data METAR), 'langsung' (diambil dari n8n, tidak disimpan),
+// 'tidak_ada' (bandara tanpa METAR). Tanpa nilai: belum tersedia.
 const TAF_AERODROMES = [
-  { icao: 'WATT', name: 'El Tari', heading: 'FTID33', validityHours: 24 },
-  { icao: 'WATA', name: 'A. A. Bere Tallo', heading: 'FTID40', validityHours: 24 },
-  { icao: 'WATW', name: 'Wonopito', heading: 'FTID40', validityHours: 24 },
+  { icao: 'WATT', name: 'El Tari', heading: 'FTID33', validityHours: 24, metar: 'database' },
+  { icao: 'WATA', name: 'A. A. Bere Tallo', heading: 'FTID40', validityHours: 24, metar: 'langsung' },
+  { icao: 'WATW', name: 'Wonopito', heading: 'FTID40', validityHours: 24, metar: 'tidak_ada' },
   { icao: 'WATC', name: 'Fransiskus Xaverius Seda', heading: 'FTID40', validityHours: 24 },
   { icao: 'WATE', name: 'H. Hasan Aroeboesman', heading: 'FTID40', validityHours: 24 },
   { icao: 'WATG', name: 'Frans Sales Lega', heading: 'FTID40', validityHours: 24 },

@@ -158,7 +158,7 @@ function buildLewotobiMap({ kecamatan = [], map = null, radarPath = '', height =
     return x1 > -MARGIN && x0 < W + MARGIN && y1 > -MARGIN && y0 < H + MARGIN;
   };
 
-  const base = state.base ? uploadDataUri(state.basePath) : '';
+  const base = state.base && state.tampilan !== 'bawaan' ? uploadDataUri(state.basePath) : '';
   const [bx, by] = base ? toPx([state.base.x, state.base.y]) : [0, 0];
 
   const v = toPx(volcano);
