@@ -285,6 +285,7 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 ## 5. Editor & konten
 - `RichTextEditor` + `NarrativeList` untuk narasi poin; HTML disanitasi di server (tag diizinkan: b, strong, i, em, u, br, p, ul, ol, li) dan di client (`utils/sanitizeHtml.js`).
 - Template narasi per produk (`templates.product_id`), auto-format rules per form.
+- **Tempel teks & template** (2026-12-30, `client/src/utils/narrativeText.js`): baris yang terpotong lebar halaman PDF disambung; baris kosong, simbol poin, dan akhir paragraf menjadi `<br>`. Karakter tak terlihat dan format asing dibuang, sedangkan tebal/miring/garis bawah dari Word dipertahankan. Akhir paragraf tanpa baris kosong ditebak dari baris pendek yang berakhir titik.
 - **Input Terakhir di Cari Template** (2026-12-14): modal Cari Template di Harian (Dinamika, Himbauan), Mingguan (Musim, Regional, Kelembaban, Significant Weather, Peringatan), dan Bandara (Peringatan) menampilkan poin field yang sama dari 1–3 input tersimpan sebelumnya (tanggal form yang sedang dibuka dikecualikan), dikelompokkan per tanggal + forecaster. Poin yang sama hanya tampil sekali, di input paling baru. Jumlah diatur per form di Admin → Produk Dashboard → Umum (`recentInputCount` 0–3, default 3, di `data_dashboard_products.json`). API: `GET /api/{daily,weekly,bandara}/recent`.
 - Editor EJS (CodeMirror) untuk infografis & template PDF produk, dengan preview. Alur olahan data & template infografis: [INFOGRAPHICS.md](INFOGRAPHICS.md).
 

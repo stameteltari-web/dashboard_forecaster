@@ -1,3 +1,5 @@
+import { sanitizeHtml } from './sanitizeHtml';
+
 // NTT Kabupaten/Kota grouped by island
 export const nttMap = {
   'P. Timor': ['Kabupaten Kupang', 'Kota Kupang', 'TTS', 'TTU', 'Belu', 'Malaka'],
@@ -183,11 +185,11 @@ export function parseRecalledDailyData(data) {
   const himbauanRaw = data[3] || '';
 
   const dinamikaPoints = dinamikaRaw
-    ? dinamikaRaw.split('|||').map((html, i) => ({ id: `d_${Date.now()}_${i}`, html }))
+    ? dinamikaRaw.split('|||').map((html, i) => ({ id: `d_${Date.now()}_${i}`, html: sanitizeHtml(html) }))
     : [];
 
   const himbauanPoints = himbauanRaw
-    ? himbauanRaw.split('|||').map((html, i) => ({ id: `h_${Date.now()}_${i}`, html }))
+    ? himbauanRaw.split('|||').map((html, i) => ({ id: `h_${Date.now()}_${i}`, html: sanitizeHtml(html) }))
     : [];
 
   return {
@@ -200,6 +202,16 @@ export function parseRecalledDailyData(data) {
     statusSosmed: data[18] || 'Belum Terkirim',
     nip: data[20] || ''
   };
+}
+
+const PANTAUAN_TEXT_FIELDS = ['musim', 'regional', 'kelembaban', 'suhuLautText', 'tekananText', 'generalText'];
+
+function cleanPantauanData(data) {
+  if (!data) return null;
+  const next = { ...data };
+  PANTAUAN_TEXT_FIELDS.forEach((f) => { if (typeof next[f] === 'string') next[f] = sanitizeHtml(next[f]); });
+  if (Array.isArray(next.sigWeather)) next.sigWeather = next.sigWeather.map(sanitizeHtml);
+  return next;
 }
 
 /**
@@ -225,7 +237,7 @@ export function parseRecalledWeeklyData(data) {
   const tPeringatan = (data[3] || '').split('|||').filter(Boolean);
 
   const pantauanPoints = tDinamika.map((html, i) => ({ id: `p_${Date.now()}_${i}`, html }));
-  const peringatanPoints = tPeringatan.map((html, i) => ({ id: `w_${Date.now()}_${i}`, html }));
+  const peringatanPoints = tPeringatan.map((html, i) => ({ id: `w_${Date.now()}_${i}`, html: sanitizeHtml(html) }));
 
   return {
     date: data[0],
@@ -233,7 +245,7 @@ export function parseRecalledWeeklyData(data) {
     weatherData,
     pantauanPoints,
     peringatanPoints,
-    pantauanData: parsedJson?.pantauanData || null,
+    pantauanData: cleanPantauanData(parsedJson?.pantauanData),
     statusQC: data[18] || 'NEED QC',
     statusSosmed: data[19] || 'Belum Terkirim',
     nip: data[21] || ''

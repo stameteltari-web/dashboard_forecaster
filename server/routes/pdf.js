@@ -7,7 +7,7 @@ const { execFile } = require('child_process');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
-const { requireDate } = require('../utils/security');
+const { requireDate, flattenNarrative } = require('../utils/security');
 const {
   parsePgOrJsonArray,
   cleanNarrativeLine,
@@ -116,7 +116,7 @@ router.post('/generate', requireAuth, async (req, res) => {
 
     const stripHtml = (html) => {
       if (!html) return '';
-      return html.replace(/\|\|\|/g, '\n')
+      return flattenNarrative(html).replace(/\|\|\|/g, '\n')
         .replace(/<br\s*\/?>/gi, '\n')
         .replace(/<\/p>/gi, '\n')
         .replace(/<(?!\/?(b|strong)(?=>|\s))[^>]+>/g, '')
@@ -335,7 +335,7 @@ router.post('/generate-mingguan', requireAuth, async (req, res) => {
       PERIODE1: p1_str,
       PERIODE2: p2_str,
       DINAMIKAATMOSFER: formatCell(data.pantauan),
-      PERINGATANDINI: formatCell(data.peringatan),
+      PERINGATANDINI: formatCell(flattenNarrative(data.peringatan)),
       PTIMOR1: formatCell(data.timor_p1),
       PTIMOR2: formatCell(data.timor_p2),
       PROTE1: formatCell(data.rote_p1),
@@ -420,7 +420,7 @@ function buildHarianPuppeteerPayload(tglId, fields) {
 
   const stripHtml = (html) => {
     if (!html) return '';
-    return html.replace(/\|\|\|/g, '\n')
+    return flattenNarrative(html).replace(/\|\|\|/g, '\n')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/p>/gi, '\n')
       .replace(/<(?!\/?(?:b|strong)(?=>|\s))[^>]+>/g, '')
@@ -608,7 +608,7 @@ function buildMingguanPuppeteerPayload(tglId, { rawJson = {}, dbRow = {}, foreca
   if (dinamikaLines.length === 0) dinamikaLines = ['-'];
 
   // Peringatan Dini
-  let peringatanLines = parsePgOrJsonArray(dbRow.peringatan).map(cleanNarrativeLine).filter(Boolean);
+  let peringatanLines = parsePgOrJsonArray(flattenNarrative(dbRow.peringatan)).map(cleanNarrativeLine).filter(Boolean);
   if (peringatanLines.length === 0) peringatanLines = ['-'];
 
   // Weather cells: prefer weatherData (uses islandGroups IDs: PTimor, PRote, PSabu, PSumba, PFlores, PAdsole, PAlpan)

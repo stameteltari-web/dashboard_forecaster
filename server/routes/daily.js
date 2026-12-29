@@ -4,12 +4,12 @@ const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
 const { recentHandler } = require('../utils/recentInputs');
-const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
+const { sanitizeFields, flattenFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/daily/save - replaces GAS saveData(p)
 router.post('/save', requireAuth, async (req, res) => {
   try {
-    const p = sanitizeFields(req.body, ['Dinamika_Atmosfer', 'Himbauan']);
+    const p = flattenFields(sanitizeFields(req.body, ['Dinamika_Atmosfer', 'Himbauan']), ['Dinamika_Atmosfer', 'Himbauan']);
     requireDate(p.ID_Tanggal, 'ID_Tanggal');
     const query = `
       INSERT INTO database_harian (

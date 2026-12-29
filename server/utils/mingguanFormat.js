@@ -5,6 +5,8 @@
  * infografis memakai logika teks yang sama. describeIslandPeriod khusus infografis.
  */
 
+const { flattenNarrative, flattenFields } = require('./security');
+
 function parsePgOrJsonArray(val) {
   if (!val) return [];
   if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
@@ -53,8 +55,18 @@ function cleanNarrativeLine(txt) {
     .trim();
 }
 
-function formatPantauanFromData(d) {
-  if (!d) return [];
+const PANTAUAN_TEXT_FIELDS = ['musim', 'regional', 'kelembaban', 'suhuLautText', 'tekananText', 'generalText'];
+
+// Buang baris baru tersembunyi pada isian teks pantauan (termasuk data lama).
+function flattenPantauan(d) {
+  const next = flattenFields(d, PANTAUAN_TEXT_FIELDS);
+  if (Array.isArray(next.sigWeather)) next.sigWeather = next.sigWeather.map(flattenNarrative);
+  return next;
+}
+
+function formatPantauanFromData(data) {
+  if (!data) return [];
+  const d = flattenPantauan(data);
   const items = [];
   if (d.musim) items.push(cleanNarrativeLine(d.musim));
   if (d.regional) items.push(cleanNarrativeLine(d.regional));
@@ -206,6 +218,7 @@ module.exports = {
   parsePgOrJsonArray,
   cleanNarrativeLine,
   formatPantauanFromData,
+  flattenPantauan,
   formatPeriodWeatherCell,
   describeIslandPeriod,
 };

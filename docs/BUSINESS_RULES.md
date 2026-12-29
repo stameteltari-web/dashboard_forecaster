@@ -8,6 +8,7 @@ Jangan mengubah aturan di bawah tanpa persetujuan pemilik project.
 - **Satu record per tanggal**: `tgl_id` UNIQUE; simpan = upsert (`ON CONFLICT (tgl_id) DO UPDATE`). Menyimpan ulang menimpa record tanggal tersebut, termasuk `status_qc` dan `status_sosmed` yang dikirim client **[FAKTA]** (`routes/daily.js`, `weekly.js`, `bandara.js`).
 - Tanggal wajib format `YYYY-MM-DD` (`requireDate`) **[FAKTA]**.
 - Narasi disanitasi: hanya tag `b, strong, i, em, u, br, p, ul, ol, li`; atribut dibuang **[FAKTA]** (`utils/security.js`).
+- Pemisah baris di dalam poin hanya `<br>` (di PDF menjadi poin tersendiri). Baris baru mentah (`\n`) dianggap spasi, sama seperti yang terlihat di editor (`flattenNarrative`, 2026-12-30). Sel cuaca Mingguan tetap memakai `\n` **[FAKTA]**.
 - Nilai default status: `status_qc = 'NEED QC'`, `status_sosmed = 'Belum Terkirim'` **[FAKTA]**.
 - Endpoint `recall` (GET) **tidak memerlukan login** **[FAKTA]**.
 - Recall Harian & Mingguan mengembalikan **array berurutan** (meniru format GAS), bukan objek; client bergantung pada indeks (mis. `data[18]` = status sosmed harian, `data[19]` mingguan) **[FAKTA]** (`SosmedQCModal.jsx`). Mengubah urutan kolom akan merusak client.

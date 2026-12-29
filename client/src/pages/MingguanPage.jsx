@@ -173,7 +173,7 @@ export default function MingguanPage() {
 
     if (pantauanData && pantauanData.suhuLaut) {
       if (pantauanData.suhuLautMode === 'text') {
-        const strip = (h) => (h || '').replace(/<[^>]*>?/gm, '').trim();
+        const strip = (h) => (h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim();
         extraFields.Kalimat_Suhu_Lautan = pantauanData.suhuLautText ? strip(pantauanData.suhuLautText) : '';
       } else {
         extraFields.Kalimat_Suhu_Lautan = `Suhu muka laut di wilayah NTT umumnya berkisar antara ${pantauanData.suhuLaut.min}°C – ${pantauanData.suhuLaut.max}°C dengan anomali suhu muka laut di wilayah NTT berkisar antara ${pantauanData.suhuLaut.anomaliMin}°C hingga ${pantauanData.suhuLaut.anomaliMax}°C.`;
@@ -182,7 +182,7 @@ export default function MingguanPage() {
 
     if (pantauanData && pantauanData.general) {
       if (pantauanData.generalMode === 'text') {
-        const strip = (h) => (h || '').replace(/<[^>]*>?/gm, '').trim();
+        const strip = (h) => (h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim();
         extraFields.Kalimat_Cuaca_Umum = pantauanData.generalText ? strip(pantauanData.generalText) : '';
       } else {
         const genCuaca = (pantauanData.general.cuacaA && pantauanData.general.cuacaA !== '-')
@@ -285,7 +285,7 @@ export default function MingguanPage() {
     narasiCaption += `\nPERINGATAN DINI:\n`;
     if (peringatanPts && peringatanPts.length > 0) {
       narasiCaption += peringatanPts.map(p => {
-        return `- ${p.html.replace(/<[^>]*>?/gm, '').trim()}`;
+        return `- ${p.html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim()}`;
       }).join('\n');
     } else {
       narasiCaption += `- Nil`;
@@ -793,7 +793,7 @@ export default function MingguanPage() {
 function formatPantauanForDB(d) {
   if (!d) return [];
   const lines = [];
-  const strip = (h) => (h || '').replace(/<[^>]*>?/gm, '').trim();
+  const strip = (h) => (h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim();
 
   if (d.musim) lines.push(strip(d.musim));
   if (d.regional) lines.push(strip(d.regional));

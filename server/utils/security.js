@@ -15,6 +15,24 @@ function sanitizeHtml(value) {
     });
 }
 
+// Baris baru mentah tampil sebagai spasi di editor, tetapi menjadi poin baru di PDF.
+// Hanya untuk narasi HTML; jangan dipakai pada teks yang memang memakai \n (mis. sel cuaca Mingguan).
+function flattenNarrative(value) {
+  if (typeof value !== 'string') return value;
+  return value
+    .replace(/[\u00AD\u200B-\u200F\u2060\uFEFF\uFFFE]/g, '')
+    .replace(/<br\b[^>]*>\s*/gi, '<br>')
+    .replace(/[ \t]*[\r\n\t\v\f\u0085\u2028\u2029]+[ \t]*/g, ' ');
+}
+
+function flattenFields(payload, fields) {
+  const next = { ...payload };
+  fields.forEach((field) => {
+    if (typeof next[field] === 'string') next[field] = flattenNarrative(next[field]);
+  });
+  return next;
+}
+
 function sanitizeFields(payload, fields) {
   const next = { ...payload };
   fields.forEach((field) => {
@@ -73,6 +91,8 @@ function handleRouteError(res, err, publicMessage = 'Terjadi kesalahan pada serv
 module.exports = {
   sanitizeHtml,
   sanitizeFields,
+  flattenNarrative,
+  flattenFields,
   requireDate,
   normalizeRole,
   normalizeRoles,

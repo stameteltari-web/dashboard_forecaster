@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ModalWrapper } from '../Modals';
 import { useApp } from '../../context/AppContext';
-import { sanitizeHtml } from '../../utils/sanitizeHtml';
+import { cleanTemplateHtml } from '../../utils/narrativeText';
 import api from '@/api/client';
 
 const plainText = (html) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -63,7 +63,7 @@ export default function TemplatePickerModal({ isOpen, onClose, category, onSelec
   }, [templates, category, search]);
 
   const handleSelect = (template) => {
-    if (onSelect) onSelect(template.text || template.content || '');
+    if (onSelect) onSelect(cleanTemplateHtml(template.text || template.content));
     setSearch('');
     onClose();
   };
@@ -130,7 +130,7 @@ export default function TemplatePickerModal({ isOpen, onClose, category, onSelec
                         onClick={() => handleSelect({ text: html })}
                         className="block w-full text-left text-sm p-2.5 rounded-lg bg-white border border-transparent hover:border-[#4D99D3] hover:bg-[#4D99D3]/5 transition text-[#182168] leading-relaxed mb-1 last:mb-0"
                       >
-                        <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
+                        <span dangerouslySetInnerHTML={{ __html: cleanTemplateHtml(html) }} />
                       </button>
                     ))}
                   </div>
@@ -152,7 +152,7 @@ export default function TemplatePickerModal({ isOpen, onClose, category, onSelec
                 onClick={() => handleSelect(t)}
                 className="text-xs p-3 hover:bg-blue-50 cursor-pointer border-b border-slate-50 rounded-lg transition text-slate-700 font-medium leading-relaxed"
               >
-                <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.text || t.content || '') }} />
+                <span dangerouslySetInnerHTML={{ __html: cleanTemplateHtml(t.text || t.content) }} />
               </div>
             ))
           )}

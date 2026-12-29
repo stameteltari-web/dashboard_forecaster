@@ -4,7 +4,13 @@ const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
 const { recentHandler, parseJson } = require('../utils/recentInputs');
-const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
+const { flattenPantauan } = require('../utils/mingguanFormat');
+const { sanitizeFields, flattenFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
+
+function flattenRawJson(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.pantauanData) return raw || {};
+  return { ...raw, pantauanData: flattenPantauan(raw.pantauanData) };
+}
 
 // POST /api/weekly/save - replaces GAS saveWeeklyFlat(payload)
 router.post('/save', requireAuth, async (req, res) => {
@@ -16,6 +22,7 @@ router.post('/save', requireAuth, async (req, res) => {
       'P1_PAdsole', 'P2_PAdsole', 'P1_PAlpan', 'P2_PAlpan',
       'P1_PSumba', 'P2_PSumba'
     ]);
+    p.Himbauan = flattenFields(p, ['Himbauan']).Himbauan;
     requireDate(p.ID_Tanggal, 'ID_Tanggal');
     // The frontend sends an object, let's map it to the database columns
     const query = `
@@ -60,7 +67,7 @@ router.post('/save', requireAuth, async (req, res) => {
       p.P1_PAdsole, p.P2_PAdsole, p.P1_PAlpan, p.P2_PAlpan,
       p.P1_PSumba, p.P2_PSumba,
       p.Himbauan, 
-      JSON.stringify(p.RawJSON || {}),
+      JSON.stringify(flattenRawJson(p.RawJSON)),
       normalizeStatus(p.StatusQC, STATUS_QC, 'NEED QC', 'StatusQC'),
       normalizeStatus(p.StatusKirimSosmed, STATUS_SOSMED, 'Belum Terkirim', 'StatusKirimSosmed'),
       p.NIP || ''

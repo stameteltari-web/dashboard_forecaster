@@ -2,7 +2,7 @@
 // Mengambil poin narasi dari 1–3 input tersimpan terakhir sebagai pilihan template.
 // Hanya baca; jumlah diatur per produk di data_dashboard_products.json (recentInputCount).
 const dashboardProductsService = require('../services/dashboardProductsService');
-const { sanitizeHtml, requireDate } = require('./security');
+const { sanitizeHtml, flattenNarrative, requireDate } = require('./security');
 
 const DEFAULT_RECENT_INPUT_COUNT = 3;
 const MAX_RECENT_INPUT_COUNT = 3;
@@ -37,7 +37,7 @@ function toPoints(value) {
   else return [];
   return list
     .filter((v) => typeof v === 'string')
-    .map((v) => sanitizeHtml(v).trim())
+    .map((v) => flattenNarrative(sanitizeHtml(v)).trim())
     .filter((v) => plainKey(v));
 }
 

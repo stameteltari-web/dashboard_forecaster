@@ -1,6 +1,7 @@
 import React, { useRef, useCallback, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
+import { narrativeFromClipboard } from '../../utils/narrativeText';
 
 export default function RichTextEditor({ value, onChange, onSplit, placeholder, disabled, className }) {
   const { autoFormatRules } = useApp();
@@ -19,10 +20,19 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
 
   const handleInput = useCallback(() => {
     if (editorRef.current && onChange) {
+      const html = sanitizeHtml(editorRef.current.innerHTML);
+      if (html === value) return;
       isInternalChange.current = true;
-      onChange(sanitizeHtml(editorRef.current.innerHTML));
+      onChange(html);
     }
-  }, [onChange]);
+  }, [onChange, value]);
+
+  // Teks dari PDF/Word dirapikan dulu: baris terpotong disambung, format asing dibuang.
+  const handlePaste = useCallback((e) => {
+    e.preventDefault();
+    const html = narrativeFromClipboard(e.clipboardData);
+    if (html) document.execCommand('insertHTML', false, html);
+  }, []);
 
   const execCommand = useCallback((command) => {
     document.execCommand(command, false, null);
@@ -158,6 +168,7 @@ export default function RichTextEditor({ value, onChange, onSplit, placeholder, 
         contentEditable={!disabled}
         onInput={handleInput}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         data-placeholder={placeholder || 'Ketik narasi di sini...'}
         className="w-full min-h-[2em] outline-none font-medium text-slate-700 text-xs tracking-tight bg-transparent break-words empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:italic"
         suppressContentEditableWarning

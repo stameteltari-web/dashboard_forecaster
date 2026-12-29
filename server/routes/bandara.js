@@ -4,12 +4,12 @@ const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
 const { recentHandler } = require('../utils/recentInputs');
-const { sanitizeFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
+const { sanitizeFields, flattenFields, requireDate, normalizeStatus, STATUS_QC, STATUS_SOSMED, handleRouteError } = require('../utils/security');
 
 // POST /api/bandara/save
 router.post('/save', requireAuth, async (req, res) => {
   try {
-    const p = sanitizeFields(req.body, ['peringatan']);
+    const p = flattenFields(sanitizeFields(req.body, ['peringatan']), ['peringatan']);
     requireDate(p.tglId);
     // Map the payload object to database_bandara
     const query = `
@@ -62,7 +62,7 @@ router.post('/save', requireAuth, async (req, res) => {
 // Hanya baca (tidak menulis DB). Baris sementara dibangun dari payload yang sama dengan /save.
 router.post('/preview-infographic', requireAuth, async (req, res) => {
   try {
-    const p = sanitizeFields(req.body, ['peringatan']);
+    const p = flattenFields(sanitizeFields(req.body, ['peringatan']), ['peringatan']);
     requireDate(p.tglId);
     const rawJson = p.raw_json && typeof p.raw_json === 'object' ? p.raw_json : {};
     const row = {

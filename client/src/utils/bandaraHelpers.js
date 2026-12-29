@@ -2,6 +2,7 @@
  * Bandara Weather Forecast — Helpers & Constants
  * Pattern follows: wilayahHelpers.js pattern but for Bandara
  */
+import { sanitizeHtml } from './sanitizeHtml';
 
 // ── Period Config ──────────────────────────────────────────────────────
 export const BANDARA_PERIODS = [
@@ -114,7 +115,7 @@ export function parseBandaraRecallData(data) {
   if (data.peringatan) {
     points = data.peringatan.split('|||').filter(Boolean).map(html => ({
       id: `pt_${Math.random()}`,
-      html
+      html: sanitizeHtml(html)
     }));
   }
 

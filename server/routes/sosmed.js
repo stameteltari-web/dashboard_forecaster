@@ -408,7 +408,7 @@ router.post('/send', requireAuth, async (req, res) => {
       narasiCaption += `DINAMIKA ATMOSFER:\n`;
       const dinamikaHtml = data.dinamika_atmosfer || '';
       if (dinamikaHtml) {
-         const dinamikaPts = dinamikaHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<[^>]*>?/gm, '').trim()}`);
+         const dinamikaPts = dinamikaHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim()}`);
          narasiCaption += dinamikaPts.join('\n') + '\n\n';
       } else {
          narasiCaption += `- Tidak ada data.\n\n`;
@@ -436,7 +436,7 @@ router.post('/send', requireAuth, async (req, res) => {
       narasiCaption += `\nHIMBAUAN:\n`;
       const himbauanHtml = data.himbauan || '';
       if (himbauanHtml) {
-         const himbauanPts = himbauanHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<[^>]*>?/gm, '').trim()}`);
+         const himbauanPts = himbauanHtml.split('|||').filter(Boolean).map(p => `- ${p.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>?/gm, '').trim()}`);
          narasiCaption += himbauanPts.join('\n');
       } else {
          narasiCaption += `- Nil`;

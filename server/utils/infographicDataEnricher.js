@@ -15,6 +15,7 @@ const {
   formatPantauanFromData,
   describeIslandPeriod,
 } = require('./mingguanFormat');
+const { flattenNarrative } = require('./security');
 
 const BULAN_INDO = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -603,7 +604,7 @@ function computeMingguan(data, options = {}) {
     .map(cleanPoint)
     .filter((t) => t && t !== '-');
 
-  const peringatanList = parsePgOrJsonArray(data.peringatan)
+  const peringatanList = parsePgOrJsonArray(flattenNarrative(data.peringatan))
     .map(cleanNarrativeLine)
     .map(cleanPoint)
     .filter((t) => t && t !== '-');
