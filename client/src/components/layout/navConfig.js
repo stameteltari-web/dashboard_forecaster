@@ -37,6 +37,7 @@ import {
   CloudRain,
   MapPinned,
   DownloadCloud,
+  BookOpen,
 } from 'lucide-react';
 
 export const DASHBOARD_NAV = {
@@ -46,6 +47,15 @@ export const DASHBOARD_NAV = {
   subtitle: 'Ringkasan Operasional & Monitoring Produk Cuaca',
   icon: LayoutDashboard,
   exact: true,
+};
+
+/** Panduan pemakaian; publik, tampil juga untuk yang belum login. Tanpa `exact` agar aktif di /tutorial/<panduan>. */
+export const TUTORIAL_NAV = {
+  id: 'tutorial',
+  path: '/tutorial',
+  label: 'Tutorial',
+  subtitle: 'Panduan Pemakaian Portal',
+  icon: BookOpen,
 };
 
 export const PERFORMA_NAV = {
@@ -330,6 +340,7 @@ export const ALL_PRODUCTS = [...MAIN_PRODUCTS, ...OTHER_PRODUCTS];
 
 export const OPERATIONAL_NAV = [
   DASHBOARD_NAV,
+  TUTORIAL_NAV,
   PERFORMA_NAV,
   ...MAIN_PRODUCTS,
   ...DATABASE_NAV,
@@ -490,6 +501,7 @@ export const ADMIN_NAV = ADMIN_NAV_GROUPS.flatMap((g) => g.items.map((item) => (
 export function getActiveRouteMeta(pathname) {
   const exactOp = OPERATIONAL_NAV.find((item) => item.path === pathname);
   if (exactOp) return exactOp;
+  if (pathname.startsWith(`${TUTORIAL_NAV.path}/`)) return TUTORIAL_NAV;
 
   if (pathname === ADMIN_SUMMARY_NAV.path) return ADMIN_SUMMARY_NAV;
 

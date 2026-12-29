@@ -18,6 +18,7 @@ import {
 import {
   DASHBOARD_NAV,
   PERFORMA_NAV,
+  TUTORIAL_NAV,
   MAIN_PRODUCTS,
   DATABASE_NAV,
   TOOLS_NAV,
@@ -316,6 +317,7 @@ export default function Sidebar({
         ) : (
           <div className="space-y-1">
             {renderNavLink(DASHBOARD_NAV)}
+            {renderNavLink(TUTORIAL_NAV)}
             {isAuthenticated && renderNavLink(PERFORMA_NAV)}
             {isAdminOrSuper && renderNavLink(ADMIN_HOME_NAV)}
           </div>

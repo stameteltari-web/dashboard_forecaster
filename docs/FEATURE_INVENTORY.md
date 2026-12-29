@@ -9,6 +9,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Fitur | Route UI | Status | Halaman |
 |---|---|---|---|
 | Dashboard | `/` (publik) | Aktif | `DashboardPage.jsx` |
+| Tutorial | `/tutorial`, `/tutorial/<panduan>` (publik) | Aktif (2026-12-30) | `TutorialPage.jsx` |
 | Peringatan Dini Harian | `/harian` | Aktif | `HarianPage.jsx` |
 | Prospek Mingguan | `/mingguan` | Aktif | `MingguanPage.jsx` |
 | Peringatan Bandara (H+1) | `/bandara` | Aktif | `BandaraPage.jsx` |
@@ -288,6 +289,11 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 - **Tempel teks & template** (2026-12-30, `client/src/utils/narrativeText.js`): baris yang terpotong lebar halaman PDF disambung; baris kosong, simbol poin, dan akhir paragraf menjadi `<br>`. Karakter tak terlihat dan format asing dibuang, sedangkan tebal/miring/garis bawah dari Word dipertahankan. Akhir paragraf tanpa baris kosong ditebak dari baris pendek yang berakhir titik.
 - **Input Terakhir di Cari Template** (2026-12-14): modal Cari Template di Harian (Dinamika, Himbauan), Mingguan (Musim, Regional, Kelembaban, Significant Weather, Peringatan), dan Bandara (Peringatan) menampilkan poin field yang sama dari 1–3 input tersimpan sebelumnya (tanggal form yang sedang dibuka dikecualikan), dikelompokkan per tanggal + forecaster. Poin yang sama hanya tampil sekali, di input paling baru. Jumlah diatur per form di Admin → Produk Dashboard → Umum (`recentInputCount` 0–3, default 3, di `data_dashboard_products.json`). API: `GET /api/{daily,weekly,bandara}/recent`.
 - Editor EJS (CodeMirror) untuk infografis & template PDF produk, dengan preview. Alur olahan data & template infografis: [INFOGRAPHICS.md](INFOGRAPHICS.md).
+
+## 5b. Tutorial (2026-12-30)
+- Panduan langkah kerja untuk petugas: 21 panduan dalam 6 kelompok, pencarian, dan tautan langsung ke satu panduan atau langkah (mis. `/tutorial/qc-sosmed#langkah-4`). Panel admin dan menu Under Construction tidak dibahas.
+- Isi ditulis tetap di `client/src/data/tutorialContent.js` (tanpa database dan tanpa API). **Bila nama tombol atau alur halaman berubah, perbarui juga berkas ini.** Format penulisannya ada di komentar awal berkas.
+- Ilustrasi di `components/tutorial/TutorialIllustrations.jsx` berupa tiruan komponen portal dengan data contoh ("Petugas A"), bukan tangkapan layar, sehingga ikut mode gelap dan tidak memuat data petugas.
 
 ## 6. Aplikasi display (`client-display/`)
 - Status: **development saja, belum di-deploy** (keputusan pemilik project).

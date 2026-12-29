@@ -53,6 +53,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Area | Penjaga | Perilaku |
 |---|---|---|
 | `/` Dashboard | tidak ada | Publik; aksi tertentu memerlukan login (401 → `GlobalLoginModal`) |
+| `/tutorial` | tidak ada | Publik; hanya teks panduan, tanpa data dari server |
 | Halaman produk & database & profil | `ProtectedRoute` | Belum login → `/forecaster-login` |
 | `/admin/*` | `AdminLayout` | Belum login → `/login`; tanpa role admin/superadmin → `/` |
 | Menu admin di sidebar | `Sidebar.jsx` | Hanya tampil untuk admin/superadmin |

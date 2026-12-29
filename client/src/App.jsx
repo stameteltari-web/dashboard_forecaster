@@ -31,6 +31,7 @@ const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'
 const PrakicuVerifikatorPage = lazyWithRetry(() => import('@/pages/PrakicuVerifikatorPage'));
 const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
 const PerformaPage = lazyWithRetry(() => import('@/pages/PerformaPage'));
+const TutorialPage = lazyWithRetry(() => import('@/pages/TutorialPage'));
 const UnderConstructionPage = lazyWithRetry(() => import('@/pages/UnderConstructionPage'));
 const LoginPage = lazyWithRetry(() => import('@/pages/LoginPage'));
 const ForecasterLoginPage = lazyWithRetry(() => import('@/pages/ForecasterLoginPage'));
@@ -91,6 +92,8 @@ export default function App() {
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
             <Route path="/" element={<AuthReady><MainShell><DashboardPage /></MainShell></AuthReady>} />
+            <Route path="/tutorial" element={<MainShell><TutorialPage /></MainShell>} />
+            <Route path="/tutorial/:slug" element={<MainShell><TutorialPage /></MainShell>} />
             <Route path="/harian" element={<ProtectedRoute><MainShell><HarianPage /></MainShell></ProtectedRoute>} />
             <Route path="/mingguan" element={<ProtectedRoute><MainShell><MingguanPage /></MainShell></ProtectedRoute>} />
             <Route path="/bandara" element={<ProtectedRoute><MainShell><BandaraPage /></MainShell></ProtectedRoute>} />

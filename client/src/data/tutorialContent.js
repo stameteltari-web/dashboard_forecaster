@@ -1,0 +1,749 @@
+/**
+ * Isi halaman Tutorial (/tutorial). Ditulis tetap di kode: bila tombol atau alur halaman berubah, ubah juga di sini.
+ *
+ * Penanda di dalam teks (diolah components/tutorial/TutorialText.jsx):
+ *   [[Simpan]]  nama tombol/tab persis seperti di layar
+ *   **tebal**   penekanan
+ *   `CB-BT`     sandi atau kode
+ *   ((harian))  tautan ke panduan lain, memakai id panduan
+ *
+ * Panduan: { id, judul, ringkas, path?, untuk, siapkan?, hasil?, langkah[], masalah? }
+ * Langkah: { judul, isi[], gambar?, tabel?, kode?, catatan? }; `gambar` = nama di TutorialIllustrations.jsx.
+ * Jangan memuat nama petugas, NIP, atau tanda tangan asli.
+ */
+
+export const TUTORIAL_GROUPS = [
+  {
+    id: 'mulai',
+    judul: 'Mulai',
+    panduan: [
+      {
+        id: 'login',
+        judul: 'Login dan profil',
+        ringkas: 'Masuk, ganti password, unggah TTD, dan mode gelap',
+        untuk: 'Masuk ke portal dan melengkapi data diri yang dipakai di dokumen.',
+        siapkan: 'Akun dan password dari admin.',
+        langkah: [
+          {
+            judul: 'Buka halaman login',
+            isi: ['Klik [[Login Forecaster]] di sidebar atau di Dashboard. Di HP, buka sidebar dengan tombol ☰ di kiri atas.'],
+          },
+          {
+            judul: 'Pilih nama, isi password',
+            isi: ['Pilih nama Anda di **Pilih Nama Forecaster / Observer**, isi password, lalu klik [[Masuk sebagai Forecaster]].'],
+            gambar: 'login',
+          },
+          {
+            judul: 'Lengkapi profil',
+            isi: [
+              'Klik nama Anda di kanan atas, lalu [[Profil Saya]].',
+              'Isi NIP dan unggah gambar tanda tangan (PNG transparan, maks. 2 MB). Keduanya dipakai di dokumen. Klik [[Simpan Perubahan]].',
+              'Password diganti di halaman yang sama, minimal 6 karakter.',
+            ],
+          },
+          {
+            judul: 'Sesuaikan tampilan',
+            isi: ['Klik nama Anda di kanan atas untuk mengatur **Ukuran Font** dan **Mode Gelap**.'],
+          },
+        ],
+        masalah: [
+          { t: 'Nama saya tidak ada di daftar', j: 'Minta admin membuatkan akun atau memeriksa role akun Anda.' },
+          { t: 'Lupa password', j: 'Minta admin mengganti password akun Anda. Setelah masuk, ganti sendiri di Profil Saya.' },
+          { t: 'Login ditolak terus setelah beberapa kali salah', j: 'Percobaan login dibatasi. Tunggu sekitar 15 menit, lalu coba lagi.' },
+          { t: 'Tiba-tiba diminta login lagi', j: 'Sesi login berlaku 24 jam. Isi username dan password di jendela yang muncul; isian form tidak hilang.' },
+        ],
+      },
+      {
+        id: 'dashboard',
+        judul: 'Dashboard',
+        ringkas: 'Papan Produksi, Arsip, Tools, Logbook, dan SOP',
+        path: '/',
+        untuk: 'Melihat produk yang perlu dikerjakan sekarang dan membuka kembali dokumen yang sudah dibuat.',
+        siapkan: 'Sudah login. Tanpa login, hanya jam, citra atmosfer, dan tautan cepat yang tampil.',
+        langkah: [
+          {
+            judul: 'Baca Papan Produksi',
+            isi: [
+              'Tiap baris adalah satu produk. Yang paling mendesak selalu di atas.',
+              'Merah berarti kritis, kuning perlu tindakan, biru sedang diproses, hijau selesai, dan abu-abu libur.',
+            ],
+            gambar: 'papanProduksi',
+          },
+          {
+            judul: 'Klik tombol di ujung baris',
+            isi: [
+              'Tombolnya mengikuti tahap produk, misalnya [[Buat]], [[QC PASS]], [[Kirim Sosmed]], atau [[Validasi TAF 12Z]].',
+              'Aksi lain seperti Preview, Unduh PDF, dan Riwayat ada di tombol ⋯.',
+            ],
+          },
+          {
+            judul: 'Cari dokumen lama di Arsip Seluruh Produk',
+            isi: [
+              'Ketik produk, tanggal, isi, atau nama petugas di kotak pencarian. Pilih kategori untuk mempersempit hasil; filter lengkap ada di tombol di samping pencarian.',
+              'Klik ikon pada kolom Aksi untuk melihat, mengedit, membuka riwayat, atau mengunduh.',
+            ],
+            gambar: 'arsipAksi',
+          },
+          {
+            judul: 'Pakai kartu di sisi kanan',
+            isi: [
+              '**Tools** membuka alat bantu tanpa meninggalkan Dashboard. Klik [[Buka halaman]] untuk tampilan penuh.',
+              '**Logbook** untuk catatan operasional 24 jam terakhir. Tab **SOP** berisi daftar tugas shift yang bisa dicentang.',
+            ],
+          },
+        ],
+        masalah: [
+          { t: 'Apakah halaman perlu dimuat ulang?', j: 'Tidak. Selama ada tanda **Langsung** di judul Papan Produksi, status berubah sendiri saat rekan lain menyimpan.' },
+          { t: 'Ikon pensil di Arsip berubah menjadi gembok', j: 'Dokumen itu sudah QC PASS. Lihat ((qc-sosmed)) untuk mengubahnya.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'produk',
+    judul: 'Produk Utama',
+    panduan: [
+      {
+        id: 'harian',
+        judul: 'Peringatan Dini Harian',
+        ringkas: 'Peringatan dini 3 hari untuk 22 kab/kota NTT',
+        path: '/harian',
+        untuk: 'Menyusun peringatan dini cuaca 3 hari: wilayah per tingkat, dinamika atmosfer, dan himbauan.',
+        siapkan: 'Analisis hari ini dan daftar wilayah per tingkat peringatan.',
+        hasil: 'PDF dan infografis, setelah QC PASS.',
+        langkah: [
+          {
+            judul: 'Pilih tanggal dan forecaster, lalu Mulai Kerja',
+            isi: ['Form terkunci sampai [[Mulai Kerja]] diklik.'],
+            gambar: 'headerForm',
+            catatan: {
+              tone: 'warning',
+              teks: 'Bila muncul "Data Ditemukan!", tanggal itu sudah pernah diisi. Pilih [[Ya, Edit Data Ini]] untuk melanjutkannya. [[Abaikan]] membuka form kosong, dan menyimpannya akan menimpa data lama.',
+            },
+          },
+          {
+            judul: 'Isi wilayah per tingkat untuk Hari 1, 2, dan 3',
+            isi: [
+              'Pindah hari lewat tab di header. Klik kab/kota pada kartu Waspada, Siaga, Awas, atau Angin Kencang.',
+              'Satu wilayah hanya boleh ada di satu tingkat hujan. Bila bentrok, portal bertanya apakah wilayahnya dipindah.',
+            ],
+            gambar: 'kategoriHarian',
+          },
+          {
+            judul: 'Lebih cepat: Input Cepat',
+            isi: [
+              'Klik [[Input Cepat]], lalu pilih [[Per Tingkat]] untuk mengetik kode wilayah atau [[Tempel Narasi]] untuk menempel teks peringatan yang sudah jadi.',
+              'Kode terdiri dari pulau dan nomor kab/kota. `PT01` berarti Kab. Kupang dan Kota Kupang, `PS` berarti seluruh Sumba, dan `semua` berarti 22 kab/kota. Daftar lengkap ada di [[Panduan Kode]].',
+              'Periksa hasilnya, lalu klik [[Terapkan ke Form]].',
+            ],
+            kode: 'Waspada : PT01 PF0 PS3\nSiaga   : Kota Kupang, Ende',
+          },
+          {
+            judul: 'Tulis Dinamika Atmosfer dan Himbauan Waspada',
+            isi: [
+              'Klik [[+ Tambah Poin]] untuk mengetik, atau [[CARI TEMPLATE]] untuk memakai template dan poin dari input terakhir.',
+              'Teks dari PDF atau Word boleh langsung ditempel. Baris yang terpotong disambung otomatis.',
+            ],
+          },
+          {
+            judul: 'Periksa, lalu simpan',
+            isi: ['Klik [[Preview & Unduh]] untuk melihat hasilnya, lalu [[Simpan]].'],
+            catatan: { tone: 'info', teks: 'Setelah disimpan, statusnya **NEED QC**. Lanjutkan ke ((qc-sosmed)).' },
+          },
+        ],
+        masalah: [
+          { t: 'Data yang sudah QC PASS diedit lagi, apa yang terjadi?', j: 'Statusnya kembali ke NEED QC dan Belum Terkirim, jadi QC dan pengiriman sosmed perlu diulang.' },
+          { t: 'Apa fungsi Auto-save?', j: 'Bila diaktifkan di header form, perubahan disimpan ke server secara berkala tanpa menekan Simpan. Bawaannya nonaktif.' },
+        ],
+      },
+      {
+        id: 'mingguan',
+        judul: 'Prospek Mingguan',
+        ringkas: 'Prospek cuaca 7 hari per pulau, Selasa dan Jumat',
+        path: '/mingguan',
+        untuk: 'Menyusun prospek cuaca 7 wilayah pulau untuk 2 periode: Periode I (4 hari) dan Periode II (3 hari).',
+        siapkan: 'Data suhu muka laut, tekanan udara, dan kondisi umum.',
+        hasil: 'PDF dan infografis, setelah QC PASS.',
+        langkah: [
+          {
+            judul: 'Pilih tanggal dan forecaster, lalu Mulai Kerja',
+            isi: ['Tanggal yang dipilih menjadi hari pertama Periode I.'],
+            gambar: 'headerForm',
+          },
+          {
+            judul: 'Isi cuaca tiap pulau',
+            isi: [
+              'Klik satu kondisi untuk nilai tunggal, atau dua kondisi untuk rentang. Nyalakan **Potensi Hujan** bila ada, lalu pilih intensitasnya.',
+              '[[Salin ke Periode II]] menyalin isian Periode I pulau itu.',
+            ],
+            gambar: 'pilCuaca',
+          },
+          {
+            judul: 'Lebih cepat: Input Cepat',
+            isi: [
+              '[[Per Kondisi]]: atur satu kondisi, centang pulau dan periodenya, lalu terapkan.',
+              '[[Sandi Singkat]]: satu baris per pulau. Contoh pertama di bawah berarti Timor, Periode I, Cerah Berawan sampai Berawan Tebal, hujan ringan sampai sedang disertai petir.',
+              '[[Prospek Sebelumnya]]: memuat isian pulau dari prospek terakhir. **Geser periode** memindahkan Periode II lama ke Periode I.',
+            ],
+            kode: 'PT 1 CB-BT +HR-HS P\nROTE SABU CB-B\nSEMUA 2 B-BT',
+          },
+          {
+            judul: 'Isi Pantauan Dinamika Atmosfer',
+            isi: ['Bagian **A. Musim**, **D. Suhu Muka Laut**, **E. Tekanan Udara**, dan **F. General Condition** wajib diisi. Tombol TEMPLATE menyediakan kalimat siap pakai.'],
+          },
+          {
+            judul: 'Tulis peringatan dini, periksa, lalu simpan',
+            isi: ['Klik [[Preview & Unduh]], lalu [[Simpan]]. Setelah itu lanjutkan ke ((qc-sosmed)).'],
+          },
+        ],
+        masalah: [
+          { t: 'Muncul "Field wajib belum terisi"', j: 'Lengkapi bagian yang disebut di pesan itu (A, D, E, atau F), lalu simpan lagi.' },
+          { t: 'Papan Produksi menulis Libur', j: 'Prospek Mingguan dijadwalkan Selasa dan Jumat. Di hari lain form tetap bisa dibuka.' },
+        ],
+      },
+      {
+        id: 'bandara',
+        judul: 'Peringatan Bandara',
+        ringkas: 'Prakiraan Bandara El Tari untuk besok, 4 periode',
+        path: '/bandara',
+        untuk: 'Menyusun prakiraan cuaca Bandara El Tari untuk besok (H+1): Pagi, Siang, Malam, dan Dini Hari.',
+        hasil: 'Infografis, langsung QC PASS.',
+        langkah: [
+          {
+            judul: 'Pilih tanggal dan forecaster, lalu Mulai Kerja',
+            isi: ['Yang dipilih adalah tanggal prakiraan berlaku, jadi untuk produksi rutin pilih tanggal **besok**.'],
+          },
+          {
+            judul: 'Isi 4 periode',
+            isi: [
+              'Isi suhu, visibilitas, cuaca, angin, arah, dan awan. Untuk nilai tunggal, kosongkan **Max** pada Visibility.',
+              'Awan bisa dirangkai dengan tombol jumlah dan tinggi, lalu [[Tambah]].',
+              'Nyalakan **Ada Potensi Hujan?** bila perlu. Bila tidak, infografis menulis NOSIG.',
+            ],
+          },
+          {
+            judul: 'Hindari mengetik berulang',
+            isi: [
+              '[[Muat Data Terakhir]] mengisi form dari prakiraan terakhir yang tersimpan.',
+              '[[Salin ke…]] menyalin satu periode ke periode lain. [[Samakan angin & arah]] dan [[Samakan awan]] menyalin bagian itu saja.',
+              '[[Input Cepat]] mengisi beberapa periode dengan sandi singkat.',
+            ],
+            kode: 'SEMUA 9KM 090-150/05-15KT FEW020\nSIANG 29-32 CB-BT SCT018CB +HR-HS P',
+          },
+          {
+            judul: 'Tulis peringatan dini',
+            isi: ['Isi **Peringatan Dini (Berlaku 24 Jam)** dengan mengetik atau memakai [[CARI TEMPLATE]].'],
+          },
+          {
+            judul: 'Preview, lalu simpan',
+            isi: ['Klik [[Preview Infografis]], periksa, lalu [[Simpan (QC PASS)]]. [[Unduh & Simpan]] sekaligus mengunduh semua slide dalam satu ZIP.'],
+            catatan: { tone: 'info', teks: 'Bandara tidak perlu QC terpisah. Setelah disimpan, langsung bisa dikirim ke sosmed dari Dashboard.' },
+          },
+        ],
+        masalah: [
+          { t: 'Muncul pesan Max harus >= Min', j: 'Nilai Max suhu atau angin pada periode yang disebut lebih kecil daripada Min. Tukar atau perbaiki angkanya.' },
+        ],
+      },
+      {
+        id: 'aerodrome',
+        judul: 'Aerodrome Warning',
+        ringkas: 'AD WRNG dan WS WRNG: terbitkan, batalkan, akhiri, kirim GTS',
+        path: '/aerodrome',
+        untuk: 'Menerbitkan Aerodrome Warning (AD WRNG) dan Wind Shear Warning (WS WRNG), lalu mengirim sandinya ke GTS.',
+        hasil: 'Sandi ICAO dan PDF yang langsung terunduh.',
+        langkah: [
+          {
+            judul: 'Pilih forecaster dan jenis peringatan',
+            isi: ['Pilih **Forecaster On Duty** di kanan atas, lalu kartu **AD WRNG** atau **WS WRNG**.'],
+          },
+          {
+            judul: 'Isi nomor urut dan masa berlaku',
+            isi: [
+              'Nomor urut diisi otomatis. Periksa bila rekan lain baru saja menerbitkan.',
+              'Semua jam dalam **UTC**. Pakai [[Gunakan Sekarang]] dan tombol durasi cepat, misalnya [[+2 Jam]].',
+            ],
+          },
+          {
+            judul: 'Pilih fenomena',
+            isi: [
+              'AD WRNG: pilih minimal satu fenomena, atau mulai dari [[TS + Angin]], [[Squall]], [[Angin Kuat]], atau [[Abu Vulkanik]]. Kecepatan angin wajib untuk SFC WIND.',
+              'WS WRNG: isi runway, fase penerbangan, ketinggian, dan sumber informasi.',
+            ],
+          },
+          {
+            judul: 'Periksa sandi, lalu terbitkan',
+            isi: ['Sandi di panel **Live Sandi ICAO Annex 3** berubah mengikuti isian. Bila sudah benar, klik [[Simpan & Terbitkan Peringatan]]. PDF langsung terunduh.'],
+            kode: 'WOID42 WATT 300600\nWATT AD WRNG 1 VALID 300600/300800 TS SFC WSPD 25KT MAX 35 OBS AT 0555Z INTSF=',
+          },
+          {
+            judul: 'Kirim ke GTS',
+            isi: ['Jendela pengiriman terbuka setelah tersimpan. Periksa buletinnya, klik [[Kirim ke GTS]], lalu tunggu hasilnya. Bila ditutup, pengiriman bisa dilakukan nanti dari **Peringatan Aktif**.'],
+            gambar: 'hasilGts',
+          },
+          {
+            judul: 'Batalkan atau akhiri',
+            isi: [
+              'Di **Peringatan Aktif**, klik [[Batalkan (CNL)]] bila peringatan harus dicabut sebelum waktunya. Pembatalan terbit sebagai sandi baru dengan nomor sendiri, dan juga perlu dikirim ke GTS.',
+              'Bila fenomenanya sudah selesai, klik [[Akhiri]]. Tindakan ini hanya mengubah status di portal.',
+            ],
+          },
+        ],
+        masalah: [
+          { t: 'Tombol terbitkan tidak bisa diklik', j: 'Lihat pesan merah di atas tombol. Biasanya forecaster, fenomena, kecepatan angin, atau waktu berakhir belum benar.' },
+          { t: 'Muncul catatan Pasal 17A', j: 'Waktu sekarang di luar jam operasional bandara. Bila ada perpanjangan jam operasi, tulis catatan Extend atau NOTAM pada kotak yang tersedia.' },
+          { t: 'Status GTS belum pasti', j: 'Cek dulu di GTS atau BMKGsatu. Kirim ulang hanya bila buletinnya memang belum masuk.' },
+        ],
+      },
+      {
+        id: 'lewotobi',
+        judul: 'Info Cuaca Lewotobi',
+        ringkas: 'Info kawasan G. Lewotobi Laki-Laki, berlaku 1–3 jam',
+        path: '/lewotobi',
+        untuk: 'Membuat informasi cuaca kawasan G. Lewotobi Laki-Laki, normal maupun peringatan dini (PD). Satu hari bisa berisi banyak terbitan.',
+        siapkan: 'Tangkapan layar radar atau satelit bila ada.',
+        hasil: 'PDF 1 halaman, langsung QC PASS. Mode PD juga punya infografis.',
+        langkah: [
+          {
+            judul: 'Atur waktu, lalu Mulai Kerja',
+            isi: ['Pilih tanggal, forecaster, jam mulai (WITA, misalnya `11.00`), dan durasi 1, 2, atau 3 jam. Jam berakhir dihitung otomatis.'],
+          },
+          {
+            judul: 'Untuk pemutakhiran, salin terbitan terakhir',
+            isi: [
+              '[[Pemutakhiran]] menyalin isian terbitan terakhir dan melanjutkan jamnya.',
+              '[[Tempel Teks]] mengisi form dari teks Word atau WhatsApp yang sudah jadi.',
+            ],
+          },
+          {
+            judul: 'Pilih kondisi',
+            isi: [
+              '[[Normal]] untuk cerah sampai hujan ringan: pilih 1–2 kondisi cuaca.',
+              '[[Cuaca Buruk (PD)]] untuk hujan sedang ke atas: pilih intensitas dan kecamatan terdampak. Bila tingkatnya tidak sama, pakai [[Berbeda per kecamatan]].',
+            ],
+          },
+          {
+            judul: 'Siapkan peta',
+            isi: [
+              'Klik kecamatan di peta untuk memilih atau melepasnya.',
+              'Tempel gambar radar atau satelit dengan Ctrl+V, atau klik [[Unggah]]. Setelah itu pilih tampilan petanya.',
+            ],
+            gambar: 'tampilanPeta',
+          },
+          {
+            judul: 'Periksa teks',
+            isi: ['Narasi, potensi dampak, dan rekomendasi dirangkai otomatis. Bila diedit sendiri, [[Kembali ke otomatis]] mengembalikannya.'],
+          },
+          {
+            judul: 'Preview, lalu simpan',
+            isi: ['Klik [[Preview PDF]], lalu [[Simpan (QC PASS)]]. Terbitan pada tanggal itu tampil di kartu **Terbitan**, lengkap dengan tombol edit, unduh, dan hapus.'],
+            catatan: { tone: 'info', teks: 'Terbitan PD bisa dikirim ke sosmed dari Dashboard. Mode Normal hanya berupa PDF.' },
+          },
+        ],
+        masalah: [
+          { t: 'Papan Produksi meminta pemutakhiran', j: 'Masa berlaku terbitan terakhir sudah lewat. Klik [[Buat Pemutakhiran]], lalu [[Pemutakhiran]] di form.' },
+          { t: 'Batas wilayah tidak pas dengan gambar radar', j: 'Pilih tampilan [[Overlay]], klik [[Atur layer bawah]], lalu geser dan ubah skala gambarnya. Untuk gambar dari sumber yang sama, pakai [[Pakai posisi terakhir]].' },
+        ],
+      },
+      {
+        id: 'flight',
+        judul: 'Flight Document',
+        ringkas: 'TAF, METAR, SIGMET, dan peta penerbangan dalam satu dokumen',
+        path: '/flight-doc',
+        untuk: 'Menyusun dokumen penerbangan dari TAF, METAR, SIGMET, dan peta cuaca yang diambil otomatis.',
+        hasil: 'PDF dan Word (DOCX).',
+        langkah: [
+          {
+            judul: 'Pilih tanggal dan jam (UTC)',
+            isi: ['Slot 00, 03, 06, dan 21 hanya aktif dalam rentang ±1 jam. [[Sekarang]] memilih jam terdekat, dan [[Custom]] untuk jam lain.'],
+            gambar: 'slotFlight',
+          },
+          {
+            judul: 'Lengkapi informasi dokumen',
+            isi: ['Periksa Flight Number dan Route From, lalu pilih **Shift Leader On Duty** dan **Forecaster On Duty**.'],
+          },
+          {
+            judul: 'Klik Get Data',
+            isi: ['[[Get Data]] mengambil TAF, METAR, SIGMET, dan semua gambar. Kolom teksnya terkunci supaya sama dengan sumbernya.'],
+          },
+          {
+            judul: 'Periksa gambar',
+            isi: ['Tiap gambar harus berstatus **OK**. Bila **Error**, buka [[Kunjungi Situs Manual]], simpan gambarnya, lalu unggah sebagai pengganti (maks. 2 MB).'],
+          },
+          {
+            judul: 'Simpan dan unduh',
+            isi: ['Klik [[Cetak / Generate PDF]] atau [[Download DOCX]]. Dokumen disimpan otomatis sebelum diunduh.'],
+            catatan: { tone: 'warning', teks: 'Dokumen hanya bisa diedit sampai **1 jam** sejak pertama disimpan. Setelah itu tinggal bisa dilihat dan diunduh.' },
+          },
+        ],
+        masalah: [
+          { t: 'Di menu tertulis Under Construction', j: 'Halamannya sudah bisa dipakai, tetapi masih dalam pengembangan. Periksa hasilnya sebelum dipakai untuk operasional.' },
+          { t: 'Tombol cetak tidak aktif', j: 'Pilih tanggal dan jam, lalu klik [[Get Data]] lebih dulu.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'distribusi',
+    judul: 'QC & Sosmed',
+    panduan: [
+      {
+        id: 'qc-sosmed',
+        judul: 'QC dan kirim ke sosmed',
+        ringkas: 'Dari NEED QC sampai Terkirim, dan bila gagal',
+        path: '/',
+        untuk: 'Menyetujui produk yang sudah disimpan, lalu mengirim infografisnya ke media sosial.',
+        siapkan: 'Produk sudah disimpan dan isinya sudah diperiksa.',
+        langkah: [
+          {
+            judul: 'Beri QC PASS',
+            isi: [
+              'Di Dashboard, klik [[QC PASS]] pada baris produk, lalu konfirmasi.',
+              'Semua petugas yang login boleh memberi QC PASS, termasuk pembuatnya. Bandara dan Lewotobi otomatis QC PASS saat disimpan.',
+            ],
+          },
+          {
+            judul: 'Buka preview pengiriman',
+            isi: [
+              'Klik [[Kirim Sosmed]]. Periksa tiap slide. Bila tersedia, pilih grup infografis dan warna Biru atau Putih.',
+              'Bila muncul **Gambar fenomena belum tersedia**, unggah gambarnya atau lanjutkan tanpa gambar.',
+            ],
+          },
+          {
+            judul: 'Kirim',
+            isi: ['Klik [[Kirim ke Sosmed]]. Caption dibuat otomatis, dan proses berjalan di latar belakang sehingga Anda bisa lanjut bekerja.'],
+          },
+          {
+            judul: 'Pantau statusnya',
+            isi: ['Status tampil di Papan Produksi dan kolom Status di Arsip.'],
+            gambar: 'statusSosmed',
+            tabel: {
+              kepala: ['Status', 'Artinya', 'Tindakan'],
+              baris: [
+                ['Belum Terkirim', 'Belum pernah dikirim', 'Kirim setelah QC PASS'],
+                ['Sending', 'Sedang diproses', 'Tunggu beberapa menit'],
+                ['Terkirim', 'Berhasil', 'Selesai'],
+                ['ERROR', 'Pengiriman gagal', 'Klik kirim ulang; bila tetap gagal, hubungi admin'],
+                ['Belum Dikonfirmasi', 'Tidak ada kepastian', 'Cek akun sosmed dulu, baru kirim ulang bila memang belum tayang'],
+              ],
+            },
+          },
+        ],
+        masalah: [
+          { t: 'Isi salah, padahal sudah QC PASS', j: 'Buka form produknya, pilih tanggal yang sama, klik [[Mulai Kerja]], lalu [[Ya, Edit Data Ini]]. Untuk Harian dan Mingguan, QC perlu diulang setelah disimpan.' },
+          { t: 'Tombol kirim tidak aktif', j: 'Produk belum QC PASS, sedang dikirim, atau sudah Terkirim. Untuk mengirim lagi yang sudah Terkirim, pakai [[Kirim Ulang Sosmed]] di tombol ⋯ Papan Produksi.' },
+          { t: 'Hanya ingin mengunduh infografis', j: 'Di Arsip, buka ⋯ lalu [[Lihat / Unduh Infografis]]. Slide bisa diunduh satu per satu atau sekaligus.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tools',
+    judul: 'Tools',
+    panduan: [
+      {
+        id: 'taf-validator',
+        judul: 'TAF Validator',
+        ringkas: 'Periksa sandi TAF, lalu kirim ke GTS',
+        path: '/taf-validator',
+        untuk: 'Memeriksa sandi TAF menurut SOP TAF BMKG 2025 sebelum dikirim.',
+        langkah: [
+          {
+            judul: 'Pilih bandara, jenis, dan slot',
+            isi: ['Setelah sandi ditempel, pilihan ini mengikuti sandinya. [[Template slot]] mengisi kerangka TAF untuk slot itu.'],
+          },
+          {
+            judul: 'Tempel atau ketik sandi',
+            isi: ['Pemeriksaan berjalan otomatis. Bagian yang salah ditandai merah, dan yang perlu dinilai ulang ditandai kuning.'],
+            gambar: 'sandiTaf',
+          },
+          {
+            judul: 'Perbaiki temuan',
+            isi: ['[[Lihat di sandi]] menunjukkan letaknya, dan [[Perbaiki otomatis]] tersedia untuk kesalahan sederhana. Cocokkan juga dengan METAR di **Konteks** dan baca **Terjemahan**.'],
+          },
+          {
+            judul: 'Kirim dan simpan',
+            isi: ['Klik [[Kirim ke GTS]], atau [[Salin Buletin]] untuk mengirim lewat BMKGsatu. Untuk WATT, [[Simpan ke Data TAF]] mencatat TAF atas nama Anda.'],
+            gambar: 'hasilGts',
+          },
+        ],
+        masalah: [
+          { t: 'Memeriksa TAF bulan lalu', j: 'Ubah **Tanggal slot (UTC)** ke tanggal TAF itu. Klik [[Kembali ke hari ini]] setelah selesai.' },
+          { t: 'METAR pembanding belum terbaru', j: 'Portal mengambil METAR sendiri untuk WATT dan WATA. Bila gagal, ambil lagi dengan tombol di kartu Konteks. WATW tidak memiliki METAR.' },
+        ],
+      },
+      {
+        id: 'metar-validator',
+        judul: 'METAR Validator',
+        ringkas: 'Periksa sandi METAR/SPECI sebelum dikirim',
+        path: '/metar-validator',
+        untuk: 'Memeriksa sandi METAR/SPECI menurut Perdeputi BMKG No. 1/2017.',
+        langkah: [
+          {
+            judul: 'Tempel atau ketik sandi',
+            isi: ['Pilih METAR atau SPECI, dan Baru atau COR. [[Template]] mengisi kerangka untuk jam terdekat.'],
+          },
+          {
+            judul: 'Perbaiki temuan',
+            isi: ['Merah berarti galat dan kuning berarti perlu dinilai observer. Kartu **Pembanding** menunjukkan perubahan yang memenuhi kriteria SPECI.'],
+          },
+          {
+            judul: 'Salin sandinya',
+            isi: ['Klik [[Salin METAR]] atau [[Salin Buletin]], lalu kirim lewat aplikasi resmi.'],
+            catatan: { tone: 'info', teks: 'METAR tidak perlu disimpan ke Data METAR. Laporan yang sudah terkirim masuk sendiri dari GTS.' },
+          },
+        ],
+      },
+      {
+        id: 'met-report-teks',
+        judul: 'Met Report Teks',
+        ringkas: 'Teks MET REPORT siap kirim ke WhatsApp',
+        path: '/met-report-teks',
+        untuk: 'Membuat teks MET REPORT atau SPECIAL REPORT untuk WhatsApp.',
+        langkah: [
+          {
+            judul: 'Pilih cara mengisi',
+            isi: ['[[Input manual]] untuk mengisi sendiri, atau [[Bantuan METAR]] untuk mengisi dari METAR WATT terbaru.'],
+          },
+          {
+            judul: 'Isi dengan sandi singkat',
+            isi: ['Tekan Enter untuk pindah ke kolom berikutnya. Sandi singkat diubah otomatis ke bentuk laporan.'],
+            tabel: {
+              kepala: ['Kolom', 'Ketik', 'Artinya'],
+              baris: [
+                ['Angin', '`32018G32`', '320 derajat, 18 KT, maksimum 32'],
+                ['Jarak pandang', '`4500`', '4500 M'],
+                ['Tinggi awan', '`017`', '1700 FT'],
+                ['QNH', '`1008.4`', 'inHg dihitung otomatis'],
+              ],
+            },
+          },
+          {
+            judul: 'Salin',
+            isi: ['Periksa catatan di kartu **Hasil**, lalu klik [[Salin Met Report]]. [[Buat Dokumen]] meneruskan teks ke ((met-report)).'],
+            catatan: { tone: 'warning', teks: 'QFE awalnya berupa perkiraan. Ganti dengan pembacaan barometer sebelum dikirim.' },
+          },
+        ],
+      },
+      {
+        id: 'met-report',
+        judul: 'Met Report Generator',
+        ringkas: 'Dokumen PDF dari teks MET REPORT',
+        path: '/met-report',
+        untuk: 'Mengubah teks MET REPORT atau SPECIAL REPORT menjadi dokumen PDF satu halaman.',
+        langkah: [
+          { judul: 'Tempel teks laporan', isi: ['Tempel dari WhatsApp apa adanya. Isian dokumen terbaca otomatis dan bisa dikoreksi.'] },
+          { judul: 'Pilih observer', isi: ['Bawaannya akun Anda. Tanda tangan bisa berupa [[Tulisan "ttd"]] atau [[Gambar TTD]] dari profil.'] },
+          { judul: 'Periksa pratinjau, lalu Unduh PDF', isi: ['Dokumen tidak disimpan di portal, jadi simpan berkas hasil unduhannya.'] },
+        ],
+      },
+      {
+        id: 'metar-doc',
+        judul: 'Metar Doc Generator',
+        ringkas: 'Arsip PDF METAR/SPECI per observer',
+        path: '/metar-doc',
+        untuk: 'Membuat PDF arsip METAR/SPECI yang Anda buat selama dinas.',
+        langkah: [
+          { judul: 'Pilih rentang waktu dan observer', isi: ['Jam dalam **UTC**, maksimal 31 hari. Klik [[Tampilkan METAR]].'] },
+          { judul: 'Periksa daftar', isi: ['Hilangkan centang pada METAR yang bukan milik Anda. METAR milik observer lain tidak ikut ditampilkan.'] },
+          {
+            judul: 'Unduh PDF',
+            isi: ['Atur **Kirim via** dan **Paraf**, lalu klik [[Unduh PDF]].'],
+            catatan: { tone: 'warning', teks: 'METAR yang belum punya observer akan tercatat atas nama observer yang dipilih. Setelah itu hanya admin yang bisa menggantinya.' },
+          },
+        ],
+      },
+      {
+        id: 'get-wxrev',
+        judul: 'Get Wxrev',
+        ringkas: 'WXREV se-NTT dan stasiun yang belum mengirim',
+        path: '/get-wxrev',
+        untuk: 'Memeriksa kiriman WXREV stasiun se-NTT.',
+        langkah: [
+          { judul: 'Buka halaman', isi: ['WXREV diambil otomatis. Klik [[Ambil terbaru]] bila masih ada stasiun yang belum mengirim.'] },
+          { judul: 'Ingatkan stasiun yang belum mengirim', isi: ['Klik [[Salin pemberitahuan]], lalu tempel di grup WhatsApp.'] },
+          { judul: 'Salin WXREV', isi: ['Tombol salin di kartu **Teks WXREV** menyalin teks aslinya. Bila statusnya **Cek format**, periksa sandi stasiun itu.'] },
+        ],
+      },
+      {
+        id: 'me45-get',
+        judul: 'GenME45',
+        ringkas: 'Formulir ME.45 satu hari dari sandi synop',
+        path: '/me45-get',
+        untuk: 'Mengisi formulir ME.45 satu hari dari sandi synop.',
+        langkah: [
+          { judul: 'Pilih tanggal dan rentang jam', isi: ['Tanggal dan jam dalam **UTC**. Klik tombol ambil data; pengambilan berikutnya melanjutkan dari jam yang masih kosong.'] },
+          { judul: 'Lihat bagian Perlu dicek', isi: ['Nilai yang janggal didaftar per jam. Cocokkan dengan sandi synop asalnya.'] },
+          { judul: 'Pindahkan ke Excel', isi: ['[[Salin untuk Excel]], lalu tempel di kolom **Year** pada Excel ME45. Atau klik [[Unduh Excel]].'] },
+        ],
+        masalah: [
+          { t: 'Sandi sudah dikoreksi, tetapi tabel masih lama', j: 'Klik [[Ambil ulang semua]].' },
+        ],
+      },
+      {
+        id: 'nowcasting-helper',
+        judul: 'Helper Nowcasting',
+        ringkas: 'Teks peringatan dini menjadi peta kecamatan',
+        path: '/helper-nowcasting',
+        untuk: 'Melihat wilayah peringatan dini di peta kecamatan NTT. Alat ini hanya membaca teks, tidak menerbitkan peringatan.',
+        langkah: [
+          { judul: 'Tempel teks peringatan', isi: ['Tempel dari WhatsApp, boleh beberapa teks sekaligus. Teks yang dicentang digabung di peta.'] },
+          { judul: 'Selesaikan Perlu dicek', isi: ['Nama yang tidak dikenali bisa dipilih kecamatannya atau diabaikan.'] },
+          { judul: 'Unduh peta', isi: ['Atur tab wilayah dan zoom, lalu klik [[Unduh PNG]]. Gambar mengikuti tampilan peta saat itu.'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'data',
+    judul: 'Database & Verifikasi',
+    panduan: [
+      {
+        id: 'data-taf-metar',
+        judul: 'Data TAF dan Data METAR',
+        ringkas: 'Cari sandi, assign ke nama Anda, lihat skor kualitas',
+        path: '/database/taf',
+        untuk: 'Mencari sandi TAF dan METAR/SPECI serta mencatat siapa pembuatnya. Kedua halaman memakai cara yang sama.',
+        langkah: [
+          {
+            judul: 'Cari datanya',
+            isi: ['Saring menurut bulan, tanggal, atau sandi. Centang **Hanya Belum Di-assign** untuk melihat yang belum punya nama. Di Data METAR, pilihannya bernama **Hanya Belum Ada Observer**.'],
+          },
+          {
+            judul: 'Assign ke nama Anda',
+            isi: [
+              'Klik [[Assign ke Saya]], atau pilih nama rekan yang membuatnya.',
+              'Di Data METAR, beberapa baris bisa dicentang lalu di-assign sekaligus.',
+            ],
+            gambar: 'assignTaf',
+            catatan: { tone: 'warning', teks: 'Setelah di-assign, nama pembuat hanya bisa diganti admin. Performa dihitung dari nama ini.' },
+          },
+          {
+            judul: 'Lihat skor Kualitas',
+            isi: ['Klik angka di kolom **Kualitas** untuk melihat temuan penulisan sandi. Skor mulai dari 100, berkurang 20 per galat dan 5 per peringatan.'],
+          },
+          {
+            judul: 'Bila data belum masuk',
+            isi: ['Klik [[Get Manual dari n8n]]. Bila tetap tidak ada, isi lewat [[Input TAF Manual]] atau [[Input Manual]] di Data METAR.'],
+          },
+        ],
+        masalah: [
+          { t: 'Satu jam METAR punya beberapa baris', j: 'Semua versi disimpan, termasuk koreksi (COR). Baris bertanda **Versi sebelumnya** sudah digantikan.' },
+        ],
+      },
+      {
+        id: 'verifikasi-taf',
+        judul: 'Verifikasi TAF dan Performa',
+        ringkas: 'Akurasi TAF terhadap METAR, rekap, dan laporan',
+        path: '/taf-verification',
+        untuk: 'Menghitung akurasi TAF terhadap METAR pada 12 jam pertama untuk 6 parameter.',
+        langkah: [
+          { judul: 'Jalankan verifikasi', isi: ['Pilih bulan atau tanggal, lalu klik [[Jalankan Verifikasi (+12 Jam)]].'] },
+          {
+            judul: 'Baca hasilnya',
+            isi: ['Tab **Rincian Harian** menampilkan perbandingan per jam. Tab **Rekapitulasi & Analitik** berisi rekap per forecaster dan jenis kesalahan, serta [[Buat Ringkasan AI]].'],
+          },
+          {
+            judul: 'Cetak laporan',
+            isi: ['Pilih tanggal, lalu klik [[Cetak PDF]]. Bila muncul peringatan TAF masih berjalan, nilainya belum final karena belum genap 12 jam.'],
+          },
+          {
+            judul: 'Lihat Performa',
+            isi: ['Menu **Performa** merangkum akurasi dan kualitas sandi per forecaster, serta kualitas METAR per observer.'],
+            catatan: { tone: 'info', teks: '**Akurasi** adalah kecocokan TAF dengan METAR. **Kualitas** adalah kebenaran penulisan sandi. Keduanya dihitung terpisah.' },
+          },
+        ],
+        masalah: [
+          { t: 'Nama saya tidak muncul di Performa', j: 'TAF Anda belum di-assign. Lihat ((data-taf-metar)).' },
+        ],
+      },
+      {
+        id: 'prakicu',
+        judul: 'Prakicu Verifikator',
+        ringkas: 'Prakiraan hujan harian dibandingkan curah hujan',
+        path: '/prakicu-verifikator',
+        untuk: 'Memverifikasi prakiraan hujan harian 22 kab/kota terhadap curah hujan.',
+        langkah: [
+          {
+            judul: 'Input prakicu',
+            isi: [
+              'Di tab [[Input Prakicu]], pilih berkas JSON atau 1–2 gambar infografis untuk tanggal yang sama. Tabel juga bisa diisi langsung.',
+              'Periksa hasil bacanya, lengkapi yang kosong, lalu klik [[Simpan]].',
+            ],
+          },
+          {
+            judul: 'Isi curah hujan',
+            isi: ['Hanya admin dan Ketua Tim Forecaster. Ketik per sel, tempel dari Excel, atau [[Impor CSV/Excel]].'],
+            tabel: {
+              kepala: ['Isi sel', 'Artinya'],
+              baris: [
+                ['Lebih dari 0', 'Hujan'],
+                ['`0` atau `-`', 'Tidak hujan'],
+                ['`8888` atau `TTU`', 'Tidak terukur, dihitung hujan'],
+                ['`9999` atau kosong', 'Tidak ada data, tidak diverifikasi'],
+              ],
+            },
+          },
+          { judul: 'Lihat hasil', isi: ['Tab [[Verifikasi Bulanan]] menampilkan akurasi, bias, dan threat score per forecaster dan wilayah. Laporan diunduh lewat [[Unduh PDF]].'] },
+        ],
+        masalah: [
+          { t: 'Prakicu tidak bisa diubah', j: 'Curah hujan tanggal itu sudah diisi. Perubahan hanya bisa dilakukan admin atau Ketua Tim Forecaster.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'bantuan',
+    judul: 'Bantuan',
+    panduan: [
+      {
+        id: 'masalah-umum',
+        judul: 'Masalah umum',
+        ringkas: 'Draf, edit bersamaan, form terkunci, dan data tertimpa',
+        untuk: 'Hal yang sering ditanyakan dan berlaku di semua form.',
+        langkah: [
+          {
+            judul: 'Form tidak bisa diisi',
+            isi: ['Bila tertulis **Terkunci**, pilih tanggal dan forecaster, lalu klik [[Mulai Kerja]].'],
+            gambar: 'headerForm',
+          },
+          {
+            judul: 'Isian belum disimpan, lalu pindah halaman',
+            isi: [
+              'Isian tersimpan sebagai draf di browser selama 24 jam dan kembali sendiri saat form dibuka lagi. [[Mulai Baru]] membuangnya.',
+              'Draf hilang bila Anda logout, dan tidak terlihat di komputer lain. Klik [[Simpan]] supaya rekan lain bisa melihatnya.',
+            ],
+            gambar: 'bannerDraf',
+          },
+          {
+            judul: 'Muncul peringatan sedang diedit atau baru disimpan',
+            isi: [
+              'Rekan lain membuka tanggal atau jam yang sama. Koordinasikan dulu, karena simpanan terakhir yang berlaku.',
+              '[[Muat data terbaru]] mengambil simpanan rekan Anda dan mengganti isian di layar. [[Tetap pakai isian saya]] mempertahankan isian Anda, dan akan menimpa saat disimpan.',
+            ],
+            gambar: 'bannerEdit',
+          },
+          {
+            judul: 'Data tertimpa atau salah simpan',
+            isi: ['Isi versi lama bisa dibaca di Arsip: klik ikon **Riwayat & versi**, buka tab **Version History**, lalu [[Lihat]]. Salin isinya kembali ke form bila diperlukan.'],
+          },
+          {
+            judul: 'Teks dari PDF atau Word berantakan',
+            isi: ['Tempel seperti biasa. Baris yang terpotong disambung, dan paragraf menjadi baris baru. Periksa pemisah poinnya sebelum menyimpan.'],
+          },
+          {
+            judul: 'Bingung UTC atau WITA',
+            isi: ['WITA = UTC + 8 jam. Produk penerbangan (TAF, METAR, Aerodrome, Flight Document) memakai UTC. Harian, Bandara, dan Lewotobi memakai WITA. Jam keduanya tampil di bagian atas halaman.'],
+          },
+          {
+            judul: 'Data tidak terambil atau pengiriman gagal',
+            isi: ['Coba sekali lagi setelah satu menit. Bila tetap gagal, catat pesan yang muncul dan jamnya, lalu sampaikan ke admin.'],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const TUTORIALS = TUTORIAL_GROUPS.flatMap((g) => g.panduan.map((p) => ({ ...p, grup: g.judul })));
+
+export const getTutorial = (id) => TUTORIALS.find((p) => p.id === id) || null;
