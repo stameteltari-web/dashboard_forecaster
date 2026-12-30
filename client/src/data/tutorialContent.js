@@ -647,25 +647,82 @@ export const TUTORIAL_GROUPS = [
       {
         id: 'bmkgsatu',
         judul: 'BMKGSatu di portal',
-        ringkas: 'Buka BMKGSatu tanpa keluar portal, dengan sandi siap salin',
+        ringkas: 'Buka BMKGSatu tanpa keluar portal, isi Sinoptik dari template',
         path: '/bmkgsatu',
-        untuk: 'Bekerja di BMKGSatu sambil melihat TAF dan METAR dari portal.',
+        untuk: 'Bekerja di BMKGSatu sambil memakai template Sinoptik serta TAF dan METAR dari portal.',
+        siapkan: 'Akun BMKGSatu. Untuk template, skrip penghubung harus sudah terpasang.',
         langkah: [
           { judul: 'Login BMKGSatu', isi: ['Login sekali di dalam halaman itu memakai akun BMKGSatu. Portal tidak membaca atau menyimpan akunnya. Login diingat browser sampai Anda keluar atau sesinya habis di BMKGSatu.'] },
           { judul: 'Pilih submenu', isi: ['Klik tab di atas, **Meteorologi**, **Klimatologi**, atau **GTS Messages**. Submenu yang sudah dibuka tetap terbuka saat Anda pindah tab atau pindah menu portal. Tambah halaman lain lewat [[Pintasan]].', 'Sidebar BMKGSatu disembunyikan. Klik [[Sidebar]] untuk menampilkannya; di layar sempit, pakai tombol **☰** milik BMKGSatu.'] },
-          { judul: 'Isi Sinoptik dari template', isi: [
-            'Pasang skrip penghubung sekali di tiap browser. Langkahnya tampil di panel **Bahan isian**, tab [[Template]].',
-            'Buka formulir Sinoptik, lalu klik [[Isi]] pada template. Bagian yang terisi diberi garis kuning. Bila salah, klik [[Urungkan]].',
-            '**Template bersama** dipisah per CL, CM, dan CH, mis. [[Cu2]] = CL 2. Klik satu dari tiap kelompok; yang diklik hanya mengisi bagiannya sendiri. Isinya hanya jenis awan. Lengkapi sendiri tutupan langit, jumlah, tinggi dasar, dan arah awan.',
-            'Untuk membuat template, isi cuaca, awan, atau keadaan tanah di formulir, lalu klik [[Simpan isian jadi template]].',
-          ], catatan: { tone: 'warning', teks: 'Cocokkan dengan keadaan langit sebelum mengirim. Template tidak memuat angin, suhu, tekanan, hujan, dan jarak pandang.' } },
+          {
+            judul: 'Isi Sinoptik dari template',
+            isi: [
+              'Sekali di awal, hubungkan dulu browser Anda: ((hubungkan-bmkgsatu)).',
+              'Buka formulir Sinoptik di tab **Meteorologi**: pilih stasiun, tanggal, dan jam. Di kanan, buka **Bahan isian**, tab [[Template]].',
+              '**Template bersama** dipisah per CL, CM, dan CH, mis. [[Cu2]] = CL 2. Klik satu dari tiap kelompok; yang diklik hanya mengisi bagiannya sendiri. Isinya hanya jenis awan, jadi lengkapi sendiri tutupan langit, jumlah, tinggi dasar, dan arahnya.',
+              '**Template saya** diisikan dengan tombol [[Isi]].',
+              'Arahkan kursor ke nama template untuk melihat rinciannya. Setelah diisi, bagian yang berubah diberi garis kuning. Bila salah, klik [[Urungkan]].',
+            ],
+            gambar: 'templatePil',
+            catatan: { tone: 'warning', teks: 'Cocokkan dengan keadaan langit sebelum mengirim. Template tidak memuat angin, suhu, tekanan, hujan, dan jarak pandang. Tombol kirim tetap Anda tekan sendiri di BMKGSatu.' },
+          },
+          {
+            judul: 'Buat dan ubah template sendiri',
+            isi: [
+              '[[Dari formulir]] mengambil isi formulir Sinoptik yang sedang terbuka. [[Buat baru]] membuka editor kosong.',
+              'Centang bagian yang ingin disimpan, isi awan per lapisan, lalu klik [[Simpan]]. Kolom yang kosong ikut dikosongkan di formulir.',
+              'Ikon pensil membuka editor yang sama untuk mengubah nama dan semua isinya. Template bersama hanya bisa diubah admin lewat [[Kelola]].',
+            ],
+            gambar: 'templateEditor',
+          },
           { judul: 'Salin dari Bahan isian', isi: ['Tab [[TAF & METAR]] berisi METAR/SPECI dan TAF terakhir. Klik [[Salin]], lalu tempel di formulir BMKGSatu.'] },
         ],
         masalah: [
-          { t: 'Skrip penghubung belum terdeteksi', j: 'Muat ulang halaman portal. Pastikan Tampermonkey aktif dan portal dibuka dari alamat yang sama saat skrip dipasang.' },
+          { t: 'Skrip penghubung belum terdeteksi', j: 'Lihat ((hubungkan-bmkgsatu)).' },
           { t: 'Submenu lain masih meminta login', j: 'Klik [[Muat ulang semua submenu]] setelah login.' },
           { t: 'Tepi kiri halaman BMKGSatu terpotong', j: 'Terjadi bila sidebar BMKGSatu diciutkan lalu disembunyikan. Klik [[Sidebar]] dan lebarkan lagi, atau klik [[Muat ulang]].' },
           { t: 'Isian BMKGSatu hilang', j: 'Isian yang belum dikirim hilang bila tab portal ditutup, halaman dimuat ulang, atau Anda logout dari portal.' },
+        ],
+      },
+      {
+        id: 'hubungkan-bmkgsatu',
+        judul: 'Hubungkan BMKGSatu ke portal',
+        ringkas: 'Pasang skrip penghubung agar template bisa mengisi Sinoptik',
+        path: '/bmkgsatu',
+        untuk: 'Memasang skrip penghubung. Cukup sekali di tiap browser dan komputer.',
+        siapkan: 'Chrome atau Edge di komputer, dan izin memasang ekstensi.',
+        hasil: 'Template di portal bisa mengisi formulir Sinoptik BMKGSatu.',
+        langkah: [
+          {
+            judul: 'Pasang Tampermonkey',
+            isi: ['Buka menu **BMKGSatu**, lalu panel **Bahan isian**, tab [[Template]]. Bila belum terhubung, langkah pemasangan tampil di sana.', 'Klik [[Tampermonkey]] dan pasang ekstensinya dari situs resminya.'],
+            gambar: 'skripBelum',
+          },
+          {
+            judul: 'Izinkan skrip pengguna',
+            isi: [
+              'Klik kanan ikon Tampermonkey di browser, pilih [[Manage Extension]] (Kelola ekstensi), lalu nyalakan [[Allow User Scripts]] (Izinkan skrip pengguna).',
+              'Bila pilihan itu tidak ada (browser versi lama), buka `chrome://extensions` atau `edge://extensions`, lalu nyalakan [[Developer mode]] (Mode pengembang).',
+            ],
+            gambar: 'skripIzin',
+          },
+          {
+            judul: 'Pasang skrip penghubung',
+            isi: ['Kembali ke portal dan klik [[Pasang skrip penghubung]]. Tab Tampermonkey terbuka; klik [[Install]].'],
+            gambar: 'skripPasang',
+            catatan: { tone: 'info', teks: 'Skrip hanya aktif di BMKGSatu yang dibuka dari portal ini. Skrip tidak membaca akun dan tidak menekan tombol kirim.' },
+          },
+          {
+            judul: 'Muat ulang dan periksa',
+            isi: ['Muat ulang halaman portal, lalu buka formulir Sinoptik. Bila sudah terhubung, langkah pemasangan hilang dan pil template bisa diklik.', 'Cara memakainya ada di ((bmkgsatu)).'],
+            gambar: 'skripTerhubung',
+          },
+        ],
+        masalah: [
+          { t: 'Langkah pemasangan masih tampil', j: 'Muat ulang halaman portal. Pastikan Tampermonkey dan skripnya aktif, dan **Allow User Scripts** menyala.' },
+          { t: 'Portal dibuka dari alamat lain', j: 'Skrip hanya mengenali alamat portal tempat ia dipasang. Pasang lagi dari alamat yang sedang dipakai; yang lama tergantikan.' },
+          { t: 'Muncul "Skrip penghubung versi baru tersedia"', j: 'Klik [[Perbarui skrip]], pasang di tab Tampermonkey, lalu muat ulang portal.' },
+          { t: 'Terhubung, tetapi pil tidak bisa diklik', j: 'Formulir Sinoptik belum terbuka. Pilih stasiun, tanggal, dan jam lebih dulu.' },
         ],
       },
       {

@@ -1,5 +1,6 @@
 /** Pesan ke userscript di dalam iframe BMKGSatu (server/userscripts/bmkgsatu.user.js) dan ringkasan isi template. */
 import { BMKGSATU_URL } from './bmkgsatuFrames';
+import { GENUS, LEVELS, filled } from './bmkgsatuSinoptik';
 
 const APP = 'portal-bmkgsatu';
 let seq = 0;
@@ -36,9 +37,7 @@ export const PARTS = [
 ];
 export const PART_LABEL = Object.fromEntries(PARTS.map((p) => [p.id, p.label]));
 
-const GENUS = ['Ci', 'Cc', 'Cs', 'Ac', 'As', 'Ns', 'Sc', 'St', 'Cu', 'Cb'];
 const TANAH = ['kering', 'lembab', 'basah', 'tergenang'];
-const filled = (v) => v !== null && v !== undefined && v !== '';
 
 function cloudText(code, part) {
   const main = { CL: part.CL, CM: part.CM, CH: part.CH }[code];
@@ -73,18 +72,16 @@ export const needsObservation = (data) => ['rendah', 'menengah', 'tinggi'].some(
   return [0, 1, 2].some((i) => /^\d$/.test(part?.jenis?.[i] ?? '') && (!filled(part.jumlah?.[i]) || !filled(part.tinggi_dasar?.[i])));
 });
 
-const LEVELS = [['rendah', 'CL'], ['menengah', 'CM'], ['tinggi', 'CH']];
-
 /** Template bersama dikelompokkan per CL/CM/CH; yang berisi bagian lain atau lebih dari satu masuk Lainnya. */
 export function groupByLevel(items) {
   const only = (item, part) => Object.keys(item.data).length === 1 && Boolean(item.data[part]);
   const rank = (value) => (/^\d$/.test(value) ? Number(value) : 10); // '/' paling akhir
-  const groups = LEVELS.map(([part, code]) => ({
+  const groups = LEVELS.map(({ part, code }) => ({
     label: code,
     items: items.filter((t) => only(t, part))
       .sort((a, b) => rank(a.data[part][code]) - rank(b.data[part][code]) || a.name.length - b.name.length),
   }));
-  groups.push({ label: 'Lainnya', items: items.filter((t) => !LEVELS.some(([part]) => only(t, part))) });
+  groups.push({ label: 'Lainnya', items: items.filter((t) => !LEVELS.some(({ part }) => only(t, part))) });
   return groups.filter((g) => g.items.length);
 }
 

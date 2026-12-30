@@ -204,6 +204,109 @@ function BannerEdit() {
   );
 }
 
+const kartu = 'mx-auto max-w-sm rounded-2xl border border-line bg-surface p-4 text-sm text-ink';
+const tautan = 'font-semibold text-accent underline';
+
+function SkripBelum() {
+  return (
+    <div className={kartu}>
+      <p className="font-semibold">Skrip penghubung belum terdeteksi</p>
+      <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+        <li>Pasang ekstensi <span className={`${tautan} rounded ring-2 ring-[#FAC016] ring-offset-2 ring-offset-surface`}>Tampermonkey</span></li>
+        <li><span className={tautan}>Pasang skrip penghubung</span></li>
+        <li>Muat ulang halaman portal ini</li>
+      </ol>
+    </div>
+  );
+}
+
+function Sakelar({ nama, info, on, sorot }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 rounded-lg px-2 py-2 ${sorot ? 'ring-2 ring-[#FAC016]' : ''}`}>
+      <span><span className="block font-semibold">{nama}</span><span className="block text-xs text-ink-soft">{info}</span></span>
+      <span className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${on ? 'justify-end bg-[#1A499A]' : 'bg-slate-300'}`}><span className="size-4 rounded-full bg-white" /></span>
+    </div>
+  );
+}
+function SkripIzin() {
+  return (
+    <div className={kartu}>
+      <p className="mb-2 border-b border-line pb-2 font-semibold">Tampermonkey <span className="font-normal text-ink-soft">· detail ekstensi</span></p>
+      <Sakelar nama="On" info="Ekstensi aktif" on />
+      <Sakelar nama="Allow User Scripts" info="Izinkan skrip pengguna" on sorot />
+    </div>
+  );
+}
+
+function SkripPasang() {
+  return (
+    <div className={kartu}>
+      <p className="border-b border-line pb-2 text-xs font-semibold text-ink-soft">Tab Tampermonkey</p>
+      <p className="mt-3 font-semibold">Portal Forecaster El Tari - Penghubung BMKGSatu</p>
+      <p className="mt-1 text-xs text-ink-soft">Hanya untuk https://bmkgsatu.bmkg.go.id/*</p>
+      <div className="mt-3 flex gap-2">
+        <span className="rounded ring-2 ring-[#FAC016] ring-offset-2 ring-offset-surface"><Button size="sm">Install</Button></span>
+        <Button size="sm" variant="ghost">Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+const PIL = [['CL', ['Cu1', 'Cu2', 'Cb9 Cu'], 'Cu2'], ['CM', ['As2', 'Ac3'], 'Ac3'], ['CH', ['CH0', 'Ci1'], 'Ci1']];
+function PilAwan({ pilih }) {
+  return (
+    <div className="divide-y divide-line">
+      {PIL.map(([kode, nama, aktif]) => (
+        <div key={kode} className="py-2 first:pt-0 last:pb-0">
+          <p className="mb-1.5 text-xs font-bold text-ink-soft">{kode}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {nama.map((n) => <span key={n} className={`${pill} ${pilih && n === aktif ? 'border-[#1A499A] bg-[#1A499A] text-white' : 'border-line bg-surface text-ink'}`}>{n}</span>)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+function SkripTerhubung() {
+  return (
+    <div className={kartu}>
+      <p className="mb-3 flex items-center gap-2 text-emerald-700"><Check size={16} /> Langkah pemasangan hilang</p>
+      <p className="mb-2 font-semibold">Template bersama</p>
+      <PilAwan />
+    </div>
+  );
+}
+function TemplatePil() {
+  return (
+    <div className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="rounded-xl border border-line bg-surface p-3 text-sm text-ink shadow-lg">
+        <p className="font-display font-semibold">Cu2</p>
+        <p className="mt-1.5 font-semibold text-ink-soft">Awan rendah</p>
+        <p>CL 2: Cu mediocris atau congestus</p>
+        <p>Cu</p>
+        <p>Jumlah, dasar, atau arah yang kosong diisi petugas</p>
+      </div>
+      <div className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink"><PilAwan pilih /></div>
+    </div>
+  );
+}
+
+function TemplateEditorContoh() {
+  const isian = [['Jenis', 'Cb'], ['Jumlah', '1/8'], ['Tinggi dasar (m)', '420'], ['Arah gerak', '0 - diam']];
+  return (
+    <div className={kartu}>
+      <p className="flex items-center gap-2 font-display font-semibold"><span className="flex size-4 items-center justify-center rounded bg-[#1A499A] text-white"><Check size={12} /></span> Awan rendah</p>
+      <p className={`${label} mt-3`}>CL</p>
+      <p className={`${input} mt-1 w-full`}>9 - Cb berlandasan (capillatus)</p>
+      <p className="mt-3 border-t border-line pt-2 text-xs font-semibold text-ink-soft">Lapisan 1</p>
+      <div className="mt-1.5 grid grid-cols-2 gap-2">
+        {isian.map(([nama, isi]) => <div key={nama}><p className={label}>{nama}</p><p className={`${input} mt-1 w-full`}>{isi}</p></div>)}
+      </div>
+      <Button size="sm" variant="secondary" className="mt-3">+ Tambah lapisan</Button>
+    </div>
+  );
+}
+
 const ILUSTRASI = {
   login: [Login, 'Kartu login'],
   headerForm: [HeaderForm, 'Bar di bagian atas form'],
@@ -219,6 +322,12 @@ const ILUSTRASI = {
   assignTaf: [AssignTaf, 'Baris Data TAF'],
   bannerDraf: [BannerDraf, 'Pemberitahuan draf'],
   bannerEdit: [BannerEdit, 'Peringatan edit bersamaan'],
+  skripBelum: [SkripBelum, 'Panel Template sebelum terhubung'],
+  skripIzin: [SkripIzin, 'Detail ekstensi Tampermonkey; tampilan tiap browser bisa sedikit berbeda'],
+  skripPasang: [SkripPasang, 'Halaman pemasangan skrip; tampilan Tampermonkey bisa sedikit berbeda'],
+  skripTerhubung: [SkripTerhubung, 'Panel Template setelah terhubung'],
+  templatePil: [TemplatePil, 'Rincian saat kursor di atas Cu2, dan satu pil dari tiap kelompok'],
+  templateEditor: [TemplateEditorContoh, 'Bagian awan rendah di editor template'],
 };
 
 export default function TutorialIllustration({ name }) {

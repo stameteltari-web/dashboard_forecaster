@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Editor isi dan rincian template BMKGSatu** (2026-12-31, permintaan pengguna): semua isi template bisa diubah, awan per lapisan; penjelasannya tampil sebagai tooltip. Tutorial mendapat panduan bergambar **Hubungkan BMKGSatu ke portal**.
 - **Template bersama dipisah per CL, CM, dan CH** (2026-12-31, permintaan pengguna): 43 pil satu tingkat menggantikan 28 kombinasi; skrip penghubung 1.0.2 memeriksa ulang CL/CM/CH setelah tiap pengisian.
 - **Tanggal Bandara di dashboard dan alarm mengikuti UTC** (2026-12-31, permintaan pengguna): sebelumnya pukul 00.00–07.59 WITA kartu dan alarm sudah meminta produk hari berikutnya, sedangkan form belum.
 - **Template bersama kombinasi awan** (2026-12-31, permintaan pengguna): 28 template lewat `server/scripts/import-bmkgsatu-templates.js`, tampil sebagai pil bernama kode (mis. `Cb9 Cu`), kotak cari untuk template pribadi, dan skrip penghubung 1.0.1 (awan rendah diisi terakhir supaya peringatan CL lama tidak tertinggal).
