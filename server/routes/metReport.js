@@ -1,6 +1,7 @@
 /**
- * Met Report — tidak menyimpan apa pun ke database.
+ * Met Report — laporan tidak disimpan; pengiriman WhatsApp dicatat di audit log.
  *  - /recent, /draft : alat Met Report Teks (METAR → teks laporan)
+ *  - /send-wa        : kirim teks laporan ke WhatsApp lewat n8n
  *  - /preview, /pdf  : alat Met Report Generator (teks laporan petugas → dokumen A4)
  */
 const fs = require('fs');
@@ -10,6 +11,8 @@ const crypto = require('crypto');
 const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
+const { sendMetReport } = require('../services/waObserverService');
+const { respondGtsError } = require('../services/gtsService');
 const { metarRelation } = require('../services/metarVersions');
 const { handleRouteError } = require('../utils/security');
 const { buildMetReport } = require('../utils/metReport');
@@ -54,6 +57,15 @@ router.post('/draft', requireAuth, (req, res) => {
     res.json({ status: 'ok', ...rest, observedAt: obsMs != null ? new Date(obsMs).toISOString() : null });
   } catch (err) {
     handleRouteError(res, err, 'Gagal membuat Met Report');
+  }
+});
+
+// POST /api/met-report/send-wa { text, force? } — kirim ke WhatsApp, menunggu balasan n8n (maks. 60 detik)
+router.post('/send-wa', requireAuth, async (req, res) => {
+  try {
+    res.json(await sendMetReport(req, { text: req.body?.text, force: req.body?.force === true }));
+  } catch (err) {
+    if (!respondGtsError(res, err)) handleRouteError(res, err, 'Gagal mengirim Met Report ke WhatsApp');
   }
 });
 

@@ -32,15 +32,15 @@ function parseBody(data) {
   return body && typeof body === 'object' ? body : {};
 }
 
-const messageOf = (body) => String(body.message || body.pesan || (typeof body.error === 'string' ? body.error : '') || '').slice(0, 300);
+const messageOf = (body) => String([body.message, body.pesan, body.error, body.error?.message].find((v) => v && typeof v === 'string') || '').slice(0, 300);
 
 /** Kirim payload; hasil: { status: 'success' | 'error' | 'unknown', message }. 'unknown' = belum pasti, jangan dianggap terkirim. */
-async function postToWebhook(url, payload) {
+async function postToWebhook(url, payload, { successText = 'Buletin diterima GTS.', readReply } = {}) {
   try {
     const res = await axios.post(url, payload, { timeout: TIMEOUT_MS });
     const body = parseBody(res.data);
-    const status = mapStatus(body.status);
-    if (status) return { status, message: messageOf(body) || (status === 'success' ? 'Buletin diterima GTS.' : 'n8n melaporkan gagal.') };
+    const status = mapStatus(body.status) || readReply?.(body);
+    if (status) return { status, message: messageOf(body) || (status === 'success' ? successText : 'n8n melaporkan gagal.') };
     return { status: 'unknown', message: 'n8n membalas tanpa status success atau error.' };
   } catch (err) {
     const code = err.response?.status;
@@ -54,14 +54,14 @@ async function postToWebhook(url, payload) {
   }
 }
 
-/** Pengiriman terakhir buletin yang sama, dari audit log. Yang jelas gagal tidak dihitung. */
-async function lastSend(action, buletin) {
+/** Pengiriman terakhir teks yang sama (details[key]), dari audit log. Yang jelas gagal tidak dihitung. */
+async function lastSend(action, value, key = 'buletin') {
   const { rows } = await pool.query(
     `SELECT a.created_at, a.details->>'status' AS status, COALESCE(u.display_name, a.username) AS name
        FROM audit_logs a LEFT JOIN admin_users u ON u.id = a.user_id
-      WHERE a.action = $1 AND a.details->>'buletin' = $2 AND a.details->>'status' <> 'error'
+      WHERE a.action = $1 AND a.details->>$3 = $2 AND a.details->>'status' <> 'error'
       ORDER BY a.created_at DESC LIMIT 1`,
-    [action, buletin]
+    [action, value, key]
   );
   return rows[0] ? { at: rows[0].created_at, status: rows[0].status, name: rows[0].name } : null;
 }
@@ -108,4 +108,4 @@ function respondGtsError(res, err) {
   return true;
 }
 
-module.exports = { sendBulletin, respondGtsError, httpError };
+module.exports = { sendBulletin, respondGtsError, httpError, postToWebhook, lastSend };

@@ -12,10 +12,11 @@ const HASIL = {
 const jam = (iso) => new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Konfirmasi kirim buletin ke GTS dan hasilnya. Buletin ditampilkan persis seperti yang dikirim.
+ * Konfirmasi kirim teks ke GTS atau WhatsApp dan hasilnya. Teks ditampilkan persis seperti yang dikirim.
+ * tujuan: nama tujuan · benda: sebutan teksnya · cekDi: tempat memastikan bila hasilnya belum pasti · preStyle: gaya teks
  * send(force) → { status: success|error|unknown, message }
  */
-export default function GtsSendModal({ title, buletin, warning, send, onClose, onDone }) {
+export default function GtsSendModal({ title, buletin, warning, send, onClose, onDone, tujuan = 'GTS', benda = 'Buletin', cekDi = 'GTS atau BMKGsatu', preStyle }) {
   const { showToast } = useToast();
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
@@ -28,16 +29,16 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
       const res = await send(force);
       setResult(res);
       setLast(null);
-      showToast(`GTS ${title}: ${HASIL[res.status].title.replace('Status: ', '').replace('Status ', '')}. ${res.message}`, HASIL[res.status].toast);
+      showToast(`${tujuan} ${title}: ${HASIL[res.status].title.replace('Status: ', '').replace('Status ', '')}. ${res.message}`, HASIL[res.status].toast);
       onDone?.(res);
     } catch (err) {
       if (err.data?.code === 'SUDAH_DIKIRIM') setLast(err.data.last);
       else {
-        // Tanpa kode HTTP berarti koneksi ke portal terputus: buletin mungkin sudah terkirim.
+        // Tanpa kode HTTP berarti koneksi ke portal terputus: teks mungkin sudah terkirim.
         const status = err.status ? 'error' : 'unknown';
         const message = err.status ? err.message : 'Koneksi ke portal terputus sebelum ada jawaban.';
         setResult({ status, message });
-        showToast(`GTS ${title}: ${message}`, HASIL[status].toast);
+        showToast(`${tujuan} ${title}: ${message}`, HASIL[status].toast);
       }
     } finally {
       setSending(false);
@@ -49,9 +50,9 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
 
   return (
     <ModalWrapper isOpen onClose={close}>
-      <div role="dialog" aria-modal="true" aria-label={`Kirim ${title} ke GTS`} className="max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-2xl bg-surface p-5 text-ink shadow-2xl">
-        <h2 className="font-display text-lg font-semibold">Kirim {title} ke GTS</h2>
-        <pre className="whitespace-pre-wrap break-words rounded-xl border border-line bg-sunken px-3 py-2.5 font-mono text-[13px] font-semibold">{buletin}</pre>
+      <div role="dialog" aria-modal="true" aria-label={`Kirim ${title} ke ${tujuan}`} className="max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-2xl bg-surface p-5 text-ink shadow-2xl">
+        <h2 className="font-display text-lg font-semibold">Kirim {title} ke {tujuan}</h2>
+        <pre style={preStyle} className="whitespace-pre-wrap break-words rounded-xl border border-line bg-sunken px-3 py-2.5 font-mono text-[13px] font-semibold">{buletin}</pre>
         {warning && !result && (
           <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {warning}
@@ -60,7 +61,7 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
         {last && (
           <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-700">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>Buletin yang sama sudah dikirim {last.name ? `oleh ${last.name} ` : ''}pada {jam(last.at)} ({last.status === 'success' ? 'success' : 'belum pasti'}). Kirim lagi?</span>
+            <span>{benda} yang sama sudah dikirim {last.name ? `oleh ${last.name} ` : ''}pada {jam(last.at)} ({last.status === 'success' ? 'success' : 'belum pasti'}). Kirim lagi?</span>
           </p>
         )}
         {hasil && (
@@ -69,7 +70,7 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
             <div>
               <p className="font-display font-semibold">{hasil.title}</p>
               <p>{result.message}</p>
-              {result.status === 'unknown' && <p className="mt-1">Cek di GTS atau BMKGsatu sebelum mengirim ulang.</p>}
+              {result.status === 'unknown' && <p className="mt-1">Cek di {cekDi} sebelum mengirim ulang.</p>}
             </div>
           </div>
         )}
@@ -77,7 +78,7 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
           <Button variant="secondary" onClick={close} disabled={sending}>{result ? 'Tutup' : 'Batal'}</Button>
           {result?.status !== 'success' && (
             <Button variant={last ? 'warning' : 'primary'} icon={Send} loading={sending} onClick={() => run(Boolean(last))}>
-              {sending ? 'Menunggu balasan n8n' : last || result ? 'Kirim ulang' : 'Kirim ke GTS'}
+              {sending ? 'Menunggu balasan n8n' : last || result ? 'Kirim ulang' : `Kirim ke ${tujuan}`}
             </Button>
           )}
         </div>

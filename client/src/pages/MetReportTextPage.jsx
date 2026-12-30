@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MessageSquareCode, FileCode2, MessageSquareText, Copy, Clock, RefreshCw, Eraser, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { MessageSquareCode, FileCode2, MessageSquareText, Copy, Clock, Send, RefreshCw, Eraser, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
 import { useFormSession } from '@/hooks/useFormSession';
 import { FormCard, Button, SegmentedTabs, SessionBanner, fieldClass } from '@/components/form';
+import GtsSendModal from '@/components/modals/GtsSendModal';
 import MetReportFields, { FormRow } from '@/components/metReport/MetReportFields';
-import { buildMetReportText, parseNumber, toInch, wholeHpa } from '@/utils/metReportText';
+import { boldHeader, buildMetReportText, parseNumber, toInch, wholeHpa } from '@/utils/metReportText';
 import { EMPTY_FORM, checkForm, layersFromCloud, normalizeForm, windLine } from '@/utils/metReportInput';
 import { parseMetReport } from '@/utils/metReportParser';
 
@@ -27,6 +28,8 @@ const obsMs = (f) => {
 
 /** Selisih QNH − QFE awal untuk El Tari, dari contoh laporan petugas (1008/29.78 dan 995/29.40). */
 const DEFAULT_DIFF = { WATT: 12.8 };
+/** Lebar huruf mirip WhatsApp, supaya kolom bertab tampak sejajar. */
+const WA_STYLE = { tabSize: 8, fontFamily: 'system-ui, sans-serif' };
 const DIFF_KEY = 'metReport:qnhQfeDiff';
 const EMPTY_PRESSURE = { qnh: '', qfe: null, qnhInch: null, qfeInch: null }; // null = dihitung otomatis
 
@@ -79,6 +82,7 @@ export default function MetReportTextPage({ embedded = false }) {
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [waText, setWaText] = useState(null); // teks yang sedang dikonfirmasi untuk WhatsApp
   const reqId = useRef(0);
   const timer = useRef(null);
   const editedRef = useRef(false);
@@ -292,24 +296,25 @@ export default function MetReportTextPage({ embedded = false }) {
   const newest = recent?.items?.[0];
   const hasNewer = Boolean(newest && draft?.observedAt && newest.observedAt > draft.observedAt);
 
-  const confirmIssues = () => {
-    const list = [
-      ...(allMissing.length ? [`Belum diisi: ${allMissing.join(', ')}`] : []),
-      ...(errorCount ? [`${errorCount} kolom salah format (ditandai merah)`] : []),
-      ...allWarnings,
-    ];
-    return !list.length || window.confirm(`Masih ada yang perlu dicek:\n\n- ${list.join('\n- ')}\n\nTetap lanjut?`);
+  const issues = [
+    ...(allMissing.length ? [`Belum diisi: ${allMissing.join(', ')}`] : []),
+    ...(errorCount ? [`${errorCount} kolom salah format (ditandai merah)`] : []),
+    ...allWarnings,
+  ];
+  const confirmIssues = () => !issues.length || window.confirm(`Masih ada yang perlu dicek:\n\n- ${issues.join('\n- ')}\n\nTetap lanjut?`);
+
+  /** Selisih dari barometer menjadi perkiraan QFE laporan berikutnya di browser ini. */
+  const rememberDiff = () => {
+    if (errorCount || calc.qfeAuto || calc.qnh == null || calc.qfe == null || whole(pressure.qnh) || whole(pressure.qfe)) return;
+    const next = { ...diffs, [live.icao]: Math.round((calc.qnh - calc.qfe) * 10) / 10 };
+    setDiffs(next);
+    try { localStorage.setItem(DIFF_KEY, JSON.stringify(next)); } catch { /* abaikan */ }
   };
 
   const doCopy = async () => {
     if (!confirmIssues()) return;
     const ok = await copyText(text);
-    if (ok && !errorCount && !calc.qfeAuto && calc.qnh != null && calc.qfe != null && !whole(pressure.qnh) && !whole(pressure.qfe)) {
-      // Selisih dari barometer menjadi perkiraan QFE laporan berikutnya di browser ini.
-      const next = { ...diffs, [live.icao]: Math.round((calc.qnh - calc.qfe) * 10) / 10 };
-      setDiffs(next);
-      try { localStorage.setItem(DIFF_KEY, JSON.stringify(next)); } catch { /* abaikan */ }
-    }
+    if (ok) rememberDiff();
     showToast(ok ? 'Met Report disalin.' : 'Gagal menyalin ke clipboard.', ok ? 'success' : 'error');
   };
   const toDocument = () => { if (confirmIssues()) navigate('/met-report', { state: { metReportText: text } }); };
@@ -325,7 +330,7 @@ export default function MetReportTextPage({ embedded = false }) {
           <span className="w-11 h-11 rounded-xl bg-[#2A9DD8]/15 text-[#1A499A] flex items-center justify-center shrink-0"><MessageSquareCode size={22} /></span>
           <div className="min-w-0">
             <h1 className="font-display text-lg font-bold text-[#182168] leading-tight">Met Report Teks</h1>
-            <p className="text-[13px] text-slate-600">Isi, tekan Enter untuk kolom berikutnya, lalu salin ke WhatsApp.</p>
+            <p className="text-[13px] text-slate-600">Isi, tekan Enter untuk kolom berikutnya, lalu salin atau kirim ke WhatsApp.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -408,7 +413,7 @@ export default function MetReportTextPage({ embedded = false }) {
             tone={!edited && !draft ? 'default' : errorCount ? 'danger' : ready && !allWarnings.length && !estimates.length ? 'success' : 'warning'}
           >
             <div className="space-y-3">
-              <pre style={{ tabSize: 8, fontFamily: 'system-ui, sans-serif' }} className={`rounded-xl bg-[#E7F6DF] border border-[#8DC341]/40 px-4 py-3 text-[13.5px] leading-snug text-[#182168] whitespace-pre-wrap break-words ${loading ? 'opacity-60' : ''}`}>{text}</pre>
+              <pre style={WA_STYLE} className={`rounded-xl bg-[#E7F6DF] border border-[#8DC341]/40 px-4 py-3 text-[13.5px] leading-snug text-[#182168] whitespace-pre-wrap break-words ${loading ? 'opacity-60' : ''}`}>{text}</pre>
               <ul className="space-y-1 text-[12.5px]" aria-live="polite">
                 {allMissing.length > 0 && <li className="text-slate-600">Belum diisi: {allMissing.join(', ')}.</li>}
                 {errorCount > 0 && <li className="font-semibold text-[#DD101A]">{errorCount} kolom perlu diperbaiki (ditandai merah).</li>}
@@ -419,12 +424,28 @@ export default function MetReportTextPage({ embedded = false }) {
               </ul>
               <div className="flex flex-wrap gap-2">
                 <Button id="mr-copy" variant="primary" icon={Copy} onClick={doCopy} disabled={loading}>Salin Met Report</Button>
+                <Button variant="success" icon={Send} onClick={() => setWaText(boldHeader(text))} disabled={loading || (!edited && !draft)}>Kirim ke WA</Button>
                 <Button variant="secondary" icon={FileCode2} onClick={toDocument} disabled={loading}>Buat Dokumen</Button>
               </div>
             </div>
           </FormCard>
         </div>
       </div>
+
+      {waText && (
+        <GtsSendModal
+          title={live.jenis === 'SPECIAL REPORT' ? 'Special Report' : 'Met Report'}
+          tujuan="WhatsApp"
+          benda="Laporan"
+          cekDi="grup WhatsApp"
+          buletin={waText}
+          preStyle={WA_STYLE}
+          warning={[...issues, ...(estimates.length ? [`${estimates.join(' dan ')} masih perkiraan`] : [])].map((s) => s.replace(/\.$/, '')).join('. ')}
+          send={(force) => api.sendMetReportWa(waText, force)}
+          onClose={() => setWaText(null)}
+          onDone={(res) => { if (res.status === 'success') rememberDiff(); }}
+        />
+      )}
     </div>
   );
 }

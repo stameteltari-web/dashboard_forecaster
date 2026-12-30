@@ -43,3 +43,6 @@ export function buildMetReportText(f, pressure) {
     ...body,
   ].join('\n');
 }
+
+/** Teks untuk WhatsApp: judul, DATE, dan TIME ditebalkan (*…* per baris, karena tebal WhatsApp tidak melewati baris baru). */
+export const boldHeader = (text) => text.split('\n').map((line, i) => (i < 3 && line.trim() ? `*${line.trim()}*` : line)).join('\n');

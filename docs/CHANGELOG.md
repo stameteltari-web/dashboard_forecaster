@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Kirim Met Report ke WhatsApp** (2026-12-30, permintaan pengguna; tanpa migration): tombol **Kirim ke WA** di Met Report Teks mengirim lewat webhook n8n `wa-observer` dan menampilkan hasil dari balasannya. Endpoint `POST /api/met-report/send-wa`, env opsional `N8N_WA_OBSERVER_WEBHOOK_URL`.
 - **Periode lintas bulan/tahun** (2026-12-30, laporan pengguna; tanpa migration): judul PDF dan preview Harian menulis "30 Desember 2026 - 1 Januari 2027", bukan lagi "30-1 Desember 2026". Diperbaiki juga di jalur GAS Harian & Mingguan dan teks alur sosmed lama.
 - **Bunyi alarm per akun** (2026-12-30, permintaan pengguna; migration `040_alarm_sound.sql`, **belum dijalankan**): 5 pilihan bunyi, unggah file sendiri, dan volume di menu profil → Bunyi Alarm. Sebelum migration, pilihan hanya tersimpan di browser itu.
 - **Alarm produk** (2026-12-30, permintaan pengguna; tanpa migration): portal berbunyi saat jam produk tiba, sampai produknya selesai atau di-mute. Mute hanya berlaku untuk waktu itu dan browser itu. TAF, Flight Document, dan Lewotobi langsung aktif; Harian, Mingguan, dan Bandara menunggu jamnya diisi di Admin → Produk Dashboard → Alarm Produk.

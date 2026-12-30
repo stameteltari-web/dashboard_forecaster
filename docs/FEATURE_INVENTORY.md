@@ -187,7 +187,8 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Pemeriksaan**: kolom kosong, salah format (merah), dan hal yang perlu dinilai (kuning). Tidak memblokir, tetapi salin dan Buat Dokumen meminta konfirmasi.
 - **Tekanan**: hPa → inHg otomatis, bisa diganti manual. Nilai yang belum dari barometer ditandai perkiraan.
 - Tombol **Buat Dokumen** membuka Met Report Generator dengan teks ini.
-- Tidak menyimpan ke server. Draf di `useFormSession` (`met-report-teks`), hanya dilanjutkan ± 34 menit sejak jam pengamatan.
+- Tombol **Kirim ke WA** (2026-12-30) mengirim teks lewat webhook n8n `wa-observer` (bisa diganti lewat env `N8N_WA_OBSERVER_WEBHOOK_URL`) dan menampilkan hasilnya. Aturan: §6d.
+- Laporan tidak disimpan ke server; teks yang dikirim ke WA tercatat di audit log. Draf di `useFormSession` (`met-report-teks`), hanya dilanjutkan ± 34 menit sejak jam pengamatan.
 - Uji (2026-12-24): 2.244 METAR WATT di DB lokal, sandi yang diketik menghasilkan isian yang sama dengan pembacaan METAR di server, kecuali 2 METAR yang TREND-nya salah ketik; contoh petugas 06.00 UTC diketik ulang dengan Enter saja dan hasilnya sama.
 
 ### 2.12 Met Report Generator (2026-12-24)

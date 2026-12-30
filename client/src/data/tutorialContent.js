@@ -530,8 +530,8 @@ export const TUTORIAL_GROUPS = [
             },
           },
           {
-            judul: 'Salin',
-            isi: ['Periksa catatan di kartu **Hasil**, lalu klik [[Salin Met Report]]. [[Buat Dokumen]] meneruskan teks ke ((met-report)).'],
+            judul: 'Kirim atau salin',
+            isi: ['Periksa catatan di kartu **Hasil**, lalu klik [[Kirim ke WA]] dan tunggu hasilnya. Bila gagal, pakai [[Salin Met Report]] dan kirim sendiri. [[Buat Dokumen]] meneruskan teks ke ((met-report)).'],
             catatan: { tone: 'warning', teks: 'QFE awalnya berupa perkiraan. Ganti dengan pembacaan barometer sebelum dikirim.' },
           },
         ],
