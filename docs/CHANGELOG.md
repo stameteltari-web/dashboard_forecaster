@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Periode lintas bulan/tahun** (2026-12-30, laporan pengguna; tanpa migration): judul PDF dan preview Harian menulis "30 Desember 2026 - 1 Januari 2027", bukan lagi "30-1 Desember 2026". Diperbaiki juga di jalur GAS Harian & Mingguan dan teks alur sosmed lama.
 - **Bunyi alarm per akun** (2026-12-30, permintaan pengguna; migration `040_alarm_sound.sql`, **belum dijalankan**): 5 pilihan bunyi, unggah file sendiri, dan volume di menu profil → Bunyi Alarm. Sebelum migration, pilihan hanya tersimpan di browser itu.
 - **Alarm produk** (2026-12-30, permintaan pengguna; tanpa migration): portal berbunyi saat jam produk tiba, sampai produknya selesai atau di-mute. Mute hanya berlaku untuk waktu itu dan browser itu. TAF, Flight Document, dan Lewotobi langsung aktif; Harian, Mingguan, dan Bandara menunggu jamnya diisi di Admin → Produk Dashboard → Alarm Produk.
 - **Login dari HP ditolak CORS** (2026-12-30, laporan pengguna; tanpa migration): halaman yang dibuka dari alamat portal sendiri (IP atau domain) kini diterima tanpa didaftarkan di `CORS_ORIGINS`. Alamat lain tetap harus terdaftar dan ditolak dengan 403. nginx dan Vite meneruskan Host asli beserta portnya.

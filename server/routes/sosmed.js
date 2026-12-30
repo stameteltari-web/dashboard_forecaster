@@ -20,6 +20,7 @@ const {
   PRODUCT_LABELS, CAPTION_KEYS, DEFAULT_CAPTIONS, DEFAULT_WA_CAPTION,
   buildCaptionVars, fillCaption, buildSosmedCaption,
 } = require('../utils/sosmedCaption');
+const { formatIndoRange } = require('../utils/infographicDataEnricher');
 
 const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 
@@ -398,7 +399,7 @@ router.post('/send', requireAuth, async (req, res) => {
       const assetResult = await pool.query('SELECT * FROM assets LIMIT 1');
       const assetData = assetResult.rows[0] || {};
 
-      const periodeLabel = `${d1.getDate()} - ${d3.getDate()} ${["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"][d1.getMonth()]} ${d1.getFullYear()}`;
+      const periodeLabel = formatIndoRange(d1, d3);
       const h1Label = formatIndoDate(tglId);
       const h2Label = formatIndoDate(d2.toISOString().split('T')[0]);
       const h3Label = formatIndoDate(d3.toISOString().split('T')[0]);

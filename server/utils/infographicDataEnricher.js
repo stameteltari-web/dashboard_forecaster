@@ -924,6 +924,7 @@ function buildInfographicAssets({ assetRow = {}, logoDataUri = '', baseUrl = '',
 }
 
 module.exports = {
+  formatIndoRange,
   enrichInfographicData,
   buildInfographicAssets,
   matchPhenomena,

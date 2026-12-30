@@ -14,6 +14,10 @@ const {
   formatPantauanFromData,
   formatPeriodWeatherCell,
 } = require('../utils/mingguanFormat');
+const { formatIndoRange } = require('../utils/infographicDataEnricher');
+
+// "28-30 Desember 2026"; lintas bulan/tahun ditulis lengkap: "30 Desember 2026 - 1 Januari 2027"
+const periodeLabel = (start, end) => formatIndoRange(start, end, false).replace(/^(\d+) - (\d+) /, '$1-$2 ');
 
 async function lookupForecasterInfo(name) {
   if (!name || name === '-') return { nip: '', ttd_path: '' };
@@ -125,7 +129,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     };
 
     const payload = {
-      PERIODE: `${d1.getDate()}-${d3.getDate()} ${["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][d1.getMonth()]} ${d1.getFullYear()}`,
+      PERIODE: periodeLabel(d1, d3),
       HARI_1: tgl1,
       HARI_2: tgl2,
       HARI_3: tgl3,
@@ -310,9 +314,8 @@ router.post('/generate-mingguan', requireAuth, async (req, res) => {
       const d4 = new Date(d1); d4.setDate(d1.getDate() + 3);
       const d5 = new Date(d1); d5.setDate(d1.getDate() + 4);
       const d7 = new Date(d1); d7.setDate(d1.getDate() + 6);
-      const mo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-      p1_str = `${d1.getDate()}-${d4.getDate()} ${mo[d1.getMonth()]} ${d1.getFullYear()}`;
-      p2_str = `${d5.getDate()}-${d7.getDate()} ${mo[d5.getMonth()]} ${d5.getFullYear()}`;
+      p1_str = periodeLabel(d1, d4);
+      p2_str = periodeLabel(d5, d7);
     }
 
     const tgl1 = `${d1.getDate()} ${["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][d1.getMonth()]} ${d1.getFullYear()}`;
@@ -330,7 +333,7 @@ router.post('/generate-mingguan', requireAuth, async (req, res) => {
     let ttdUrl = fcInfo.ttd_path || '';
 
     const payload = {
-      PERIODE: `${p1_str.split(' ')[0]} - ${p2_str.split(' ').slice(1).join(' ')}`,
+      PERIODE: periodeLabel(d1, new Date(d1.getFullYear(), d1.getMonth(), d1.getDate() + 6)),
       HARI_1: tgl1,
       PERIODE1: p1_str,
       PERIODE2: p2_str,
@@ -429,7 +432,7 @@ function buildHarianPuppeteerPayload(tglId, fields) {
   };
 
   return {
-    PERIODE: `${d1.getDate()}-${d3.getDate()} ${mo[d1.getMonth()]} ${d1.getFullYear()}`,
+    PERIODE: periodeLabel(d1, d3),
     HARI_1: tgl1, HARI_2: tgl2, HARI_3: tgl3,
     WASPADA_HARI_1: fields.day1_waspada || '-',
     SIAGA_HARI_1: fields.day1_siaga || '-',
