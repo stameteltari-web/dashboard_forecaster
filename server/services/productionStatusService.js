@@ -282,6 +282,15 @@ async function aerodromeCard() {
   };
 }
 
+// ── Pindah ke hari UTC berikutnya (TAF & Flight Doc) ─────────────────────────
+// Bila semua slot hari ini hijau, kartu menampilkan slot besok sejak 1 jam sebelum pengisian slot 00 dibuka:
+// dibuka 23.00 UTC (Flight Doc -1 jam, jendela kirim TAF 60 menit) → pindah 22.00 UTC.
+const NEXT_DAY_LEAD_MS = 2 * ONE_HOUR_MS;
+const GREEN_SLOTS = new Set(['pdf', 'saved', 'valid']);
+function showNextDay(slots, tomorrow, nowMs) {
+  return nowMs >= Date.parse(`${tomorrow}T00:00:00Z`) - NEXT_DAY_LEAD_MS && slots.every((s) => GREEN_SLOTS.has(s.state));
+}
+
 // ── Adapter: Flight Doc ──────────────────────────────────────────────────────
 async function flightCard(now = new Date()) {
   const today = utcDateStr(now);
@@ -292,22 +301,25 @@ async function flightCard(now = new Date()) {
   );
   const docs = new Map(rows.map((r) => [`${r.tgl}_${r.jam_utc}`, r]));
   const nowMs = now.getTime();
-  const slots = UTC_HOURS.map((h) => {
-    const doc = docs.get(`${today}_${h}`);
-    const st = getHourSlotStatus(today, h, nowMs);
+  const slotsOf = (date) => UTC_HOURS.map((h) => {
+    const doc = docs.get(`${date}_${h}`);
+    const st = getHourSlotStatus(date, h, nowMs);
     let state;
     if (doc) state = doc.has_pdf ? 'pdf' : 'saved';
     else if (st.reason === 'ok') state = 'window';
     else if (st.reason === 'expired') state = 'missed';
     else state = 'upcoming';
-    return { hour: h, date: today, state, label: { pdf: 'PDF siap', saved: 'Tersimpan', window: 'Siapkan (±1 jam)', missed: 'Terlewat', upcoming: 'Belum waktunya' }[state] };
+    return { hour: h, date, state, label: { pdf: 'PDF siap', saved: 'Tersimpan', window: 'Siapkan (±1 jam)', missed: 'Terlewat', upcoming: 'Belum waktunya' }[state] };
   });
+  let slots = slotsOf(today);
+  const nextDay = showNextDay(slots, tomorrow, nowMs);
+  if (nextDay) slots = slotsOf(tomorrow);
   // Slot 00 UTC besok dibuka pukul 23:00 UTC hari ini.
   const tomorrowStatus = getHourSlotStatus(tomorrow, '00', nowMs);
   const tomorrowDoc = docs.get(`${tomorrow}_00`);
   const candidates = [
     ...slots.filter((s) => s.state === 'window' || s.state === 'upcoming').map((s) => ({ ...s })),
-    ...(!tomorrowDoc && tomorrowStatus.reason !== 'expired' ? [{ hour: '00', date: tomorrow, state: tomorrowStatus.reason === 'ok' ? 'window' : 'upcoming' }] : []),
+    ...(!nextDay && !tomorrowDoc && tomorrowStatus.reason !== 'expired' ? [{ hour: '00', date: tomorrow, state: tomorrowStatus.reason === 'ok' ? 'window' : 'upcoming' }] : []),
   ];
   const nextSlot = candidates.find((s) => s.state === 'window') || candidates[0] || null;
   let nextText = '';
@@ -316,7 +328,7 @@ async function flightCard(now = new Date()) {
     const st = getHourSlotStatus(nextSlot.date, nextSlot.hour, nowMs);
     const openMs = st.slotMs - ONE_HOUR_MS;
     const fmt = (ms) => new Date(ms).toISOString().slice(11, 16);
-    windowText = `Slot ${nextSlot.hour} UTC${nextSlot.date !== today ? ' (besok)' : ''} · dibuka ${fmt(openMs)}–${fmt(st.slotMs + ONE_HOUR_MS)} UTC`;
+    windowText = `Slot ${nextSlot.hour} UTC${nextDay ? ` ${labelDate(tomorrow)}` : nextSlot.date !== today ? ' (besok)' : ''} · dibuka ${fmt(openMs)}–${fmt(st.slotMs + ONE_HOUR_MS)} UTC`;
     if (nextSlot.state === 'upcoming') {
       const mins = Math.max(0, Math.round((openMs - nowMs) / 60000));
       nextText = `Dibuka dalam ${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
@@ -335,10 +347,10 @@ async function flightCard(now = new Date()) {
   const doneCount = slots.filter((s) => s.state === 'pdf' || s.state === 'saved').length;
   return {
     id: 'flight', label: 'Flight Document', subtitle: 'SLOT 00/03/06/21 UTC', type: 'flight',
-    target: today, targetLabel: windowText || `Tanggal UTC ${today}`,
+    target: nextDay ? tomorrow : today, targetLabel: windowText || `Tanggal UTC ${nextDay ? tomorrow : today}`,
     stage: missed.length ? 'missed' : inWindow ? 'window' : 'waiting', stageLabel, severity,
     steps: [], alerts: missed.length ? [`Slot ${missed.map((s) => s.hour).join(', ')} UTC belum ada dokumen`] : [],
-    info: [nextText, `${doneCount}/${UTC_HOURS.length} dokumen hari ini`].filter(Boolean),
+    info: [nextText, `${doneCount}/${UTC_HOURS.length} dokumen ${nextDay ? 'hari UTC berikutnya' : 'hari ini'}`].filter(Boolean),
     rowRef: null,
     meta: { slots, nextSlot: nextSlot ? { hour: nextSlot.hour, date: nextSlot.date, state: nextSlot.state } : null },
     primaryAction: inWindow
@@ -380,9 +392,9 @@ async function tafCard(now = new Date()) {
     valid: 'Terisi, lolos SOP', warning: 'Terisi, ada peringatan SOP', error: 'Terisi, ada galat SOP',
     unassigned: 'Terisi, belum di-assign', missing: 'Belum ada TAF', window: 'Siapkan TAF', upcoming: 'Belum waktunya',
   };
-  const slots = TAF_SLOTS.map((h) => {
-    const startMs = Date.parse(`${today}T${h}:00:00Z`);
-    const r = byKey.get(`${today}_${h}`);
+  const slotsOf = (date) => TAF_SLOTS.map((h) => {
+    const startMs = Date.parse(`${date}T${h}:00:00Z`);
+    const r = byKey.get(`${date}_${h}`);
     let state; let check = null;
     if (r) {
       check = validateStoredTaf(r.sandi_taf || '', startMs);
@@ -402,6 +414,10 @@ async function tafCard(now = new Date()) {
       sandi: r && (check?.error || check?.warning) ? r.sandi_taf : undefined,
     };
   });
+  let slots = slotsOf(today);
+  const nextDay = showNextDay(slots, tomorrow, nowMs);
+  const shown = nextDay ? tomorrow : today; // hari UTC yang ditampilkan kartu
+  if (nextDay) slots = slotsOf(tomorrow);
 
   // Slot berikutnya (termasuk 00Z besok yang dikirim 23.00 hari ini).
   const candidates = [...TAF_SLOTS.map((h) => ({ tanggal: today, jam: h })), { tanggal: tomorrow, jam: '00' }]
@@ -410,7 +426,7 @@ async function tafCard(now = new Date()) {
   const nextFilled = next ? byKey.has(`${next.tanggal}_${next.jam}`) : false;
   const open = next ? next.startMs - TAF_SEND_OPEN_MIN * 60000 : 0;
   const close = next ? next.startMs - TAF_SEND_CLOSE_MIN * 60000 : 0;
-  const nextLabel = next ? `${next.jam}Z${next.tanggal !== today ? ' besok' : ''}` : '';
+  const nextLabel = next ? `${next.jam}Z${next.tanggal !== shown ? ' besok' : ''}` : '';
   let sendText = '';
   let sendPhase = 'later';
   if (next) {
@@ -451,8 +467,8 @@ async function tafCard(now = new Date()) {
   const firstIssueSlot = withError[0] || withWarning[0];
   let primaryAction;
   if (needSend) primaryAction = { key: 'open', label: `Validasi TAF ${next.jam}Z`, params: toValidator(next.tanggal, next.jam) };
-  else if (missing.length) { const m = missing[missing.length - 1]; primaryAction = { key: 'open', label: `Validasi TAF ${m.hour}Z`, params: toValidator(today, m.hour) }; }
-  else if (firstIssueSlot) primaryAction = { key: 'open', label: `Cek TAF ${firstIssueSlot.hour}Z`, params: toValidator(today, firstIssueSlot.hour, firstIssueSlot.sandi) };
+  else if (missing.length) { const m = missing[missing.length - 1]; primaryAction = { key: 'open', label: `Validasi TAF ${m.hour}Z`, params: toValidator(shown, m.hour) }; }
+  else if (firstIssueSlot) primaryAction = { key: 'open', label: `Cek TAF ${firstIssueSlot.hour}Z`, params: toValidator(shown, firstIssueSlot.hour, firstIssueSlot.sandi) };
   else if (unassigned.length) primaryAction = { key: 'open', label: 'Assign Forecaster', params: {} };
   else primaryAction = { key: 'open', label: 'Buka Data TAF', params: {} };
 
@@ -460,7 +476,7 @@ async function tafCard(now = new Date()) {
     id: 'database-taf', label: 'TAF Hari Ini', subtitle: 'DATA TAF & VALIDATOR', type: 'taf',
     // Diutamakan di dashboard sejak 90 menit sebelum validitas slot berikutnya sampai TAF-nya tersimpan.
     urgent: Boolean(needSend),
-    target: today, targetLabel: `Tanggal UTC ${today}`,
+    target: shown, targetLabel: `Tanggal UTC ${shown}${nextDay ? ' (hari berikutnya)' : ''}`,
     stage, stageLabel, severity, steps: [], alerts,
     info: [sendText, filled ? `${passed}/${filled} TAF lolos validasi SOP` : ''].filter(Boolean),
     rowRef: null,
