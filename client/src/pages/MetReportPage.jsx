@@ -84,11 +84,13 @@ export default function MetReportPage({ embedded = false }) {
   const { showToast } = useToast();
   const { forecasters } = useApp();
   const { user } = useAuth();
-  const incoming = useLocation().state?.metReportText || ''; // dari Met Report Teks → Buat Dokumen
+  const navState = useLocation().state;
+  const incoming = navState?.metReportText || ''; // dari Met Report Teks → Buat Dokumen
+  const saved = embedded ? null : navState?.savedReport; // dari Data Met Report → Ubah
   const [text, setText] = useState(incoming);
   const [parsed, setParsed] = useState(() => parseMetReport(incoming));
-  const [fields, setFields] = useState(() => parseMetReport(incoming).fields);
-  const [observerPick, setObserverPick] = useState(null); // null = akun yang login
+  const [fields, setFields] = useState(() => saved?.fields || parseMetReport(incoming).fields);
+  const [observerPick, setObserverPick] = useState(() => (saved ? saved.observer?.id ?? '' : null)); // null = akun yang login
   const [ttdMode, setTtdMode] = useState('teks');
   const [preview, setPreview] = useState({ html: '', fileName: '' });
   const [error, setError] = useState('');
@@ -101,7 +103,7 @@ export default function MetReportPage({ embedded = false }) {
     formId: 'met-report',
     enabled: Boolean(text.trim() || fields),
     snapshot: { text, fields, observerPick, ttdMode },
-    shouldRestore: () => !incoming,
+    shouldRestore: () => !incoming && !saved,
     onRestore: (d) => {
       setText(d.text || '');
       setParsed(parseMetReport(d.text));
@@ -159,9 +161,9 @@ export default function MetReportPage({ embedded = false }) {
   const save = async () => {
     if (problems.length && !window.confirm(`Masih ada yang perlu dicek:\n\n- ${problems.join('\n- ')}\n\nTetap simpan?`)) return;
     setSaving(true);
-    const saved = await storeMetReport({ fields, observerId: observerId || null });
+    const res = await storeMetReport({ fields, observerId: observerId || null });
     setSaving(false);
-    showToast(saved.message, saved.item ? 'success' : saved.declined ? 'info' : 'error');
+    showToast(res.message, res.item ? 'success' : res.declined ? 'info' : 'error');
   };
 
   /** Laporan tersimpan → isian di tab Satu laporan. */

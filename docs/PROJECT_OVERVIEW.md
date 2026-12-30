@@ -51,6 +51,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Dashboard | `/` | Aktif | Ringkasan operasional & monitoring produk; publik |
 | Tutorial | `/tutorial` | Aktif | Panduan pemakaian portal per menu untuk petugas; publik, tampil juga tanpa login |
 | Performa | `/performa` | Aktif | Evaluasi kinerja & akurasi verifikasi TAF per forecaster; tampil hanya bila login |
+| BMKGSatu | `/bmkgsatu` | Aktif | BMKGSatu (iframe) dengan tab submenu template Sinoptik (perlu migration 042), dan panel Bahan isian TAF/METAR; tampil hanya bila login |
 
 **Produk Utama** (`MAIN_PRODUCTS`, perlu login)
 | Menu | Path | Status | Keterangan |
@@ -69,6 +70,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 |---|---|---|---|
 | Data TAF | `/database/taf` | Aktif | Database sandi TAF (otomatis n8n & manual) + assign forecaster |
 | Data METAR | `/database/metar` | Aktif | Database sandi METAR/SPECI (otomatis tiap 30 menit & manual) + assign observer |
+| Data Met Report | `/database/met-report` | Aktif (perlu migration 041) | MET REPORT / SPECIAL REPORT tersimpan, ubah, hapus, dan PDF gabungan |
 
 **Tools** (`TOOLS_NAV`, perlu login; sejak 2026-12-24) — alat bantu tanpa QC, arsip, atau sosmed
 | Menu | Path | Status | Keterangan |

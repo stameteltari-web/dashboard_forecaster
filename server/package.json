@@ -11,6 +11,7 @@
     "db:migrate:status": "node migrate.js --status",
     "db:setup": "node setup-db.js",
     "smoke:security": "node scripts/security-smoke-test.js",
+    "bmkgsatu:templates": "node scripts/import-bmkgsatu-templates.js",
     "infographics:import": "node scripts/import-infographics.js",
     "activity:backfill": "node scripts/backfill-product-activity.js"
   },

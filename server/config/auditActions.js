@@ -8,7 +8,7 @@ const AUDIT_GROUPS = [
   {
     id: 'produk',
     label: 'Produk cuaca',
-    prefixes: ['daily.', 'weekly.', 'bandara.', 'aerodrome.', 'flight_doc.', 'lewotobi.', 'nowcasting.', 'qc.', 'pdf.', 'sosmed.', 'history.', 'archive.', 'taf.', 'metar.', 'met_report.', 'prakicu.'],
+    prefixes: ['daily.', 'weekly.', 'bandara.', 'aerodrome.', 'flight_doc.', 'lewotobi.', 'nowcasting.', 'qc.', 'pdf.', 'sosmed.', 'history.', 'archive.', 'taf.', 'metar.', 'met_report.', 'prakicu.', 'bmkgsatu.'],
   },
   {
     id: 'konten',
@@ -84,6 +84,8 @@ const AUDIT_LABELS = {
   'met_report.delete': 'Menghapus Met Report',
   'met_report.wa_send': 'Mengirim Met Report ke WhatsApp',
   'metar.document': 'Membuat Metar Document',
+  'bmkgsatu.template_save': 'Menyimpan template BMKGSatu',
+  'bmkgsatu.template_delete': 'Menghapus template BMKGSatu',
   'prakicu.save': 'Menyimpan prakicu harian',
   'prakicu.delete': 'Menghapus prakicu harian',
   'prakicu.ch_save': 'Menyimpan curah hujan',

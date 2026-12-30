@@ -20,8 +20,10 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Nowcasting | `/nowcasting` | **Under Construction** sejak 2026-12-11 (`NowcastingHubPage.jsx`: tombol ke Helper + `UnderConstructionPage`; `NowcastingPage.jsx` & API `/api/nowcasting` dipertahankan) | — |
 | Data TAF | `/database/taf` | Aktif (belum di-commit) | `DatabaseTafPage.jsx` |
 | Data METAR | `/database/metar` | Aktif (belum di-commit) | `DatabaseMetarPage.jsx` |
+| Data Met Report | `/database/met-report` | Aktif (2026-12-30; perlu migration 041) | `DatabaseMetReportPage.jsx` |
 | TAF Verification | `/taf-verification` | Aktif (belum di-commit) | `TafVerificationPage.jsx` |
 | Performa | `/performa` | Aktif (belum di-commit) | `PerformaPage.jsx` |
+| BMKGSatu | `/bmkgsatu` | Aktif (2026-12-31) | `BmkgSatuPage.jsx` |
 | Profil | `/profile` | Aktif | `ForecasterProfilePage.jsx` |
 | Jadwal Dinas & Tukar Shift (user) | `/jadwal-dinas` | **Disembunyikan** (route & nav dikomentari); API tetap aktif | `JadwalDinasPage.jsx` |
 | TAF Validator | `/taf-validator` & modal Tools | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
@@ -197,7 +199,7 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Isian dokumen** bisa dikoreksi. Diperiksa: kolom kosong, tanggal/jam tidak valid, hPa tidak cocok dengan inHg, QFE > QNH, titik embun > suhu. Tidak memblokir unduhan, tetapi meminta konfirmasi.
 - **Observer**: bawaan akun login, bisa dipilih. Tanda tangan berupa tulisan "ttd" (bawaan, seperti contoh) atau gambar TTD akun.
 - **Pratinjau** memakai template yang sama dengan PDF. Tidak masuk Arsip dashboard.
-- **Laporan tersimpan** (2026-12-30): tab berisi laporan per tanggal UTC, saring observer, ubah, hapus, status WA, dan **Unduh PDF gabungan** (2 laporan per halaman). Draf di `useFormSession` (`met-report`).
+- **Laporan tersimpan** (2026-12-30; juga menu Database → **Data Met Report**): tab berisi laporan per tanggal UTC, saring observer, ubah, hapus, status WA, dan **Unduh PDF gabungan** (2 laporan per halaman). Draf di `useFormSession` (`met-report`).
 - Uji (2026-12-24): contoh teks petugas; 2.244 METAR lokal → teks → isian tanpa beda; isian maksimum tetap 1 halaman.
 
 ### 2.13 Get Wxrev (2026-12-24)
@@ -293,6 +295,19 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 - **Tempel teks & template** (2026-12-30, `client/src/utils/narrativeText.js`): baris yang terpotong lebar halaman PDF disambung; baris kosong, simbol poin, dan akhir paragraf menjadi `<br>`. Karakter tak terlihat dan format asing dibuang, sedangkan tebal/miring/garis bawah dari Word dipertahankan. Akhir paragraf tanpa baris kosong ditebak dari baris pendek yang berakhir titik.
 - **Input Terakhir di Cari Template** (2026-12-14): modal Cari Template di Harian (Dinamika, Himbauan), Mingguan (Musim, Regional, Kelembaban, Significant Weather, Peringatan), dan Bandara (Peringatan) menampilkan poin field yang sama dari 1–3 input tersimpan sebelumnya (tanggal form yang sedang dibuka dikecualikan), dikelompokkan per tanggal + forecaster. Poin yang sama hanya tampil sekali, di input paling baru. Jumlah diatur per form di Admin → Produk Dashboard → Umum (`recentInputCount` 0–3, default 3, di `data_dashboard_products.json`). API: `GET /api/{daily,weekly,bandara}/recent`.
 - Editor EJS (CodeMirror) untuk infografis & template PDF produk, dengan preview. Alur olahan data & template infografis: [INFOGRAPHICS.md](INFOGRAPHICS.md).
+
+## 5a. BMKGSatu (2026-12-31)
+- `https://bmkgsatu.bmkg.go.id` di dalam iframe. Per 2026-12-31 situs itu tidak mengirim `X-Frame-Options`/CSP yang melarangnya **[FAKTA]**; bila kelak dilarang, halaman kosong dan yang tersisa tombol **Tab baru**.
+- **Login** milik BMKGSatu: tokennya di localStorage browser untuk alamat itu, terpisah dari login di tab biasa. Portal tidak bisa membaca atau menyimpannya.
+- **Tab submenu** (Meteorologi, Klimatologi, GTS Messages) + **Pintasan** buatan sendiri (localStorage browser). Tiap submenu punya iframe sendiri yang dirender di `App.jsx` (`components/bmkgsatu/BmkgSatuHost.jsx`, `utils/bmkgsatuFrames.js`), sehingga pindah menu portal tidak memuat ulang isinya. Logout portal menutup semuanya, tetapi tidak mengeluarkan akun BMKGSatu di browser itu.
+- **Sidebar BMKGSatu** disembunyikan (bawaan) dengan menggeser iframe 260 px dan memotongnya, hanya bila bingkai ≥ 1200 px; di bawah itu BMKGSatu menyembunyikannya sendiri. Tombol **Sidebar** menampilkannya. Bila lebar sidebar BMKGSatu berubah, sesuaikan `SIDEBAR_WIDTH`.
+- **Template Sinoptik** (tab Template di panel Bahan isian; migration 042): template pribadi per akun dan template bersama dari admin. Isinya cuaca (ww, W1, W2), tutupan langit, awan rendah/menengah/tinggi, dan keadaan tanah; hasil alat ukur sengaja tidak disimpan. Dibuat dari formulir yang sedang terisi, diisikan dengan tombol **Isi**, bisa **Urungkan**.
+  - Penghubungnya userscript `server/userscripts/bmkgsatu.user.js` (dipasang lewat Tampermonkey dari portal). Skrip hanya bekerja di iframe, hanya menjawab alamat portal tempat ia dipasang, tidak menekan tombol kirim, dan tidak membaca akun. Naikkan `@version` **dan** `VERSI` bila isinya berubah; portal menawarkan pembaruan.
+  - **Template bersama** hanya bisa dibuat, diubah nama, dan dihapus admin/superadmin (diperiksa di server). Tampil sebagai pil bernama kode (mis. `Cu2 Ac3 Ci1`; jenis tanpa angka = lapisan tambahan), klik = isi; admin mengubah nama/menghapus lewat **Kelola**. 28 kombinasi awan umum diisi dari `npm run bmkgsatu:templates` (rencana) → `-- --jalankan`; berisi kode CL/CM/CH dan jenis awan saja. Jumlah, tinggi, arah, dan tutupan langit sengaja kosong, dan BMKGSatu menolak Preview sebelum diisi. Diuji 2026-12-31 di formulir asli dari 3 keadaan awal, tanpa mengirim.
+  - Skrip menulis ke data komponen Vue formulir (`input_data`, `awan_rendah`, `awan_menengah`, `awan_tinggi`), sehingga pemeriksaan BMKGSatu tetap jalan dan pengguna tetap harus Preview sebelum Send. Bila BMKGSatu mengganti nama itu, skrip perlu disesuaikan.
+  - Uji (2026-12-31): isi dan kembalikan di formulir asli untuk tutupan langit 0, 5, 7, 9, dan `/` tanpa mengirim; pesan antar-situs diuji dengan tiruan. Pemasangan lewat Tampermonkey belum diuji.
+- **TAF & METAR** (tab kedua): 4 METAR/SPECI dan 2 TAF terakhir siap salin, serta slot hari ini (UTC) yang belum ada di Data METAR/Data TAF. Sumbernya database portal, bukan status di BMKGSatu.
+- Tanpa skrip itu portal tidak bisa mengisi formulir: browser melarang halaman mengubah isi iframe dari alamat lain.
 
 ## 5b. Tutorial (2026-12-30)
 - Panduan langkah kerja untuk petugas: 21 panduan dalam 6 kelompok, pencarian, dan tautan langsung ke satu panduan atau langkah (mis. `/tutorial/qc-sosmed#langkah-4`). Panel admin dan menu Under Construction tidak dibahas.

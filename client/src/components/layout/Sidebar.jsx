@@ -18,6 +18,7 @@ import {
 import {
   DASHBOARD_NAV,
   PERFORMA_NAV,
+  BMKGSATU_NAV,
   TUTORIAL_NAV,
   MAIN_PRODUCTS,
   DATABASE_NAV,
@@ -319,6 +320,7 @@ export default function Sidebar({
             {renderNavLink(DASHBOARD_NAV)}
             {renderNavLink(TUTORIAL_NAV)}
             {isAuthenticated && renderNavLink(PERFORMA_NAV)}
+            {isAuthenticated && renderNavLink(BMKGSATU_NAV)}
             {isAdminOrSuper && renderNavLink(ADMIN_HOME_NAV)}
           </div>
         )}

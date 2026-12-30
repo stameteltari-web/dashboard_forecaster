@@ -34,6 +34,8 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
 | TAF/METAR DB CRUD, rekap kualitas METAR (`GET /metar-db/quality`), sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca kecuali `sync-metar` yang mengisi Data METAR dari n8n), METAR Validator (`/metar-validator/validate`, hanya baca), Met Report Teks & Generator (`/met-report/*`; hapus laporan tersimpan hanya observer, pembuat, atau admin), Get Wxrev (`GET /wxrev`, tidak menyimpan), GenME45 (`/me45`, tidak menyimpan), Metar Doc Generator (`/metar-doc/*`, meng-assign METAR yang belum punya observer) | — | ✔ | ✔ | ✔ |
 | Pembaruan langsung (`/realtime/*`: nama yang sedang mengedit), kirim GTS TAF & Aerodrome (`/taf-validator/send-gts`, `/aerodrome/:id/send-gts`), kirim Met Report ke WhatsApp (`/met-report/send-wa`) | — | ✔ | ✔ | ✔ |
+| Template BMKGSatu (`/bmkgsatu/templates`): baca, simpan dan hapus milik sendiri | — | ✔ | ✔ | ✔ |
+| Template BMKGSatu bersama: buat, ubah, hapus | — | — | ✔ | ✔ |
 | Alarm produk (`GET /alarms`, hanya baca), bunyi alarm akun sendiri (`/alarms/sound`, `/alarms/sound/file`) | — | ✔ | ✔ | ✔ |
 | Pengaturan alarm produk (`/alarms/settings`) | — | — | ✔ | ✔ |
 | Prakicu Verifikator: rekap, PDF, baca berkas, simpan prakicu (`/prakicu/*`) | — | ✔ (prakicu terkunci setelah curah hujan terisi) | ✔ | ✔ |
@@ -56,7 +58,7 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 |---|---|---|
 | `/` Dashboard | tidak ada | Publik; aksi tertentu memerlukan login (401 → `GlobalLoginModal`) |
 | `/tutorial` | tidak ada | Publik; hanya teks panduan, tanpa data dari server |
-| Halaman produk & database & profil | `ProtectedRoute` | Belum login → `/forecaster-login` |
+| Halaman produk & database & profil & BMKGSatu | `ProtectedRoute` | Belum login → `/forecaster-login` |
 | `/admin/*` | `AdminLayout` | Belum login → `/login`; tanpa role admin/superadmin → `/` |
 | Menu admin di sidebar | `Sidebar.jsx` | Hanya tampil untuk admin/superadmin |
 | Menu profil | `Sidebar.jsx`/`TopNavbar.jsx` | Memeriksa `user.role === 'forecaster'` (role utama saja) |

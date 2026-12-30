@@ -199,7 +199,7 @@ export default function DatabaseMetarPage() {
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <Clock size={12} /> Jadwal Otomatis: 00, 06, 12, 18 UTC
+                <Clock size={12} /> Jadwal Otomatis: tiap 30 menit
               </span>
               {lastLog && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">

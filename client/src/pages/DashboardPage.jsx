@@ -231,6 +231,7 @@ export default function DashboardPage() {
     'database-metar': (_row, params) => (params?.validator
       ? navigate('/metar-validator', { state: { sandi: params.sandi, refDate: params.refDate } })
       : navigate('/database/metar')),
+    'database-met-report': () => navigate('/database/met-report'),
   };
 
   // Baris arsip untuk aksi QC, preview, unduh, dan sosmed (Lewotobi: per id terbitan). Cadangan dari kartu bila arsip belum dimuat.

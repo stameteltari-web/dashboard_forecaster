@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import MainShell from '@/components/layout/MainShell';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import ProductAlarm from '@/components/alarm/ProductAlarm';
+import BmkgSatuHost from '@/components/bmkgsatu/BmkgSatuHost';
 import GlobalLoginModal from '@/components/modals/GlobalLoginModal';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeConnection } from '@/hooks/useRealtime';
@@ -29,8 +30,10 @@ const NowcastingHubPage = lazyWithRetry(() => import('@/pages/NowcastingHubPage'
 const NowcastingHelperPage = lazyWithRetry(() => import('@/pages/NowcastingHelperPage'));
 const DatabaseTafPage = lazyWithRetry(() => import('@/pages/DatabaseTafPage'));
 const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'));
+const DatabaseMetReportPage = lazyWithRetry(() => import('@/pages/DatabaseMetReportPage'));
 const PrakicuVerifikatorPage = lazyWithRetry(() => import('@/pages/PrakicuVerifikatorPage'));
 const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
+const BmkgSatuPage = lazyWithRetry(() => import('@/pages/BmkgSatuPage'));
 const PerformaPage = lazyWithRetry(() => import('@/pages/PerformaPage'));
 const TutorialPage = lazyWithRetry(() => import('@/pages/TutorialPage'));
 const UnderConstructionPage = lazyWithRetry(() => import('@/pages/UnderConstructionPage'));
@@ -90,6 +93,7 @@ export default function App() {
     <div className="bg-[#F3F5F8] text-slate-800 font-sans min-h-screen">
       <GlobalLoginModal />
       {user && <ProductAlarm />}
+      {user && <BmkgSatuHost key={user.id} />}
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
@@ -116,6 +120,8 @@ export default function App() {
             <Route path="/taf-verification" element={<ProtectedRoute><MainShell><TafVerificationPage /></MainShell></ProtectedRoute>} />
             <Route path="/database/taf" element={<ProtectedRoute><MainShell><DatabaseTafPage /></MainShell></ProtectedRoute>} />
             <Route path="/database/metar" element={<ProtectedRoute><MainShell><DatabaseMetarPage /></MainShell></ProtectedRoute>} />
+            <Route path="/database/met-report" element={<ProtectedRoute><MainShell><DatabaseMetReportPage /></MainShell></ProtectedRoute>} />
+            <Route path="/bmkgsatu" element={<ProtectedRoute><MainShell showFab={false}><BmkgSatuPage /></MainShell></ProtectedRoute>} />
             <Route path="/performa" element={<ProtectedRoute><MainShell><PerformaPage /></MainShell></ProtectedRoute>} />
             <Route path="/prakicu-verifikator" element={<ProtectedRoute><MainShell><PrakicuVerifikatorPage /></MainShell></ProtectedRoute>} />
             <Route path="/acs" element={<ProtectedRoute><MainShell><UnderConstructionPage title="ACS" subtitle="Aviation Climatological Summary" iconClass="fas fa-file-excel" /></MainShell></ProtectedRoute>} />

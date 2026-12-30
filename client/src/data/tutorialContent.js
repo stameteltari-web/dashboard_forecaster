@@ -546,7 +546,7 @@ export const TUTORIAL_GROUPS = [
           { judul: 'Tempel teks laporan', isi: ['Tempel dari WhatsApp apa adanya. Isian dokumen terbaca otomatis dan bisa dikoreksi.'] },
           { judul: 'Pilih observer', isi: ['Bawaannya akun Anda. Tanda tangan bisa berupa [[Tulisan "ttd"]] atau [[Gambar TTD]] dari profil.'] },
           { judul: 'Periksa pratinjau, lalu Unduh PDF', isi: ['Klik [[Simpan]] bila laporan ini juga ingin masuk ke PDF gabungan.'] },
-          { judul: 'Gabungkan beberapa laporan', isi: ['Buka tab [[Laporan tersimpan]], pilih tanggal (UTC), hilangkan centang yang tidak perlu, lalu klik [[Unduh PDF gabungan]]. Satu halaman berisi dua laporan.'] },
+          { judul: 'Gabungkan beberapa laporan', isi: ['Buka **Data Met Report** di menu Database (atau tab [[Laporan tersimpan]]), pilih tanggal (UTC), hilangkan centang yang tidak perlu, lalu klik [[Unduh PDF gabungan]]. Satu halaman berisi dua laporan.'] },
         ],
       },
       {
@@ -642,6 +642,30 @@ export const TUTORIAL_GROUPS = [
         masalah: [
           { t: 'Papan Produksi menulis Koreksi METAR', j: 'METAR diambil tiap 30 menit (menit 03 dan 33) lalu diperiksa. Klik [[Cek METAR]] untuk melihat galatnya, lalu kirim COR lewat jalur pengiriman biasa. Pemberitahuan hilang sendiri setelah koreksinya masuk.' },
           { t: 'METAR yang sudah di-COR tidak ada', j: 'Hanya versi terakhir tiap jam yang disimpan. Setelah ada koreksi (COR), isi laporan lama diganti dan observernya tetap.' },
+        ],
+      },
+      {
+        id: 'bmkgsatu',
+        judul: 'BMKGSatu di portal',
+        ringkas: 'Buka BMKGSatu tanpa keluar portal, dengan sandi siap salin',
+        path: '/bmkgsatu',
+        untuk: 'Bekerja di BMKGSatu sambil melihat TAF dan METAR dari portal.',
+        langkah: [
+          { judul: 'Login BMKGSatu', isi: ['Login sekali di dalam halaman itu memakai akun BMKGSatu. Portal tidak membaca atau menyimpan akunnya. Login diingat browser sampai Anda keluar atau sesinya habis di BMKGSatu.'] },
+          { judul: 'Pilih submenu', isi: ['Klik tab di atas, **Meteorologi**, **Klimatologi**, atau **GTS Messages**. Submenu yang sudah dibuka tetap terbuka saat Anda pindah tab atau pindah menu portal. Tambah halaman lain lewat [[Pintasan]].', 'Sidebar BMKGSatu disembunyikan. Klik [[Sidebar]] untuk menampilkannya; di layar sempit, pakai tombol **☰** milik BMKGSatu.'] },
+          { judul: 'Isi Sinoptik dari template', isi: [
+            'Pasang skrip penghubung sekali di tiap browser. Langkahnya tampil di panel **Bahan isian**, tab [[Template]].',
+            'Buka formulir Sinoptik, lalu klik [[Isi]] pada template. Bagian yang terisi diberi garis kuning. Bila salah, klik [[Urungkan]].',
+            '**Template bersama** berupa kode, mis. [[Cu2 Ac3]] = CL 2 dan CM 3. Klik untuk mengisi. Isinya hanya jenis awan. Lengkapi sendiri tutupan langit, jumlah, tinggi dasar, dan arah awan.',
+            'Untuk membuat template, isi cuaca, awan, atau keadaan tanah di formulir, lalu klik [[Simpan isian jadi template]].',
+          ], catatan: { tone: 'warning', teks: 'Cocokkan dengan keadaan langit sebelum mengirim. Template tidak memuat angin, suhu, tekanan, hujan, dan jarak pandang.' } },
+          { judul: 'Salin dari Bahan isian', isi: ['Tab [[TAF & METAR]] berisi METAR/SPECI dan TAF terakhir. Klik [[Salin]], lalu tempel di formulir BMKGSatu.'] },
+        ],
+        masalah: [
+          { t: 'Skrip penghubung belum terdeteksi', j: 'Muat ulang halaman portal. Pastikan Tampermonkey aktif dan portal dibuka dari alamat yang sama saat skrip dipasang.' },
+          { t: 'Submenu lain masih meminta login', j: 'Klik [[Muat ulang semua submenu]] setelah login.' },
+          { t: 'Tepi kiri halaman BMKGSatu terpotong', j: 'Terjadi bila sidebar BMKGSatu diciutkan lalu disembunyikan. Klik [[Sidebar]] dan lebarkan lagi, atau klik [[Muat ulang]].' },
+          { t: 'Isian BMKGSatu hilang', j: 'Isian yang belum dikirim hilang bila tab portal ditutup, halaman dimuat ulang, atau Anda logout dari portal.' },
         ],
       },
       {

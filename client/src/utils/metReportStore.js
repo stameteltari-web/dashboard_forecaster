@@ -11,7 +11,7 @@ export function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-const PESAN = { created: 'Met Report tersimpan.', updated: 'Met Report yang tersimpan diperbarui.', unchanged: 'Met Report ini sudah tersimpan.' };
+const PESAN = { created: 'Tersimpan di Data Met Report.', updated: 'Data Met Report diperbarui.', unchanged: 'Sudah ada di Data Met Report.' };
 
 /**
  * Simpan Met Report. Bila akan menimpa laporan petugas lain atau COR, pengguna ditanya dulu.

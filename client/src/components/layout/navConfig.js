@@ -38,6 +38,7 @@ import {
   MapPinned,
   DownloadCloud,
   BookOpen,
+  Globe,
 } from 'lucide-react';
 
 export const DASHBOARD_NAV = {
@@ -67,6 +68,16 @@ export const PERFORMA_NAV = {
   exact: true,
 };
 
+/** BMKGSatu (bmkgsatu.bmkg.go.id) di dalam portal; loginnya milik BMKGSatu. */
+export const BMKGSATU_NAV = {
+  id: 'bmkgsatu',
+  path: '/bmkgsatu',
+  label: 'BMKGSatu',
+  subtitle: 'BMKGSatu di dalam Portal & Bahan Isian TAF/METAR',
+  icon: Globe,
+  exact: true,
+};
+
 export const DATABASE_NAV = [
   {
     id: 'database-taf',
@@ -82,10 +93,20 @@ export const DATABASE_NAV = [
     id: 'database-metar',
     path: '/database/metar',
     label: 'Data METAR',
-    subtitle: 'Database Sandi METAR/SPECI (Otomatis 6 Jam UTC & Get Manual) + Assign Observer',
+    subtitle: 'Database Sandi METAR/SPECI (Otomatis tiap 30 Menit & Get Manual) + Assign Observer',
     shortSubtitle: 'METAR/SPECI',
     icon: CloudRain,
     accentColor: 'emerald',
+    implemented: true,
+  },
+  {
+    id: 'database-met-report',
+    path: '/database/met-report',
+    label: 'Data Met Report',
+    subtitle: 'MET REPORT / SPECIAL REPORT tersimpan dan PDF gabungan',
+    shortSubtitle: 'MET/SPECIAL REPORT',
+    icon: FileCode2,
+    accentColor: 'sky',
     implemented: true,
   },
 ];
@@ -342,6 +363,7 @@ export const OPERATIONAL_NAV = [
   DASHBOARD_NAV,
   TUTORIAL_NAV,
   PERFORMA_NAV,
+  BMKGSATU_NAV,
   ...MAIN_PRODUCTS,
   ...DATABASE_NAV,
   ...TOOLS_NAV,

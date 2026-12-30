@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–041), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–042), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -134,6 +134,11 @@ Id wilayah ada di `server/config/prakicu.js`. Sebelum migration, `/api/prakicu/o
 | `database_met_report` | UNIQUE (`report_type`, `station_icao`, `observed_at`). `report_type` `MET REPORT`/`SPECIAL REPORT` (CHECK), `is_cor`, `issue_time`; isi laporan per kolom (`wind`, `wind_max`, `wind_min`, `wind_var`, `visibility`, `rvr`, `weather`, `cloud`, `temperature`, `dew_point`, `qnh`, `qnh_inch`, `qfe`, `qfe_inch`, `supplementary`, `trend`) sebagai teks seperti di dokumen; `observer_id`, `created_by`, `updated_by` → `admin_users` (SET NULL) + nama; `wa_status`, `wa_sent_at` |
 
 Sebelum migration, `/api/met-report/saved` mengembalikan `ready: false` dan menyimpan ditolak 409; salin, kirim WA, dan PDF satu laporan tetap berjalan.
+
+### 3.9 Template BMKGSatu (migration 042; DB lokal sudah dijalankan 2026-12-31, produksi belum)
+| Tabel | Catatan |
+|---|---|
+| `bmkgsatu_templates` | Template isian Sinoptik. `owner_id` → `admin_users` (CASCADE); template bersama: `is_shared` dan `owner_id` NULL (CHECK). `name` unik per pemilik (tanpa beda huruf besar), `data JSONB` (`cuaca`, `langit`, `rendah`, `menengah`, `tinggi`, `tanah`), `updated_by_name`. Maks. 100 per pemilik |
 
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.

@@ -255,6 +255,14 @@ Semua endpoint `Auth`. Sebelum migration 039, `options` mengembalikan `ready: fa
 | POST | `/prakicu/ch/baca` | Kelola. Multipart `file` (.csv/.xlsx ≤ 5 MB), `month`, `penakaran` (`1`), `mapping` (JSON kolom → wilayah) → pratinjau `{ nilai[], masalah[], kolomAsing[], menimpa, … }`. `api.bacaCurahHujan` |
 | GET | `/prakicu/ch/template?month=` | Template `.xlsx`. `api.downloadTemplateCh` |
 
+## BMKGSatu (2026-12-31)
+| Method | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/bmkgsatu/templates` | Auth | `{ ready, items[{ id, name, data, shared, updatedBy, updatedAt }], scriptVersion }`: milik sendiri + bersama; `ready: false` sebelum migration 042. `api.getBmkgsatuTemplates` |
+| POST | `/bmkgsatu/templates` | Auth | Baru `{ name, data, shared? }`, atau ubah `{ id, name, data? }`. Template bersama hanya admin (403); nama sama 409. Dicatat `bmkgsatu.template_save`. `api.saveBmkgsatuTemplate` |
+| DELETE | `/bmkgsatu/templates/:id` | Auth | Milik sendiri; template bersama hanya admin. Dicatat `bmkgsatu.template_delete`. `api.deleteBmkgsatuTemplate` |
+| GET | `/bmkgsatu/skrip/:skema/bmkgsatu.user.js` | — | Userscript penghubung (`skema` = http/https). Alamat portal yang dipercaya skrip diambil dari header `Host`. Tanpa data rahasia |
+
 ## Lainnya
 | Method | Path | Auth |
 |---|---|---|

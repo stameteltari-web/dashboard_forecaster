@@ -3,6 +3,10 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Template bersama kombinasi awan** (2026-12-31, permintaan pengguna): 28 template lewat `server/scripts/import-bmkgsatu-templates.js`, tampil sebagai pil bernama kode (mis. `Cb9 Cu`), kotak cari untuk template pribadi, dan skrip penghubung 1.0.1 (awan rendah diisi terakhir supaya peringatan CL lama tidak tertinggal).
+- **Template Sinoptik BMKGSatu** (2026-12-31, permintaan pengguna; migration `042_bmkgsatu_templates.sql`; DB lokal sudah dijalankan, produksi belum): template cuaca, awan, dan keadaan tanah per akun, diisikan ke formulir lewat userscript yang dipasang dari portal.
+- **Menu BMKGSatu** (2026-12-31, permintaan pengguna; hanya client, tanpa migration): BMKGSatu di dalam portal dengan tab submenu yang tetap terbuka saat pindah menu, pintasan sendiri, sidebar BMKGSatu yang bisa disembunyikan, dan panel Bahan isian TAF/METAR.
+- **Menu Data Met Report** (2026-12-30, permintaan pengguna; hanya client): laporan tersimpan bisa dibuka dari grup Database.
 - **Met Report tersimpan dan PDF gabungan** (2026-12-30, permintaan pengguna; migration `041_met_report.sql`; DB lokal sudah dijalankan, produksi belum): laporan tersimpan ke database, bisa diubah, dan digabung menjadi satu PDF (2 laporan per halaman). Tata letak dokumen disamakan dengan contoh petugas; TIME OF ISSUE bawaan = jam pengamatan + 1 menit.
 - **METAR tiap 30 menit dan pemberitahuan galat** (2026-12-30, permintaan pengguna; tanpa migration): sync otomatis di menit 03/33, lalu sandinya divalidasi. Galat tampil di Papan Produksi sampai koreksinya masuk.
 - **METAR hanya versi terakhir** (2026-12-30, permintaan pengguna; tanpa migration): laporan yang sudah di-COR tidak lagi masuk Data METAR maupun Metar Doc. Baris versi lama yang telanjur tersimpan disembunyikan, tidak dihapus. TAF sudah berperilaku begitu sejak awal.
