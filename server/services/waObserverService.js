@@ -1,15 +1,25 @@
 /**
- * Kirim teks Met Report ke WhatsApp lewat webhook n8n (env N8N_WA_OBSERVER_WEBHOOK_URL, bawaan di bawah).
+ * Kirim teks Met Report ke WhatsApp lewat webhook n8n. URL dari Admin → Webhook Umum (nama memuat "OBSERVER");
+ * bila belum ada, dipakai env N8N_WA_OBSERVER_WEBHOOK_URL atau bawaan di bawah.
  * Balasan yang dikenali: { "status": "success" | "error", "message": "..." } atau balasan Evolution API apa adanya.
  */
 const crypto = require('crypto');
+const pool = require('../db');
 const { postToWebhook, lastSend, httpError } = require('./gtsService');
 const auditLog = require('../utils/auditLog');
 
-const WEBHOOK_URL = process.env.N8N_WA_OBSERVER_WEBHOOK_URL || 'https://n8n.projecteltari.shop/webhook/wa-observer';
+const DEFAULT_URL = process.env.N8N_WA_OBSERVER_WEBHOOK_URL || 'https://n8n.projecteltari.shop/webhook/wa-observer';
 const ACTION = 'met_report.wa_send';
 const MAX_LEN = 2000;
 const inflight = new Set();
+
+async function getWebhookUrl() {
+  const { rows } = await pool.query("SELECT url, status FROM webhooks WHERE name ILIKE '%observer%' ORDER BY id");
+  if (!rows.length) return DEFAULT_URL;
+  const active = rows.find((r) => r.status === 'active');
+  if (!active) throw httpError(409, 'Kirim Met Report ke WhatsApp sedang dinonaktifkan di Admin → Webhook Umum.');
+  return active.url;
+}
 
 /** Balasan tanpa status success/error: Evolution API ({ key: { id }, status: 'PENDING' }) atau node n8n yang gagal ({ error }). */
 function readReply(body) {
@@ -28,11 +38,12 @@ async function sendMetReport(req, { text, force }) {
   if (inflight.has(value)) throw httpError(409, 'Laporan ini sedang dikirim. Tunggu hasilnya.');
   inflight.add(value);
   try {
+    const url = await getWebhookUrl();
     if (!force) {
       const last = await lastSend(ACTION, value, 'teks');
       if (last) throw httpError(409, 'Laporan yang sama sudah pernah dikirim.', { code: 'SUDAH_DIKIRIM', last });
     }
-    const result = await postToWebhook(WEBHOOK_URL, {
+    const result = await postToWebhook(url, {
       send_id: crypto.randomUUID(),
       produk: 'met-report',
       jenis: head[1],
@@ -47,4 +58,4 @@ async function sendMetReport(req, { text, force }) {
   }
 }
 
-module.exports = { sendMetReport };
+module.exports = { sendMetReport, DEFAULT_URL };

@@ -12,6 +12,7 @@ const { getConfig } = require('./dashboardProductsService');
 const { UTC_HOURS, ONE_HOUR_MS, getHourSlotStatus } = require('../utils/flightDocSlots');
 const { evaluateTafQuality } = require('./tafQuality');
 const { metarRelation } = require('./metarVersions');
+const { recentMetarErrors } = require('./metarCheck');
 
 const SEVERITY_ORDER = { danger: 0, warn: 1, info: 2, ok: 3, off: 4 };
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -474,10 +475,11 @@ async function tafCard(now = new Date()) {
 // ── Adapter: Data METAR ──────────────────────────────────────────────────────
 async function metarCard(now = new Date()) {
   const today = utcDateStr(now);
-  const [logRes, countRes, setRes] = await Promise.all([
+  const [logRes, countRes, setRes, wrong] = await Promise.all([
     pool.query(`SELECT trigger_type, status, message, created_at FROM metar_sync_logs ORDER BY created_at DESC LIMIT 1`),
     pool.query(`SELECT COUNT(*)::int n FROM ${await metarRelation({ withSpeci: true })} m WHERE tanggal_utc = $1`, [today]),
     pool.query(`SELECT metar_auto_sync_enabled FROM database_webhook_settings WHERE id = 1`).catch(() => ({ rows: [] })),
+    recentMetarErrors(now),
   ]);
   const last = logRes.rows[0];
   const autoSync = setRes.rows[0]?.metar_auto_sync_enabled;
@@ -489,18 +491,28 @@ async function metarCard(now = new Date()) {
   } else if (String(last.status).toUpperCase() !== 'SUCCESS') {
     severity = 'danger'; stageLabel = 'Sync gagal';
     if (last.message) alerts.push(String(last.message).slice(0, 120));
-  } else if (nowMinus(last.created_at, now) > 7 * ONE_HOUR_MS) {
+  } else if (autoSync !== false && nowMinus(last.created_at, now) > ONE_HOUR_MS) {
     severity = 'warn'; stageLabel = 'Sync terlambat';
-    alerts.push('Sync terakhir lebih dari 7 jam lalu');
+    alerts.push('Sync terakhir lebih dari 1 jam lalu');
   }
   if (autoSync === false) alerts.push('Auto-sync dinonaktifkan');
+  const refDate = wrong.length ? utcDateStr(wrong[0].slotAt) : null;
+  if (wrong.length) {
+    severity = 'danger';
+    stageLabel = wrong.length > 1 ? `Koreksi ${wrong.length} METAR` : `Koreksi ${wrong[0].type}`;
+    alerts.unshift(...wrong.map((w) => `Ada kesalahan: ${w.errors[0].replace(/\.$/, '')}${w.errors.length > 1 ? ` (+${w.errors.length - 1} galat lain)` : ''}. Segera koreksi ${w.type} ${w.waktu}.`));
+  }
   return {
     id: 'database-metar', label: 'Data METAR', subtitle: 'METAR/SPECI', type: 'metar',
     target: today, targetLabel: last ? `Sync terakhir ${hhmmUtc(last.created_at)} (${last.trigger_type})` : 'Belum ada log sync',
     stage: severity, stageLabel, severity, steps: [], alerts,
     info: [`${countRes.rows[0]?.n || 0} METAR/SPECI hari ini (UTC)`],
     rowRef: null, meta: {},
-    primaryAction: { key: 'open', label: 'Buka Data METAR' },
+    urgent: wrong.length > 0, // tampil paling depan sampai koreksinya masuk
+    primaryAction: wrong.length
+      ? { key: 'open', label: `Cek ${wrong[0].type} ${wrong[0].jam}Z`, params: { validator: true, sandi: wrong[0].sandi, refDate } }
+      : { key: 'open', label: 'Buka Data METAR' },
+    menu: wrong.length ? [{ label: 'Buka Data METAR', params: {} }] : undefined,
   };
 }
 function nowMinus(value, now) {
@@ -595,6 +607,8 @@ async function getProductionStatus({ visibleIds } = {}) {
   const ids = Array.isArray(visibleIds) && visibleIds.length ? visibleIds : Object.keys(ADAPTERS);
   const supported = ids.filter((id) => ADAPTERS[id]);
   const settled = await Promise.allSettled(supported.map((id) => ADAPTERS[id](ctx)));
+  // Galat METAR tetap diberitahukan walau kartunya tidak dicentang di Admin → Produk Dashboard.
+  const hiddenMetar = ids.includes('database-metar') ? null : await metarCard(now).catch(() => null);
   const cards = settled.map((r, i) => (r.status === 'fulfilled'
     ? r.value
     : {
@@ -602,6 +616,7 @@ async function getProductionStatus({ visibleIds } = {}) {
       stageLabel: 'Status gagal dimuat', steps: [], alerts: [String(r.reason?.message || r.reason).slice(0, 120)],
       info: [], rowRef: null, meta: {}, primaryAction: null,
     }));
+  if (hiddenMetar?.urgent) cards.push(hiddenMetar);
   // Kartu ber-`urgent` (tenggat dekat, mis. jendela kirim TAF) selalu di depan; sisanya urut severity.
   cards.sort((a, b) => (Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
     || ((SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9)));

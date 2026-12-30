@@ -57,4 +57,9 @@ router.delete('/:id', requireAuth, requireRole('superadmin'), async (req, res) =
   }
 });
 
+// GET alamat bawaan yang dipakai selama belum ada di daftar
+router.get('/defaults', requireAuth, requireRole('superadmin'), (req, res) => {
+  res.json({ waObserver: require('../services/waObserverService').DEFAULT_URL });
+});
+
 module.exports = router;

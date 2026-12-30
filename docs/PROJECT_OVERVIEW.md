@@ -68,7 +68,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Menu | Path | Status | Keterangan |
 |---|---|---|---|
 | Data TAF | `/database/taf` | Aktif | Database sandi TAF (otomatis n8n & manual) + assign forecaster |
-| Data METAR | `/database/metar` | Aktif | Database sandi METAR/SPECI (otomatis 6 jam UTC & manual) + assign observer |
+| Data METAR | `/database/metar` | Aktif | Database sandi METAR/SPECI (otomatis tiap 30 menit & manual) + assign observer |
 
 **Tools** (`TOOLS_NAV`, perlu login; sejak 2026-12-24) — alat bantu tanpa QC, arsip, atau sosmed
 | Menu | Path | Status | Keterangan |

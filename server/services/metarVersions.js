@@ -1,6 +1,6 @@
 /**
- * Data METAR menyimpan semua versi laporan (asli, COR, SPECI). Fitur yang butuh "METAR yang benar" membaca lewat
- * metarRelation(): satu versi per jam pengamatan, yaitu yang terakhir diterima GTS — aturan yang dulu ada di n8n.
+ * Data METAR menyimpan versi terakhir tiap laporan (2026-12-30). Baris versi lama dari 24–30 Desember 2026 mungkin
+ * masih ada, jadi semua fitur membaca lewat metarRelation(): satu versi per jam pengamatan, yang terakhir diterima GTS.
  */
 const pool = require('../db');
 
@@ -22,13 +22,15 @@ const NEWEST = 'COALESCE(received_at, created_at) DESC, id DESC';
 /**
  * Pengganti nama tabel di klausa FROM (wajib diberi alias).
  * Bawaan: METAR rutin (menit 00/30) saja, untuk verifikasi TAF. withSpeci: SPECI ikut, untuk pembanding validator.
+ * all: semua jenis dan menit, untuk Data METAR dan Metar Doc.
  */
-async function metarRelation({ withSpeci = false } = {}) {
+async function metarRelation({ withSpeci = false, all = false } = {}) {
   if (!(await hasVersions())) return 'database_metar'; // sebelum migration, satu baris per jam
   // Baris manual/impor CSV di menit lain tetap dihitung, sama seperti sebelum versi disimpan lengkap.
   const routine = "report_type = 'METAR' AND (EXTRACT(MINUTE FROM slot_at) IN (0, 30) OR source = 'MANUAL')";
+  const where = all ? 'TRUE' : `slot_at IS NOT NULL AND (${withSpeci ? `${routine} OR report_type = 'SPECI'` : routine})`;
   return `(SELECT DISTINCT ON (station_icao, slot_at, report_type) * FROM database_metar
-            WHERE slot_at IS NOT NULL AND (${withSpeci ? `${routine} OR report_type = 'SPECI'` : routine})
+            WHERE ${where}
             ORDER BY station_icao, slot_at, report_type, ${NEWEST})`;
 }
 

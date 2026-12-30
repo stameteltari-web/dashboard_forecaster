@@ -639,7 +639,8 @@ export const TUTORIAL_GROUPS = [
           },
         ],
         masalah: [
-          { t: 'Satu jam METAR punya beberapa baris', j: 'Semua versi disimpan, termasuk koreksi (COR). Baris bertanda **Versi sebelumnya** sudah digantikan.' },
+          { t: 'Papan Produksi menulis Koreksi METAR', j: 'METAR diambil tiap 30 menit (menit 03 dan 33) lalu diperiksa. Klik [[Cek METAR]] untuk melihat galatnya, lalu kirim COR lewat jalur pengiriman biasa. Pemberitahuan hilang sendiri setelah koreksinya masuk.' },
+          { t: 'METAR yang sudah di-COR tidak ada', j: 'Hanya versi terakhir tiap jam yang disimpan. Setelah ada koreksi (COR), isi laporan lama diganti dan observernya tetap.' },
         ],
       },
       {

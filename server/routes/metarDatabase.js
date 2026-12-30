@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const { syncMetarFromN8n, upsertMetarItems } = require('../services/metarSyncService');
-const { hasVersions, NEWEST } = require('../services/metarVersions');
+const { hasVersions, metarRelation, NEWEST } = require('../services/metarVersions');
 const { formatTanggalUtc } = require('../services/tafVerificationEngine');
 const requireRole = require('../middleware/requireRole');
 const auditLog = require('../utils/auditLog');
@@ -73,10 +73,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    // Semua versi ditampilkan; is_latest menandai versi terakhir pada jam & jenis laporan yang sama.
-    const source = (await hasVersions())
-      ? `(SELECT *, ROW_NUMBER() OVER (PARTITION BY station_icao, slot_at, report_type ORDER BY ${NEWEST}) = 1 AS is_latest FROM database_metar)`
-      : 'database_metar';
+    const source = await metarRelation({ all: true }); // versi yang sudah dikoreksi tidak ditampilkan
 
     const [metarRes, logsRes] = await Promise.all([
       pool.query(
@@ -101,7 +98,7 @@ router.get('/', requireAuth, async (req, res) => {
 });
 
 // GET /api/metar-db/quality?year=&month=YYYY-MM&observer= - Rekap skor METAR Validator per observer (halaman Performa).
-// Hanya versi terakhir tiap laporan yang dihitung, sama dengan tanda is_latest di Data METAR.
+// Hanya versi terakhir tiap laporan yang dihitung, sama dengan yang tampil di Data METAR.
 router.get('/quality', requireAuth, async (req, res) => {
   try {
     const year = String(req.query.year || new Date().getUTCFullYear());
@@ -153,7 +150,7 @@ router.post('/', requireAuth, async (req, res) => {
     const metarKey = `MANUAL_${tgl}_${jamStr.replace(':', '')}_${Date.now()}`;
     const result = await upsertMetarItems(
       [{ id: metarKey, tanggal: tgl, jam: jamStr, sandi: sandiStr }],
-      { source: 'MANUAL', triggerType: 'MANUAL', triggeredBy: req.user?.username || 'manual' }
+      { source: 'MANUAL', triggerType: 'MANUAL', triggeredBy: req.user?.username || 'manual', force: true }
     );
 
     if (observerId || observerName) {
@@ -232,7 +229,7 @@ router.patch('/:id/assign', requireAuth, async (req, res) => {
 });
 
 // POST /api/metar-db/import-csv - Import METAR/SPECI dari file ekspor GTS (CSV). Khusus admin/superadmin.
-// Diproses urut waktu diterima, versi asli dan COR tersimpan sebagai baris terpisah.
+// Hanya versi terakhir tiap jam yang tersimpan; laporan yang sudah di-COR dilewati.
 router.post('/import-csv', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     const { csv, fileName } = req.body || {};
@@ -241,10 +238,7 @@ router.post('/import-csv', requireAuth, requireRole('admin'), async (req, res) =
     if (!parsed.items.length) {
       return res.status(400).json({ status: 'ERROR', error: `Tidak ada baris METAR/SPECI di file ini (${parsed.totalRows} baris, ${parsed.otherType} bukan METAR).` });
     }
-    const items = parsed.items
-      .slice()
-      .sort((a, b) => (Date.parse(a.received_timestamp) || 0) - (Date.parse(b.received_timestamp) || 0));
-    const result = await upsertMetarItems(items, {
+    const result = await upsertMetarItems(parsed.items, {
       source: 'MANUAL',
       triggerType: 'MANUAL',
       triggeredBy: `CSV ${req.user?.username || 'admin'}`.slice(0, 100),
@@ -254,7 +248,7 @@ router.post('/import-csv', requireAuth, requireRole('admin'), async (req, res) =
       status: 'OK',
       ...result,
       ignoredRows: parsed.otherType + parsed.invalid,
-      message: `Import CSV: ${result.insertedCount} METAR baru, ${result.updatedCount} sudah ada, dari ${parsed.items.length} baris.`,
+      message: `Import CSV: ${result.insertedCount} METAR baru, ${result.correctedCount} diganti koreksinya, ${result.updatedCount - result.correctedCount} sudah ada, dari ${parsed.items.length} baris.`,
     });
   } catch (err) {
     console.error('POST /api/metar-db/import-csv error:', err);

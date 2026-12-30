@@ -201,7 +201,7 @@ function BoardRow({ card, row, icon, busy, editors, handlers: h }) {
           {card.stageLabel}
         </p>
         {notes.length > 0 && (
-          <p className={`mt-1 line-clamp-2 text-xs ${!alerts.length ? 'text-slate-500' : card.severity === 'danger' ? 'text-red-700' : 'text-amber-700'}`} title={[...alerts, ...info].join('\n')}>
+          <p className={`mt-1 ${card.type === 'metar' ? '' : 'line-clamp-2'} text-xs ${!alerts.length ? 'text-slate-500' : card.severity === 'danger' ? 'text-red-700' : 'text-amber-700'}`} title={[...alerts, ...info].join('\n')}>
             {notes.slice(0, 2).join(' · ')}{notes.length > 2 && ` · +${notes.length - 2} lainnya`}
           </p>
         )}

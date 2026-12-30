@@ -228,7 +228,9 @@ export default function DashboardPage() {
     'database-taf': (_row, params) => (params?.validator
       ? navigate('/taf-validator', { state: { tafSlot: { tanggal: params.tanggal, jam: params.jam }, sandi: params.sandi || '' } })
       : navigate('/database/taf')),
-    'database-metar': () => navigate('/database/metar'),
+    'database-metar': (_row, params) => (params?.validator
+      ? navigate('/metar-validator', { state: { sandi: params.sandi, refDate: params.refDate } })
+      : navigate('/database/metar')),
   };
 
   // Baris arsip untuk aksi QC, preview, unduh, dan sosmed (Lewotobi: per id terbitan). Cadangan dari kartu bila arsip belum dimuat.

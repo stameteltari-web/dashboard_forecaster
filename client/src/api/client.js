@@ -207,6 +207,7 @@ const api = {
   deleteTemplate: (id) => fetchWithError(`${API_BASE}/templates/${id}`, { method: 'DELETE' }),
 
   // Webhooks Admin
+  getWebhookDefaults: () => fetchWithError(`${API_BASE}/webhooks_admin/defaults`),
   getWebhooks: () => fetchWithError(`${API_BASE}/webhooks_admin`),
   createWebhook: (payload) => postJSON(`${API_BASE}/webhooks_admin`, payload),
   updateWebhook: (id, payload) => fetchWithError(`${API_BASE}/webhooks_admin/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),

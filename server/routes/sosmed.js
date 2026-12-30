@@ -40,7 +40,7 @@ const keyColumn = (type) => (type === 'lewotobi' ? 'id' : 'tgl_id');
 async function resolveSosmedWebhook(type, productSettings) {
   const fromProduct = String(productSettings?.[type]?.webhookUrl || '').trim();
   if (fromProduct) return fromProduct;
-  const wh = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%n8n%' AND name NOT ILIKE '%gts%' AND status = 'active' LIMIT 1");
+  const wh = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%n8n%' AND name NOT ILIKE '%gts%' AND name NOT ILIKE '%observer%' AND status = 'active' LIMIT 1");
   return wh.rows[0]?.url || N8N_WEBHOOK_URL || '';
 }
 
@@ -333,7 +333,7 @@ router.post('/send', requireAuth, async (req, res) => {
     const data = rows[0];
 
     // Fetch dynamic webhook from admin settings with fallback to environment variable
-    const whRows = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%n8n%' AND name NOT ILIKE '%gts%' AND status = 'active' LIMIT 1");
+    const whRows = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%n8n%' AND name NOT ILIKE '%gts%' AND name NOT ILIKE '%observer%' AND status = 'active' LIMIT 1");
     const N8N_URL = whRows.rows.length > 0 ? whRows.rows[0].url : N8N_WEBHOOK_URL;
 
     if (!N8N_URL) {
@@ -764,7 +764,7 @@ router.post('/whatsapp', requireAuth, async (req, res) => {
     const data = rows[0];
 
     // Find WhatsApp webhook
-    const whRows = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%whatsapp%' AND name NOT ILIKE '%gts%' AND status = 'active' LIMIT 1");
+    const whRows = await pool.query("SELECT url FROM webhooks WHERE name ILIKE '%whatsapp%' AND name NOT ILIKE '%gts%' AND name NOT ILIKE '%observer%' AND status = 'active' LIMIT 1");
     if (whRows.rows.length === 0) {
       return res.json({ status: 'error', message: 'Webhook WhatsApp aktif tidak ditemukan. Silahkan tambahkan di Admin > Webhooks.' });
     }

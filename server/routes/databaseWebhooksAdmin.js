@@ -15,7 +15,7 @@ router.get('/', requireAuth, requireRole('admin'), async (req, res) => {
       n8n_taf_webhook_url: process.env.N8N_TAF_WEBHOOK_URL || '',
       n8n_secret_key: '',
       metar_auto_sync_enabled: true,
-      metar_sync_minute_offset: parseInt(process.env.METAR_SYNC_MINUTE_OFFSET || '2', 10),
+      metar_sync_minute_offset: parseInt(process.env.METAR_SYNC_MINUTE_OFFSET || '3', 10),
       taf_schedule_auto_assign_enabled: false,
     };
 
@@ -50,7 +50,7 @@ router.put('/', requireAuth, requireRole('admin'), async (req, res) => {
       return res.status(400).json({ error: 'URL Webhook TAF n8n harus berupa URL http/https yang valid.' });
     }
 
-    const offset = Math.max(0, Math.min(55, parseInt(metar_sync_minute_offset ?? 2, 10) || 0));
+    const offset = Math.max(3, Math.min(10, parseInt(metar_sync_minute_offset ?? 3, 10) || 3));
     const actor = req.user?.display_name || req.user?.username || 'admin';
 
     const { rows } = await pool.query(

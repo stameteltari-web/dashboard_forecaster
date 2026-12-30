@@ -87,7 +87,7 @@ Pola umum route **[FAKTA]**:
 
 ### Proses latar belakang
 - `jobQueue.js`: antrean in-memory (konkurensi PDF = 1), status hilang saat restart **[FAKTA]**.
-- `startMetarScheduler()`: `setInterval` 60 detik; sync METAR dari n8n pada jam 00/06/12/18 UTC + offset menit (default 2) bila `metar_auto_sync_enabled` **[FAKTA]**.
+- `startMetarScheduler()`: `setInterval` 60 detik; sync METAR dari n8n tiap 30 menit (menit 03/33, diulang bila METAR belum masuk atau ada galat) bila `metar_auto_sync_enabled` **[FAKTA]**.
 
 ### Pembaruan langsung (2026-12-28)
 - `services/realtimeHub.js` + `routes/realtime.js`: Server-Sent Events. Server hanya mengirim pemberitahuan kecil (apa yang berubah, siapa sedang mengedit); data tetap diambil lewat endpoint biasa **[FAKTA]**.

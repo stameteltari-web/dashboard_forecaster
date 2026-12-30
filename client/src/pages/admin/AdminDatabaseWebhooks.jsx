@@ -10,7 +10,7 @@ export default function AdminDatabaseWebhooks() {
     n8n_taf_webhook_url: '',
     n8n_secret_key: '',
     metar_auto_sync_enabled: true,
-    metar_sync_minute_offset: 2,
+    metar_sync_minute_offset: 3,
     taf_schedule_auto_assign_enabled: false,
   });
   const [hasEnvSecret, setHasEnvSecret] = useState(false);
@@ -31,7 +31,7 @@ export default function AdminDatabaseWebhooks() {
     api
       .getDatabaseWebhooksAdmin()
       .then((res) => {
-        if (res?.settings) setSettings(res.settings);
+        if (res?.settings) setSettings({ ...res.settings, metar_sync_minute_offset: Math.min(10, Math.max(3, res.settings.metar_sync_minute_offset ?? 3)) });
         setHasEnvSecret(Boolean(res?.hasEnvSecret));
       })
       .catch((err) => setError(err.message || 'Gagal memuat pengaturan webhook.'))
@@ -45,7 +45,7 @@ export default function AdminDatabaseWebhooks() {
     setNotice('');
     try {
       const res = await api.updateDatabaseWebhooksAdmin(settings);
-      if (res?.settings) setSettings(res.settings);
+      if (res?.settings) setSettings({ ...res.settings, metar_sync_minute_offset: Math.min(10, Math.max(3, res.settings.metar_sync_minute_offset ?? 3)) });
       setNotice('Pengaturan Webhook Database (TAF & METAR) berhasil disimpan.');
     } catch (err) {
       setError(err.message || 'Gagal menyimpan pengaturan.');
@@ -121,7 +121,7 @@ export default function AdminDatabaseWebhooks() {
           actions={<Button type="submit" variant="success" size="sm" icon="fas fa-save" loading={saving}>Simpan</Button>}
           bodyClassName="space-y-4"
         >
-          <Field label="URL webhook METAR" htmlFor="dw-metar" required hint="Dipanggil otomatis pukul 00, 06, 12, 18 UTC dan lewat tombol ambil manual di Data METAR.">
+          <Field label="URL webhook METAR" htmlFor="dw-metar" required hint="Dipanggil otomatis tiap 30 menit dan lewat tombol ambil manual di Data METAR.">
             <input id="dw-metar" type="url" required value={settings.n8n_metar_webhook_url} onChange={(e) => setValue('n8n_metar_webhook_url', e.target.value)} placeholder="https://n8n.../webhook/gtsmetar" className={fieldClass({ mono: true })} />
           </Field>
           <Field label="URL webhook TAF" htmlFor="dw-taf" hint="Opsional. Dipanggil lewat tombol ambil manual di Data TAF.">
@@ -131,8 +131,8 @@ export default function AdminDatabaseWebhooks() {
             <Field label="Kunci rahasia webhook masuk" htmlFor="dw-secret" hint={hasEnvSecret ? 'Kosongkan untuk memakai N8N_SECRET_KEY dari server.' : 'Dikirim n8n saat memanggil portal.'}>
               <input id="dw-secret" autoComplete="off" value={settings.n8n_secret_key || ''} onChange={(e) => setValue('n8n_secret_key', e.target.value)} className={fieldClass({ mono: true })} />
             </Field>
-            <Field label="Menit sinkron METAR" htmlFor="dw-offset" hint="Contoh: 2 berarti pukul 00:02, 06:02, 12:02, 18:02 UTC.">
-              <input id="dw-offset" type="number" min={0} max={55} value={settings.metar_sync_minute_offset} onChange={(e) => setValue('metar_sync_minute_offset', Number(e.target.value))} className={fieldClass()} />
+            <Field label="Menit sinkron METAR" htmlFor="dw-offset" hint="Menit setelah jam METAR, 3–10. Contoh: 3 berarti menit 03 dan 33 tiap jam.">
+              <input id="dw-offset" type="number" min={3} max={10} value={settings.metar_sync_minute_offset} onChange={(e) => setValue('metar_sync_minute_offset', Number(e.target.value))} className={fieldClass()} />
             </Field>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -140,7 +140,7 @@ export default function AdminDatabaseWebhooks() {
               <input type="checkbox" checked={Boolean(settings.metar_auto_sync_enabled)} onChange={(e) => setValue('metar_auto_sync_enabled', e.target.checked)} className="mt-1 accent-[#1A499A]" />
               <span>
                 <span className="block text-sm font-semibold text-[#182168]">Sinkron METAR otomatis</span>
-                <span className="block text-[13px] text-slate-600">Setiap 6 jam (00, 06, 12, 18 UTC).</span>
+                <span className="block text-[13px] text-slate-600">Tiap 30 menit. Bila METAR belum masuk atau ada galat, dicek lagi beberapa kali.</span>
               </span>
             </label>
             <label className={`${PANEL_CLASS} flex items-start gap-3 p-3 cursor-not-allowed opacity-70`}>

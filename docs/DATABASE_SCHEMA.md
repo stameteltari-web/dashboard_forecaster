@@ -82,7 +82,7 @@ Status standar (divalidasi di `utils/security.js`):
 | Tabel | Catatan |
 |---|---|
 | `database_taf` | `taf_key UNIQUE` (`YYYY-MM-DD_HH`), `jam_utc` ∈ 00/06/12/18, `sandi_taf`, `source` (N8N/MANUAL), `forecaster_id`, `forecaster_name`, `assigned_by/at` |
-| `database_metar` | Satu baris = satu versi laporan (migration 037; DB lokal sudah, produksi belum). `metar_key UNIQUE` (`GTS_<id>`, jam GTS, atau `MANUAL_…`), `jam_utc`, `sandi_metar`, `observed_at`, `slot_at` (jam data GTS), `received_at` (waktu terima GTS; NULL = data lama), `report_type` (METAR/SPECI), `source` (N8N_AUTO/N8N_MANUAL/MANUAL), `observer_id/name`, `assigned_by/at` |
+| `database_metar` | Satu baris = versi terakhir satu laporan per jam & jenis (sejak 2026-12-30; baris versi lama dari 24–30 Desember 2026 mungkin masih ada tetapi tidak ditampilkan). Kolom waktu dari migration 037 (DB lokal sudah, produksi belum). `metar_key UNIQUE` (`GTS_<id>`, jam GTS, atau `MANUAL_…`), `jam_utc`, `sandi_metar`, `observed_at`, `slot_at` (jam data GTS), `received_at` (waktu terima GTS; NULL = data lama), `report_type` (METAR/SPECI), `source` (N8N_AUTO/N8N_MANUAL/MANUAL), `observer_id/name`, `assigned_by/at` |
 | `taf_verification_results` | 1:1 dengan `database_taf`; persentase per parameter (`pct_arah`, `pct_kec`, `pct_vis`, `pct_precip`, `pct_jml_awan`, `pct_tinggi_awan`), `rata_total`, error/wx/critical/detail JSON |
 | `metar_sync_logs` | `trigger_type` (AUTO_CRON/MANUAL/WEBHOOK), `status`, jumlah fetched/inserted/updated |
 | `database_webhook_settings` | singleton `id = 1`: URL webhook METAR/TAF, `n8n_secret_key`, `metar_auto_sync_enabled`, `metar_sync_minute_offset`, `taf_schedule_auto_assign_enabled` |

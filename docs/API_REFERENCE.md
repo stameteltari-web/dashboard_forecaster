@@ -137,7 +137,7 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | PUT/DELETE | `/infographics/groups/:id` | Admin. Ubah `{ name?, isDefault?, eventEnabled?, baseGroupId?, overlay{color,opacity}? }` / hapus (bawaan & grup berisi ditolak) |
 | POST/DELETE | `/infographics/groups/:id/background` | Admin. Unggah (multipart `image` ≤ 4 MB PNG/JPG/WEBP, `slideId` opsional = latar khusus halaman) / hapus (`?slideId=`) latar grup event |
 | GET | `/infographics/groups/:id/background-image?slideId=` | Admin. Gambar latar (thumbnail admin) |
-| GET/POST/PUT/DELETE | `/webhooks_admin[/:id]` | Super |
+| GET/POST/PUT/DELETE | `/webhooks_admin[/:id]`; GET `/webhooks_admin/defaults` (alamat bawaan Kirim Met Report ke WA) | Super |
 
 ## Info Cuaca Lewotobi (2026-12-18)
 Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready: false`, endpoint tulis 409 dengan pesan migration. Body limit 10 MB.

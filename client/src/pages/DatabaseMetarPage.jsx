@@ -195,7 +195,7 @@ export default function DatabaseMetarPage() {
           <div>
             <h1 className="text-lg font-black text-[#182168]">Database METAR / SPECI</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Sinkronisasi otomatis dari n8n setiap 6 jam (00, 06, 12, 18 UTC) atau Get Manual, disertai assign Observer.
+              Sinkronisasi otomatis dari n8n setiap 30 menit atau Get Manual, disertai assign Observer.
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -376,9 +376,6 @@ export default function DatabaseMetarPage() {
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-800 max-w-md break-words">
                         {item.sandi_metar}
-                        {item.is_latest === false && (
-                          <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded-md font-sans text-[11px] font-bold bg-slate-100 text-slate-600">Versi sebelumnya</span>
-                        )}
                       </td>
                       <td className="py-3 px-4">
                         {isUnassigned ? (

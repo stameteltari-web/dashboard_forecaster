@@ -19,6 +19,7 @@ export default function AdminWebhooks() {
   const [flightDefaults, setFlightDefaults] = useState(() => flightDefaultsFrom());
   const [savingFlightDefaults, setSavingFlightDefaults] = useState(false);
   const [flightLoaded, setFlightLoaded] = useState(false);
+  const [waDefault, setWaDefault] = useState(''); // alamat bawaan Kirim Met Report ke WA
   const [panelOpen, setPanelOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
@@ -26,11 +27,13 @@ export default function AdminWebhooks() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [data, fdRes] = await Promise.all([
+      const [data, fdRes, defaults] = await Promise.all([
         api.getWebhooks(),
         api.getFlightDocDefaults().catch(() => null),
+        api.getWebhookDefaults().catch(() => null),
       ]);
       setWebhooks(data);
+      setWaDefault(defaults?.waObserver || '');
       if (fdRes?.settings) {
         setFlightDefaults(flightDefaultsFrom(fdRes.settings));
         setFlightLoaded(true);
@@ -120,6 +123,12 @@ export default function AdminWebhooks() {
 
   const setField = (key) => (e) => setFormData((prev) => ({ ...prev, [key]: e.target.value }));
 
+  const showWaDefault = !isLoading && waDefault && !webhooks.some((w) => /observer/i.test(w.name));
+  const addWaObserver = () => {
+    setFormData({ ...EMPTY_FORM, name: 'WA OBSERVER', url: waDefault });
+    setPanelOpen(true);
+  };
+
   const columns = [
     { key: 'name', header: 'Nama', className: 'min-w-[12rem] font-semibold', render: (w) => w.name },
     { key: 'url', header: 'URL', render: (w) => <span className="block max-w-[28rem] truncate font-mono text-[13px]" title={w.url}>{w.url}</span> },
@@ -141,6 +150,15 @@ export default function AdminWebhooks() {
 
       <AdminTable columns={columns} rows={webhooks} loading={isLoading} emptyText="Belum ada webhook." />
 
+      {showWaDefault && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink">
+          <p className="min-w-0">
+            <b className="font-display">Kirim Met Report ke WA</b> memakai alamat bawaan: <span className="break-all font-mono text-[13px]">{waDefault}</span>
+          </p>
+          <Button variant="secondary" size="sm" icon={Plus} onClick={addWaObserver}>Masukkan ke daftar</Button>
+        </div>
+      )}
+
       {/* Tanpa data yang termuat, menyimpan akan mengosongkan pengaturan di server. */}
       {flightLoaded && (
         <form onSubmit={handleSaveFlightDefaults}>
@@ -158,7 +176,7 @@ export default function AdminWebhooks() {
 
       {panelOpen && (
         <AdminFormPanel title={isEditing ? 'Edit Webhook' : 'Tambah Webhook'} onClose={closePanel} onSubmit={handleSubmit} saving={isSaving}>
-          <Field label="Nama" htmlFor="wh-name" required hint="Untuk kirim TAF & Aerodrome Warning, nama harus memuat GTS. Pakai GTS TAF dan GTS AERODROME bila webhook-nya terpisah.">
+          <Field label="Nama" htmlFor="wh-name" required hint="Untuk kirim TAF & Aerodrome Warning, nama harus memuat GTS. Pakai GTS TAF dan GTS AERODROME bila webhook-nya terpisah. Untuk kirim Met Report ke WA, nama harus memuat OBSERVER.">
             <input id="wh-name" required value={formData.name} onChange={setField('name')} placeholder="Contoh: Grup WhatsApp Staklim" className={fieldClass()} />
           </Field>
           <Field label="URL" htmlFor="wh-url" required>

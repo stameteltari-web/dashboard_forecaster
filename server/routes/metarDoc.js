@@ -1,6 +1,6 @@
 /**
  * Metar Document — arsip METAR/SPECI per observer (form NO | METAR/SPECI | sandi | KIRIM VIA | PARAF).
- * Sumbernya Data METAR (semua versi). Yang belum ada diambil dari n8n; yang belum punya observer di-assign saat PDF diunduh.
+ * Sumbernya Data METAR (versi terakhir tiap laporan; yang sudah di-COR tidak ikut). Yang belum ada diambil dari n8n; yang belum punya observer di-assign saat PDF diunduh.
  */
 const fs = require('fs');
 const os = require('os');
@@ -11,7 +11,7 @@ const pool = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
 const { handleRouteError } = require('../utils/security');
-const { hasVersions } = require('../services/metarVersions');
+const { hasVersions, metarRelation } = require('../services/metarVersions');
 const { syncMetarFromN8n } = require('../services/metarSyncService');
 const { buildMetarDocHtml, generatePDF } = require('../services/pdfService');
 
@@ -43,11 +43,11 @@ async function readRequest(body) {
   return { startMs, endMs, observer: rows[0] };
 }
 
-/** Semua versi pada rentang itu, urut jam pengamatan lalu waktu terima. */
+/** Laporan pada rentang itu, urut jam pengamatan. */
 async function loadRows({ startMs, endMs, observer }) {
   const { rows } = await pool.query(
     `SELECT id, sandi_metar, slot_at, received_at, report_type, observer_id, TRIM(COALESCE(observer_name, '')) AS observer_name
-       FROM database_metar
+       FROM ${await metarRelation({ all: true })} m
       WHERE station_icao = 'WATT' AND slot_at BETWEEN $1 AND $2
       ORDER BY slot_at, COALESCE(received_at, created_at), id`,
     [new Date(startMs), new Date(endMs)]
@@ -71,7 +71,7 @@ function expectedSlots({ startMs, endMs }) {
   return slots;
 }
 
-/** Perlu ke n8n bila ada jam kosong, versinya belum pasti lengkap, atau masih baru (COR/SPECI bisa menyusul). */
+/** Perlu ke n8n bila ada jam kosong, versinya belum pasti terakhir, atau masih baru (COR/SPECI bisa menyusul). */
 function needsFetch(rows, range) {
   if (Math.min(range.endMs, Date.now()) > Date.now() - 24 * HOUR) return true;
   const full = new Set(rows.filter((r) => r.receivedIso).map((r) => r.slotIso));
@@ -102,7 +102,7 @@ router.post('/list', requireAuth, async (req, res) => {
         const before = rows.length;
         rows = await loadRows(range);
         added = Math.max(0, rows.length - before);
-        if (!result.complete) warning = 'n8n belum mengirim semua versi METAR untuk rentang ini, jadi versi sebelum COR dan SPECI mungkin tidak ada di daftar.';
+        if (!result.complete) warning = 'Webhook METAR lengkap di n8n tidak menjawab. Data diambil dari webhook cadangan, jadi SPECI mungkin tidak ada di daftar.';
       } catch (err) {
         console.error('[metar-doc] ambil n8n:', err.message);
         warning = 'Gagal mengambil METAR dari n8n. Yang tampil adalah data yang sudah tersimpan.';
