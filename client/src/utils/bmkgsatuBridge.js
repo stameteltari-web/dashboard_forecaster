@@ -73,6 +73,21 @@ export const needsObservation = (data) => ['rendah', 'menengah', 'tinggi'].some(
   return [0, 1, 2].some((i) => /^\d$/.test(part?.jenis?.[i] ?? '') && (!filled(part.jumlah?.[i]) || !filled(part.tinggi_dasar?.[i])));
 });
 
+const LEVELS = [['rendah', 'CL'], ['menengah', 'CM'], ['tinggi', 'CH']];
+
+/** Template bersama dikelompokkan per CL/CM/CH; yang berisi bagian lain atau lebih dari satu masuk Lainnya. */
+export function groupByLevel(items) {
+  const only = (item, part) => Object.keys(item.data).length === 1 && Boolean(item.data[part]);
+  const rank = (value) => (/^\d$/.test(value) ? Number(value) : 10); // '/' paling akhir
+  const groups = LEVELS.map(([part, code]) => ({
+    label: code,
+    items: items.filter((t) => only(t, part))
+      .sort((a, b) => rank(a.data[part][code]) - rank(b.data[part][code]) || a.name.length - b.name.length),
+  }));
+  groups.push({ label: 'Lainnya', items: items.filter((t) => !LEVELS.some(([part]) => only(t, part))) });
+  return groups.filter((g) => g.items.length);
+}
+
 /** Isian yang perlu dikembalikan saat Urungkan: mengubah tutupan langit dapat mengosongkan semua awan. */
 export function undoData(before, applied) {
   const ids = new Set(Object.keys(applied));

@@ -1,5 +1,5 @@
 /**
- * Isi template bersama Sinoptik BMKGSatu: kombinasi awan yang umum (tabel bmkgsatu_templates, migration 042).
+ * Isi template bersama Sinoptik BMKGSatu: jenis awan per CL, CM, dan CH (tabel bmkgsatu_templates, migration 042).
  *
  *   node scripts/import-bmkgsatu-templates.js              → tampilkan rencana saja
  *   node scripts/import-bmkgsatu-templates.js --jalankan   → tambahkan yang namanya belum ada
@@ -16,37 +16,19 @@ require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true
 const GENUS = { Ci: '0', Cc: '1', Cs: '2', Ac: '3', As: '4', Ns: '5', Sc: '6', St: '7', Cu: '8', Cb: '9' };
 const LEVELS = [['rendah', 'CL', 3], ['menengah', 'CM', 2], ['tinggi', 'CH', 2]];
 
-// [nama, rendah, menengah, tinggi]. Nama = jenis + kode CL/CM/CH; jenis tanpa angka = lapisan tambahan. Tiap tingkat 'kode Jenis Jenis…'. '0' = tidak ada awan, '/' = tidak terlihat.
+// Satu template = satu tingkat, supaya CL, CM, dan CH dipilih sendiri-sendiri di panel.
+// Tiap isi 'kode Jenis Jenis…'. '0' = tidak ada awan, '/' = tidak terlihat; nama pilnya jenis pertama + kode.
 // Jenis harus termasuk yang diizinkan formulir untuk kode itu (dicek 2026-12-31).
-const TEMPLATES = [
-  ['Ci1', '0', '0', '1 Ci'],
-  ['Ci2', '0', '0', '2 Ci'],
-  ['Cs8', '0', '0', '8 Cs'],
-  ['Ac3', '0', '3 Ac', '0'],
-  ['Ac3 Ci1', '0', '3 Ac', '1 Ci'],
-  ['As2', '0', '2 As', '/'],
-  ['Cu1', '1 Cu', '0', '0'],
-  ['Cu1 Ci1', '1 Cu', '0', '1 Ci'],
-  ['Cu2', '2 Cu', '0', '0'],
-  ['Cu2 Ci1', '2 Cu', '0', '1 Ci'],
-  ['Cu2 Ac3', '2 Cu', '3 Ac', '0'],
-  ['Cu2 Ac3 Ci1', '2 Cu', '3 Ac', '1 Ci'],
-  ['Cu2 As2', '2 Cu', '2 As', '/'],
-  ['Cu8 Sc', '8 Cu Sc', '0', '0'],
-  ['Cu8 Sc Ac3', '8 Cu Sc', '3 Ac', '0'],
-  ['Cu8 Sc Ac3 Ci1', '8 Cu Sc', '3 Ac', '1 Ci'],
-  ['Sc5', '5 Sc', '0', '0'],
-  ['Sc5 Ac3', '5 Sc', '3 Ac', '0'],
-  ['Sc5 As2', '5 Sc', '2 As', '/'],
-  ['Sc4', '4 Sc', '0', '0'],
-  ['St6', '6 St', '0', '0'],
-  ['St7 Ns2', '7 St', '2 Ns', '/'],
-  ['Cb3 Cu', '3 Cb Cu', '0', '0'],
-  ['Cb9 Cu', '9 Cb Cu', '0', '0'],
-  ['Cb9 Cu Ci3', '9 Cb Cu', '0', '3 Ci'],
-  ['Cb9 Cu As2', '9 Cb Cu', '2 As', '/'],
-  ['Cb9 Cu Sc Ac3', '9 Cb Cu Sc', '3 Ac', '0'],
-];
+const TEMPLATES = {
+  rendah: ['0', '1 Cu', '2 Cu', '2 Cu Sc', '3 Cb', '3 Cb Cu', '4 Sc', '5 Sc', '6 St', '7 St', '7 Cu', '8 Cu Sc', '9 Cb', '9 Cb Cu', '9 Cb Cu Sc', '/'],
+  menengah: ['0', '1 As', '2 As', '2 Ns', '3 Ac', '4 Ac', '5 Ac', '6 Ac', '7 Ac', '7 Ac As', '8 Ac', '9 Ac', '/'],
+  tinggi: ['0', '1 Ci', '2 Ci', '3 Ci', '4 Ci', '5 Cs', '5 Ci Cs', '6 Cs', '6 Ci Cs', '7 Cs', '8 Cs', '9 Cc', '/'],
+};
+
+function nameOf(text, code) {
+  const [value, first, ...rest] = text.split(' ');
+  return [`${first || code}${value}`, ...rest].join(' ');
+}
 
 function level(text, [part, code, size]) {
   const [value, ...genera] = text.split(' ');
@@ -72,9 +54,9 @@ function level(text, [part, code, size]) {
 
 const buildTemplates = () => [
   { name: 'N0', data: { langit: { cloud_cover_oktas_m: '0' } } },
-  ...TEMPLATES.map(([name, ...texts]) => ({
-    name, data: Object.fromEntries(LEVELS.map((spec, i) => [spec[0], level(texts[i], spec)])),
-  })),
+  ...LEVELS.flatMap((spec) => TEMPLATES[spec[0]].map((text) => ({
+    name: nameOf(text, spec[1]), data: { [spec[0]]: level(text, spec) },
+  }))),
 ];
 
 async function main() {

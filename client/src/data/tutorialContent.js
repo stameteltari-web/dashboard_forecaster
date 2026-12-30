@@ -656,7 +656,7 @@ export const TUTORIAL_GROUPS = [
           { judul: 'Isi Sinoptik dari template', isi: [
             'Pasang skrip penghubung sekali di tiap browser. Langkahnya tampil di panel **Bahan isian**, tab [[Template]].',
             'Buka formulir Sinoptik, lalu klik [[Isi]] pada template. Bagian yang terisi diberi garis kuning. Bila salah, klik [[Urungkan]].',
-            '**Template bersama** berupa kode, mis. [[Cu2 Ac3]] = CL 2 dan CM 3. Klik untuk mengisi. Isinya hanya jenis awan. Lengkapi sendiri tutupan langit, jumlah, tinggi dasar, dan arah awan.',
+            '**Template bersama** dipisah per CL, CM, dan CH, mis. [[Cu2]] = CL 2. Klik satu dari tiap kelompok; yang diklik hanya mengisi bagiannya sendiri. Isinya hanya jenis awan. Lengkapi sendiri tutupan langit, jumlah, tinggi dasar, dan arah awan.',
             'Untuk membuat template, isi cuaca, awan, atau keadaan tanah di formulir, lalu klik [[Simpan isian jadi template]].',
           ], catatan: { tone: 'warning', teks: 'Cocokkan dengan keadaan langit sebelum mengirim. Template tidak memuat angin, suhu, tekanan, hujan, dan jarak pandang.' } },
           { judul: 'Salin dari Bahan isian', isi: ['Tab [[TAF & METAR]] berisi METAR/SPECI dan TAF terakhir. Klik [[Salin]], lalu tempel di formulir BMKGSatu.'] },

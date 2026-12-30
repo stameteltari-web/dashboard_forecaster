@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Portal Forecaster El Tari - Penghubung BMKGSatu
 // @namespace    portal-forecaster-eltari
-// @version      1.0.1
+// @version      1.0.2
 // @description  Mengisi formulir Sinoptik BMKGSatu dari template portal. Tidak menekan tombol kirim dan tidak membaca akun.
 // @match        https://bmkgsatu.bmkg.go.id/*
 // @updateURL    __PORTAL__/api/bmkgsatu/skrip/__SKEMA__/bmkgsatu.user.js
@@ -15,7 +15,7 @@
   // Hanya bekerja di dalam iframe portal, dan hanya menjawab pesan dari alamat portal tempat skrip ini dipasang.
   if (window.top === window) return;
   const PORTAL = '__PORTAL__';
-  const VERSI = '1.0.1';
+  const VERSI = '1.0.2';
 
   const tick = (vm) => new Promise((resolve) => { vm.$nextTick(() => resolve()); });
   const salin = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -91,6 +91,12 @@
         for (const k of INPUT[b]) set(vm, vm.input_data, k, data[b][k]);
       }
       await tick(vm);
+    }
+    // Mengisi CM atau CH saja tidak membuat formulir memeriksa ulang CL dan CH; tanpa ini peringatan lama tertinggal.
+    if (typeof vm.checkValidate === 'function') {
+      for (const [b, id] of [['rendah', 'cloud_low_type_cl'], ['menengah', 'cloud_med_type_cm'], ['tinggi', 'cloud_high_type_ch']]) {
+        vm.checkValidate({ target: { value: vm[AWAN[b]][UTAMA[b]] } }, id);
+      }
     }
     const kini = baca(vm);
     for (const b of urutan) if (!hasil.dilewati.includes(b)) hasil[sama(data[b], kini[b]) ? 'terisi' : 'berbeda'].push(b);

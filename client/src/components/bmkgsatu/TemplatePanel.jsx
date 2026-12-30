@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { Button, fieldClass } from '@/components/form';
-import { PARTS, PART_LABEL, askFrame, needsObservation, partText, summarize, undoData } from '@/utils/bmkgsatuBridge';
+import { PARTS, PART_LABEL, askFrame, groupByLevel, needsObservation, partText, summarize, undoData } from '@/utils/bmkgsatuBridge';
 
 const PING_MS = 3000;
 const SCRIPT_URL = `/api/bmkgsatu/skrip/${window.location.protocol.replace(':', '')}/bmkgsatu.user.js`;
@@ -247,14 +247,21 @@ export default function TemplatePanel() {
               )}
             </div>
             {managing && shared.length > 0 ? rows(shared) : (
-              <div className="flex flex-wrap gap-1.5 px-4 pb-4 pt-1">
-                {shared.map((t) => (
-                  <button
-                    key={t.id} type="button" disabled={!open || busy} title={summarize(t.data)} onClick={() => fill(t.data, t.name)}
-                    className="max-w-full truncate rounded-full border border-line bg-surface px-2.5 py-1 text-[13px] font-semibold text-ink hover:border-accent hover:bg-sunken disabled:opacity-50"
-                  >{t.name}</button>
+              <div className="divide-y divide-line px-4 pb-2">
+                {groupByLevel(shared).map((g) => (
+                  <div key={g.label} role="group" aria-label={`Template ${g.label}`} className="py-2.5">
+                    <p className="mb-1.5 text-xs font-bold text-slate-600">{g.label}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {g.items.map((t) => (
+                        <button
+                          key={t.id} type="button" disabled={!open || busy} title={summarize(t.data)} onClick={() => fill(t.data, t.name)}
+                          className="max-w-full truncate rounded-full border border-line bg-surface px-2.5 py-1 text-[13px] font-semibold text-ink hover:border-accent hover:bg-sunken disabled:opacity-50"
+                        >{t.name}</button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
-                {!shared.length && <p className="text-[13px] text-slate-600">Belum ada template dari admin.</p>}
+                {!shared.length && <p className="pb-2 text-[13px] text-slate-600">Belum ada template dari admin.</p>}
               </div>
             )}
           </section>
