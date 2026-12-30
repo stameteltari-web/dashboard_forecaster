@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { FileCode2, ClipboardPaste, PencilLine, FileText, Download, Eraser, AlertTriangle, CheckCircle2, UserRound } from 'lucide-react';
+import { FileCode2, ClipboardPaste, PencilLine, FileText, Download, Eraser, Save, AlertTriangle, CheckCircle2, UserRound } from 'lucide-react';
 import api from '@/api/client';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
@@ -8,6 +8,8 @@ import { useToast } from '@/context/ToastContext';
 import { useFormSession } from '@/hooks/useFormSession';
 import { resolveDefaultForecasterName } from '@/utils/forecasterDefault';
 import { checkReport, parseMetReport } from '@/utils/metReportParser';
+import { saveBlob, storeMetReport } from '@/utils/metReportStore';
+import SavedMetReports from '@/components/metReport/SavedMetReports';
 import { FormCard, Field, Button, SegmentedTabs, SessionBanner, fieldClass } from '@/components/form';
 
 const A4_W = 794;
@@ -54,17 +56,6 @@ QFE : 995/29.40
 RMK : NIL
 TREND : NOSIG`;
 
-function saveBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /** Halaman A4 dari server, diperkecil mengikuti lebar kartu. */
 function DocPreview({ html }) {
   const box = useRef(null);
@@ -102,11 +93,13 @@ export default function MetReportPage({ embedded = false }) {
   const [preview, setPreview] = useState({ html: '', fileName: '' });
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [view, setView] = useState('satu');
   const reqId = useRef(0);
 
   const formSession = useFormSession({
     formId: 'met-report',
-    enabled: Boolean(text.trim()),
+    enabled: Boolean(text.trim() || fields),
     snapshot: { text, fields, observerPick, ttdMode },
     shouldRestore: () => !incoming,
     onRestore: (d) => {
@@ -163,6 +156,23 @@ export default function MetReportPage({ embedded = false }) {
     }
   };
 
+  const save = async () => {
+    if (problems.length && !window.confirm(`Masih ada yang perlu dicek:\n\n- ${problems.join('\n- ')}\n\nTetap simpan?`)) return;
+    setSaving(true);
+    const saved = await storeMetReport({ fields, observerId: observerId || null });
+    setSaving(false);
+    showToast(saved.message, saved.item ? 'success' : saved.declined ? 'info' : 'error');
+  };
+
+  /** Laporan tersimpan → isian di tab Satu laporan. */
+  const editSaved = (item) => {
+    setText('');
+    setParsed(parseMetReport(''));
+    setFields(item.fields);
+    setObserverPick(item.observer?.id ?? '');
+    setView('satu');
+  };
+
   const resetAll = () => {
     formSession.clearSession();
     changeText('');
@@ -177,11 +187,14 @@ export default function MetReportPage({ embedded = false }) {
           <span className="w-11 h-11 rounded-xl bg-[#2A9DD8]/15 text-[#1A499A] flex items-center justify-center shrink-0"><FileCode2 size={22} /></span>
           <div className="min-w-0">
             <h1 className="font-display text-lg font-bold text-[#182168] leading-tight">Met Report Generator</h1>
-            <p className="text-[13px] text-slate-600">Tempel teks MET REPORT / SPECIAL REPORT, unduh dokumennya.</p>
+            <p className="text-[13px] text-slate-600">Buat dokumen dari satu laporan, atau gabungkan laporan tersimpan menjadi satu PDF.</p>
           </div>
         </div>
       </section>
 
+      <SegmentedTabs items={[{ id: 'satu', label: 'Satu laporan' }, { id: 'tersimpan', label: 'Laporan tersimpan' }]} value={view} onChange={setView} />
+
+      {view === 'tersimpan' ? <SavedMetReports onEdit={editSaved} /> : (<>
       <SessionBanner restoredAt={formSession.restoredAt} label="draf dokumen Met Report" onReset={resetAll} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 items-start">
@@ -194,6 +207,7 @@ export default function MetReportPage({ embedded = false }) {
           >
             <label htmlFor="md-text" className="sr-only">Teks laporan</label>
             <textarea id="md-text" rows={14} spellCheck={false} value={text} onChange={(e) => changeText(e.target.value)} placeholder={PLACEHOLDER} className={fieldClass({ className: 'resize-y leading-relaxed' })} />
+            {!text.trim() && fields && <p className="mt-2 text-[12.5px] text-[#1A499A]">Mengubah laporan tersimpan {fields.icao} {fields.tanggal} {fields.jam} UTC. Isian ada di bawah; klik Simpan setelah selesai.</p>}
             {text.trim() && !fields && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-[#DD101A]">{parsed.notes[0]}</p>}
           </FormCard>
 
@@ -240,7 +254,12 @@ export default function MetReportPage({ embedded = false }) {
             subtitle={fields && preview.fileName ? preview.fileName : 'Pratinjau A4'}
             icon={FileText}
             tone={!fields ? 'default' : problems.length ? 'warning' : 'success'}
-            actions={<Button variant="primary" size="sm" icon={Download} onClick={download} loading={downloading} disabled={!fields || Boolean(error)}>Unduh PDF</Button>}
+            actions={(
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" icon={Save} onClick={save} loading={saving} disabled={!fields}>Simpan</Button>
+                <Button variant="primary" size="sm" icon={Download} onClick={download} loading={downloading} disabled={!fields || Boolean(error)}>Unduh PDF</Button>
+              </div>
+            )}
           >
             {fields ? (
               <div className="space-y-3">
@@ -260,6 +279,7 @@ export default function MetReportPage({ embedded = false }) {
           </FormCard>
         </div>
       </div>
+      </>)}
     </div>
   );
 }

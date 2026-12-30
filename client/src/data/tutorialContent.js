@@ -531,7 +531,7 @@ export const TUTORIAL_GROUPS = [
           },
           {
             judul: 'Kirim atau salin',
-            isi: ['Periksa catatan di kartu **Hasil**, lalu klik [[Kirim ke WA]] dan tunggu hasilnya. Bila gagal, pakai [[Salin Met Report]] dan kirim sendiri. [[Buat Dokumen]] meneruskan teks ke ((met-report)).'],
+            isi: ['Periksa catatan di kartu **Hasil**, lalu klik [[Kirim ke WA]] dan tunggu hasilnya. Bila gagal, pakai [[Salin Met Report]] dan kirim sendiri. [[Buat Dokumen]] meneruskan teks ke ((met-report)).', 'Laporan yang lengkap tersimpan sendiri saat disalin atau dikirim. [[Simpan]] dipakai bila hanya ingin menyimpannya.'],
             catatan: { tone: 'warning', teks: 'QFE awalnya berupa perkiraan. Ganti dengan pembacaan barometer sebelum dikirim.' },
           },
         ],
@@ -539,13 +539,14 @@ export const TUTORIAL_GROUPS = [
       {
         id: 'met-report',
         judul: 'Met Report Generator',
-        ringkas: 'Dokumen PDF dari teks MET REPORT',
+        ringkas: 'Dokumen PDF MET REPORT, satu atau gabungan',
         path: '/met-report',
-        untuk: 'Mengubah teks MET REPORT atau SPECIAL REPORT menjadi dokumen PDF satu halaman.',
+        untuk: 'Mengubah teks MET REPORT atau SPECIAL REPORT menjadi dokumen PDF, atau menggabungkan beberapa laporan tersimpan menjadi satu PDF.',
         langkah: [
           { judul: 'Tempel teks laporan', isi: ['Tempel dari WhatsApp apa adanya. Isian dokumen terbaca otomatis dan bisa dikoreksi.'] },
           { judul: 'Pilih observer', isi: ['Bawaannya akun Anda. Tanda tangan bisa berupa [[Tulisan "ttd"]] atau [[Gambar TTD]] dari profil.'] },
-          { judul: 'Periksa pratinjau, lalu Unduh PDF', isi: ['Dokumen tidak disimpan di portal, jadi simpan berkas hasil unduhannya.'] },
+          { judul: 'Periksa pratinjau, lalu Unduh PDF', isi: ['Klik [[Simpan]] bila laporan ini juga ingin masuk ke PDF gabungan.'] },
+          { judul: 'Gabungkan beberapa laporan', isi: ['Buka tab [[Laporan tersimpan]], pilih tanggal (UTC), hilangkan centang yang tidak perlu, lalu klik [[Unduh PDF gabungan]]. Satu halaman berisi dua laporan.'] },
         ],
       },
       {

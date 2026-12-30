@@ -1,8 +1,9 @@
 /**
- * Met Report — laporan tidak disimpan; pengiriman WhatsApp dicatat di audit log.
+ * Met Report — laporan disimpan di database_met_report (services/metReportStore.js).
  *  - /recent, /draft : alat Met Report Teks (METAR → teks laporan)
  *  - /send-wa        : kirim teks laporan ke WhatsApp lewat n8n
  *  - /preview, /pdf  : alat Met Report Generator (teks laporan petugas → dokumen A4)
+ *  - /saved*         : laporan tersimpan dan PDF gabungan
  */
 const fs = require('fs');
 const os = require('os');
@@ -14,6 +15,9 @@ const requireAuth = require('../middleware/requireAuth');
 const { sendMetReport } = require('../services/waObserverService');
 const { respondGtsError } = require('../services/gtsService');
 const { metarRelation } = require('../services/metarVersions');
+const store = require('../services/metReportStore');
+const { dedupeImages } = require('../utils/pdfDedupe');
+const auditLog = require('../utils/auditLog');
 const { handleRouteError } = require('../utils/security');
 const { buildMetReport } = require('../utils/metReport');
 const { buildMetReportHtml, generatePDF } = require('../services/pdfService');
@@ -63,44 +67,27 @@ router.post('/draft', requireAuth, (req, res) => {
 // POST /api/met-report/send-wa { text, force? } — kirim ke WhatsApp, menunggu balasan n8n (maks. 60 detik)
 router.post('/send-wa', requireAuth, async (req, res) => {
   try {
-    res.json(await sendMetReport(req, { text: req.body?.text, force: req.body?.force === true }));
+    const result = await sendMetReport(req, { text: req.body?.text, force: req.body?.force === true });
+    await store.markSent(req.body?.reportId, result.status);
+    res.json(result);
   } catch (err) {
     if (!respondGtsError(res, err)) handleRouteError(res, err, 'Gagal mengirim Met Report ke WhatsApp');
   }
 });
 
 // ── Dokumen ──────────────────────────────────────────────────────────────────────────────────
-const TEXT_KEYS = ['icao', 'tanggal', 'jam', 'wind', 'windMax', 'windMin', 'windVar', 'vis', 'rvr', 'weather', 'cloud', 't', 'dp', 'qnh', 'qnhInch', 'qfe', 'qfeInch', 'suppl', 'trend', 'issue'];
-/** Batas panjang per kolom supaya dokumen selalu muat 1 halaman; kolom lain 20 karakter. */
-const MAX_FIELD = { windVar: 80, vis: 80, rvr: 80, weather: 80, cloud: 80, suppl: 200, trend: 200 };
 /** Kode bandara pada nama berkas laporan bulanan (contoh petugas: MET_REPORT_ABU_020520250200). */
 const FILE_CODE = { WATT: 'KOE', WATA: 'ABU' };
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
 async function documentData(body) {
-  const input = body?.fields;
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw badRequest('Isian Met Report wajib ada.');
-  const fields = { jenis: input.jenis === 'SPECIAL REPORT' ? 'SPECIAL REPORT' : 'MET REPORT', cor: input.cor === true };
-  for (const key of TEXT_KEYS) {
-    const value = String(input[key] ?? '').trim();
-    const max = MAX_FIELD[key] || 20;
-    if (value.length > max) throw badRequest(`Isian "${value.slice(0, 25)}…" terlalu panjang (maks. ${max} karakter).`);
-    fields[key] = value;
-  }
-  let observer = ''; let ttdPath = '';
-  if (body.observerId != null && body.observerId !== '') {
-    const id = Number(body.observerId);
-    if (!Number.isInteger(id)) throw badRequest('Observer tidak valid.');
-    const { rows } = await pool.query('SELECT COALESCE(display_name, username) AS name, ttd_path FROM admin_users WHERE id = $1 AND role = \'forecaster\'', [id]);
-    if (!rows.length) throw badRequest('Observer tidak ditemukan.');
-    observer = rows[0].name;
-    if (body.useTtd === true) ttdPath = rows[0].ttd_path || '';
-  }
+  const fields = store.readFields(body?.fields);
+  const observer = await store.readObserver(body.observerId);
   const stamp = `${fields.tanggal}${fields.jam}`.replace(/\D/g, '');
   const code = (FILE_CODE[fields.icao] || fields.icao).replace(/[^A-Z]/g, '');
   const fileName = [fields.jenis.replace(' ', '_'), fields.cor ? 'COR' : '', code, stamp].filter(Boolean).join('_');
-  return { fields, observer, ttdPath, fileName };
+  return { reports: [{ fields, observer: observer?.name || '', ttdPath: body.useTtd === true ? observer?.ttd_path || '' : '' }], fileName };
 }
 
 // POST /api/met-report/preview { fields, observerId?, useTtd? } — HTML dokumen (template yang sama dengan PDF)
@@ -126,6 +113,73 @@ router.post('/pdf', requireAuth, async (req, res) => {
     handleRouteError(res, err, 'Gagal membuat PDF Met Report');
   } finally {
     fs.promises.unlink(tmp).catch(() => {});
+  }
+});
+
+// ── Laporan tersimpan ────────────────────────────────────────────────────────────────────────
+const MAX_PDF = 200; // laporan per PDF gabungan
+const label = ({ fields: f }) => ({ jenis: f.jenis, cor: f.cor, icao: f.icao, waktu: `${f.tanggal} ${f.jam} UTC` });
+const idOf = (v) => {
+  const id = Number(v);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw badRequest('Laporan tidak valid.');
+  return id;
+};
+
+// GET /api/met-report/saved?from=&to= (tanggal UTC, maks. 31 hari)
+router.get('/saved', requireAuth, async (req, res) => {
+  try {
+    res.json({ status: 'ok', ...await store.listReports(req.query) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat Met Report');
+  }
+});
+
+// POST /api/met-report/saved { fields, observerId?, force? } — 409 SUDAH_ADA bila akan menimpa laporan petugas lain atau COR
+router.post('/saved', requireAuth, async (req, res) => {
+  try {
+    const { fields, observerId, force } = req.body || {};
+    const { item, result } = await store.saveReport(req.user, { fields, observerId, force: force === true });
+    if (result !== 'unchanged') await auditLog(req, 'met_report.save', { ...label(item), hasil: result, observer: item.observer?.name });
+    res.json({ status: 'ok', result, item });
+  } catch (err) {
+    if (err.data?.code) return res.status(err.statusCode).json({ status: 'error', error: err.message, ...err.data });
+    handleRouteError(res, err, 'Gagal menyimpan Met Report');
+  }
+});
+
+// POST /api/met-report/saved/pdf { ids[], useTtd? } — A4 mendatar, 2 laporan per halaman, urut jam pengamatan
+router.post('/saved/pdf', requireAuth, async (req, res) => {
+  const tmp = path.join(os.tmpdir(), `met-report-${crypto.randomUUID()}.pdf`);
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(idOf))];
+    if (!ids.length) throw badRequest('Pilih minimal satu laporan.');
+    if (ids.length > MAX_PDF) throw badRequest(`Maksimal ${MAX_PDF} laporan per PDF. Kurangi pilihan atau rentang tanggalnya.`);
+    const items = await store.getReports(ids);
+    if (items.length !== ids.length) throw Object.assign(badRequest('Daftar laporan sudah berubah. Tampilkan ulang daftarnya.'), { statusCode: 409 });
+    const stamp = (iso) => iso.slice(0, 16).replace(/\D/g, '');
+    const icaos = [...new Set(items.map((i) => i.fields.icao))];
+    const fileName = ['MET_REPORT', icaos.length === 1 ? FILE_CODE[icaos[0]] || icaos[0] : 'GABUNGAN', stamp(items[0].observedAt), stamp(items[items.length - 1].observedAt)].join('_');
+    const reports = items.map((i) => ({ fields: i.fields, observer: i.observer?.name || '', ttdPath: req.body.useTtd === true ? i.ttdPath : '' }));
+    await generatePDF(await buildMetReportHtml({ reports, fileName, gabungan: true }), tmp, { landscape: true });
+    const pdf = await dedupeImages(await fs.promises.readFile(tmp));
+    await auditLog(req, 'met_report.document', { mulai: items[0].observedAt, selesai: items[items.length - 1].observedAt, laporan: items.length });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}.pdf"` });
+    res.send(pdf);
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal membuat PDF gabungan');
+  } finally {
+    fs.promises.unlink(tmp).catch(() => {});
+  }
+});
+
+// DELETE /api/met-report/saved/:id — observer, pembuat, atau admin
+router.delete('/saved/:id', requireAuth, async (req, res) => {
+  try {
+    const item = await store.deleteReport(req.user, idOf(req.params.id));
+    await auditLog(req, 'met_report.delete', { ...label(item), observer: item.observer?.name });
+    res.json({ status: 'ok' });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal menghapus Met Report');
   }
 });
 

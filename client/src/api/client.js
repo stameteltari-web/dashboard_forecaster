@@ -482,7 +482,11 @@ const api = {
   // Met Report Teks (METAR → teks) & Met Report Generator (teks → dokumen); tidak menyimpan ke server
   getMetReportRecent: () => fetchWithError(`${API_BASE}/met-report/recent`),
   previewMetReportDoc: (payload) => postJSON(`${API_BASE}/met-report/preview`, payload),
-  sendMetReportWa: (text, force) => postJSON(`${API_BASE}/met-report/send-wa`, { text, force }),
+  sendMetReportWa: (text, force, reportId) => postJSON(`${API_BASE}/met-report/send-wa`, { text, force, reportId }),
+  getSavedMetReports: ({ from, to }) => fetchWithError(`${API_BASE}/met-report/saved?${new URLSearchParams({ from, to })}`),
+  saveMetReport: (payload) => postJSON(`${API_BASE}/met-report/saved`, payload),
+  deleteMetReport: (id) => fetchWithError(`${API_BASE}/met-report/saved/${id}`, { method: 'DELETE' }),
+  downloadSavedMetReportPdf: (payload) => postForFile(`${API_BASE}/met-report/saved/pdf`, payload, 'MET_REPORT.pdf'),
   downloadMetReportPdf: (payload) => postForFile(`${API_BASE}/met-report/pdf`, payload, 'MET_REPORT.pdf'),
   draftMetReport: (payload) => postJSON(`${API_BASE}/met-report/draft`, payload),
   // GenME45 (sandi synop dari n8n → formulir ME.45) — tidak menyimpan

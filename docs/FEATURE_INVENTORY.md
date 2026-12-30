@@ -188,7 +188,7 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Tekanan**: hPa → inHg otomatis, bisa diganti manual. Nilai yang belum dari barometer ditandai perkiraan.
 - Tombol **Buat Dokumen** membuka Met Report Generator dengan teks ini.
 - Tombol **Kirim ke WA** (2026-12-30) mengirim teks lewat webhook n8n (Admin → Webhook Umum, nama memuat `OBSERVER`; bila belum ada, alamat bawaan `wa-observer`) dan menampilkan hasilnya. Aturan: §6d.
-- Laporan tidak disimpan ke server; teks yang dikirim ke WA tercatat di audit log. Draf di `useFormSession` (`met-report-teks`), hanya dilanjutkan ± 34 menit sejak jam pengamatan.
+- Laporan lengkap tersimpan saat disalin, dikirim ke WA, atau lewat tombol **Simpan** (2026-12-30, migration 041; aturan: §6e). Draf di `useFormSession` (`met-report-teks`), hanya dilanjutkan ± 34 menit sejak jam pengamatan.
 - Uji (2026-12-24): 2.244 METAR WATT di DB lokal, sandi yang diketik menghasilkan isian yang sama dengan pembacaan METAR di server, kecuali 2 METAR yang TREND-nya salah ketik; contoh petugas 06.00 UTC diketik ulang dengan Enter saja dan hasilnya sama.
 
 ### 2.12 Met Report Generator (2026-12-24)
@@ -196,7 +196,8 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **Teks laporan** ditempel dari WhatsApp apa adanya (`client/src/utils/metReportParser.js`): toleran terhadap spasi/tab, huruf kecil, tanda `*`, dan baris terpotong. Bila berisi beberapa laporan, hanya yang pertama dipakai (dengan pemberitahuan).
 - **Isian dokumen** bisa dikoreksi. Diperiksa: kolom kosong, tanggal/jam tidak valid, hPa tidak cocok dengan inHg, QFE > QNH, titik embun > suhu. Tidak memblokir unduhan, tetapi meminta konfirmasi.
 - **Observer**: bawaan akun login, bisa dipilih. Tanda tangan berupa tulisan "ttd" (bawaan, seperti contoh) atau gambar TTD akun.
-- **Pratinjau** memakai template yang sama dengan PDF. Tidak menyimpan ke server dan tidak masuk Arsip. Draf di `useFormSession` (`met-report`).
+- **Pratinjau** memakai template yang sama dengan PDF. Tidak masuk Arsip dashboard.
+- **Laporan tersimpan** (2026-12-30): tab berisi laporan per tanggal UTC, saring observer, ubah, hapus, status WA, dan **Unduh PDF gabungan** (2 laporan per halaman). Draf di `useFormSession` (`met-report`).
 - Uji (2026-12-24): contoh teks petugas; 2.244 METAR lokal → teks → isian tanpa beda; isian maksimum tetap 1 halaman.
 
 ### 2.13 Get Wxrev (2026-12-24)

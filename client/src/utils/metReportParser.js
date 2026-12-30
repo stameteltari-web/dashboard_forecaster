@@ -26,6 +26,14 @@ export const EMPTY_REPORT = {
   t: '', dp: '', qnh: '', qnhInch: '', qfe: '', qfeInch: '', suppl: '', trend: '', issue: '',
 };
 
+/** TIME OF ISSUE bawaan: 1 menit setelah jam pengamatan (contoh dokumen petugas). */
+function nextMinute(jam) {
+  const [h, m] = jam.split('.').map(Number);
+  if (!jam || h > 23 || m > 59) return jam;
+  const t = (h * 60 + m + 1) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}.${String(t % 60).padStart(2, '0')}`;
+}
+
 const squeeze = (s) => s.replace(/\s+/g, ' ').trim();
 const num = (s) => (/^\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : null);
 
@@ -89,7 +97,7 @@ export function parseMetReport(raw) {
   f.tanggal = d ? `${d[1].padStart(2, '0')}/${d[2].padStart(2, '0')}/${d[3].length === 2 ? `20${d[3]}` : d[3]}` : '';
   const t = (got.jam || '').match(/(\d{1,2})\s*[.:]?\s*(\d{2})/);
   f.jam = t ? `${t[1].padStart(2, '0')}.${t[2]}` : '';
-  f.issue = f.jam;
+  f.issue = nextMinute(f.jam);
 
   const w = parseWind(got.wind || '');
   if (w.wind) Object.assign(f, { wind: w.wind, windMax: w.windMax, windMin: w.windMin, windVar: w.windVar });

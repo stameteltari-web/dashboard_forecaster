@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–040), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–041), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -59,7 +59,7 @@ Relasi **implisit** (tanpa FK) **[FAKTA]**:
 ### 3.1 Pengguna & identitas
 | Tabel | Kolom kunci | Catatan |
 |---|---|---|
-| `admin_users` | `id`, `username` UNIQUE, `password_hash`, `role` (default `admin`), `roles TEXT[]` (default `{forecaster}`), `division` (FORECAST/OBSERVASI/TEKNISI/MANAJEMEN), `team_role` (NONE, KETUA_TIM_FCT, KETUA_TIM_OBS, KETUA_TIM_TEKNISI, KOORBID, KEPALA_STASIUN — nilai terlihat di migration), `display_name`, `avatar_path`, `motto`, `nip`, `ttd_path`, `schedule_order`, `is_active_schedule`, `last_login`, `alarm_sound JSONB` (bunyi alarm; migration 040, **belum dijalankan**) | Semua akun (admin & operasional) ada di tabel ini meskipun namanya `admin_users` |
+| `admin_users` | `id`, `username` UNIQUE, `password_hash`, `role` (default `admin`), `roles TEXT[]` (default `{forecaster}`), `division` (FORECAST/OBSERVASI/TEKNISI/MANAJEMEN), `team_role` (NONE, KETUA_TIM_FCT, KETUA_TIM_OBS, KETUA_TIM_TEKNISI, KOORBID, KEPALA_STASIUN — nilai terlihat di migration), `display_name`, `avatar_path`, `motto`, `nip`, `ttd_path`, `schedule_order`, `is_active_schedule`, `last_login`, `alarm_sound JSONB` (bunyi alarm; migration 040; DB lokal sudah, produksi belum) | Semua akun (admin & operasional) ada di tabel ini meskipun namanya `admin_users` |
 | `forecasters` | `id`, `name`, `nip`, `ttd_path` | Data penanda tangan dokumen/PDF |
 | `audit_logs` | `user_id`, `username`, `action`, `details JSONB`, `ip_address`, `created_at` | Index pada `action`, `created_at` |
 
@@ -127,6 +127,13 @@ Konfigurasi yang **tidak** di database **[FAKTA]**: `server/data_dashboard_produ
 | `curah_hujan_harian` | PK (`tgl`, `wilayah`); `tgl` = hari kejadian; tepat satu yang terisi: `mm` atau `kode` (`-`, `TTU`, `8888`, `9999`), CHECK; `updated_by`, `updated_at` |
 
 Id wilayah ada di `server/config/prakicu.js`. Sebelum migration, `/api/prakicu/options` mengembalikan `ready: false` dan endpoint lain 409.
+
+### 3.8 Met Report (migration 041; DB lokal sudah dijalankan 2026-12-30, produksi belum)
+| Tabel | Catatan |
+|---|---|
+| `database_met_report` | UNIQUE (`report_type`, `station_icao`, `observed_at`). `report_type` `MET REPORT`/`SPECIAL REPORT` (CHECK), `is_cor`, `issue_time`; isi laporan per kolom (`wind`, `wind_max`, `wind_min`, `wind_var`, `visibility`, `rvr`, `weather`, `cloud`, `temperature`, `dew_point`, `qnh`, `qnh_inch`, `qfe`, `qfe_inch`, `supplementary`, `trend`) sebagai teks seperti di dokumen; `observer_id`, `created_by`, `updated_by` → `admin_users` (SET NULL) + nama; `wa_status`, `wa_sent_at` |
+
+Sebelum migration, `/api/met-report/saved` mengembalikan `ready: false` dan menyimpan ditolak 409; salin, kirim WA, dan PDF satu laporan tetap berjalan.
 
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.

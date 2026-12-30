@@ -58,7 +58,7 @@ Struktur:
 | `utils/` | `security.js` (sanitasi HTML, validasi tanggal/status/role), `tableHelper.js` (whitelist tipe→tabel), `auditLog.js`, `migrationRunner.js` (pencatat `schema_migrations`), helper jadwal, nowcasting, infografis, flight asset |
 | `config/infographicForms.js` | Definisi form & field infografis per produk |
 | `templates/` | EJS (harian, mingguan, aerodrome-warning, flight-doc, jadwal-dinas, kop-surat), DOCX template, gambar kop/cap/TTD |
-| `migrations/` | 43 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
+| `migrations/` | 44 file SQL berurutan (lihat [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
 | `data/geo/` | GeoJSON batas wilayah NTT (kab/kota, kecamatan; BPS via HDX COD-AB) untuk peta interaktif Lewotobi & infografis; dibaca `utils/geoData.js`, disajikan `GET /api/geo/:layer`. Lihat `data/geo/README.md` |
 | `seeds/seed.sql` | Seed awal (forecasters, config_sop, templates, assets) |
 | `scripts/security-smoke-test.js` | Smoke test keamanan via HTTP |

@@ -4,75 +4,86 @@
   <meta charset="UTF-8" />
   <title><%= fileName %></title>
   <style>
-    /* Local Routine (MET REPORT) and Local Special (SPECIAL REPORT) — A4, 1 halaman. */
-    @page { size: A4; margin: 0; }
+    /* Local Routine (MET REPORT) and Local Special (SPECIAL REPORT).
+       1 laporan = A4 tegak; gabungan = A4 mendatar, 2 laporan per halaman. */
+    @page { size: A4 <%= gabungan ? 'landscape' : 'portrait' %>; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 210mm; background: #fff; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.5; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: #fff; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.4; color: #000; font-kerning: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .page { width: 210mm; height: 296.5mm; padding: 24mm 24mm 0 25mm; overflow: hidden; }
-    .doc { border: 0.3mm solid #000; }
-    .kop { display: flex; align-items: center; gap: 7mm; padding: 2.5mm 7mm 4mm; }
-    .kop img { height: 21mm; }
-    .kop .teks { flex: 1; font-weight: bold; }
-    .kop .garis { margin-top: 1.5mm; border-top: 0.25mm solid #000; border-bottom: 0.25mm solid #000; height: 0.9mm; }
+    .page.dua { width: 297mm; height: 209.5mm; padding: 12mm 10mm 0; display: flex; justify-content: space-between; align-items: flex-start; }
+    .page + .page { break-before: page; }
+    .doc { width: 161mm; border: 0.75mm solid #000; }
+    .dua .doc { zoom: 0.8; }
+    .kop { display: flex; align-items: center; gap: 6mm; padding: 2.5mm 5mm 3mm; }
+    .logo { width: 21mm; height: 21mm; flex: none; object-fit: contain; content: url("<%- LOGO_URL %>"); }
+    .kop .teks { flex: 1; min-width: 0; font-weight: bold; }
+    .kop .garis { font-weight: normal; overflow: hidden; white-space: nowrap; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    td { border-top: 0.25mm solid #000; padding: 0.5mm 1mm; vertical-align: middle; overflow-wrap: anywhere; }
-    td.lb { width: 73mm; }
-    td.sep { width: 3.4mm; padding: 0.5mm 0; text-align: center; border-left: 0.25mm solid #000; border-right: 0.25mm solid #000; }
+    td { border-top: 0.55mm solid #000; padding: 0.4mm 1mm; vertical-align: middle; overflow-wrap: anywhere; }
+    td.lb { width: 77mm; padding-left: 1.5mm; }
+    td.sep { width: 3mm; padding: 0.4mm 0; text-align: center; border-left: 0.55mm solid #000; border-right: 0.55mm solid #000; }
     tr.abu td { background: #f1f1f1; }
-    tr.tinggi td { height: 12mm; }
-    .baris { display: grid; column-gap: 2mm; }
-    .angin { grid-template-columns: 24mm 10mm 1fr 1fr; }
-    .suhu { grid-template-columns: 9mm 16mm 9mm 16mm 1fr; }
-    .tekanan { grid-template-columns: 23mm 34mm 1fr; }
-    .putus { border-top: 0.25mm dashed #000; width: 48mm; margin: 1.6mm 0; }
-    .waktu { display: flex; gap: 8mm; }
-    .kaki { border-top: 0.25mm solid #000; padding: 6mm 1mm 6mm; display: flex; justify-content: space-between; }
-    .issue { font-weight: bold; font-size: 9.5pt; }
-    .issue span { margin-left: 7mm; }
-    .req { font-style: italic; margin-top: 1mm; }
+    tr.atas td { height: 11.5mm; }
+    tr.atas td:last-child { vertical-align: top; }
+    .baris { display: grid; }
+    .kolom { grid-template-columns: 21mm 16mm 1fr; }
+    .awan { grid-template-columns: 21mm 16mm 1fr; }
+    .angin { grid-template-columns: 21mm 15mm 23mm 1fr; white-space: nowrap; }
+    .angin span:first-child { padding-left: 3mm; }
+    .angin .isi { display: inline-block; min-width: 4.2mm; text-align: center; }
+    .suhu { grid-template-columns: 21mm 26mm 1fr; }
+    .putus { border-top: 0.25mm dashed #000; width: 47mm; margin: 1.6mm 0; }
+    .kaki { border-top: 0.55mm solid #000; padding: 6mm 1mm 6mm; display: flex; justify-content: space-between; }
+    .issue { font-weight: bold; font-size: 9pt; }
+    .issue span { margin-left: 3mm; }
+    .req { font-style: italic; font-size: 9pt; margin: 1mm 0 0 2.5mm; }
     .ttd { width: 74mm; margin-top: 5mm; text-align: center; }
-    .ttd .gambar { height: 17mm; display: flex; align-items: center; justify-content: center; }
-    .ttd .gambar img { max-height: 17mm; max-width: 50mm; object-fit: contain; }
-    .ttd .nama { text-decoration: underline; }
-    /* Teks panjang: huruf & jarak lebih rapat supaya tetap 1 halaman. */
-    .padat { padding-top: 14mm; font-size: 8.5pt; line-height: 1.3; }
+    .ttd .gambar { height: 15mm; display: flex; align-items: center; justify-content: center; }
+    .ttd .gambar img { max-width: 50mm; max-height: 15mm; }
+    .ttd .nama { text-decoration: underline; min-height: 1.4em; }
+    /* Teks panjang: huruf & jarak lebih rapat supaya tetap muat. */
+    .padat { font-size: 8.5pt; line-height: 1.25; }
+    <% ttds.forEach(function (url, i) { %>.ttd .gambar img.t<%= i %> { content: url("<%- url %>"); }
+    <% }); %>
   </style>
 </head>
 <body>
-  <% var panjang = [f.windVar, f.vis, f.rvr, f.weather, f.cloud, f.suppl, f.trend].join('').length; %>
-  <div class="page<%= panjang > 250 ? ' padat' : '' %>">
-    <div class="doc">
+  <% var perHalaman = gabungan ? 2 : 1; %>
+  <% for (var h = 0; h < reports.length; h += perHalaman) { %>
+  <div class="page<%= gabungan ? ' dua' : '' %>">
+    <% reports.slice(h, h + perHalaman).forEach(function (r) { var f = r.f; %>
+    <div class="doc<%= f.padat ? ' padat' : '' %>">
       <div class="kop">
-        <% if (LOGO_URL) { %><img src="<%= LOGO_URL %>" alt="Logo BMKG" /><% } %>
+        <img class="logo" alt="Logo BMKG" />
         <div class="teks">
           <p>BADAN METEOROLOGI KLIMATOLOGI DAN GEOFISIKA</p>
           <p>Local Routine (MET REPORT) and Local Special (SPECIAL REPORT)</p>
-          <div class="garis"></div>
+          <p class="garis"><%= '='.repeat(62) %></p>
         </div>
       </div>
       <table>
         <tr class="abu"><td class="lb">IDENTIFICATION OF THE TYPE OF REPORT</td><td class="sep">:</td><td><%= f.jenis %><%= f.cor ? ' COR' : '' %></td></tr>
         <tr><td class="lb">LOCATION INDICATOR</td><td class="sep">:</td><td><%= f.icao || '-' %></td></tr>
-        <tr class="abu"><td class="lb">DATE AND TIME OF OBSERVATION</td><td class="sep">:</td><td><div class="waktu"><span><%= f.tanggal || '-' %></span><span>/</span><span><%= f.jam ? f.jam + ' UTC' : '-' %></span></div></td></tr>
+        <tr class="abu"><td class="lb">DATE AND TIME OF OBSERVATION</td><td class="sep">:</td><td><%= f.tanggalText %> &nbsp;/&nbsp; <%= f.jam ? f.jam + ' Z' : '-' %></td></tr>
         <tr><td class="lb">SURFACE WIND DIRECTION, SPEED,<br />AND SIGNIFICANT VARIATION</td><td class="sep">:</td><td>
-          <div class="baris angin"><span><%= f.wind || '-' %></span><span><%= /\d/.test(f.wind) ? 'KT' : '' %></span><span>MAX&nbsp; <%= f.windMax %></span><span>MIN&nbsp; <%= f.windMin %></span></div>
+          <div class="baris angin"><span><%= f.windText %></span><span><%= f.windUnit %></span><span>MAX. <span class="isi"><%= f.windMax %></span> KT</span><span>MIN <span class="isi"><%= f.windMin %></span> KT</span></div>
           <div>VRB BTN <%= f.windVar %></div>
         </td></tr>
-        <tr class="abu"><td class="lb">VISIBILITY</td><td class="sep">:</td><td>VIS. &nbsp; <%= f.vis || '-' %></td></tr>
-        <tr><td class="lb">RUNWAY VISUAL RANGE (RVR)</td><td class="sep">:</td><td><%= f.rvr || '-' %></td></tr>
+        <tr class="abu"><td class="lb">VISIBILITY</td><td class="sep">:</td><td><% if (f.vis.text) { %>VIS. <%= f.vis.text %><% } else { %><div class="baris kolom"><span>VIS. <%= f.vis.value %></span><span><%= f.vis.unit %></span></div><% } %></td></tr>
+        <tr><td class="lb">RUNWAY VISUAL RANGE (RVR)</td><td class="sep">:</td><td><% if (f.rvr) { %><%= f.rvr %><% } else { %><span style="padding-left: 9mm">-</span><% } %></td></tr>
         <tr class="abu"><td class="lb">PRESENT WEATHER</td><td class="sep">:</td><td><%= f.weather || '-' %></td></tr>
-        <tr class="tinggi"><td class="lb">CLOUD AMOUNT, TYPE AND<br />HEIGHT OF BASE</td><td class="sep">:</td><td><%= f.cloud || '-' %></td></tr>
-        <tr class="abu"><td class="lb">AIR TEMPERATURE AND<br />DEW POINT TEMPERATURE</td><td class="sep">:</td><td><div class="baris suhu"><span>T.</span><span><%= f.t || '-' %></span><span>DP.</span><span><%= f.dp || '-' %></span><b>( &deg;C )</b></div></td></tr>
+        <tr class="tinggi"><td class="lb">CLOUD AMOUNT, TYPE AND<br />HEIGHT OF BASE</td><td class="sep">:</td><td><% f.clouds.forEach(function (c) { %><% if (c.text) { %><%= c.text %><% } else { %><div class="baris awan"><span><%= c.name %></span><span><%= c.height %></span><span>(FEET)</span></div><% } %><% }); %></td></tr>
+        <tr class="abu"><td class="lb">AIR TEMPERATURE AND<br />DEW POINT TEMPERATURE</td><td class="sep">:</td><td><div class="baris suhu"><span>T. <%= f.t || '-' %></span><span>DP. <%= f.dp || '-' %></span><b>( &deg;C )</b></div></td></tr>
         <tr><td class="lb">PRESSURE VALUE</td><td class="sep">:</td><td>
-          <div class="baris tekanan"><span>QNH</span><span><%= f.qnh || '-' %></span><span>HPA</span></div>
-          <div class="baris tekanan"><span>QNH</span><span><%= f.qnhInch || '-' %></span><span>INCH*</span></div>
+          <div class="baris kolom"><span>QNH</span><span><%= f.qnh || '-' %></span><span>HPA</span></div>
+          <div class="baris kolom"><span>QNH &nbsp;<%= f.qnhIn[0] %></span><span><%= f.qnhIn[1] %></span><span>INCH*</span></div>
           <div class="putus"></div>
-          <div class="baris tekanan"><span>QFE</span><span><%= f.qfe || '-' %></span><span>HPA</span></div>
-          <div class="baris tekanan"><span>QFE</span><span><%= f.qfeInch || '-' %></span><span>INCH*</span></div>
+          <div class="baris kolom"><span>QFE</span><span><%= f.qfe || '-' %></span><span>HPA</span></div>
+          <div class="baris kolom"><span>QFE &nbsp;<%= f.qfeIn[0] %></span><span><%= f.qfeIn[1] %></span><span>INCH*</span></div>
         </td></tr>
-        <tr class="abu tinggi"><td class="lb">SUPPLEMENTARY INFORMATION</td><td class="sep">:</td><td><%= f.suppl || 'NIL' %></td></tr>
-        <tr class="tinggi"><td class="lb">TREND FORECAST</td><td class="sep">:</td><td><%= f.trend || '-' %></td></tr>
+        <tr class="abu atas"><td class="lb">SUPPLEMENTARY INFORMATION</td><td class="sep">:</td><td><%= f.suppl || 'NIL' %></td></tr>
+        <tr class="atas"><td class="lb">TREND FORECAST</td><td class="sep">:</td><td><%= f.trend || '-' %></td></tr>
       </table>
       <div class="kaki">
         <div>
@@ -81,11 +92,13 @@
         </div>
         <div class="ttd">
           <b>OBSERVER</b>
-          <div class="gambar"><% if (TTD_URL) { %><img src="<%= TTD_URL %>" alt="TTD observer" /><% } else { %>ttd<% } %></div>
-          <p class="nama"><%= observer %></p>
+          <div class="gambar"><% if (r.ttd >= 0) { %><img class="t<%= r.ttd %>" alt="TTD observer" /><% } else { %>ttd<% } %></div>
+          <p class="nama"><%= r.observer %></p>
         </div>
       </div>
     </div>
+    <% }); %>
   </div>
+  <% } %>
 </body>
 </html>

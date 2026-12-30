@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const axios = require('axios');
 const { PDFDocument } = require('pdf-lib');
+const { docView } = require('../utils/metReportDoc');
 const { applyAutoFormatToText } = require('../utils/autoFormatHelper');
 
 // Cache compiled templates
@@ -98,7 +99,7 @@ function renderTemplate(templateName, data) {
   return ejs.render(tpl, data, { async: false, filename: filePath });
 }
 
-async function generatePDF(html, outputPath) {
+async function generatePDF(html, outputPath, { landscape = false } = {}) {
   let browser;
   try {
     browser = await puppeteer.launch({
@@ -117,6 +118,7 @@ async function generatePDF(html, outputPath) {
     await page.pdf({
       path: outputPath,
       format: 'A4',
+      landscape,
       printBackground: true,
       margin: { top: '0', right: '0', bottom: '0', left: '0' }
     });
@@ -590,13 +592,16 @@ async function generateLewotobiPreview(data) {
 }
 
 // ── MET REPORT / SPECIAL REPORT (A4, 1 halaman). data: { fields, observer, ttdPath, fileName } ────────
-async function buildMetReportHtml({ fields, observer, ttdPath, fileName }) {
+/** reports: [{ fields, observer, ttdPath }]. gabungan = A4 mendatar, 2 laporan per halaman (generatePDF dengan landscape). */
+async function buildMetReportHtml({ reports, fileName, gabungan = false }) {
+  const paths = [...new Set(reports.map((r) => r.ttdPath).filter(Boolean))];
+  const ttds = await Promise.all(paths.map((p) => resolvePersonTtdBase64(p)));
   return renderTemplate('met-report', {
-    f: fields,
-    observer,
+    reports: reports.map((r) => ({ f: docView(r.fields), observer: r.observer, ttd: ttds[paths.indexOf(r.ttdPath)] ? paths.indexOf(r.ttdPath) : -1 })),
+    ttds: ttds.map((t) => t || ''),
     fileName,
+    gabungan,
     LOGO_URL: getBmkgLogoBase64(),
-    TTD_URL: await resolvePersonTtdBase64(ttdPath),
   });
 }
 

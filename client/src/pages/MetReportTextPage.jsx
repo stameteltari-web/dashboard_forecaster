@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MessageSquareCode, FileCode2, MessageSquareText, Copy, Clock, Send, RefreshCw, Eraser, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { MessageSquareCode, FileCode2, MessageSquareText, Copy, Clock, Send, RefreshCw, Eraser, Save, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
 import { useFormSession } from '@/hooks/useFormSession';
@@ -10,6 +10,7 @@ import MetReportFields, { FormRow } from '@/components/metReport/MetReportFields
 import { boldHeader, buildMetReportText, parseNumber, toInch, wholeHpa } from '@/utils/metReportText';
 import { EMPTY_FORM, checkForm, layersFromCloud, normalizeForm, windLine } from '@/utils/metReportInput';
 import { parseMetReport } from '@/utils/metReportParser';
+import { storeMetReport } from '@/utils/metReportStore';
 
 const MINUTE = 60000;
 const SLOT = 30 * MINUTE;
@@ -82,6 +83,8 @@ export default function MetReportTextPage({ embedded = false }) {
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const sentReport = useRef(undefined); // id laporan tersimpan untuk pengiriman WA; undefined = belum dicoba simpan
   const [waText, setWaText] = useState(null); // teks yang sedang dikonfirmasi untuk WhatsApp
   const reqId = useRef(0);
   const timer = useRef(null);
@@ -311,11 +314,37 @@ export default function MetReportTextPage({ embedded = false }) {
     try { localStorage.setItem(DIFF_KEY, JSON.stringify(next)); } catch { /* abaikan */ }
   };
 
+  /** Simpan ke database (Met Report Generator → Laporan tersimpan). */
+  const store = async () => {
+    setSaving(true);
+    try { return await storeMetReport({ fields: parseMetReport(text).fields }); } finally { setSaving(false); }
+  };
+
+  /** Simpan otomatis saat disalin atau dikirim: hanya laporan yang lengkap. */
+  const autoStore = () => (ready ? store() : { item: null, message: 'Belum disimpan karena isiannya belum lengkap.' });
+
   const doCopy = async () => {
     if (!confirmIssues()) return;
     const ok = await copyText(text);
     if (ok) rememberDiff();
-    showToast(ok ? 'Met Report disalin.' : 'Gagal menyalin ke clipboard.', ok ? 'success' : 'error');
+    const saved = await autoStore();
+    showToast(`${ok ? 'Met Report disalin' : 'Gagal menyalin ke clipboard'}. ${saved.message}`, ok && saved.item ? 'success' : ok ? 'info' : 'error');
+  };
+  const doSave = async () => {
+    if (!confirmIssues()) return;
+    const saved = await store();
+    if (saved.item) rememberDiff();
+    showToast(saved.message, saved.item ? 'success' : saved.declined ? 'info' : 'error');
+  };
+  const openSend = () => { sentReport.current = undefined; setWaText(boldHeader(text)); };
+  /** Disimpan sekali sebelum dikirim; gagal menyimpan tidak menghalangi pengiriman. */
+  const sendWa = async (force) => {
+    if (sentReport.current === undefined) {
+      const saved = await autoStore();
+      sentReport.current = saved.item?.id ?? null;
+      if (!saved.item) showToast(saved.message, 'info');
+    }
+    return api.sendMetReportWa(waText, force, sentReport.current);
   };
   const toDocument = () => { if (confirmIssues()) navigate('/met-report', { state: { metReportText: text } }); };
 
@@ -423,8 +452,9 @@ export default function MetReportTextPage({ embedded = false }) {
                 {ready && !allWarnings.length && !estimates.length && <li className="flex items-center gap-2 text-[#3f7a2c]"><CheckCircle2 size={15} aria-hidden="true" /> Lengkap dan sesuai aturan yang diperiksa.</li>}
               </ul>
               <div className="flex flex-wrap gap-2">
-                <Button id="mr-copy" variant="primary" icon={Copy} onClick={doCopy} disabled={loading}>Salin Met Report</Button>
-                <Button variant="success" icon={Send} onClick={() => setWaText(boldHeader(text))} disabled={loading || (!edited && !draft)}>Kirim ke WA</Button>
+                <Button id="mr-copy" variant="primary" icon={Copy} onClick={doCopy} disabled={loading || saving}>Salin Met Report</Button>
+                <Button variant="success" icon={Send} onClick={openSend} disabled={loading || (!edited && !draft)}>Kirim ke WA</Button>
+                <Button variant="secondary" icon={Save} onClick={doSave} loading={saving} disabled={loading || (!edited && !draft)}>Simpan</Button>
                 <Button variant="secondary" icon={FileCode2} onClick={toDocument} disabled={loading}>Buat Dokumen</Button>
               </div>
             </div>
@@ -441,7 +471,7 @@ export default function MetReportTextPage({ embedded = false }) {
           buletin={waText}
           preStyle={WA_STYLE}
           warning={[...issues, ...(estimates.length ? [`${estimates.join(' dan ')} masih perkiraan`] : [])].map((s) => s.replace(/\.$/, '')).join('. ')}
-          send={(force) => api.sendMetReportWa(waText, force)}
+          send={sendWa}
           onClose={() => setWaText(null)}
           onDone={(res) => { if (res.status === 'success') rememberDiff(); }}
         />

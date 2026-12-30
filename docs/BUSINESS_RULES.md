@@ -185,9 +185,12 @@ Sumber: `server/utils/metReport.js`, `client/src/utils/metReportText.js`, `clien
 
 ## 6e. Met Report Generator (dokumen, 2026-12-24)
 Sumber: `client/src/utils/metReportParser.js`, `server/routes/metReport.js`, `server/templates/met-report.ejs` **[FAKTA]**. Tata letak mengikuti contoh dokumen petugas; salah ketik "METEOROMOGI KLIMATOMOGI" pada contoh ditulis benar.
-- RMK pada teks → SUPPLEMENTARY INFORMATION. TIME OF ISSUE diisi jam pengamatan dan bisa diubah. RVR kosong → `-`.
+- RMK pada teks → SUPPLEMENTARY INFORMATION. TIME OF ISSUE diisi jam pengamatan + 1 menit (sejak 2026-12-30) dan bisa diubah. RVR kosong → `-`.
 - Nama berkas `MET_REPORT_<kode>_DDMMYYYYHHMM.pdf` (`SPECIAL_REPORT_…`, `…_COR_…`), kode bandara WATT = KOE dan WATA = ABU (pola contoh petugas); bandara lain memakai ICAO.
 - Pemeriksaan hPa–inHg menganggap hPa dibulatkan ke bawah, toleransi 0,02 inHg **[ASUMSI]**.
+- **Penyimpanan** (2026-12-30, permintaan pengguna; migration 041, `server/services/metReportStore.js`): satu laporan per jenis, bandara, dan jam pengamatan. Tersimpan otomatis saat disalin atau dikirim ke WA dari Met Report Teks bila isiannya lengkap, atau lewat tombol Simpan. **Hanya versi terakhir**: COR mengganti aslinya; MET REPORT dan SPECIAL REPORT pada jam yang sama terpisah.
+- Mengganti laporan milik petugas lain, atau mengganti COR dengan laporan biasa, meminta konfirmasi. Observer bawaan = akun yang menyimpan. Hapus hanya oleh observer, pembuat, atau admin. Isi yang berubah mengosongkan status WA.
+- **PDF gabungan**: A4 mendatar, 2 laporan per halaman, urut jam pengamatan, maks. 200 laporan per PDF dan 31 hari per tampilan.
 
 ## 6f. GenME45 (Peraturan BMKG No. 10/2026, 2026-12-24)
 Sumber: `server/utils/me45.js` **[FAKTA]**. Acuan: Lampiran II (sandi SYNOP) dan Lampiran IV huruf B (ME.45), pengganti SK.38/KT.104/KB/BMG-06.
