@@ -7,7 +7,7 @@ import { Button, fieldClass } from '@/components/form';
 const ROWS = [
   { id: 'harian', label: 'Peringatan Dini Harian', type: 'jam', note: 'Setiap hari' },
   { id: 'mingguan', label: 'Prospek Mingguan', type: 'jam', note: 'Selasa dan Jumat' },
-  { id: 'bandara', label: 'Peringatan Bandara', type: 'jam', note: 'Setiap hari, untuk H+1' },
+  { id: 'bandara', label: 'Peringatan Bandara', type: 'jam', note: 'Setiap hari, untuk H+1 menurut tanggal UTC (berganti 08.00 WITA)' },
   { id: 'taf', label: 'TAF WATT', type: 'menit', note: 'Sebelum jam kirim 23/05/11/17 UTC' },
   { id: 'flight', label: 'Flight Document', type: 'menit', note: 'Sebelum jam dokumen 00/03/06/21 UTC' },
   { id: 'lewotobi', label: 'Info Cuaca Lewotobi', type: 'aktif', note: 'Saat masa berlaku terbitan terakhir habis' },

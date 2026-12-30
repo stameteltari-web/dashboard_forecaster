@@ -223,7 +223,7 @@ export const TUTORIAL_GROUPS = [
         langkah: [
           {
             judul: 'Pilih tanggal dan forecaster, lalu Mulai Kerja',
-            isi: ['Yang dipilih adalah tanggal prakiraan berlaku, jadi untuk produksi rutin pilih tanggal **besok**.'],
+            isi: ['Yang dipilih adalah tanggal prakiraan berlaku, jadi untuk produksi rutin pilih tanggal **besok** menurut UTC. Tanggal UTC baru berganti pukul 08.00 WITA.'],
           },
           {
             judul: 'Isi 4 periode',

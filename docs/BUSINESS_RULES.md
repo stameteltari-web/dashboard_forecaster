@@ -27,6 +27,7 @@ stateDiagram-v2
 - Nilai valid: `NEED QC`, `QC PASS`, `REJECTED`, `REVISION` **[FAKTA]**.
 - `qc/approve` & `qc/update` hanya butuh login — **tidak ada pembatasan role atau larangan self-approve di server** **[FAKTA]**.
 - **QC mandiri adalah keputusan desain**: semua user login boleh memberi QC PASS, termasuk pembuat produk, agar produksi tidak tertunda menunggu verifikator (pemilik project, 2026-12-11). Jangan menambah pembatasan role QC tanpa persetujuan.
+- **Tanggal Bandara memakai hari UTC** (pemilik project, 2026-12-31): target H+1 dihitung dari tanggal UTC, jadi pukul 00.00–07.59 WITA masih termasuk hari sebelumnya. Berlaku di form, Papan Produksi, dan alarm **[FAKTA]**.
 - **Bandara memakai self QC** (pemilik project, 2026-12-13): form menyimpan dengan `statusQC = 'QC PASS'`, jadi tidak perlu menekan QC PASS di dashboard. Menyimpan ulang tetap QC PASS. Harian & Mingguan tidak berubah (default `NEED QC`).
 - UI: tombol cetak/kirim sosmed untuk produk tertentu hanya aktif bila `QC PASS` (`ArsipTable.jsx`); dashboard menganggap produk "selesai" bila `QC PASS` **dan** `Terkirim` **[FAKTA]** (`DashboardPage.jsx`).
 - Preview PNG diberi watermark sesuai status QC **[FAKTA]** (`pdfService.js`).
@@ -287,7 +288,8 @@ Sumber: `server/services/alarmService.js` **[FAKTA]**. Hanya mengingatkan; tidak
 
 | Produk | Mulai berbunyi | Berhenti sendiri bila | Paling lama |
 |---|---|---|---|
-| Harian, Bandara (H+1) | jam WITA dari admin (bawaan kosong = nonaktif) | QC PASS dan sosmed `Terkirim` atau sedang dikirim; cukup QC PASS bila sosmed produk dimatikan | 24.00 WITA |
+| Harian | jam WITA dari admin (bawaan kosong = nonaktif) | QC PASS dan sosmed `Terkirim` atau sedang dikirim; cukup QC PASS bila sosmed produk dimatikan | 24.00 WITA |
+| Bandara (H+1 dari hari UTC) | sama | sama | 24.00 UTC (08.00 WITA) |
 | Mingguan | sama, hanya Selasa dan Jumat | sama | 24.00 WITA |
 | TAF WATT 00/06/12/18Z | 10 menit sebelum jam kirim (22.50/04.50/10.50/16.50 UTC) | TAF slot itu ada di Data TAF, atau Kirim ke GTS berbalas success | alarm slot berikutnya |
 | Flight Document 00/03/06/21 UTC | 30 menit sebelum jam dokumen | dokumen jam itu tersimpan | 1 jam setelah jam dokumen |

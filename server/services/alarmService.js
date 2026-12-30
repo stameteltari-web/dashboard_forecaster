@@ -6,7 +6,7 @@
  */
 const pool = require('../db');
 const { getConfig, saveConfig, ALARM_DEFAULTS } = require('./dashboardProductsService');
-const { harianCard, mingguanCard, bandaraCard, witaDateStr, dayOfWeek, MINGGUAN_DAYS } = require('./productionStatusService');
+const { harianCard, mingguanCard, bandaraCard, witaDateStr, utcDateStr, dayOfWeek, MINGGUAN_DAYS } = require('./productionStatusService');
 const { clipVersion } = require('./alarmClip');
 const { UTC_HOURS, ONE_HOUR_MS } = require('../utils/flightDocSlots');
 
@@ -52,19 +52,21 @@ function saveAlarmSettings(body) {
   return saveConfig({ alarms: next }).alarms;
 }
 
-// ── Harian, Mingguan, Bandara: dari jam admin sampai akhir hari WITA ─────────
+// ── Harian, Mingguan: dari jam admin (WITA) sampai akhir hari WITA; Bandara sampai akhir hari UTC ──
 const DATED = {
   harian: { label: 'Peringatan Dini Harian', path: '/harian', card: harianCard },
   mingguan: { label: 'Prospek Mingguan', path: '/mingguan', card: mingguanCard, days: MINGGUAN_DAYS },
-  bandara: { label: 'Peringatan Bandara', path: '/bandara', card: bandaraCard },
+  bandara: { label: 'Peringatan Bandara', path: '/bandara', card: bandaraCard, utc: true },
 };
 
 async function datedAlarm(id, { jam }, now) {
-  const { label, path, card, days } = DATED[id];
-  const today = witaDateStr(new Date(now));
+  const { label, path, card, days, utc } = DATED[id];
+  const today = (utc ? utcDateStr : witaDateStr)(new Date(now));
   if (!JAM.test(jam) || (days && !days.includes(dayOfWeek(today)))) return [];
-  const start = Date.parse(`${today}T${jam}:00+08:00`);
-  const end = Date.parse(`${today}T00:00:00+08:00`) + DAY_MS;
+  const dayStart = Date.parse(`${today}T00:00:00${utc ? 'Z' : '+08:00'}`);
+  const end = dayStart + DAY_MS;
+  let start = Date.parse(`${today}T${jam}:00+08:00`);
+  if (start < dayStart) start += DAY_MS; // jam 00.00–07.59 WITA jatuh di akhir hari UTC
   if (!isOpen(start, end, now)) return [];
   const c = await card(today);
   if (['done', 'sending', 'off'].includes(c.stage)) return [];

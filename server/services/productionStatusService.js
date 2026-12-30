@@ -217,8 +217,9 @@ function bandaraPeriodEmpty(p) {
   const filled = (v) => v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== '-';
   return !['genA', 'suhu_min', 'suhu_max', 'angin_min', 'angin_max', 'vis_val', 'vis_max', 'awan'].some((k) => filled(p[k]));
 }
-async function bandaraCard(today) {
-  const tgl = addDays(today, 1);
+/** H+1 dari hari UTC (sama dengan form Bandara): pukul 00.00–07.59 WITA masih termasuk hari sebelumnya. */
+async function bandaraCard(todayUtc) {
+  const tgl = addDays(todayUtc, 1);
   const { rows } = await pool.query(
     `SELECT to_char(tgl_id,'YYYY-MM-DD') tgl, forecaster, status_qc, status_sosmed, raw_json, peringatan
        FROM database_bandara WHERE tgl_id = $1`, [tgl]
@@ -589,7 +590,7 @@ async function lewotobiCard(now = new Date()) {
 const ADAPTERS = {
   harian: (ctx) => harianCard(ctx.today),
   mingguan: (ctx) => mingguanCard(ctx.today),
-  bandara: (ctx) => bandaraCard(ctx.today),
+  bandara: (ctx) => bandaraCard(utcDateStr(ctx.now)),
   aerodrome: () => aerodromeCard(),
   lewotobi: (ctx) => lewotobiCard(ctx.now),
   flight: (ctx) => flightCard(ctx.now),
@@ -629,6 +630,6 @@ async function getProductionStatus({ visibleIds } = {}) {
 }
 
 module.exports = {
-  harianCard, mingguanCard, bandaraCard, witaDateStr, dayOfWeek, MINGGUAN_DAYS, // alarmService
+  harianCard, mingguanCard, bandaraCard, witaDateStr, utcDateStr, dayOfWeek, MINGGUAN_DAYS, // alarmService
   getProductionStatus, mingguanRequiredWarnings, inOpsHours,
 };
