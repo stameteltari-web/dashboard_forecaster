@@ -16,11 +16,11 @@ const LINES = [
   ['wind', 'WIND\t             : ', (f) => f.wind],
   ['vis', 'VIS\t                     : ', (f) => f.vis],
   ['rvr', 'RVR\t                     : ', (f) => f.rvr],
-  ['weather', 'WEATHER          : ', (f) => f.weather],
+  ['weather', 'WEATHER         : ', (f) => f.weather],
   ['cloud', 'CLOUD\t             : ', (f) => f.cloud],
   ['temp', 'TT/TD\t             : ', (f) => f.temp],
   ['qnh', 'QNH\t             : ', (f, p) => p.qnh],
-  ['qfe', 'QFE\t                     : ', (f, p) => p.qfe],
+  ['qfe', 'QFE\t             : ', (f, p) => p.qfe],
   ['rmk', 'RMK\t             : ', (f) => f.rmk],
   ['trend', 'TREND\t             : ', (f) => f.trend],
 ];
@@ -38,7 +38,7 @@ export function buildMetReportText(f, pressure) {
   return [
     head,
     `DATE\t             : ${f.tanggal || '-'}`,
-    `TIME                 : ${f.jam ? `${f.jam} UTC` : '-'}`,
+    `TIME                  : ${f.jam ? `${f.jam} UTC` : '-'}`,
     '================',
     ...body,
   ].join('\n');
