@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Hasil Met Report Teks dan pesan Kirim ke WA monospace** (2026-12-31, permintaan pengguna): titik dua sejajar di semua browser dan di WhatsApp. Teks tombol Salin tidak berubah.
 - **Kartu TAF dan Flight Document pindah ke hari berikutnya** (2026-12-31, permintaan pengguna): sejak 22.00 UTC bila semua slot hari itu hijau.
 - **Editor isi dan rincian template BMKGSatu** (2026-12-31, permintaan pengguna): semua isi template bisa diubah, awan per lapisan; penjelasannya tampil sebagai tooltip. Tutorial mendapat panduan bergambar **Hubungkan BMKGSatu ke portal**.
 - **Template bersama dipisah per CL, CM, dan CH** (2026-12-31, permintaan pengguna): 43 pil satu tingkat menggantikan 28 kombinasi; skrip penghubung 1.0.2 memeriksa ulang CL/CM/CH setelah tiap pengisian.

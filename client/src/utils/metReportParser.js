@@ -61,7 +61,7 @@ function parseWind(value) {
 
 /** @returns {{ fields: object|null, notes: string[] }} */
 export function parseMetReport(raw) {
-  const lines = String(raw || '').toUpperCase().replace(/[*_\u200e\u200f\u202a-\u202e]/g, '').replace(/\u00a0/g, ' ').split(/\r?\n/).map(squeeze).filter(Boolean);
+  const lines = String(raw || '').toUpperCase().replace(/[*_`\u200e\u200f\u202a-\u202e]/g, '').replace(/\u00a0/g, ' ').split(/\r?\n/).map(squeeze).filter(Boolean);
   if (!lines.length) return { fields: null, notes: [] };
   const got = {};
   const notes = [];

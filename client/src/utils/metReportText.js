@@ -44,5 +44,14 @@ export function buildMetReportText(f, pressure) {
   ].join('\n');
 }
 
-/** Teks untuk WhatsApp: judul, DATE, dan TIME ditebalkan (*…* per baris, karena tebal WhatsApp tidak melewati baris baru). */
-export const boldHeader = (text) => text.split('\n').map((line, i) => (i < 3 && line.trim() ? `*${line.trim()}*` : line)).join('\n');
+/**
+ * Teks dengan label selebar 8 huruf, untuk huruf monospace: titik dua sejajar di semua browser dan di WhatsApp.
+ * Tombol Salin tetap memakai spasi & tab contoh petugas.
+ */
+export const alignMono = (text) => text.split('\n').map((line) => line.replace(/^([A-Z/]+)\s+: /, (_, label) => `${label.padEnd(8)}: `)).join('\n');
+
+/** Teks Kirim ke WA: judul tebal, isinya satu blok monospace WhatsApp (```…```). Huruf di dalam blok tidak bisa ditebalkan. */
+export function whatsappText(text) {
+  const [head, ...body] = alignMono(text.replace(/`/g, "'")).split('\n');
+  return `*${head.trim()}*\n\`\`\`${body.join('\n')}\`\`\``;
+}

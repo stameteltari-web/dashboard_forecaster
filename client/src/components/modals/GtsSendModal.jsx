@@ -13,10 +13,10 @@ const jam = (iso) => new Date(iso).toLocaleString('id-ID', { day: 'numeric', mon
 
 /**
  * Konfirmasi kirim teks ke GTS atau WhatsApp dan hasilnya. Teks ditampilkan persis seperti yang dikirim.
- * tujuan: nama tujuan · benda: sebutan teksnya · cekDi: tempat memastikan bila hasilnya belum pasti · preStyle: gaya teks
+ * tujuan: nama tujuan · benda: sebutan teksnya · cekDi: tempat memastikan bila hasilnya belum pasti
  * send(force) → { status: success|error|unknown, message }
  */
-export default function GtsSendModal({ title, buletin, warning, send, onClose, onDone, tujuan = 'GTS', benda = 'Buletin', cekDi = 'GTS atau BMKGsatu', preStyle }) {
+export default function GtsSendModal({ title, buletin, warning, send, onClose, onDone, tujuan = 'GTS', benda = 'Buletin', cekDi = 'GTS atau BMKGsatu' }) {
   const { showToast } = useToast();
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
@@ -52,7 +52,7 @@ export default function GtsSendModal({ title, buletin, warning, send, onClose, o
     <ModalWrapper isOpen onClose={close}>
       <div role="dialog" aria-modal="true" aria-label={`Kirim ${title} ke ${tujuan}`} className="max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-2xl bg-surface p-5 text-ink shadow-2xl">
         <h2 className="font-display text-lg font-semibold">Kirim {title} ke {tujuan}</h2>
-        <pre style={preStyle} className="whitespace-pre-wrap break-words rounded-xl border border-line bg-sunken px-3 py-2.5 font-mono text-[13px] font-semibold">{buletin}</pre>
+        <pre className="whitespace-pre-wrap break-words rounded-xl border border-line bg-sunken px-3 py-2.5 font-mono text-[13px] font-semibold">{buletin}</pre>
         {warning && !result && (
           <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {warning}

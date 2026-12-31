@@ -7,7 +7,7 @@ import { useFormSession } from '@/hooks/useFormSession';
 import { FormCard, Button, SegmentedTabs, SessionBanner, fieldClass } from '@/components/form';
 import GtsSendModal from '@/components/modals/GtsSendModal';
 import MetReportFields, { FormRow } from '@/components/metReport/MetReportFields';
-import { boldHeader, buildMetReportText, parseNumber, toInch, wholeHpa } from '@/utils/metReportText';
+import { alignMono, buildMetReportText, parseNumber, toInch, whatsappText, wholeHpa } from '@/utils/metReportText';
 import { EMPTY_FORM, checkForm, layersFromCloud, normalizeForm, windLine } from '@/utils/metReportInput';
 import { parseMetReport } from '@/utils/metReportParser';
 import { storeMetReport } from '@/utils/metReportStore';
@@ -29,8 +29,6 @@ const obsMs = (f) => {
 
 /** Selisih QNH − QFE awal untuk El Tari, dari contoh laporan petugas (1008/29.78 dan 995/29.40). */
 const DEFAULT_DIFF = { WATT: 12.8 };
-/** Lebar huruf mirip WhatsApp, supaya kolom bertab tampak sejajar. */
-const WA_STYLE = { tabSize: 8, fontFamily: 'system-ui, sans-serif' };
 const DIFF_KEY = 'metReport:qnhQfeDiff';
 const EMPTY_PRESSURE = { qnh: '', qfe: null, qnhInch: null, qfeInch: null }; // null = dihitung otomatis
 
@@ -336,7 +334,7 @@ export default function MetReportTextPage({ embedded = false }) {
     if (saved.item) rememberDiff();
     showToast(saved.message, saved.item ? 'success' : saved.declined ? 'info' : 'error');
   };
-  const openSend = () => { sentReport.current = undefined; setWaText(boldHeader(text)); };
+  const openSend = () => { sentReport.current = undefined; setWaText(whatsappText(text)); };
   /** Disimpan sekali sebelum dikirim; gagal menyimpan tidak menghalangi pengiriman. */
   const sendWa = async (force) => {
     if (sentReport.current === undefined) {
@@ -442,7 +440,7 @@ export default function MetReportTextPage({ embedded = false }) {
             tone={!edited && !draft ? 'default' : errorCount ? 'danger' : ready && !allWarnings.length && !estimates.length ? 'success' : 'warning'}
           >
             <div className="space-y-3">
-              <pre style={WA_STYLE} className={`rounded-xl bg-[#E7F6DF] border border-[#8DC341]/40 px-4 py-3 text-[13.5px] leading-snug text-[#182168] whitespace-pre-wrap break-words ${loading ? 'opacity-60' : ''}`}>{text}</pre>
+              <pre className={`font-mono rounded-xl bg-[#E7F6DF] border border-[#8DC341]/40 px-4 py-3 text-[13.5px] leading-snug text-[#182168] whitespace-pre-wrap break-words ${loading ? 'opacity-60' : ''}`}>{alignMono(text)}</pre>
               <ul className="space-y-1 text-[12.5px]" aria-live="polite">
                 {allMissing.length > 0 && <li className="text-slate-600">Belum diisi: {allMissing.join(', ')}.</li>}
                 {errorCount > 0 && <li className="font-semibold text-[#DD101A]">{errorCount} kolom perlu diperbaiki (ditandai merah).</li>}
@@ -469,7 +467,6 @@ export default function MetReportTextPage({ embedded = false }) {
           benda="Laporan"
           cekDi="grup WhatsApp"
           buletin={waText}
-          preStyle={WA_STYLE}
           warning={[...issues, ...(estimates.length ? [`${estimates.join(' dan ')} masih perkiraan`] : [])].map((s) => s.replace(/\.$/, '')).join('. ')}
           send={sendWa}
           onClose={() => setWaText(null)}
