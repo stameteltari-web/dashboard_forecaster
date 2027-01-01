@@ -58,7 +58,7 @@ export const TUTORIAL_GROUPS = [
           { t: 'Nama saya tidak ada di daftar', j: 'Minta admin membuatkan akun atau memeriksa role akun Anda.' },
           { t: 'Lupa password', j: 'Minta admin mengganti password akun Anda. Setelah masuk, ganti sendiri di Profil Saya, tab Pengaturan.' },
           { t: 'Login ditolak terus setelah beberapa kali salah', j: 'Percobaan login dibatasi. Tunggu sekitar 15 menit, lalu coba lagi.' },
-          { t: 'Tiba-tiba diminta login lagi', j: 'Sesi login berlaku 24 jam. Isi username dan password di jendela yang muncul; isian form tidak hilang.' },
+          { t: 'Tiba-tiba diminta login lagi', j: 'Sesi login berlaku 24 jam. Di jendela yang muncul nama Anda sudah terpilih, cukup isi password; isian form tidak hilang.' },
         ],
       },
       {

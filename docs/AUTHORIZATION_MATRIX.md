@@ -69,6 +69,8 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Menu profil | `Sidebar.jsx`/`TopNavbar.jsx` | Semua akun yang login (sejak 2026-12-31) |
 | Pilihan dashboard Observer/Forecaster | `DashboardModeContext` | Hanya mengatur tampilan dan alarm; tidak membatasi halaman |
 
+**Sesi habis saat halaman terbuka** (`GlobalLoginModal`): akun dengan role forecaster/observer/teknisi (termasuk yang juga admin) memilih nama, dengan nama pemilik sesi sudah terpilih; akun khusus admin mengetik username. Tanpa data akun, `/admin/*` memakai form admin dan halaman lain form petugas. Kedua form bisa ditukar.
+
 Penjagaan UI hanya kosmetik; otorisasi sebenarnya ada di server.
 
 ## 5. Temuan otorisasi & keputusan pemilik project (2026-12-11)

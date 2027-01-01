@@ -3,6 +3,7 @@
 Disusun dari `git log` dan working tree pada 2026-12-10. Pesan commit asli umumnya berupa daftar file, sehingga ringkasan di bawah adalah interpretasi dari file yang berubah **[ASUMSI]** kecuali disebut lain.
 
 ## [Unreleased] — working tree belum di-commit
+- **Login ulang mengikuti peran** (2027-01-01, permintaan pengguna; hanya client): saat sesi 24 jam habis, akun forecaster, observer, dan teknisi mendapat form petugas dengan namanya sudah terpilih; akun khusus admin mendapat form username kosong. Sebelumnya semua akun mendapat form username.
 - **Infografis Bandara**: jam WITA di kartu periode dihapus, tinggal Pagi, Siang, Malam, dan Dini Hari (2027-01-01, permintaan pengguna).
 - **Infografis Harian lengkap 1 halaman** (2027-01-01, permintaan pengguna; tanpa migration): tiga desain, **Lengkap 3 Peta**, **Lengkap Peta Besar**, dan **Lengkap Peta Atas**, memuat peta, daftar wilayah, serta teks asli Dinamika Atmosfer dan Himbauan, dalam mode biru dan putih. Di Lengkap Peta Besar dan Lengkap Peta Atas, panel Dinamika memuat gambar fenomena signifikan bila tersedia. Masing-masing di grup sendiri. DB lokal sudah diisi, produksi lewat `import-infographics.js`.
 - **Siaran Pers** (2027-01-01, permintaan pengguna; migration `044_siaran_pers.sql`; DB lokal sudah dijalankan, produksi belum): satu isian menjadi PDF, DOCX, dan infografis biru, putih, serta koran. Menunggu QC, lalu bisa dikirim ke sosmed. `import-infographics.js` kini bisa membuat grup, dan endpoint QC menerima `recordId`.
