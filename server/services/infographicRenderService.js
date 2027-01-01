@@ -50,7 +50,7 @@ function httpError(status, message) {
 
 /**
  * Render semua slide aktif untuk satu baris arsip (dipakai preview modal & ekspor PNG).
- * Hasil: { slides: [{ id, slideName, html }], missingImages, tglId }
+ * Hasil: { slides: [{ id, slideName, html }], missingImages, phenomenonImages: [{ id, label, src }], tglId }
  */
 async function renderArchiveSlides(body, { baseUrl = '' } = {}) {
     const { type, recordId, tglId, groupId, theme } = body || {};
@@ -103,6 +103,7 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
     // Gambar fenomena (slide Dinamika): upload manual → konfigurasi form → tanpa gambar.
     let enriched = enrichInfographicData(type, rowData);
     let missingImages = [];
+    let phenomenonImages = [];
     const phenomenonRules = getPhenomenonRules(type);
     if (phenomenonRules.length && Array.isArray(enriched.dinamika_list) && enriched.dinamika_list.length) {
       const phen = await resolvePhenomenonImages({
@@ -112,6 +113,7 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
         assetRow,
       });
       missingImages = phen.missing;
+      phenomenonImages = phen.available;
       enriched = enrichInfographicData(type, rowData, {
         phenomenonRules,
         phenomenonImages: phen.images,
@@ -149,6 +151,8 @@ async function renderSlidesForRow(type, rowData, resolved = null, { baseUrl = ''
     return {
       slides: rendered,
       missingImages,
+      // Hanya gambar yang benar-benar tampil di grup slide ini.
+      phenomenonImages: phenomenonImages.filter((p) => rendered.some((slide) => slide.html.includes(p.src))),
       tglId: toIsoDateString(rowData.tgl_id),
       group,
       theme: slideTheme,

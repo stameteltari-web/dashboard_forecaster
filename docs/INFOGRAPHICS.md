@@ -185,6 +185,21 @@ Bila `weatherData` tidak ada, kolom teks `timor_p1` dst. dipakai sebagai cadanga
 - **Pencocokan** (`ruleMatchesText`, `utils/infographicDataEnricher.js`): tidak peka huruf besar; kata kunci harus **kata utuh** ("siklon" tidak cocok dengan "siklonik"; spasi/tanda hubung setara); frasa pengecualian dibuang dulu dari poin, sehingga "sirkulasi siklonik dan bibit siklon 91S" tetap terdeteksi siklon. Sebelumnya dipakai `includes` biasa, sehingga "sirkulasi siklonik" terdeteksi sebagai siklon dan dashboard meminta upload gambar siklon **[FAKTA]**.
 - **Urutan sumber** per fenomena, per form dan tanggal: upload manual (`server/uploads/infographics/<form>/<tgl>/<id>.<ext>`) → aset/URL konfigurasi → tanpa gambar. Sejak 2026-12-16 gambar upload **disematkan sebagai data URI (base64)** di HTML slide, bukan URL `/uploads/…`, karena di instalasi Docker lain gambar yang sudah diunggah tampil rusak di preview (rute `/uploads` tidak terjangkau dari halaman). Cadangan: URL `/uploads` bila file gagal dibaca. URL dicek dengan validasi proxy (`utils/assetProxyHelper.js`, dipindahkan dari `routes/assets.js`), lalu GET dengan timeout 8 detik (`utils/infographicPhenomena.js`).
 - `render-infographic` mengembalikan `missingImages`. Modal arsip dashboard lalu menampilkan panel **"Gambar fenomena belum tersedia"** sebelum preview/unduh: unggah lalu Buat Infografis, atau Lanjut tanpa gambar. Upload lewat `POST /api/dashboard/infographic-image` (login + CSRF, PNG/JPG/WEBP maksimal 2 MB, dicatat `infographic.image_upload`).
+- **Potong gambar** (2027-01-01, permintaan pengguna; `components/shared/ImageCropper.jsx`, `utils/imageCrop.js`): setelah memilih file (maks. 20 MB), petugas memilih wilayahnya dengan bentuk 2:1 (pas dengan kotak gambar di Lengkap Peta Atas dan Peta Besar), 4:3, atau bebas. Pemotongan di browser, dan hasilnya PNG atau JPEG di bawah batas server 2 MB. Server hanya menyimpan hasil potongan, bukan gambar aslinya.
+  - Posisi terakhir diingat di browser per fenomena dan per bentuk gambar asli, jadi peta dari sumber yang sama langsung terpotong di tempat yang sama.
+  - `render-infographic` juga mengembalikan `phenomenonImages` (gambar yang tampil di grup itu). Tombol **Gambar Fenomena** di modal memakainya untuk memotong ulang atau mengganti, termasuk gambar dari Atmosfer Assets; hasilnya menjadi unggahan untuk tanggal itu.
+- **Ambil gambar** (2027-01-02, permintaan pengguna; `services/phenomenonSources.js`, `components/modals/PhenomenonSourcePicker.jsx`): gambar sumber dibuka di alat potong dan baru tersimpan setelah diunggah. **Hapus** membuang gambar unggahan tanggal itu; gambar dari Atmosfer Assets atau URL tidak bisa dihapus di sini.
+
+  | Fenomena | Sumber |
+  |---|---|
+  | Siklon | Infografis siklon/bibit siklon aktif dari TCWC Jakarta (`tropicalcyclone.bmkg.go.id`, hanya yang sudah dipublikasikan), satelit Himawari-9 BMKG |
+  | MJO | Peta OLR + MJO NCICS (Indonesia, dan Samudra Hindia sampai Pasifik), diagram fase BoM |
+  | Kelvin, Rossby | Peta OLR + gelombang NCICS (dua wilayah yang sama) |
+  | Fenomena buatan admin | Dikenali dari nama dan kata kuncinya; bila tidak dikenali: Himawari dan peta semua gelombang NCICS |
+
+  - Alamatnya tetap di kode, jadi tidak bergantung pada `ASSET_PROXY_ALLOWED_HOSTS`. Hasil unduhan disimpan 10 menit di memori server; batas ukuran `ASSET_PROXY_MAX_BYTES`.
+  - Sumber selalu memberi gambar **terbaru**. Untuk infografis tanggal lain ditampilkan peringatan.
+  - Data TCWC dibaca dari API situsnya, yang tidak terdokumentasi **[ASUMSI]** bisa berubah. Bila gagal, Himawari dan unggah file tetap bisa dipakai. Peta jejak siklon TCWC hanya PDF, jadi tidak ditawarkan.
 - Editor admin: tidak ada cek jaringan. Gambar uji bisa diisi lewat dummy `assets.phenomena: { mjo: "<url>" }`.
 
 ### Halaman ringkas

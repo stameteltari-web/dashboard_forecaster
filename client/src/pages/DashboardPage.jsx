@@ -45,7 +45,7 @@ export default function DashboardPage() {
   const { mode, setMode, isObserver } = useDashboardMode();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
+  const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], phenomenonImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
   const [publishing, setPublishing] = useState(false);
 
   // send = true: dibuka dari tombol Kirim Sosmed → preview infografis dengan tombol Kirim.
@@ -58,6 +58,7 @@ export default function DashboardPage() {
       slides: [],
       loading: true,
       missingImages: [],
+      phenomenonImages: [],
       row,
       tglId: '',
       send,
@@ -81,6 +82,7 @@ export default function DashboardPage() {
         ...prev,
         slides: res.slides || [],
         missingImages: res.missingImages || [],
+        phenomenonImages: res.phenomenonImages || [],
         tglId: res.tglId || row.tglId,
         groups: groupRes?.groups || [],
         groupId: res.group?.id || null,
@@ -89,7 +91,7 @@ export default function DashboardPage() {
         loading: false,
       }));
     } catch (err) {
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], phenomenonImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
       showToast(err.message || 'Gagal memuat infografis arsip', 'error');
     }
   };
@@ -107,7 +109,7 @@ export default function DashboardPage() {
           : 'Dikirim ke sosmed dengan caption manual (AI tidak tersedia). Proses berjalan di latar belakang.',
         'success'
       );
-      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
+      setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], phenomenonImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
       refreshData();
       // Status Sending → Terkirim / ERROR / Belum Dikonfirmasi setelah n8n membalas (maks. ±2 menit termasuk render).
       [20000, 60000, 130000].forEach((ms) => setTimeout(() => refreshData(), ms));
@@ -442,11 +444,12 @@ export default function DashboardPage() {
 
       <ArchiveInfographicModal
         isOpen={infoModal.open}
-        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false })}
+        onClose={() => setInfoModal({ open: false, title: '', slides: [], loading: false, missingImages: [], phenomenonImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false })}
         title={infoModal.title}
         slides={infoModal.slides}
         loading={infoModal.loading}
         missingImages={infoModal.missingImages}
+        phenomenonImages={infoModal.phenomenonImages}
         productType={infoModal.row?.type}
         tglId={infoModal.tglId}
         recordId={infoModal.row?.recordId}

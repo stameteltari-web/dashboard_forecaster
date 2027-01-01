@@ -12,9 +12,11 @@ const { getConfig: getProductsConfig } = require('../services/dashboardProductsS
 const { getTableForType } = require('../utils/tableHelper');
 const {
   getPhenomenonRules,
+  findUploadedImage,
   getUploadDir,
   removeUploadedImages,
 } = require('../utils/infographicPhenomena');
+const { daftarSumber, ambilGambarSumber } = require('../services/phenomenonSources');
 const { requireDate, handleRouteError } = require('../utils/security');
 const fs = require('fs');
 const path = require('path');
@@ -452,6 +454,54 @@ router.post('/infographic-zip', requireAuth, async (req, res) => {
   } catch (err) {
     if (err.status && err.status < 500) return res.status(err.status).json({ status: 'error', error: err.message });
     handleRouteError(res, err, 'Gagal mengunduh semua infografis');
+  }
+});
+
+/** Aturan fenomena dari query { type, phenomenonId }; melempar 400 bila tidak dikenal. */
+function ruleFromQuery({ type, phenomenonId }) {
+  const rule = getPhenomenonRules(type).find((r) => r.id === phenomenonId);
+  if (!rule) throw httpError(400, 'Fenomena tidak dikenal');
+  return rule;
+}
+
+function sendSourceError(res, err, message) {
+  const status = err.status || err.statusCode;
+  if (status) return res.status(status).json({ status: 'error', error: err.message });
+  return handleRouteError(res, err, message);
+}
+
+// GET /api/dashboard/infographic-image/sources?type=&phenomenonId= - Gambar yang bisa diambil dari sumber resmi
+router.get('/infographic-image/sources', requireAuth, async (req, res) => {
+  try {
+    res.json({ status: 'success', ...(await daftarSumber(ruleFromQuery(req.query))) });
+  } catch (err) {
+    sendSourceError(res, err, 'Gagal memuat sumber gambar');
+  }
+});
+
+// GET /api/dashboard/infographic-image/source?type=&phenomenonId=&id= - Isi satu gambar sumber (tidak disimpan)
+router.get('/infographic-image/source', requireAuth, async (req, res) => {
+  try {
+    const { buffer, contentType } = await ambilGambarSumber(ruleFromQuery(req.query), String(req.query.id || ''));
+    res.set({ 'Content-Type': contentType, 'Cache-Control': 'private, max-age=300' });
+    res.send(buffer);
+  } catch (err) {
+    sendSourceError(res, err, 'Gagal mengambil gambar');
+  }
+});
+
+// DELETE /api/dashboard/infographic-image?type=&tglId=&phenomenonId= - Hapus gambar fenomena yang diunggah
+router.delete('/infographic-image', requireAuth, async (req, res) => {
+  try {
+    const { type, tglId } = req.query;
+    const rule = ruleFromQuery(req.query);
+    requireDate(tglId);
+    if (!findUploadedImage(type, tglId, rule.id)) throw httpError(404, 'Gambar sudah tidak ada');
+    removeUploadedImages(type, tglId, rule.id);
+    await auditLog(req, 'infographic.image_delete', { type, tglId, phenomenonId: rule.id });
+    res.json({ status: 'success' });
+  } catch (err) {
+    sendSourceError(res, err, 'Gagal menghapus gambar fenomena');
   }
 });
 

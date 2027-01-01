@@ -58,6 +58,8 @@ async function fetchWithError(url, options = {}) {
   return res.json();
 }
 
+const phenomenonSourceUrl = (params) => `${API_BASE}/dashboard/infographic-image/source?${new URLSearchParams(params)}`;
+
 // POST JSON → file biner (PNG/ZIP). Nama file diambil dari Content-Disposition.
 async function postForFile(url, payload, fallbackName) {
   const res = await fetch(
@@ -188,6 +190,12 @@ const api = {
     formData.append('image', file);
     return fetchWithError(`${API_BASE}/dashboard/infographic-image`, { method: 'POST', body: formData });
   },
+  deletePhenomenonImage: (params) => fetchWithError(`${API_BASE}/dashboard/infographic-image?${new URLSearchParams(params)}`, { method: 'DELETE' }),
+  // Gambar fenomena dari sumber resmi. params: { type, phenomenonId } → { items[{ id, kunci, label, sumber, waktu }], catatan }
+  getPhenomenonSources: (params) => fetchWithError(`${API_BASE}/dashboard/infographic-image/sources?${new URLSearchParams(params)}`),
+  // Isi satu gambar sumber. params: { type, phenomenonId, id }
+  phenomenonSourceUrl,
+  getPhenomenonSourceImage: (params) => getForFile(phenomenonSourceUrl(params), 'gambar'),
 
   // QC
   // recordId wajib untuk siaran-pers (bisa beberapa per tanggal); diabaikan untuk produk lain.

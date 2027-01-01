@@ -98,8 +98,11 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | GET | `/dashboard/archive/:type/:key/versions/:versionNo` | Auth. Snapshot isi satu versi (read-only). `api.getArchiveVersion` |
 | POST | `/dashboard/archive/:type/:key/activity` | Auth + CSRF. `{ activity: 'download', format: pdf/png/zip/docx }` — catat unduhan yang tidak lewat endpoint ber-login (PDF Aerodrome/Flight). `api.logArchiveActivity` |
 | GET | `/dashboard/infographic-groups?type=` | Auth. Grup infografis aktif untuk pemilih: `{ ready, groups[{ id, name, kind, isDefault, baseName, activeCount }], defaultId }` (`ready: false` sebelum migration 035). `api.getActiveInfographicGroups` |
-| POST | `/dashboard/render-infographic` | Auth (`groupId` & `theme` (`biru`/`putih`, bawaan biru) opsional, juga untuk `infographic-png` & `infographic-zip`; mengembalikan `slides`, `missingImages`, `tglId`, `group`, `theme`, `themeSupported`; slide kosong dilewati) |
+| POST | `/dashboard/render-infographic` | Auth (`groupId` & `theme` (`biru`/`putih`, bawaan biru) opsional, juga untuk `infographic-png` & `infographic-zip`; mengembalikan `slides`, `missingImages`, `phenomenonImages[{ id, label, src, uploaded }]`, `tglId`, `group`, `theme`, `themeSupported`; slide kosong dilewati) |
 | POST | `/dashboard/infographic-image` | Auth (multipart `type`, `tglId`, `phenomenonId`, `image` ≤2 MB PNG/JPG/WEBP; upload manual gambar fenomena) |
+| DELETE | `/dashboard/infographic-image?type=&tglId=&phenomenonId=` | Auth. Hapus gambar fenomena yang diunggah; 404 bila tidak ada. Dicatat `infographic.image_delete`. `api.deletePhenomenonImage` |
+| GET | `/dashboard/infographic-image/sources?type=&phenomenonId=` | Auth. Gambar dari sumber resmi: `{ items[{ id, kunci, label, sumber, waktu }], catatan }`; `catatan` menyebut sumber yang gagal. `api.getPhenomenonSources` |
+| GET | `/dashboard/infographic-image/source?type=&phenomenonId=&id=` | Auth. Isi satu gambar sumber, tidak disimpan. `id` harus ada di daftar sumber (URL tidak diterima), selain itu 404. `api.getPhenomenonSourceImage` |
 | POST | `/dashboard/infographic-zip` | Auth (`type`, `tglId`/`recordId`; semua slide tidak kosong → ZIP berisi `NN-<slide>.png`) |
 | POST | `/dashboard/infographic-png` | Auth (`type`, `tglId`/`recordId`, `slideId`; slide dirender ulang di server lalu dipotret Puppeteer → `image/png` 1080×1350) |
 | DELETE | `/dashboard/:type/:tglId` | Super (hapus record + file PDF/PNG). Aerodrome, flight, lewotobi, nowcasting: parameter = `id` record (selain angka → 400); lainnya = tanggal |

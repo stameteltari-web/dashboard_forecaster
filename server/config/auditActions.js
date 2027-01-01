@@ -111,6 +111,7 @@ const AUDIT_LABELS = {
   'infographic.group.background_upload': 'Mengunggah latar grup event',
   'infographic.group.background_delete': 'Menghapus latar grup event',
   'infographic.image_upload': 'Mengunggah gambar fenomena',
+  'infographic.image_delete': 'Menghapus gambar fenomena',
   'infographic.png_export': 'Mengunduh PNG infografis',
   'infographic.zip_export': 'Mengunduh ZIP infografis',
   'templates.create': 'Menambah template narasi',

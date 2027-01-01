@@ -175,14 +175,17 @@ function neededPhenomena(points, rules) {
 }
 
 /**
- * @returns {Promise<{ images: Object<string,string>, missing: Array }>}
- *   images: { ruleId: url } siap dipakai template; missing: fenomena yang disebut tetapi gambarnya tidak ada.
+ * @returns {Promise<{ images: Object<string,string>, missing: Array, available: Array<{ id, label, src, uploaded }> }>}
+ *   images: { ruleId: url } siap dipakai template; missing: fenomena yang disebut tetapi gambarnya tidak ada;
+ *   available: fenomena yang gambarnya ada, untuk dipotong ulang atau diganti dari dashboard
+ *   (uploaded: berasal dari unggahan petugas, jadi bisa dihapus).
  */
 async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = {}, checkRemote = true }) {
   const rules = getPhenomenonRules(formId);
   const images = {};
   const missing = [];
-  if (!rules.length || !points.length) return { images, missing, rules };
+  const uploadedIds = new Set();
+  if (!rules.length || !points.length) return { images, missing, available: [], rules };
 
   const ruleById = Object.fromEntries(rules.map((r) => [r.id, r]));
   const needed = neededPhenomena(points, rules);
@@ -192,6 +195,7 @@ async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = 
     const uploaded = uploadedImageSrc(formId, tglId, id);
     if (uploaded) {
       images[id] = uploaded;
+      uploadedIds.add(id);
       continue;
     }
     const assetKey = rule.image?.asset;
@@ -213,7 +217,8 @@ async function resolvePhenomenonImages({ formId, tglId, points = [], assetRow = 
     }
     images[id] = `/api/assets/proxy?url=${encodeURIComponent(sourceUrl)}`;
   }
-  return { images, missing, rules };
+  const available = needed.filter(({ id }) => images[id]).map(({ id }) => ({ id, label: ruleById[id].label, src: images[id], uploaded: uploadedIds.has(id) }));
+  return { images, missing, available, rules };
 }
 
 module.exports = {

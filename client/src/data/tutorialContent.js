@@ -497,7 +497,8 @@ export const TUTORIAL_GROUPS = [
             judul: 'Buka preview pengiriman',
             isi: [
               'Klik [[Kirim Sosmed]]. Periksa tiap slide. Bila tersedia, pilih grup infografis dan warna Biru atau Putih.',
-              'Bila muncul **Gambar fenomena belum tersedia**, unggah gambarnya atau lanjutkan tanpa gambar.',
+              'Bila muncul **Gambar fenomena belum tersedia**, klik [[Ambil gambar]] untuk memilih dari sumber resmi (TCWC Jakarta, satelit BMKG, NCICS) atau [[Unggah file]] untuk gambar sendiri. Seret di atas gambar untuk memilih bagian yang dipakai, lalu [[Potong & Unggah]]. Bisa juga lanjut tanpa gambar.',
+              'Gambar yang kurang pas bisa dipotong ulang, diganti, atau dihapus lewat [[Gambar Fenomena]] di atas preview.',
             ],
           },
           {
