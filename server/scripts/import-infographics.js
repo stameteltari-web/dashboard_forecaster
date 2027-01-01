@@ -28,6 +28,7 @@ const versionSvc = require('../services/infographicVersionService');
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates', 'infographics');
 
 // Urutan = urutan tampil. Nama sama dengan yang dipakai di database lokal pengembangan.
+// Kolom ketiga (opsional) = nama grup; tanpa itu slide masuk grup bawaan.
 const SLIDES = {
   harian: [
     ['01-cover.ejs', 'PD3 KV - Cover'],
@@ -43,6 +44,9 @@ const SLIDES = {
     ['11-peta-harian-1.ejs', 'PD3 KV - Peta Hari 1'],
     ['11-peta-harian-2.ejs', 'PD3 KV - Peta Hari 2'],
     ['11-peta-harian-3.ejs', 'PD3 KV - Peta Hari 3'],
+    // Satu gambar per grup, supaya hanya satu desain yang diunduh/dikirim.
+    ['12-lengkap-3-peta.ejs', 'PD3 KV - Lengkap 3 Peta', 'Lengkap 3 Peta'],
+    ['13-lengkap-peta-besar.ejs', 'PD3 KV - Lengkap Peta Besar', 'Lengkap Peta Besar'],
   ],
   mingguan: [
     ['01-cover.ejs', 'PMG KV - Cover'],
@@ -63,7 +67,6 @@ const SLIDES = {
   lewotobi: [
     ['01-info-cuaca.ejs', 'LWT KV - Info Cuaca'],
   ],
-  // Kolom ketiga = nama grup; tanpa itu slide masuk grup bawaan.
   'siaran-pers': [
     ['01-cover.ejs', 'SP KV - Cover'],
     ['02-analisis.ejs', 'SP KV - Analisis'],

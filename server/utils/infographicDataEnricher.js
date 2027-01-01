@@ -191,6 +191,16 @@ const IMBAUAN_TILES = {
   pantau: 'Pantau terus informasi cuaca terkini dari BMKG',
   aplikasi: 'Unduh aplikasi InfoBMKG untuk peringatan dini terbaru',
 };
+// Versi singkat untuk ikon di slide "Lengkap 1 Halaman" (teks himbauan lengkap sudah ada di sebelahnya).
+const IMBAUAN_LABELS = {
+  payung: 'Siapkan payung',
+  petir: 'Hindari ruang terbuka',
+  pohon: 'Waspada pohon tumbang',
+  banjir: 'Waspada banjir & longsor',
+  listrik: 'Amankan alat listrik',
+  pantau: 'Pantau info BMKG',
+  aplikasi: 'Unduh InfoBMKG',
+};
 
 function ringkasCell(lv) {
   if (!lv.active) return { mode: 'none', text: '', count: 0, is_all: false };
@@ -246,7 +256,7 @@ function buildRingkas(days, dinamikaList, himbauanList, rules) {
     rows,
     active_rows: rows.filter((r) => !r.collapsed).length,
     collapsed_rows: rows.filter((r) => r.collapsed).map((r) => r.label),
-    imbauan_tiles: tileIds.map((id) => ({ id, text: IMBAUAN_TILES[id === 'payung' && heavyRain ? 'payung_lebat' : id] })),
+    imbauan_tiles: tileIds.map((id) => ({ id, text: IMBAUAN_TILES[id === 'payung' && heavyRain ? 'payung_lebat' : id], label: IMBAUAN_LABELS[id] })),
     pemicu,
     berlaku_text: RINGKAS_BERLAKU_TEXT,
   };
@@ -286,6 +296,7 @@ function buildPetaHarian(days, dates) {
         sublabel: lv.sublabel,
         count: lv.count,
         names: lv.short_list,
+        text: ringkasCell(lv).text,
         is_all: lv.is_all,
         active: lv.active,
       };
