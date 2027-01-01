@@ -68,7 +68,6 @@
   .bar { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 20px 0 14px; flex: none; color: #fff; }
   .bar svg { width: 30px; height: 30px; flex: none; }
   .bar b { font: 900 24px var(--font-title); letter-spacing: 1px; flex: 1; }
-  .bar span { font: 700 17px var(--font-title); }
   .pagi .bar { background: var(--sky-blue); color: var(--deep-navy); }
   .siang .bar { background: var(--sunshine-yellow); color: var(--deep-navy); }
   .malam .bar { background: var(--royal-blue); }
@@ -158,7 +157,6 @@
   const PERIODS = Array.isArray(C.periods) && !C.legacy ? C.periods : [];
   const WARN = Array.isArray(C.peringatan_list) ? C.peringatan_list : [];
   const dash = (v) => (v && String(v).trim()) ? v : '–';
-  const jamText = (j) => j ? String(j).split('-').map((x) => x + '.00').join('–') + ' WITA' : '';
 
   /* Font peringatan: terbesar yang muat. Teks panjang memakai kotak lebih tinggi tanpa ikon agar tetap terbaca. */
   const fitFont = (width, height, min) => {
@@ -233,7 +231,7 @@
     <div class="grid">
       <% PERIODS.forEach(function (p) { %>
         <div class="card <%= p.id %><%= p.is_empty ? ' empty' : '' %>">
-          <div class="bar"><%- TIME_ICONS[p.id] || '' %><b><%= p.label %></b><span><%= jamText(p.jam) %></span></div>
+          <div class="bar"><%- TIME_ICONS[p.id] || '' %><b><%= p.label %></b></div>
           <div class="in">
             <% if (p.is_empty) { %>Prakiraan belum diisi<% } else { %>
               <div class="now">

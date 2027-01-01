@@ -239,7 +239,7 @@ Field `periods[i]`:
 
 | File | Isi |
 |---|---|
-| `01-prakiraan-cuaca.ejs` | Judul, pill tanggal & forecaster, 4 kartu periode (bar warna per waktu + jam WITA, suhu, cuaca, ikon Lucide duotone, strip hujan/NOSIG, angin, visibilitas, awan), Peringatan Dini. Periode kosong tampil "Prakiraan belum diisi" |
+| `01-prakiraan-cuaca.ejs` | Judul, pill tanggal & forecaster, 4 kartu periode (bar warna per waktu tanpa jam, suhu, cuaca, ikon Lucide duotone, strip hujan/NOSIG, angin, visibilitas, awan), Peringatan Dini. Periode kosong tampil "Prakiraan belum diisi" |
 | `02-contact-person.ejs` | Slide penutup dengan gaya dan mode warna yang sama |
 
 - **Supergrafis**: aset resmi `assets.supergrafis` (`templates/infographics/assets/supergrafis.png`, sama dengan `client/public/supergraphic.png`), proporsi asli, terpotong di tepi kanan atas dan kiri bawah. Mode biru: versi putih opacity 10%; mode putih: warna asli 11%. Tersedia untuk semua form.
@@ -324,7 +324,7 @@ Permintaan pengguna: infografis Harian satu halaman yang tetap memuat Dinamika A
 - **Peta besar dan peta atas** (aturan bersama, permintaan pengguna):
   - Label level tanpa jumlah kab/kota, sebaris dengan nama wilayah; ukuran hurufnya 0,72 × huruf nama (min. 13 px). Nama wilayah maks. 22 px di kartu hari 1 dan 20 px di kartu kecil.
   - Peta hari 1 minimal setengah kartunya (lebar di peta atas, tinggi di peta besar). Ikon tindakan cukup satu baris.
-  - **Gambar fenomena** (aturan dan sumber gambar di §4b): bila gambarnya tersedia, panel Dinamika hanya memuat poin fenomena itu dan gambarnya (maks. 3), dan label samping diganti label kecil di pojok kiri atas. Tanpa gambar, semua poin tampil. Font Dinamika dan Himbauan sama, 16–20 px.
+  - **Gambar fenomena** (aturan dan sumber gambar di §4b): bila gambarnya tersedia, panel Dinamika hanya memuat poin fenomena itu dan gambarnya (maks. 3), dan label samping diganti label kecil di pojok kiri atas. Tanpa gambar, semua poin tampil. Font Dinamika dan Himbauan sama, 16–20 px. Label sampingnya 116 px supaya teksnya memanjang.
   - Nama wilayah di peta tampil bila terdampak maks. 8 dan tidak bertabrakan.
 - **Peta besar**: kartu hari 2 dan 3 dengan lebih dari 8 nama wilayah hanya memuat daftar nama, tanpa peta (`MAKS_NAMA`). "Seluruh Kabupaten dan Kota" tetap memakai peta.
 - **Uji render** (Puppeteer): 104 baris DB lokal × 3 desain tanpa luapan dan tanpa teks terpotong. Diuji juga 4 level sekaligus, 22 kab/kota, kosong, isi ekstrem (terpotong sesuai rancangan), latar event, dan editor visual.
