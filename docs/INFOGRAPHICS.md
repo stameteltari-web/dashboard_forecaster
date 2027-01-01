@@ -62,7 +62,7 @@ Lokasi: `server/templates/infographics/harian/`. Template dibuat mengikuti *Temp
 | `05-contact-person.ejs` | Slide penutup Contact Person varian **biru** (isi dari `computed.kontak`, sama dengan Mingguan) |
 | `10-ringkasan-1-halaman.ejs` | **Ringkasan 1 Halaman** (2026-12-20, permintaan pimpinan): satu gambar berisi judul + periode, tabel level × 3 hari, strip masa berlaku + pemicu, dan tile imbauan. Untuk WA/Story/cetak. Pakai di grup tersendiri (mis. "Ringkasan 1 Halaman") agar dipilih saat unduh/kirim; lihat §4g |
 | `11-peta-harian-1..3.ejs` | **Peta Hari 1/2/3** (2026-12-20, varian **putih**): satu slide per hari, berisi peta NTT berwarna per level, inset Kota & Kab. Kupang, daftar wilayah, dan navigasi hari. Pakai di grup tersendiri (mis. "Peta Harian"); lihat §4h |
-| `12-lengkap-3-peta.ejs`, `13-lengkap-peta-besar.ejs` | **Lengkap 1 Halaman** (2027-01-01): satu gambar berisi peta, daftar wilayah, serta teks asli Dinamika Atmosfer dan Himbauan. Masing-masing di grup sendiri; lihat §4m |
+| `12-lengkap-3-peta.ejs`, `13-lengkap-peta-besar.ejs`, `14-lengkap-peta-atas.ejs` | **Lengkap 1 Halaman** (2027-01-01): satu gambar berisi peta, daftar wilayah, serta teks asli Dinamika Atmosfer dan Himbauan. Masing-masing di grup sendiri; lihat §4m |
 
 Hasil uji render (Puppeteer) untuk tiga jenis data tidak menunjukkan teks yang terpotong:
 - data contoh;
@@ -129,7 +129,7 @@ Permintaan pengguna: warna slide bisa dipilih lewat toggle sebelum unduh/kirim, 
 - **Server**: parameter `theme` (`biru` bawaan | `putih`; nilai lain → `biru`) di `render-infographic`, `infographic-png`, `infographic-zip`, `sosmed/publish`, dan `bandara/preview-infographic`. Nilai diteruskan ke konteks EJS sebagai variabel `theme` (`normalizeTheme` di `services/infographicRenderService.js`). Respons render juga memuat `theme` dan `themeSupported`.
 - **Penanda slide**: slide yang mendukung kedua mode menulis `<html data-theme-aware class="t-<%= theme %>">`. `themeSupported` = ada slide hasil render yang memuat penanda itu; slide lain tidak terpengaruh dan tetap warna aslinya.
 - **Client**: `ArchiveInfographicModal` menampilkan toggle **Warna: Biru | Putih** di baris grup bila `themeSupported`. Mengganti mode merender ulang di server, dan pilihan dikirim ke Unduh PNG/ZIP dan Kirim ke Sosmed (`DashboardPage`). Preview form Bandara juga memakai toggle ini (sejak 2026-12-24), dan pilihannya ikut ke Unduh & Simpan.
-- **Slide yang mendukung**: `10-ringkasan-1-halaman.ejs`, `12-lengkap-3-peta.ejs`, `13-lengkap-peta-besar.ejs` (Harian) dan semua slide Bandara (§4e). Mode putih mengikuti varian putih `bmkg-key-visual`:
+- **Slide yang mendukung**: `10-ringkasan-1-halaman.ejs`, `12-lengkap-3-peta.ejs`, `13-lengkap-peta-besar.ejs`, `14-lengkap-peta-atas.ejs` (Harian) dan semua slide Bandara (§4e). Mode putih mengikuti varian putih `bmkg-key-visual`:
   - latar putih dengan semburat biru;
   - judul Royal Blue berbayangan kuning, pill periode biru;
   - kartu dan tile berbingkai biru muda;
@@ -309,20 +309,26 @@ Permintaan pengguna: versi baru desain Canva "TEMPLATE SIARAN PERS", ditambah ve
 - **Status**: DB **lokal** sudah berisi 10 slide (aktif). Produksi belum.
 
 ## 4m. Lengkap 1 Halaman PD3 (2027-01-01)
-Permintaan pengguna: infografis Harian satu halaman yang tetap memuat Dinamika Atmosfer dan Himbauan. Dua desain 4:5, mode biru dan putih (§4i):
+Permintaan pengguna: infografis Harian satu halaman yang tetap memuat Dinamika Atmosfer dan Himbauan. Tiga desain 4:5, mode biru dan putih (§4i):
 
 | File | Grup | Susunan |
 |---|---|---|
 | `12-lengkap-3-peta.ejs` | Lengkap 3 Peta | 3 kartu hari sejajar (peta + daftar wilayah), legenda, Dinamika, Himbauan |
 | `13-lengkap-peta-besar.ejs` | Lengkap Peta Besar | Hari 1 besar, hari 2 dan 3 kecil, legenda, Dinamika, Himbauan |
+| `14-lengkap-peta-atas.ejs` | Lengkap Peta Atas | Hari 1 selebar halaman (peta + daftar wilayah), di bawahnya kartu hari 2 dan 3 berisi nama wilayah saja, legenda, Dinamika, Himbauan |
 
 - **Satu grup per desain** supaya hanya satu gambar yang diunduh atau dikirim ke sosmed. Ringkasan 1 Halaman (§4g) tetap ada.
 - **Teks asli forecaster**, tidak diringkas. Himbauan kosong diganti kalimat `ringkas.imbauan_tiles[].text`; Dinamika kosong berarti panelnya hilang.
 - **Olahan**: `peta_harian` (§4h; `lists[]` ditambah `text`, 13 kab/kota ke atas ditulis "Seluruh … kecuali …") dan `ringkas.imbauan_tiles[]` (ditambah `label` singkat untuk ikon tindakan).
-- **Ukuran menyesuaikan isi**, dihitung di EJS (daftar `STEPS`): narasi 29–18 px, nama wilayah 23–13 px, lalu ikon tindakan dilepas dan peta diperkecil. Bila tetap tidak muat, teks dipotong "…" dengan catatan "Selengkapnya di dokumen PDF Peringatan Dini".
-- **Peta besar**: nama wilayah tampil bila terdampak maks. 8 dan tidak bertabrakan. Kartu hari 2 dan 3 dengan lebih dari 8 nama wilayah hanya memuat daftar nama berhuruf lebih besar, tanpa peta (permintaan pengguna; `MAKS_NAMA`). "Seluruh Kabupaten dan Kota" tetap memakai peta.
-- **Uji render** (Puppeteer): 104 baris DB lokal × 2 desain tanpa luapan dan tanpa teks terpotong. Diuji juga 4 level sekaligus, 22 kab/kota, kosong, isi ekstrem (terpotong sesuai rancangan), latar event, dan editor visual.
-- **Status**: DB **lokal** sudah berisi keduanya (id 64 dan 65, aktif). Produksi belum: `node scripts/import-infographics.js --form=harian --jalankan`. Perlu migration 035; tanpa itu kedua slide ikut terkirim bersama slide lain.
+- **Ukuran menyesuaikan isi**, dihitung di EJS (daftar `STEPS`): narasi 29–18 px dan nama wilayah 23–13 px (peta besar dan peta atas: lihat di bawah), lalu ikon tindakan dilepas dan peta diperkecil. Bila tetap tidak muat, teks dipotong "…" dengan catatan "Selengkapnya di dokumen PDF Peringatan Dini".
+- **Peta besar dan peta atas** (aturan bersama, permintaan pengguna):
+  - Label level tanpa jumlah kab/kota, sebaris dengan nama wilayah; ukuran hurufnya 0,72 × huruf nama (min. 13 px). Nama wilayah maks. 22 px di kartu hari 1 dan 20 px di kartu kecil.
+  - Peta hari 1 minimal setengah kartunya (lebar di peta atas, tinggi di peta besar). Ikon tindakan cukup satu baris.
+  - **Gambar fenomena** (aturan dan sumber gambar di §4b): bila gambarnya tersedia, panel Dinamika hanya memuat poin fenomena itu dan gambarnya (maks. 3), dan label samping diganti label kecil di pojok kiri atas. Tanpa gambar, semua poin tampil. Font Dinamika dan Himbauan sama, 16–20 px.
+  - Nama wilayah di peta tampil bila terdampak maks. 8 dan tidak bertabrakan.
+- **Peta besar**: kartu hari 2 dan 3 dengan lebih dari 8 nama wilayah hanya memuat daftar nama, tanpa peta (`MAKS_NAMA`). "Seluruh Kabupaten dan Kota" tetap memakai peta.
+- **Uji render** (Puppeteer): 104 baris DB lokal × 3 desain tanpa luapan dan tanpa teks terpotong. Diuji juga 4 level sekaligus, 22 kab/kota, kosong, isi ekstrem (terpotong sesuai rancangan), latar event, dan editor visual.
+- **Status**: DB **lokal** sudah berisi ketiganya (aktif). Produksi belum: `node scripts/import-infographics.js --form=harian --jalankan`. Perlu migration 035; tanpa itu ketiga slide ikut terkirim bersama slide lain.
 
 ## 4d. Ekspor PNG (2026-12-11)
 - Render & ekspor ada di `server/services/infographicRenderService.js` (`renderArchiveSlides`, `renderSlidesToPng`, `publishArchiveInfographics`), dipakai dashboard dan sosmed.

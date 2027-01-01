@@ -120,18 +120,24 @@
   .card.big .dh .hr em { font: 800 15px/1 var(--font-title); background: var(--sunshine-yellow); color: var(--deep-navy); border-radius: 14px; padding: 7px 12px; }
   .card.big .map { flex: 1 0 auto; }
   .card.big .lists { flex: none; }
-  .card.big .row { display: flex; align-items: flex-start; gap: 12px; }
-  .card.big .row .k { flex: none; width: 188px; display: flex; align-items: center; }
-  .card.big .names { flex: 1; margin-top: 0; }
-  .lv em { font-style: normal; margin-left: 8px; padding-left: 8px; border-left: 2px solid rgba(24,33,104,0.35); }
-  .lv.awas em { border-left-color: rgba(255,255,255,0.6); }
   .card.small .dh { height: 44px; }
   .card.small .dh .d1 { font-size: 18px; }
   .card.small .map { flex: 1 0 auto; }
-  .card.small .lists { flex: none; padding: 9px 14px 11px; gap: 7px; }
-  .card.small .names { margin-top: 0; line-height: 1.3; }
-  .card.small .lv { height: 21px; padding: 0 9px; font-size: 13px; margin-right: 7px; vertical-align: 1px; }
+  .card.small .lists { flex: none; gap: 7px; }
   .card.small .lists.penuh { flex: 1 1 auto; justify-content: center; }
+
+  /* Label level sebaris dengan nama wilayah, ukurannya mengikuti huruf nama */
+  .days .names { margin-top: 0; line-height: 1.3; }
+  .days .lv { height: 1.7em; padding: 0 .7em; border-radius: 1em; font-size: max(13px, .72em); margin-right: .5em; vertical-align: .1em; }
+  /* Panel Dinamika dengan gambar fenomena: label kecil di pojok kiri atas, gambar di kanan */
+  .panel.ada-foto .tx { justify-content: flex-start; padding: 14px 24px; }
+  .panel.ada-foto .pt p { text-align: left; }
+  .din-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 13px 0 9px; border-radius: 14px; background: linear-gradient(100deg, #1A499A, #4D99D3); color: #fff; font: 800 14px/1 var(--font-title); letter-spacing: .4px; white-space: nowrap; }
+  .din-pill svg { width: 20px; height: 20px; }
+  .panel .foto { flex: none; display: flex; gap: 12px; padding: 12px 24px 12px 0; align-items: flex-start; align-self: center; }
+  .panel .foto figure { display: flex; flex-direction: column; gap: 5px; }
+  .panel .foto img { display: block; width: 100%; object-fit: contain; background: #F3F8FD; border-radius: 10px; box-shadow: 0 0 0 2px #C9E0F3; }
+  .panel .foto figcaption { font: 700 13px/18px var(--font-title); color: var(--royal-blue); text-align: center; }
 
   /* ===== Mode putih (varian latar putih bmkg-key-visual) ===== */
   .t-putih body { color: var(--deep-navy); }
@@ -212,8 +218,8 @@
     return n;
   }
   var TX_W = 984 - 176 - 48;
-  function pointsH(pts, f) {
-    var w = pts.length > 1 ? TX_W - 40 : TX_W;
+  function pointsH(pts, f, lebar) {
+    var w = (lebar || TX_W) - (pts.length > 1 ? 40 : 0);
     return pts.reduce(function (a, p) { return a + Math.max(pts.length > 1 ? 34 : 0, lines(p, w, f) * f * 1.36); }, 0) + Math.max(0, pts.length - 1) * 8;
   }
   function actsH() {
@@ -222,7 +228,7 @@
     return rows * 44 + 2;
   }
   function panelsH(c) {
-    var d = din.length ? Math.max(112, pointsH(din, c.nf) + 34) + GAP : 0;
+    var d = din.length ? Math.max(112, pointsH(din, c.nf, DIN_W) + (foto.length ? 66 : 34), foto.length ? fotoH(c) + (foto.length > 1 ? 66 : 48) : 0) + GAP : 0;
     return d + Math.max(112, pointsH(him, c.nf) + 34 + (c.acts ? actsH() : 0));
   }
   var GAP = 16, STAGE = 1116, FIXED = 122 + 58 + GAP * 3;
@@ -233,18 +239,36 @@
     return fonts.reduce(function (a, f) { return a.concat(maps.map(function (m) { return { nf: f[0], lf: f[1], map: m, acts: acts && canActs }; })); }, []);
   }
 
+  /* ---------- Daftar wilayah: label level sebaris dengan nama, ukuran label selalu 0,72 x huruf nama ---------- */
+  function pillF(f) { return Math.max(13, f * .72); }
+  function pillW(l, f) { return textW(l.label, pillF(f)) * 1.2 + pillF(f) * 1.9 + 2; }
+  function daftarH(d, w, f, jarak) {
+    return d.aktif.reduce(function (a, x) { return a + Math.max(pillF(f) * 1.7, lines(x.text, w, f, pillW(x, f)) * f * 1.3) + 3; }, 0) + (d.aktif.length - 1) * jarak + 24;
+  }
+
+  /* Ada gambar fenomena signifikan: hanya poin fenomena itu yang tampil, beserta gambarnya (maks. 3). Tanpa gambar: semua poin. */
+  var poin = (C.dinamika_pages || []).reduce(function (a, p) { return a.concat(p.items || []); }, []);
+  var foto = poin.filter(function (it) { return it.phenomenon && it.phenomenon.image_url; }).map(function (it) { return it.phenomenon; }).slice(0, 3);
+  if (foto.length) {
+    din = poin.filter(function (it) { return it.phenomenon || (it.phenomena_ids || []).some(function (id) { return foto.some(function (g) { return g.id === id; }); }); })
+      .map(function (it) { return it.text; });
+  }
+  /* Dengan gambar, label samping diganti label kecil di dalam panel, jadi teks memakai lebar penuh. */
+  var FOTO_W = [0, 330, 240, 196][foto.length], DIN_W = foto.length ? 984 - 48 - foto.length * (FOTO_W + 12) : TX_W;
+  function fotoH(c) { return c.map >= 1 ? 172 : c.map >= .8 ? 156 : 136; }
+
+  /* Ikon tindakan cukup satu baris supaya ruangnya untuk peta. */
+  var lebarIkon = 0;
+  tiles = tiles.filter(function (t) { lebarIkon += textW(t.label || '', 15) * 1.12 + 58; return lebarIkon <= TX_W; });
+
+
   /* ---------- Tinggi baris kartu hari ---------- */
   var BIG_W = 612, SM_W = 356, VB_BIG = '0 14 960 506', VB = '0 40 960 460';
   function bigMapH(c) { return Math.round(BIG_W * 506 / 960 * c.map); }
   function smMapH(c) { return Math.round(SM_W * 460 / 960 * c.sm); }
-  function smFont(c) { return Math.max(13, c.lf - 2); }
-  function pillW(l) { return textW(l.label, 13) * 1.2 + 30; }
-  function bigList(c) {
-    var d = days[0] || { aktif: [] };
-    return d.aktif.length ? d.aktif.reduce(function (a, x) { return a + Math.max(28, lines(x.text, BIG_W - 30 - 200, c.lf) * c.lf * 1.26); }, 0) + (d.aktif.length - 1) * 9 + 24 : 62;
-  }
+  function smFont(c) { return Math.max(13, Math.min(20, c.lf - 1)); }
+  function bigList(c) { return days[0] && days[0].aktif.length ? daftarH(days[0], BIG_W - 32, c.lf, 10) : 62; }
   function bigH(c) { return 54 + bigMapH(c) + bigList(c); }
-  /* Kartu kecil: label level sebaris dengan nama wilayah supaya huruf tetap besar. */
   /* Kartu kecil dengan lebih dari 8 nama wilayah hanya memuat daftar nama, tanpa peta. "Seluruh NTT" = 0 nama. */
   var MAKS_NAMA = 8;
   function jumlahNama(d) {
@@ -254,10 +278,7 @@
     }, 0);
   }
   function tanpaPeta(d) { return jumlahNama(d) > MAKS_NAMA; }
-  function smList(d, c, font) {
-    var f = font || smFont(c);
-    return d.aktif.length ? d.aktif.reduce(function (a, x) { return a + Math.max(24, lines(x.text, SM_W - 32, f, pillW(x)) * f * 1.3 + 3); }, 0) + (d.aktif.length - 1) * 7 + 20 : 50;
-  }
+  function smList(d, c, font) { return d.aktif.length ? daftarH(d, SM_W - 32, font || smFont(c), 7) : 54; }
   function smH(d, c) { return 44 + (tanpaPeta(d) ? 0 : smMapH(c)) + smList(d, c); }
   /* Tinggi peta yang digambar mengikuti ruang nyata di kartunya; di bawah 56 px peta kecil dilepas. */
   function petaBesarH() { return Math.min(Math.round(BIG_W * 506 / 960), Math.floor(tinggiHari - 54 - bigList(cfg))); }
@@ -266,20 +287,23 @@
     var h = Math.min(Math.round(SM_W * 460 / 960), Math.floor((tinggiHari - 16) / 2 - 44 - smList(d, cfg)));
     return h >= 56 ? h : 0;
   }
-  /* Tanpa peta, ruangnya dipakai untuk memperbesar nama wilayah (maks. 22 px). */
+  /* Tanpa peta, ruangnya dipakai untuk memperbesar nama wilayah (maks. 20 px). */
   function fontKecil(d) {
     var f = smFont(cfg), ruang = (tinggiHari - 16) / 2 - 44;
-    if (!petaKecilH(d)) while (f < 22 && smList(d, cfg, f + 1) <= ruang) f += 1;
+    if (!petaKecilH(d)) while (f < 20 && smList(d, cfg, f + 1) <= ruang) f += 1;
     return f;
   }
   function daysH(c) { return Math.max(bigH(c), 2 * Math.max(smH(days[1] || { aktif: [] }, c), smH(days[2] || { aktif: [] }, c)) + 16); }
   /* Peta kecil (sm) mengecil lebih dulu sebelum bagian lain ikut mengecil; pada isi ekstrem peta kecil dilepas. */
   function denganKecil(list, sms) { return list.reduce(function (a, s) { return a.concat(sms.map(function (sm) { return Object.assign({ sm: sm }, s); })); }, []); }
-  var STEPS = denganKecil(langkah([[29, 23], [28, 22], [27, 21], [26, 21], [25, 20], [24, 20]], [1, .92], true), [1, .85, .7, .6])
-    .concat(denganKecil(langkah([[24, 19], [23, 19], [22, 18]], [.92, .84, .76], true), [.85, .7, .6]),
-      denganKecil(langkah([[24, 19], [23, 18], [22, 18], [21, 17], [20, 17]], [.92, .84, .76], false), [.85, .7, .6]),
-      denganKecil(langkah([[20, 16], [19, 16], [18, 15], [18, 14], [18, 13]], [.76, .66, .56], false), [.6, .5, .36]),
-      denganKecil(langkah([[18, 15], [18, 14], [18, 13]], [.6, .5], false), [0]));
+  var STEPS = denganKecil(langkah([[20, 22], [19, 22], [18, 21]], [1, .92], true), [1, .85, .7, .6])
+    .concat(denganKecil(langkah([[19, 21], [18, 20]], [.84, .76], true), [.85, .7, .6]),
+      denganKecil(langkah([[20, 21], [19, 20], [18, 19], [17, 18]], [.92, .84, .76], false), [.85, .7, .6]),
+      denganKecil(langkah([[17, 17], [17, 16], [17, 15], [16, 14], [16, 13]], [.84, .76, .66, .56], false), [.6, .5, .36]),
+      denganKecil(langkah([[17, 15], [16, 14], [16, 13]], [.76, .66, .56], false), [0]));
+  /* Peta hari 1 minimal setengah tinggi kartunya. */
+  var cukup = STEPS.filter(function (c) { return bigMapH(c) >= bigList(c) + 54; });
+  if (cukup.length) STEPS = cukup;
 
   /* Nama wilayah di peta besar: hanya bila terdampak maks. 8, dan dilewati bila bertabrakan (nama lengkap ada di daftar). */
   function labelSvg(day) {
@@ -401,8 +425,7 @@
           <div class="lists<%= !big && !mh ? ' penuh' : '' %>">
             <% if (!d.aktif.length) { %><div class="aman"><%- okGreen %>Tidak ada peringatan dini</div><% } %>
             <% d.aktif.forEach(function (l) { %>
-              <% if (big) { %><div class="row"><div class="k"><%- lvPill(l, true) %></div><div class="names" style="font-size: <%= cfg.lf %>px;"><%= l.text %></div></div>
-              <% } else { %><div class="names" style="font-size: <%= fontKecil(d) %>px;"><%- lvPill(l, true) %><%= l.text %></div><% } %>
+              <div class="names" style="font-size: <%= big ? cfg.lf : fontKecil(d) %>px;"><%- lvPill(l) %><%= l.text %></div>
             <% }) %>
           </div>
         </div>
@@ -420,11 +443,17 @@
     </div>
 
     <% if (din.length) { %>
-    <section class="panel din">
-      <div class="lab"><%- dinIcon %>DINAMIKA<br/>ATMOSFER</div>
+    <section class="panel din<%= foto.length ? ' ada-foto' : '' %>">
+      <% if (!foto.length) { %><div class="lab"><%- dinIcon %>DINAMIKA<br/>ATMOSFER</div><% } %>
       <div class="tx" style="font-size: <%= cfg.nf %>px;">
+        <% if (foto.length) { %><div class="din-pill"><%- dinIcon %>DINAMIKA ATMOSFER</div><% } %>
         <% din.forEach(function (p, i) { %><div class="pt"><% if (din.length > 1) { %><span class="no"><%= i + 1 %></span><% } %><p><%= p %></p></div><% }) %>
       </div>
+      <% if (foto.length) { %>
+      <div class="foto">
+        <% foto.forEach(function (f) { %><figure style="width: <%= FOTO_W %>px;"><img src="<%= f.image_url %>" alt="<%= f.label %>" style="height: <%= fotoH(cfg) %>px;" /><figcaption><%= f.label %></figcaption></figure><% }) %>
+      </div>
+      <% } %>
     </section>
     <% } %>
 

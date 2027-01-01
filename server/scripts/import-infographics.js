@@ -47,6 +47,7 @@ const SLIDES = {
     // Satu gambar per grup, supaya hanya satu desain yang diunduh/dikirim.
     ['12-lengkap-3-peta.ejs', 'PD3 KV - Lengkap 3 Peta', 'Lengkap 3 Peta'],
     ['13-lengkap-peta-besar.ejs', 'PD3 KV - Lengkap Peta Besar', 'Lengkap Peta Besar'],
+    ['14-lengkap-peta-atas.ejs', 'PD3 KV - Lengkap Peta Atas', 'Lengkap Peta Atas'],
   ],
   mingguan: [
     ['01-cover.ejs', 'PMG KV - Cover'],
