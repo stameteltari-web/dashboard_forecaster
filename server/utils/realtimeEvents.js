@@ -23,6 +23,7 @@ function dateKey(value) {
 /** Kunci tanggal/jam yang sama dengan yang dipakai form di client (hooks/useEditPresence). */
 function formKeyOf(type, row, key) {
   if (['harian', 'mingguan', 'bandara'].includes(type)) return dateKey(row ? row.tgl_id : key);
+  if (type === 'siaran-pers') return String(row ? row.id : key);
   if (!row) return null;
   if (type === 'flight') return `${dateKey(row.tgl_id)}_${row.jam_utc}`;
   if (type === 'lewotobi') return `${dateKey(row.tgl_id)}_${row.jam_mulai}`;
@@ -43,7 +44,8 @@ function publishProduct(req, { type, row, key, activity }) {
 // Route yang tidak lewat recordActivity: diberitahukan setelah respons berhasil.
 const ROUTE_TOPICS = [
   [/^\/api\/(taf-db|taf-validator\/send-gts)(\/|$)/, 'taf'],
-  [/^\/api\/(metar-db|metar-doc\/pdf)(\/|$)/, 'metar'],
+  [/^\/api\/(metar-db|metar-doc\/pdf|metar-validator\/send-gts|met-report\/(saved|send-wa))(\/|$)/, 'metar'],
+  [/^\/api\/(shift-swaps|schedules)(\/|$)/, 'jadwal'],
   [/^\/api\/(logbook|quicklinks)(\/|$)/, 'konten'],
   [/^\/api\/(dashboard-products|alarms\/settings|webhook\/callback|sosmed\/(send|status|resume|callback|finalize))(\/|$)/, 'produk'],
 ];

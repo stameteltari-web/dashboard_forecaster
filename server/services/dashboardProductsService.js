@@ -88,6 +88,10 @@ const DEFAULT_PRODUCT_SETTINGS = {
     sosmedEnabled: true, // hanya terbitan Cuaca Buruk (PD)
     ...LEWOTOBI_DEFAULTS,
   },
+  'siaran-pers': {
+    pdfTemplate: '', // PDF memakai templates/siaran-pers.ejs (tidak diedit dari admin)
+    sosmedEnabled: true,
+  },
 };
 
 // Alarm jam produk (services/alarmService.js). jam: WITA, kosong = nonaktif. menit: sebelum jam kirim/jam dokumen.

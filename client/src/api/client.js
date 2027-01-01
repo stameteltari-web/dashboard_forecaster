@@ -140,8 +140,8 @@ const api = {
   previewBandaraInfographic: (payload) => postJSON(`${API_BASE}/bandara/preview-infographic`, payload),
 
   // Sosmed (alur baru: preview infografis → Kirim). Payload n8n: produk, links, caption.
-  // recordId = id terbitan, hanya untuk Info Cuaca Lewotobi (banyak terbitan per tanggal).
-  publishSosmed: ({ type, tglId, recordId, groupId, theme }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, recordId: type === 'lewotobi' ? recordId : undefined, groupId: groupId || undefined, theme: theme || undefined }),
+  // recordId = id record, untuk produk yang bisa lebih dari satu per tanggal (Lewotobi, Siaran Pers).
+  publishSosmed: ({ type, tglId, recordId, groupId, theme }) => postJSON(`${API_BASE}/sosmed/publish`, { type, tglId, recordId: ['lewotobi', 'siaran-pers'].includes(type) ? recordId : undefined, groupId: groupId || undefined, theme: theme || undefined }),
   getSosmedCaptionKeys: () => fetchWithError(`${API_BASE}/sosmed/caption-keys`),
   previewSosmedCaption: ({ type, template }) => postJSON(`${API_BASE}/sosmed/caption-preview`, { type, template }),
 
@@ -157,7 +157,9 @@ const api = {
   uploadAlarmClip: (blob) => fetchWithError(`${API_BASE}/alarms/sound/file`, { method: 'PUT', headers: { 'Content-Type': 'audio/wav' }, body: blob }),
   getAlarmSettings: () => fetchWithError(`${API_BASE}/alarms/settings`),
   saveAlarmSettings: (settings) => fetchWithError(`${API_BASE}/alarms/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }),
-  getProductionStatus: () => fetchWithError(`${API_BASE}/dashboard/production-status`),
+  getProductionStatus: (view) => fetchWithError(`${API_BASE}/dashboard/production-status${view ? `?view=${view}` : ''}`),
+  getObserverSummary: () => fetchWithError(`${API_BASE}/dashboard/observer/summary`),
+  getObserverLog: (date) => fetchWithError(`${API_BASE}/dashboard/observer/log?date=${date}`),
   getArchive: (params = {}) => {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
     return fetchWithError(`${API_BASE}/dashboard/archive${qs ? `?${qs}` : ''}`);
@@ -188,7 +190,8 @@ const api = {
   },
 
   // QC
-  approveQC: (tglId, type) => postJSON(`${API_BASE}/qc/approve`, { tglId, type }),
+  // recordId wajib untuk siaran-pers (bisa beberapa per tanggal); diabaikan untuk produk lain.
+  approveQC: (tglId, type, recordId) => postJSON(`${API_BASE}/qc/approve`, { tglId, type, recordId }),
   updateQCStatus: (tglId, status, type) => postJSON(`${API_BASE}/qc/update`, { tglId, status, type }),
 
   // SOP
@@ -284,6 +287,7 @@ const api = {
 
   // Profile
   getProfile: () => fetchWithError(`${API_BASE}/profile`),
+  getMyActivity: (page = 1) => fetchWithError(`${API_BASE}/profile/activity?page=${page}`),
   updateProfile: (payload) => fetchWithError(`${API_BASE}/profile`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   uploadAvatar: (formData) => fetchWithError(`${API_BASE}/profile/avatar`, { method: 'POST', body: formData }),
   uploadProfileTtd: (formData) => fetchWithError(`${API_BASE}/profile/ttd`, { method: 'POST', body: formData }),
@@ -404,6 +408,16 @@ const api = {
   deleteLewotobi: (id) => fetchWithError(`${API_BASE}/lewotobi/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   downloadLewotobiPdf: (id) => getForFile(`${API_BASE}/lewotobi/${encodeURIComponent(id)}/pdf`, `Info_Cuaca_Lewotobi_${id}.pdf`),
 
+  // Siaran Pers
+  getSiaranPersOptions: () => fetchWithError(`${API_BASE}/siaran-pers/options`),
+  listSiaranPers: () => fetchWithError(`${API_BASE}/siaran-pers/list`),
+  getSiaranPers: (id) => fetchWithError(`${API_BASE}/siaran-pers/${encodeURIComponent(id)}`),
+  saveSiaranPers: (payload) => postJSON(`${API_BASE}/siaran-pers/save`, payload),
+  previewSiaranPers: (payload) => postForFile(`${API_BASE}/siaran-pers/preview`, payload, 'Siaran_Pers.pdf'),
+  previewSiaranPersInfographic: (payload) => postJSON(`${API_BASE}/siaran-pers/preview-infographic`, payload),
+  deleteSiaranPers: (id) => fetchWithError(`${API_BASE}/siaran-pers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  downloadSiaranPers: (id, format) => getForFile(`${API_BASE}/siaran-pers/${encodeURIComponent(id)}/${format}`, `Siaran_Pers_${id}.${format}`),
+
   // Aerodrome & Wind Shear Warning
   getAerodromeWarnings: (params = {}) => {
     const qs = new URLSearchParams();
@@ -474,6 +488,7 @@ const api = {
   // keepalive: laporan "selesai mengedit" tetap terkirim saat tab ditutup
   setEditing: (payload) => fetchWithError(`${API_BASE}/realtime/editing`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
   sendTafGts: (payload) => postJSON(`${API_BASE}/taf-validator/send-gts`, payload),
+  sendMetarGts: (payload) => postJSON(`${API_BASE}/metar-validator/send-gts`, payload),
   sendAerodromeGts: (id, force) => postJSON(`${API_BASE}/aerodrome/${id}/send-gts`, { force }),
   validateTaf: (payload) => postJSON(`${API_BASE}/taf-validator/validate`, payload),
   syncTafValidatorMetar: (icao = 'WATT') => postJSON(`${API_BASE}/taf-validator/sync-metar`, { icao }),
@@ -592,6 +607,34 @@ const api = {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items }),
+  }),
+
+  // CLIMAT. bulan: 'YYYY-MM'
+  getClimatOptions: () => fetchWithError(`${API_BASE}/climat/options`),
+  getClimat: (bulan) => fetchWithError(`${API_BASE}/climat/${bulan}`),
+  hitungClimat: (bulan, payload) => postJSON(`${API_BASE}/climat/${bulan}/hitung`, payload),
+  saveClimat: (bulan, payload) => fetchWithError(`${API_BASE}/climat/${bulan}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }),
+  unggahClimat: (bulan, files, versi) => {
+    const formData = new FormData();
+    formData.append('versi', String(versi));
+    files.forEach((f) => formData.append('files', f));
+    return fetchWithError(`${API_BASE}/climat/${bulan}/unggah`, { method: 'POST', body: formData });
+  },
+  getClimatNilai: (bulanKe) => fetchWithError(`${API_BASE}/climat/nilai?bulan=${bulanKe}`),
+  saveClimatNilai: (items) => fetchWithError(`${API_BASE}/climat/nilai`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  }),
+  getClimatPetugas: () => fetchWithError(`${API_BASE}/climat/petugas`),
+  saveClimatPetugas: (ids) => fetchWithError(`${API_BASE}/climat/petugas`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
   }),
 
   // Admin Database Webhooks (TAF & METAR)

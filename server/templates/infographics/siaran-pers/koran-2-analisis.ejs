@@ -1,0 +1,120 @@
+<%
+  /* Helper tampilan. Olahan data ada di server (computed.*, computeSiaranPers). */
+  var A = (typeof assets !== 'undefined' && assets) ? assets : {};
+  var C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  var K = C.layanan || {};
+  /* Ukuran huruf terbesar yang muat. items = teks; w, h = ruang px; cw = lebar rata-rata huruf (em); pad = tinggi tetap per item. */
+  function tinggi(items, size, o) {
+    var per = Math.max(4, Math.floor(o.w / (size * (o.cw || 0.52))));
+    return items.reduce(function (sum, t) {
+      var lines = 1, len = 0;
+      String(t || '').split(/\s+/).forEach(function (word) {
+        if (len && len + 1 + word.length > per) { lines += 1; len = word.length; } else len += (len ? 1 : 0) + word.length;
+      });
+      return sum + Math.max(o.minItem || 0, lines * size * (o.lh || 1.35) + (o.pad || 0));
+    }, 0) + (o.gap || 0) * Math.max(0, items.length - 1);
+  }
+  function muat(items, o) {
+    for (var s = o.max; s > o.min; s -= 0.5) if (tinggi(items, s, o) <= o.h) return s;
+    return o.min;
+  }
+  /* Poin { text, html } dipotong per kata bila pada ukuran terkecil pun tidak muat. */
+  function potong(points, o) {
+    var size = muat(points.map(function (p) { return p.text; }), o);
+    var out = points, cut = false;
+    while (out.length && tinggi(out.map(function (p) { return p.text; }), size, o) > o.h) {
+      cut = true;
+      var last = out[out.length - 1].text.split(' ');
+      out = out.slice(0, -1);
+      if (last.length > 12) {
+        var t = last.slice(0, Math.floor(last.length * 0.85)).join(' ').replace(/[,;.…\s]+$/, '') + '…';
+        out = out.concat([{ text: t, html: t.replace(/&/g, '&amp;').replace(/</g, '&lt;') }]);
+      }
+    }
+    return { size: size, points: out, cut: cut };
+  }
+%>
+<%
+  var U = (C.analisis_points || []).slice(), G = C.citra || [];
+  (C.bagian || []).forEach(function (b) { b.poin.forEach(function (p, i) { U.push({ text: (i ? '' : b.judul + ' ') + p.text, html: p.html, judul: i ? '' : b.judul }); }); });
+  if (U.length) {
+  var nama = (C.faktor || []).slice(0, 2).map(function (f) { return f.nama; }).join(' & ') || C.judul || C.analisis_judul;
+  var uk = muat([nama], { w: 920, h: 190, max: 84, min: 36, lh: 1.12, cw: 0.5 });
+  var hN = tinggi([nama], uk, { w: 920, lh: 1.12, cw: 0.5, pad: 44 });
+  var hG = G.length ? 400 : 0, hD = C.dampak ? tinggi([C.dampak], 26, { w: 900, lh: 1.3, cw: 0.48, pad: 60 }) : 0;
+  /* 2 kolom: tinggi tersedia dua kali, dikurangi cadangan untuk penyeimbangan kolom */
+  var ruang = 1214 - 50 - hN - hG - hD - 18 * (2 + (hG ? 1 : 0) + (hD ? 1 : 0));
+  var opsi = { w: 455, h: ruang * 2 - 120, max: 38, min: 18, lh: 1.3, gap: 10, cw: 0.465 };
+  var X = potong(U, opsi);
+  var sisa = ruang - tinggi(X.points.map(function (p) { return p.text; }), X.size, opsi) / 2 - 90;
+  if (hG) hG = Math.min(560, hG + Math.max(0, ruang - tinggi(X.points.map(function (p) { return p.text; }), X.size, opsi) / 2 - 70));
+%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@700;800;900&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+<style>
+  /* ===== SP Koran - Analisis — gaya koran (permintaan stasiun): font dan latar sengaja di luar key visual BMKG; logo & footer tetap. ===== */
+  :root { --tinta: #1D1B18; --judul: 'Playfair Display', Georgia, serif; --padat: 'Anton', Impact, 'Arial Narrow', sans-serif; --isi: 'Tinos', 'Times New Roman', Times, serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { position: relative; font-family: var(--isi); color: var(--tinta); }
+  .hal { position: absolute; z-index: 2; top: 44px; left: 52px; right: 52px; bottom: 92px; display: flex; flex-direction: column; gap: 18px; }
+  .ganda { border-top: 7px solid var(--tinta); border-bottom: 2px solid var(--tinta); height: 13px; flex: none; }
+  .kepala { display: grid; grid-template-columns: 1fr 1.15fr 1.25fr; align-items: center; text-align: center; border-bottom: 2px solid var(--tinta); font: 400 22px/1.2 var(--isi); letter-spacing: .5px; flex: none; }
+  .kepala b { background: var(--tinta); color: #F3EFE6; padding: 13px 8px; font-weight: 400; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .besar { font-family: var(--padat); font-weight: 400; text-transform: uppercase; text-align: center; line-height: 1.12; letter-spacing: 1px; flex: none; }
+  .kol p { line-height: 1.3; text-align: justify; overflow-wrap: anywhere; } .kol p + p { margin-top: 10px; }
+  .foto { border: 4px solid var(--tinta); overflow: hidden; background: #CFCBC2; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15); }
+  .footer { position: absolute; z-index: 3; left: 52px; right: 52px; bottom: 0; height: 78px; display: flex; align-items: center; justify-content: center; gap: 18px; font: 600 23px 'Poppins', 'Segoe UI', Arial, sans-serif; white-space: nowrap; }
+  .footer::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: var(--tinta); }
+  .footer .item { display: flex; align-items: center; gap: 8px; } .footer .sep { width: 2px; height: 30px; background: currentColor; } .footer svg { width: 26px; height: 26px; flex: none; }
+  .bingkai { border: 4px solid var(--tinta); padding: 18px 24px; }
+  .dua { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 18px; }
+  .foto { position: relative; } .foto span { position: absolute; left: 0; bottom: 0; background: var(--tinta); color: #F3EFE6; padding: 6px 14px; font-size: 18px; max-width: 100%; }
+  .alir { columns: 2; column-gap: 44px; column-rule: 2px solid var(--tinta); column-fill: balance; } .alir h3 { font: 400 1.15em/1.2 var(--padat); text-transform: uppercase; margin: 12px 0 6px; break-after: avoid; } .alir p { orphans: 2; widows: 2; }
+</style>
+<style id="style-background">
+  .background { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(circle at 20% 15%, #F7F4EC 0, transparent 45%), radial-gradient(circle at 85% 70%, #F5F1E7 0, transparent 50%), linear-gradient(135deg, #EDE8DC, #E4DED0); }
+  .background svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+  <div class="background"><svg viewBox="0 0 1080 1350">
+    <filter id="kertas"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .25  0 0 0 0 .22  0 0 0 0 .18  0 0 0 .16 0"/></filter>
+    <rect width="1080" height="1350" filter="url(#kertas)"/>
+    <g fill="none" stroke="#fff" stroke-width="5" opacity=".38"><path d="M-20 330 L420 300 L1100 372"/><path d="M420 -10 L448 660 L398 1360"/><path d="M-20 942 L640 902 L1100 962"/></g>
+    <g fill="none" stroke="#B9B1A0" stroke-width="2" opacity=".5"><path d="M-20 334 L420 304 L1100 376"/><path d="M424 -10 L452 660 L402 1360"/><path d="M-20 946 L640 906 L1100 966"/></g>
+  </svg></div>
+  <div class="hal">
+    <div class="kepala"><span><%= C.jenis %></span><b><%= C.analisis_judul %></b><span><%= C.periode_label %></span></div>
+    <div class="bingkai besar" style="font-size:<%= uk %>px"><%= nama %></div>
+    <% if (G.length) { %><div class="dua" style="height:<%= hG %>px"><% G.forEach(function (g) { %><div class="foto"><img src="<%= g.src %>" alt="" /><% if (g.judul) { %><span><%= g.judul %></span><% } %></div><% }) %></div><% } %>
+    <div class="kol alir" style="font-size:<%= X.size %>px"><% X.points.forEach(function (p) { %><% if (p.judul) { %><h3><%= p.judul %></h3><% } %><p><%- p.html %></p><% }) %></div>
+    <% if (!hG && sisa > 200) { %><div class="foto" style="flex:1"><svg viewBox="0 0 976 240" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <rect width="976" height="240" fill="#8F8B83"/><path d="M0 0h976v92C820 130 690 60 520 104S180 60 0 118z" fill="#3A3733"/><path d="M0 60c130 60 260-10 410 44s330-40 566 20v36C760 120 620 190 420 142S120 170 0 140z" fill="#5B5750"/>
+  <g stroke="#E9E5DB" stroke-width="2.5" opacity=".65"><path d="M60 120l-26 70M140 130l-26 70M220 120l-26 70M300 140l-26 70M380 130l-26 70M460 140l-26 70M620 130l-26 70M700 140l-26 70M780 130l-26 70M860 140l-26 70M940 130l-26 70"/></g>
+  <path d="M560 84 512 150h34l-22 62 72-86h-38l28-42z" fill="#F7F4EC"/><path d="M0 240c60-44 130-20 190-34s90-30 160-10 120 22 190 8 130-28 200-6 150 2 236 42z" fill="#1D1B18"/>
+</svg></div><% } %>
+    <% if (C.dampak) { %><div style="margin-top:auto; border:3px double var(--tinta); border-width:8px 0; padding:14px 10px; text-align:center; font-size:26px; line-height:1.3"><b>POTENSI DAMPAK:</b> <%= C.dampak %></div><% } %>
+  </div>
+  <div class="footer">
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.500 6.500 4.500 10S15 19 12 22M12 2C9 5 7.500 8.500 7.500 12S9 19 12 22"/></svg>www.bmkg.go.id</span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3v12a3.500 3.500 0 1 1-3.500-3.500M13 3c.5 2.500 2.500 4.500 5 4.800"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.500v5l4.500-2.500z" fill="currentColor"/></svg>
+      @InfoBMKGEltari
+    </span>
+    <span class="sep"></span>
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.200a4 4 0 1 0 0 5.600"/></svg>Humas Stamet Eltari</span>
+  </div>
+</body>
+</html>
+<% } %>

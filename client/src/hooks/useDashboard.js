@@ -69,7 +69,7 @@ export function useDashboard() {
     setConfirmModal({ isOpen: false, row: null });
     setLoading(true);
     try {
-      await api.approveQC(row.tglId, row.type);
+      await api.approveQC(row.tglId, row.type, row.recordId);
       showToast(`${row.type.toUpperCase()} approved successfully!`, 'success');
       await refreshData();
     } catch (e) {

@@ -39,7 +39,7 @@ export default function LoginPage() {
             <i className="fas fa-user-shield text-2xl text-[#1A499A]"></i>
           </div>
           <h2 className="text-2xl font-black text-[#182168] tracking-tighter uppercase">Admin Panel</h2>
-          <p className="text-xs text-slate-500 mt-1 font-medium">Portal Forecaster BMKG El Tari</p>
+          <p className="text-xs text-slate-500 mt-1 font-medium">Portal Operasional BMKG El Tari</p>
         </div>
 
         {error && (

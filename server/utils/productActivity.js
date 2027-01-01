@@ -121,11 +121,11 @@ async function recordActivity(req, opts) {
 }
 
 /** Status QC saat ini untuk tabel bertanggal (dipakai sebelum QC diubah). */
-async function currentQcStatus(type, tglId) {
+async function currentQcStatus(type, tglId, keyCol = 'tgl_id') {
   try {
     const table = TABLE_MAP[type];
     if (!table) return null;
-    const { rows } = await pool.query(`SELECT status_qc FROM ${table} WHERE tgl_id = $1`, [tglId]);
+    const { rows } = await pool.query(`SELECT status_qc FROM ${table} WHERE ${keyCol === 'id' ? 'id' : 'tgl_id'} = $1`, [tglId]);
     return rows[0]?.status_qc || null;
   } catch {
     return null;

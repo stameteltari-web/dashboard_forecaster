@@ -1,6 +1,6 @@
 /**
  * Kirim buletin ke GTS lewat webhook n8n. URL dari tabel webhooks (Admin → Webhook Umum): nama memuat "GTS".
- * Bila nama juga memuat "TAF" atau "AERODROME", webhook itu hanya dipakai untuk produk tersebut.
+ * Bila nama juga memuat "TAF", "METAR", atau "AERODROME", webhook itu hanya dipakai untuk produk tersebut.
  * Balasan yang diharapkan: { "status": "success" | "error", "message": "..." }.
  */
 const axios = require('axios');
@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 
 const TIMEOUT_MS = 60000;
-const PRODUCT_WORD = { taf: /\btaf\b/i, aerodrome: /aerodrome/i };
+const PRODUCT_WORD = { taf: /\btaf\b/i, metar: /\bmetar\b/i, aerodrome: /aerodrome/i };
 const inflight = new Set();
 
 async function getWebhookUrl(produk) {

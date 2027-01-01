@@ -1,5 +1,5 @@
 /**
- * METAR Validator — hanya memeriksa sandi; tidak menyimpan apa pun.
+ * METAR Validator — memeriksa sandi tanpa menyimpan; POST /send-gts mengirim buletinnya ke GTS lewat webhook n8n.
  * Laporan sebelumnya diambil dari Data METAR (hanya WATT).
  */
 const router = require('express').Router();
@@ -8,6 +8,7 @@ const requireAuth = require('../middleware/requireAuth');
 const { metarRelation } = require('../services/metarVersions');
 const { handleRouteError } = require('../utils/security');
 const { validateMetar, applyMetarContext } = require('../utils/metarValidator');
+const { sendBulletin, respondGtsError, httpError } = require('../services/gtsService');
 
 const MAX_LEN = 2000;
 const HOUR = 3600000;
@@ -61,6 +62,34 @@ router.post('/validate', requireAuth, async (req, res) => {
     });
   } catch (err) {
     handleRouteError(res, err, 'Gagal memvalidasi METAR');
+  }
+});
+
+// POST /api/metar-validator/send-gts — { sandi, bbb, allowErrors, force }
+// Buletin dirangkai ulang di server dari hasil validasi, bukan dari teks buletin kiriman browser.
+router.post('/send-gts', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const sandi = typeof b.sandi === 'string' ? b.sandi : '';
+    if (sandi.length > MAX_LEN) throw httpError(400, `Sandi terlalu panjang (maks. ${MAX_LEN} karakter).`);
+    const bbb = String(b.bbb || '').toUpperCase();
+    if (bbb && !/^(CC|RR)[A-X]$/.test(bbb)) throw httpError(400, 'Kelompok BBB tidak valid.');
+    const nowMs = Date.now();
+    const r = validateMetar(sandi, { nowMs, refMs: nowMs });
+    if (!r.bulletin) throw httpError(400, 'Sandi belum lengkap: heading buletin tidak bisa dibuat.');
+    const P = r.parsed;
+    if (P.obsMs > nowMs + SLOT) throw httpError(400, 'Jam pengamatan pada sandi masih lebih dari 30 menit lagi.');
+    if (P.obsMs < nowMs - 24 * HOUR) throw httpError(400, 'Jam pengamatan pada sandi sudah lebih dari 24 jam yang lalu.');
+    if (r.summary.error > 0 && b.allowErrors !== true) {
+      throw httpError(409, `Masih ada ${r.summary.error} galat pada sandi.`, { code: 'ADA_GALAT' });
+    }
+    const buletin = `${r.bulletin.ttaaii} ${P.icao} ${r.bulletin.time}${bbb ? ` ${bbb}` : ''}\n${r.normalized}`;
+    res.json(await sendBulletin(req, {
+      action: 'metar.gts_send', produk: 'metar', jenis: `${P.jenis}${P.cor ? ' COR' : ''}`,
+      icao: P.icao, buletin, detail: { galat: r.summary.error }, force: b.force === true,
+    }));
+  } catch (err) {
+    if (!respondGtsError(res, err)) handleRouteError(res, err, 'Gagal mengirim METAR ke GTS');
   }
 });
 

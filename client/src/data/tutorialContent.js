@@ -20,25 +20,33 @@ export const TUTORIAL_GROUPS = [
       {
         id: 'login',
         judul: 'Login dan profil',
-        ringkas: 'Masuk, ganti password, unggah TTD, dan mode gelap',
+        ringkas: 'Masuk, pilih dashboard, unggah TTD, dan ganti password',
         untuk: 'Masuk ke portal dan melengkapi data diri yang dipakai di dokumen.',
         siapkan: 'Akun dan password dari admin.',
         langkah: [
           {
             judul: 'Buka halaman login',
-            isi: ['Klik [[Login Forecaster]] di sidebar atau di Dashboard. Di HP, buka sidebar dengan tombol ☰ di kiri atas.'],
+            isi: ['Klik [[Login Petugas]] di sidebar atau di Dashboard. Di HP, buka sidebar dengan tombol ☰ di kiri atas.'],
           },
           {
             judul: 'Pilih nama, isi password',
-            isi: ['Pilih nama Anda di **Pilih Nama Forecaster / Observer**, isi password, lalu klik [[Masuk sebagai Forecaster]].'],
+            isi: ['Pilih nama Anda di **Pilih Nama Petugas**, isi password, lalu klik [[Masuk]].'],
             gambar: 'login',
+          },
+          {
+            judul: 'Pilih dashboard',
+            isi: [
+              '**Observer** berisi METAR, Met Report, Metar Document, dan ME.45. **Forecaster** berisi Harian, Mingguan, Bandara, TAF, Flight Document, dan WXREV.',
+              'Pilihan tersimpan sampai Anda logout. Untuk menggantinya, klik [[Observer]] atau [[Forecaster]] di judul Papan Produksi atau di menu nama Anda.',
+            ],
+            catatan: { tone: 'info', teks: 'Alarm produk forecaster tidak berbunyi di dashboard Observer. Semua halaman tetap bisa dibuka dari kedua dashboard.' },
           },
           {
             judul: 'Lengkapi profil',
             isi: [
-              'Klik nama Anda di kanan atas, lalu [[Profil Saya]].',
-              'Isi NIP dan unggah gambar tanda tangan (PNG transparan, maks. 2 MB). Keduanya dipakai di dokumen. Klik [[Simpan Perubahan]].',
-              'Password diganti di halaman yang sama, minimal 6 karakter.',
+              'Klik nama Anda di kanan atas, lalu [[Profil Saya]] dan tab [[Pengaturan]].',
+              'Isi NIP dan unggah gambar tanda tangan (PNG transparan, maks. 2 MB). Keduanya dipakai di dokumen. NIP disimpan dengan [[Simpan profil]]; gambar langsung tersimpan saat diunggah.',
+              'Password diganti di tab yang sama, minimal 6 karakter.',
             ],
           },
           {
@@ -48,14 +56,86 @@ export const TUTORIAL_GROUPS = [
         ],
         masalah: [
           { t: 'Nama saya tidak ada di daftar', j: 'Minta admin membuatkan akun atau memeriksa role akun Anda.' },
-          { t: 'Lupa password', j: 'Minta admin mengganti password akun Anda. Setelah masuk, ganti sendiri di Profil Saya.' },
+          { t: 'Lupa password', j: 'Minta admin mengganti password akun Anda. Setelah masuk, ganti sendiri di Profil Saya, tab Pengaturan.' },
           { t: 'Login ditolak terus setelah beberapa kali salah', j: 'Percobaan login dibatasi. Tunggu sekitar 15 menit, lalu coba lagi.' },
           { t: 'Tiba-tiba diminta login lagi', j: 'Sesi login berlaku 24 jam. Isi username dan password di jendela yang muncul; isian form tidak hilang.' },
         ],
       },
       {
+        id: 'profil',
+        judul: 'Jadwal, tukar dinas, dan performa',
+        ringkas: 'Isi halaman Profil Saya',
+        path: '/profile',
+        untuk: 'Melihat dinas berikutnya, mengajukan tukar dinas, dan memeriksa performa sendiri.',
+        siapkan: 'Jadwal bulan itu sudah diterbitkan admin.',
+        langkah: [
+          {
+            judul: 'Lihat jadwal',
+            isi: ['Buka [[Profil Saya]] dari menu nama Anda, lalu tab [[Jadwal Dinas]]. [[PDF jadwal stasiun]] mengunduh jadwal semua petugas.'],
+          },
+          {
+            judul: 'Ajukan tukar dinas',
+            isi: [
+              'Klik tanggal dinas Anda yang akan datang, atau buka tab [[Tukar Dinas]].',
+              'Isi tanggal dinas rekan, pilih rekannya, lalu kirim. Rekan menyetujui dulu, kemudian admin. Jadwal baru berubah setelah admin menyetujui.',
+            ],
+          },
+          {
+            judul: 'Jawab permintaan rekan',
+            isi: ['Angka di menu nama Anda berarti ada permintaan yang menunggu. Klik [[Setujui]] atau [[Tolak]] di tab [[Tukar Dinas]].'],
+          },
+          {
+            judul: 'Periksa performa dan aktivitas',
+            isi: [
+              'Tab [[Performa]] berisi skor TAF dan METAR atas nama Anda per bulan. METAR menjadi atas nama Anda setelah Metar Document diunduh, lihat ((metar-doc)).',
+              'Tab [[Aktivitas]] berisi catatan aksi akun Anda. Bila ada login yang bukan Anda lakukan, ganti password dan beri tahu admin.',
+            ],
+          },
+        ],
+        masalah: [
+          { t: 'Jadwal tertulis belum diterbitkan', j: 'Admin belum menerbitkan jadwal bulan itu.' },
+          { t: 'Pengajuan ingin dibatalkan', j: 'Klik [[Batalkan]] di Riwayat pengajuan selama admin belum memutuskan.' },
+        ],
+      },
+      {
+        id: 'dashboard-observer',
+        judul: 'Dashboard Observer',
+        ringkas: 'METAR, Met Report, log laporan, dan rekap dinas',
+        path: '/',
+        untuk: 'Melihat laporan yang belum dibuat atau perlu dikoreksi selama dinas.',
+        siapkan: 'Dashboard **Observer** sudah dipilih.',
+        langkah: [
+          {
+            judul: 'Baca kotak jam di Papan Produksi',
+            isi: [
+              'Satu kotak mewakili satu laporan 30 menit, atau satu jam untuk ME.45. Hijau berarti sudah ada, merah ada galat, dan kotak kosong bergaris merah berarti belum ada.',
+              'Met Report dihitung dari 21.00 UTC sampai akhir jam operasional. Laporan dianggap belum dibuat 15 menit setelah jamnya.',
+            ],
+          },
+          {
+            judul: 'Klik tombol di baris itu',
+            isi: ['[[Buat Met Report 06.00]] langsung membuka Met Report Teks untuk jam tersebut. Tombol ⋯ berisi halaman lain yang terkait.'],
+          },
+          {
+            judul: 'Periksa Log laporan',
+            isi: [
+              'Setiap baris berisi sandi, hasil validasi, observer, dan status Met Report pada jam itu. Tanggalnya dalam **UTC**.',
+              'Pilih [[Perlu tindakan]] untuk melihat yang bergalat atau yang laporannya belum dibuat.',
+            ],
+          },
+          {
+            judul: 'Di akhir dinas, buat Metar Document',
+            isi: ['Klik [[Buat Metar Document]] di **Rekap dinas saya**. Rentang jamnya sudah terisi sesuai shift Anda. Lanjutkan di ((metar-doc)).'],
+          },
+        ],
+        masalah: [
+          { t: 'Rekap dinas saya kosong', j: 'Tidak ada dinas hari ini di jadwal yang diterbitkan, atau shift terakhir sudah lewat lebih dari 12 jam.' },
+          { t: 'ME.45 tertulis belum diambil', j: 'Buka GenME45 sekali untuk mengambil data synop hari itu.' },
+        ],
+      },
+      {
         id: 'dashboard',
-        judul: 'Dashboard',
+        judul: 'Dashboard Forecaster',
         ringkas: 'Papan Produksi, Arsip, Tools, Logbook, dan SOP',
         path: '/',
         untuk: 'Melihat produk yang perlu dikerjakan sekarang dan membuka kembali dokumen yang sudah dibuat.',
@@ -486,9 +566,9 @@ export const TUTORIAL_GROUPS = [
       {
         id: 'metar-validator',
         judul: 'METAR Validator',
-        ringkas: 'Periksa sandi METAR/SPECI sebelum dikirim',
+        ringkas: 'Periksa sandi METAR/SPECI, lalu kirim ke GTS',
         path: '/metar-validator',
-        untuk: 'Memeriksa sandi METAR/SPECI menurut Perdeputi BMKG No. 1/2017.',
+        untuk: 'Memeriksa sandi METAR/SPECI menurut Perdeputi BMKG No. 1/2017, lalu mengirimnya ke GTS.',
         langkah: [
           {
             judul: 'Tempel atau ketik sandi',
@@ -499,8 +579,9 @@ export const TUTORIAL_GROUPS = [
             isi: ['Merah berarti galat dan kuning berarti perlu dinilai observer. Kartu **Pembanding** menunjukkan perubahan yang memenuhi kriteria SPECI.'],
           },
           {
-            judul: 'Salin sandinya',
-            isi: ['Klik [[Salin METAR]] atau [[Salin Buletin]], lalu kirim lewat aplikasi resmi.'],
+            judul: 'Kirim ke GTS',
+            isi: ['Heading buletin dibuat otomatis, mis. `SAID33 WATT 310500`. Periksa **Kelompok BBB**: COR pertama memakai CCA, koreksi berikutnya CCB.', 'Klik [[Kirim ke GTS]], periksa buletinnya, lalu konfirmasi. Untuk mengirim lewat BMKGsatu, klik [[Salin METAR]] atau [[Salin Buletin]].'],
+            gambar: 'hasilGts',
             catatan: { tone: 'info', teks: 'METAR tidak perlu disimpan ke Data METAR. Laporan yang sudah terkirim masuk sendiri dari GTS.' },
           },
         ],
@@ -782,6 +863,102 @@ export const TUTORIAL_GROUPS = [
         ],
         masalah: [
           { t: 'Prakicu tidak bisa diubah', j: 'Curah hujan tanggal itu sudah diisi. Perubahan hanya bisa dilakukan admin atau Ketua Tim Forecaster.' },
+        ],
+      },
+      {
+        id: 'siaran-pers',
+        judul: 'Siaran Pers',
+        ringkas: 'Dokumen dan infografis siaran pers dari satu isian',
+        path: '/siaran-pers',
+        untuk: 'Membuat siaran pers potensi cuaca ekstrem. Satu tanggal bisa berisi beberapa siaran pers.',
+        siapkan: 'Nomor surat, serta foto dan citra bila ingin dipakai di infografis.',
+        hasil: 'PDF dan DOCX untuk surat, serta infografis biru, putih, dan koran.',
+        langkah: [
+          {
+            judul: 'Mulai Kerja, lalu isi identitas',
+            isi: [
+              'Isi tanggal surat, judul, masa berlaku, dan nomor urut surat. Nomor boleh kosong dulu.',
+              'Pilih tanda tangan: [[TTE e-office]], [[TTD + cap]], atau [[Dikosongkan]].',
+              'Untuk memakai siaran pers lama, klik [[Salin]] di daftar **Siaran Pers Terakhir**. Nomor dan gambarnya tidak ikut.',
+            ],
+          },
+          {
+            judul: 'Tulis analisis',
+            isi: ['Satu poin menjadi satu paragraf. Faktor untuk infografis terisi dari istilah di teks, misalnya shear line atau Gelombang Kelvin, dan bisa diubah.'],
+          },
+          {
+            judul: 'Tentukan peringatan dini',
+            isi: [
+              'Klik tingkat hujan, lalu klik kab/kota atau nama pulaunya. Klik lagi untuk melepas.',
+              'Kalimat dokumen dan warna peta mengikuti pilihan ini. [[Edit kalimat]] dipakai bila kalimatnya perlu diubah sendiri.',
+            ],
+          },
+          {
+            judul: 'Lengkapi bagian lain',
+            isi: [
+              'Tambahkan bagian seperti [[Gelombang Tinggi]] bila perlu.',
+              'Periksa himbauan. Teks singkat di bawahnya dipakai di infografis.',
+              'Unggah foto cover dan citra bila ada.',
+            ],
+          },
+          {
+            judul: 'Preview, lalu simpan',
+            isi: ['Periksa [[Preview PDF]] dan [[Preview Infografis]], lalu klik [[Simpan]]. PDF dan DOCX diunduh dari daftar **Siaran Pers Terakhir**.'],
+          },
+          {
+            judul: 'QC dan kirim',
+            isi: ['Beri QC PASS dari Arsip di Dashboard, lalu kirim infografisnya ke sosmed. Lihat ((qc-sosmed)).'],
+            catatan: { tone: 'warning', teks: 'Menyimpan ulang mengembalikan status menjadi NEED QC dan Belum Terkirim.' },
+          },
+        ],
+        masalah: [
+          { t: 'Di dokumen tertulis ${ttd}', j: 'Itu penanda letak tanda tangan elektronik untuk e-office. Pilih [[TTD + cap]] bila tidak memakai TTE.' },
+          { t: 'Gambar hilang setelah halaman dimuat ulang', j: 'Draf tidak menyimpan gambar yang belum disimpan ke server. Unggah lagi.' },
+        ],
+      },
+      {
+        id: 'climat',
+        judul: 'CLIMAT',
+        ringkas: 'Sandi iklim bulanan dari data BMKGSoft',
+        path: '/climat',
+        untuk: 'Membuat sandi CLIMAT bulan yang baru selesai. Diisi petugas yang dipilih admin; akun lain bisa membaca dan menyalin.',
+        siapkan: 'Ekspor Form Sinop dari BMKGSoft, dari sehari sebelum sampai sehari sesudah bulan laporan, tanpa menghilangkan kolom.',
+        hasil: 'Sandi siap salin. Batas kirim tanggal 4 bulan berikutnya, 11.00 WITA.',
+        langkah: [
+          {
+            judul: 'Unggah data',
+            isi: [
+              'Pilih bulannya, lalu klik [[Unggah CSV/Excel]]. Beberapa berkas bisa dipilih sekaligus, dan datanya langsung tersimpan.',
+              'Pastikan ketiga kotak kelengkapan bercentang hijau.',
+            ],
+          },
+          {
+            judul: 'Selesaikan yang perlu dicek',
+            isi: [
+              'Kartu **Perlu dicek** berisi data yang hilang, nilai janggal, dan hari guntur yang belum pasti. Untuk guntur, pilih [[Hitung]] atau [[Abaikan]].',
+              'Nilai per tanggal diperbaiki di tab [[Data Harian]], nilai bulanan di kolom **Dipakai**. Sel kuning berarti sudah dikoreksi.',
+            ],
+            tabel: {
+              kepala: ['Isi sel', 'Artinya'],
+              baris: [
+                ['Angka', 'Mengganti hasil hitungan'],
+                ['`/`', 'Tidak ada data'],
+                ['Kosong', 'Kembali ke hasil hitungan'],
+              ],
+            },
+          },
+          {
+            judul: 'Simpan dan salin',
+            isi: ['Klik [[Simpan Laporan]], lalu [[Salin Sandi]] atau [[Salin + Heading]]. Portal tidak mengirim CLIMAT ke GTS.'],
+          },
+          {
+            judul: 'Lengkapi data normal',
+            isi: ['Di tab [[Data Normal]], isi nilai tahun-tahun sebelumnya dan pilih periodenya. Seksi 2 dan persen matahari baru ditulis setelah terisi minimal 10 tahun, dan golongan hujan (Rd) setelah 30 tahun.'],
+          },
+        ],
+        masalah: [
+          { t: 'Tertulis Hanya baca', j: 'Akun Anda belum dipilih. Admin memilihnya di CLIMAT, tab **Petugas**.' },
+          { t: 'Berkas ditolak karena kolom tidak ada', j: 'Unduh ulang dari BMKGSoft tanpa menghilangkan parameter.' },
         ],
       },
     ],

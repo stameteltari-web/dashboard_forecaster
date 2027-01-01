@@ -22,7 +22,7 @@ export default function ForecasterLoginPage() {
         const list = await api.getForecasterAccounts();
         setAccounts(Array.isArray(list) ? list : []);
       } catch (err) {
-        setError('Gagal memuat daftar akun forecaster.');
+        setError('Gagal memuat daftar akun petugas.');
       } finally {
         setLoadingAccounts(false);
       }
@@ -33,7 +33,7 @@ export default function ForecasterLoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!username) {
-      setError('Silakan pilih nama forecaster/observer terlebih dahulu.');
+      setError('Silakan pilih nama petugas terlebih dahulu.');
       return;
     }
     setError('');
@@ -59,8 +59,8 @@ export default function ForecasterLoginPage() {
           <div className="w-16 h-16 bg-[#8DC341]/10 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-[#8DC341]/30 shadow-sm">
             <i className="fas fa-cloud-sun text-2xl text-[#1A499A]"></i>
           </div>
-          <h2 className="text-2xl font-black text-[#182168] tracking-tighter uppercase">Login Forecaster</h2>
-          <p className="text-xs text-slate-500 mt-1 font-medium">Portal Forecaster BMKG El Tari — Observer & Prakirawan</p>
+          <h2 className="text-2xl font-black text-[#182168] tracking-tighter uppercase">Login Petugas</h2>
+          <p className="text-xs text-slate-500 mt-1 font-medium">Portal Operasional BMKG El Tari</p>
         </div>
 
         {error && (
@@ -74,7 +74,7 @@ export default function ForecasterLoginPage() {
         <form onSubmit={handleSubmit} className="space-y-5 relative z-10">
           <div>
             <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 pl-1">
-              Pilih Nama Forecaster / Observer
+              Pilih Nama Petugas
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -89,10 +89,10 @@ export default function ForecasterLoginPage() {
               >
                 <option value="">
                   {loadingAccounts
-                    ? 'Memuat daftar forecaster...'
+                    ? 'Memuat daftar petugas...'
                     : accounts.length === 0
-                      ? 'Belum ada akun forecaster'
-                      : '-- Pilih Forecaster / Observer --'}
+                      ? 'Belum ada akun petugas'
+                      : '-- Pilih Petugas --'}
                 </option>
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.username}>
@@ -134,7 +134,7 @@ export default function ForecasterLoginPage() {
               </span>
             ) : (
               <span className="flex items-center justify-center gap-2">
-                <i className="fas fa-cloud-sun" /> Masuk sebagai Forecaster <i className="fas fa-arrow-right transition-transform group-hover:translate-x-1" />
+                <i className="fas fa-cloud-sun" /> Masuk <i className="fas fa-arrow-right transition-transform group-hover:translate-x-1" />
               </span>
             )}
           </button>

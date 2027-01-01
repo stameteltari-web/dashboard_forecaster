@@ -9,6 +9,8 @@ const path = require('path');
 const INFOGRAPHIC_CONTACT = require('../config/infographicContact');
 const { INTENSITAS: LEWOTOBI_INTENSITAS } = require('../config/lewotobi');
 const { buildLewotobiMap } = require('./lewotobiMapSvg');
+const { TINGKAT: SIARAN_TINGKAT, LAYANAN: SIARAN_LAYANAN } = require('../config/siaranPers');
+const { htmlToLines, plainText, periodeLabel, tanggalPanjang } = require('./siaranPersText');
 const {
   parsePgOrJsonArray,
   cleanNarrativeLine,
@@ -836,6 +838,121 @@ function computeLewotobi(data) {
   };
 }
 
+const SIARAN_IMAGE_DIR = path.join(__dirname, '..', 'uploads', 'siaran-pers');
+
+/** Gambar unggahan Siaran Pers → data URI. Data URL (preview sebelum disimpan) dipakai langsung. */
+function loadSiaranImage(src) {
+  const value = String(src || '');
+  if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
+  const name = /^\/uploads\/siaran-pers\/([\w-]+\.(png|jpg))$/.exec(value);
+  if (!name) return '';
+  try {
+    return `data:image/${name[2] === 'png' ? 'png' : 'jpeg'};base64,${fs.readFileSync(path.join(SIARAN_IMAGE_DIR, name[1])).toString('base64')}`;
+  } catch {
+    return '';
+  }
+}
+
+const escapeHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Poin editor → { text, html }; html sudah di-escape dan hanya memuat <b>. */
+function siaranPoint(html) {
+  const lines = htmlToLines(html);
+  return {
+    text: plainText(html),
+    html: lines.map((runs) => runs.map((x) => (x.b ? `<b>${escapeHtml(x.t)}</b>` : escapeHtml(x.t))).join('')).join(' '),
+  };
+}
+
+const KATA_KECIL = new Set(['di', 'ke', 'dan', 'dari', 'untuk', 'hingga', 'sampai', 'pada', 'dengan', 'serta', 'atau']);
+const SINGKATAN = new Set(['NTT', 'BMKG', 'MJO', 'TTS', 'TTU', 'BPBD']);
+function siaranTitleCase(value) {
+  return String(value || '').split(/\s+/).filter(Boolean).map((w) => {
+    if (SINGKATAN.has(w.toUpperCase())) return w.toUpperCase();
+    const l = w.toLowerCase();
+    return KATA_KECIL.has(l) ? l : l.replace(/(^|[-/("])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  }).join(' ');
+}
+
+/** Kalimat-kalimat awal sampai ± max karakter; kalimat pertama selalu utuh. */
+function kalimatAwal(text, max) {
+  let out = '';
+  for (const kalimat of String(text || '').split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    if (out && out.length + kalimat.length > max) break;
+    out += (out ? ' ' : '') + kalimat;
+  }
+  return out;
+}
+
+/** Olahan slide Siaran Pers (satu record). */
+function computeSiaranPers(data) {
+  const isi = parseJsonObject(data.isi_json);
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const iso = (v) => { const d = parseDateSafe(v); return d ? toIsoDate(d) : ''; };
+  const wilayah = isi.wilayah && typeof isi.wilayah === 'object' ? isi.wilayah : {};
+  const tingkat = [...SIARAN_TINGKAT].reverse().map((t) => {
+    const names = NTT_KABUPATEN.filter((k) => wilayah[k] === t.id);
+    const short = names.map((k) => SHORT_NAMES[k] || k);
+    const semua = names.length === NTT_KABUPATEN.length;
+    return {
+      ...t, wilayah: short, jumlah: names.length, semua, text: semua ? 'Seluruh Kabupaten dan Kota di Wilayah NTT' : joinIndo(short),
+    };
+  }).filter((t) => t.jumlah);
+  const jumlahWilayah = tingkat.reduce((n, t) => n + t.jumlah, 0);
+  const skala = ['', 'Sedang', 'Lebat', 'Sangat Lebat', 'Ekstrem'];
+  const intensitas = tingkat.length
+    ? `${skala[Math.min(...tingkat.map((t) => t.dari))]} – ${skala[Math.max(...tingkat.map((t) => t.sampai))]}` : '';
+  const penyerta = [isi.petir && 'petir/kilat', isi.angin && 'angin kencang'].filter(Boolean).join(' dan ');
+
+  let geo = null;
+  try { geo = require('./nttMapSvg').getNttMapGeometry(); } catch { geo = null; }
+  const warnaOf = (id) => SIARAN_TINGKAT.find((t) => t.id === wilayah[id])?.warna || '';
+
+  const analisis = arr(isi.analisis).map(siaranPoint).filter((x) => x.text);
+  const mulai = iso(data.periode_mulai);
+  const akhir = iso(data.periode_akhir);
+  return {
+    jenis: data.jenis || 'SIARAN PERS',
+    judul: data.judul || '',
+    judul_title: siaranTitleCase(data.judul),
+    wilayah_title: siaranTitleCase(isi.wilayahJudul),
+    nomor: data.nomor || '',
+    tgl_label: tanggalPanjang(iso(data.tgl_id)),
+    periode_label: periodeLabel(mulai, akhir),
+    analisis_judul: isi.analisisJudul || 'Analisis',
+    analisis_points: analisis,
+    analisis_list: analisis.map((x) => x.text),
+    pembuka: kalimatAwal(analisis[0]?.text, 260),
+    faktor: arr(isi.faktor),
+    dampak: isi.dampak || '',
+    pd_judul: isi.pdJudul || 'Peringatan Dini',
+    pd_manual: Boolean(isi.pdManual),
+    pd_points: arr(isi.pdPoin).map(siaranPoint).filter((x) => x.text),
+    pd_list: arr(isi.pdPoin).map(plainText).filter(Boolean),
+    tingkat,
+    jumlah_wilayah: jumlahWilayah,
+    wilayah_ringkas: jumlahWilayah === NTT_KABUPATEN.length ? 'Seluruh Kab/Kota di NTT' : jumlahWilayah ? `${jumlahWilayah} Kab/Kota di NTT` : '',
+    intensitas,
+    penyerta: penyerta ? `disertai ${penyerta}${isi.singkat ? ' berdurasi singkat' : ''}` : '',
+    bagian: arr(isi.bagian).map((b) => ({ judul: b.judul || '', poin: arr(b.isi).map(siaranPoint).filter((x) => x.text) })).filter((b) => b.poin.length),
+    himbauan_judul: isi.himbauanJudul || 'Himbauan',
+    himbauan_list: arr(isi.himbauan).map((h) => {
+      const point = siaranPoint(h?.html);
+      // ringkas = teks pendek khusus infografis; dokumen tetap memakai teks lengkap.
+      return { ikon: h?.ikon || 'pantau', text: point.text, slide: h?.ringkas ? { text: h.ringkas, html: escapeHtml(h.ringkas) } : point };
+    }).filter((h) => h.text),
+    glosarium: arr(isi.glosarium),
+    layanan: SIARAN_LAYANAN,
+    cover: loadSiaranImage(isi.gambar?.cover),
+    citra: arr(isi.gambar?.citra).map((c) => ({ src: loadSiaranImage(c?.path), judul: c?.judul || '' })).filter((c) => c.src),
+    peta: geo && jumlahWilayah ? {
+      viewBox: geo.viewBox, width: geo.width, height: geo.height, attribution: geo.attribution,
+      regions: geo.regions.map((x) => ({ id: x.id, d: x.d, label: x.label, warna: warnaOf(x.id) })),
+      inset: { ...geo.inset, regions: geo.inset.regions.map((x) => ({ ...x, warna: warnaOf(x.id) })) },
+    } : null,
+  };
+}
+
 function enrichInfographicData(formId, rawData = {}, options = {}) {
   const data = rawData && typeof rawData === 'object' ? rawData : {};
   const withKontak = (computed) => ({ ...computed, kontak: INFOGRAPHIC_CONTACT });
@@ -851,6 +968,9 @@ function enrichInfographicData(formId, rawData = {}, options = {}) {
   }
   if (formId === 'lewotobi') {
     return withKontak(computeLewotobi(data));
+  }
+  if (formId === 'siaran-pers') {
+    return withKontak(computeSiaranPers(data));
   }
   if (formId === 'nowcasting') {
     return withKontak(computeNowcasting(data));

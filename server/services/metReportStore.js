@@ -148,6 +148,15 @@ async function listReports({ from, to }) {
   return { ready: true, items: rows.map(toItem) };
 }
 
+/** Laporan satu bandara pada rentang waktu [start, end], untuk papan Observer; null bila migration 041 belum dijalankan. */
+async function listWindow({ start, end, icao = 'WATT' }) {
+  if (!await isReady()) return null;
+  const { rows } = await pool.query(
+    'SELECT * FROM database_met_report WHERE station_icao = $1 AND observed_at BETWEEN $2 AND $3 ORDER BY observed_at', [icao, new Date(start), new Date(end)]
+  );
+  return rows.map(toItem);
+}
+
 /** Laporan terpilih beserta TTD observernya, urut jam pengamatan. */
 async function getReports(ids) {
   await assertReady();
@@ -177,4 +186,4 @@ async function markSent(id, status) {
   }
 }
 
-module.exports = { readFields, readObserver, saveReport, listReports, getReports, deleteReport, markSent };
+module.exports = { readFields, readObserver, saveReport, listReports, listWindow, getReports, deleteReport, markSent };

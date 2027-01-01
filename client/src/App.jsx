@@ -16,6 +16,7 @@ const MingguanPage = lazyWithRetry(() => import('@/pages/MingguanPage'));
 const BandaraPage = lazyWithRetry(() => import('@/pages/BandaraPage'));
 const AerodromePage = lazyWithRetry(() => import('@/pages/AerodromePage'));
 const LewotobiPage = lazyWithRetry(() => import('@/pages/LewotobiPage'));
+const SiaranPersPage = lazyWithRetry(() => import('@/pages/SiaranPersPage'));
 const TafValidatorPage = lazyWithRetry(() => import('@/pages/TafValidatorPage'));
 const MetReportPage = lazyWithRetry(() => import('@/pages/MetReportPage'));
 const Me45Page = lazyWithRetry(() => import('@/pages/Me45Page'));
@@ -32,6 +33,7 @@ const DatabaseTafPage = lazyWithRetry(() => import('@/pages/DatabaseTafPage'));
 const DatabaseMetarPage = lazyWithRetry(() => import('@/pages/DatabaseMetarPage'));
 const DatabaseMetReportPage = lazyWithRetry(() => import('@/pages/DatabaseMetReportPage'));
 const PrakicuVerifikatorPage = lazyWithRetry(() => import('@/pages/PrakicuVerifikatorPage'));
+const ClimatPage = lazyWithRetry(() => import('@/pages/ClimatPage'));
 const TafVerificationPage = lazyWithRetry(() => import('@/pages/TafVerificationPage'));
 const BmkgSatuPage = lazyWithRetry(() => import('@/pages/BmkgSatuPage'));
 const PerformaPage = lazyWithRetry(() => import('@/pages/PerformaPage'));
@@ -39,8 +41,7 @@ const TutorialPage = lazyWithRetry(() => import('@/pages/TutorialPage'));
 const UnderConstructionPage = lazyWithRetry(() => import('@/pages/UnderConstructionPage'));
 const LoginPage = lazyWithRetry(() => import('@/pages/LoginPage'));
 const ForecasterLoginPage = lazyWithRetry(() => import('@/pages/ForecasterLoginPage'));
-const ForecasterProfilePage = lazyWithRetry(() => import('@/pages/ForecasterProfilePage'));
-// const JadwalDinasPage = lazyWithRetry(() => import('@/pages/JadwalDinasPage'));
+const ProfilePage = lazyWithRetry(() => import('@/pages/ProfilePage'));
 
 // Admin Pages
 const AdminLayout = lazyWithRetry(() => import('@/components/layout/AdminLayout'));
@@ -109,8 +110,8 @@ export default function App() {
             {/* <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingPage /></MainShell></ProtectedRoute>} /> */}
             <Route path="/nowcasting" element={<ProtectedRoute><MainShell><NowcastingHubPage /></MainShell></ProtectedRoute>} />
             <Route path="/kemudahan-kebakaran" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Prakiraan Kemudahan Kebakaran" subtitle="Prakiraan Tingkat Kemudahan Terjadi Kebakaran Hutan & Lahan" iconClass="fas fa-fire" /></MainShell></ProtectedRoute>} />
-            <Route path="/climat" element={<ProtectedRoute><MainShell><UnderConstructionPage title="CLIMAT" subtitle="Pelaporan & Pengolahan Data Klimatologi Bulanan" iconClass="fas fa-calendar-alt" /></MainShell></ProtectedRoute>} />
-            <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><UnderConstructionPage title="Siaran Pers" subtitle="Penyusunan & Publikasi Siaran Pers Cuaca" iconClass="fas fa-newspaper" /></MainShell></ProtectedRoute>} />
+            <Route path="/climat" element={<ProtectedRoute><MainShell><ClimatPage /></MainShell></ProtectedRoute>} />
+            <Route path="/siaran-pers" element={<ProtectedRoute><MainShell><SiaranPersPage /></MainShell></ProtectedRoute>} />
             {/* Tools */}
             <Route path="/helper-nowcasting" element={<ProtectedRoute><MainShell><NowcastingHelperPage /></MainShell></ProtectedRoute>} />
             <Route path="/metar-validator" element={<ProtectedRoute><MainShell><MetarValidatorPage /></MainShell></ProtectedRoute>} />
@@ -134,9 +135,9 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forecaster-login" element={<ForecasterLoginPage />} />
 
-            {/* Forecaster Profile (Jadwal Dinas sementara di-hide) */}
-            <Route path="/profile" element={<ProtectedRoute><MainShell><ForecasterProfilePage /></MainShell></ProtectedRoute>} />
-            {/* <Route path="/jadwal-dinas" element={<ProtectedRoute><MainShell><JadwalDinasPage /></MainShell></ProtectedRoute>} /> */}
+            {/* Profil Saya: performa, jadwal dinas, tukar dinas, pengaturan akun */}
+            <Route path="/profile" element={<ProtectedRoute><MainShell><ProfilePage /></MainShell></ProtectedRoute>} />
+            <Route path="/jadwal-dinas" element={<Navigate to="/profile?tab=jadwal" replace />} />
 
             {/* Protected Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>

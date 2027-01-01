@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState } from 'react';
 import { MessageSquare, FileText, Send, UserCheck, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import api from '../../api/client';
-import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useSopToday } from '../../hooks/useSopToday';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
 
 /**
@@ -11,86 +10,8 @@ import SupergraphicPattern from '../shared/SupergraphicPattern';
  */
 export default function LogbookSopCard({ logNotes = [], newLog, setNewLog, onSendLog }) {
   const [activeTab, setActiveTab] = useState('logbook');
-  const { sop } = useApp();
   const { user, isAuthenticated } = useAuth();
-  const [checklist, setChecklist] = useState({});
-  const [myTodaySop, setMyTodaySop] = useState(null);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setMyTodaySop(null);
-      return;
-    }
-    api.getMyTodaySop()
-      .then((res) => setMyTodaySop(res))
-      .catch(() => setMyTodaySop(null));
-  }, [isAuthenticated, user?.id]);
-
-  const accountKey = user?.username || user?.name || 'guest';
-
-  const { activeShift, activeShiftMeta, activePoints } = useMemo(() => {
-    if (myTodaySop?.activeShift && Array.isArray(myTodaySop.sopItems) && myTodaySop.sopItems.length > 0) {
-      return {
-        activeShift: myTodaySop.activeShift.code,
-        activeShiftMeta: myTodaySop.activeShift,
-        activePoints: myTodaySop.sopItems.map((i) => i.task),
-      };
-    }
-
-    const now = new Date();
-    const witaHour = new Date(now.getTime() + 8 * 60 * 60 * 1000).getUTCHours();
-
-    if (sop && Array.isArray(sop.tasks)) {
-      return {
-        activeShift: (
-          sop.shift ||
-          (witaHour >= 7 && witaHour < 13 ? 'Pagi' : witaHour >= 13 && witaHour < 19 ? 'Siang' : 'Malam')
-        ).toLowerCase(),
-        activeShiftMeta: null,
-        activePoints: sop.tasks,
-      };
-    }
-
-    const fallbackShift = witaHour >= 7 && witaHour < 19 ? 'pagi' : 'malam';
-    return {
-      activeShift: fallbackShift,
-      activeShiftMeta: null,
-      activePoints: sop?.content ? sop.content[fallbackShift] || [] : [],
-    };
-  }, [sop, myTodaySop]);
-
-  const todayStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Makassar',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-
-  const storageKey = `forecaster_checklist_${accountKey}_${todayStr}`;
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      setChecklist(saved ? JSON.parse(saved) : {});
-    } catch {
-      setChecklist({});
-    }
-  }, [storageKey]);
-
-  const handleToggleCheck = (index) => {
-    if (!isAuthenticated) return;
-    const key = `${activeShift}_${index}`;
-    const updated = { ...checklist, [key]: !checklist[key] };
-    setChecklist(updated);
-
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(updated));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const completedCount = activePoints.filter((_, i) => checklist[`${activeShift}_${i}`]).length;
+  const { sop, shift: activeShift, points: activePoints, isDone, toggle, doneCount: completedCount } = useSopToday();
   const progressPercent =
     activePoints.length > 0 ? Math.round((completedCount / activePoints.length) * 100) : 0;
 
@@ -229,7 +150,7 @@ export default function LogbookSopCard({ logNotes = [], newLog, setNewLog, onSen
               </div>
             ) : (
               activePoints.map((point, idx) => {
-                const isChecked = !!checklist[`${activeShift}_${idx}`];
+                const isChecked = isDone(idx);
                 return (
                   <label
                     key={idx}
@@ -243,7 +164,7 @@ export default function LogbookSopCard({ logNotes = [], newLog, setNewLog, onSen
                       type="checkbox"
                       checked={isChecked}
                       disabled={!isAuthenticated}
-                      onChange={() => handleToggleCheck(idx)}
+                      onChange={() => toggle(idx)}
                       className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 accent-[#1A499A] cursor-pointer disabled:cursor-not-allowed shrink-0"
                     />
                     <span

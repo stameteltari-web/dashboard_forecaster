@@ -92,7 +92,7 @@ Pola umum route **[FAKTA]**:
 
 ### Pembaruan langsung (2026-12-28)
 - `services/realtimeHub.js` + `routes/realtime.js`: Server-Sent Events. Server hanya mengirim pemberitahuan kecil (apa yang berubah, siapa sedang mengedit); data tetap diambil lewat endpoint biasa **[FAKTA]**.
-- Sumber pemberitahuan: `recordActivity` (semua produk), `realtimeMiddleware` untuk TAF/METAR DB, logbook, quick links, dan pengaturan produk (`utils/realtimeEvents.js`), serta sync METAR.
+- Sumber pemberitahuan: `recordActivity` (semua produk), `realtimeMiddleware` untuk TAF/METAR DB, logbook, quick links, pengaturan produk, Met Report, jadwal, dan tukar dinas (`utils/realtimeEvents.js`), serta sync METAR.
 - Status edit dan 100 perubahan terakhir ada di memori: hilang saat restart, dan hanya untuk satu instance backend.
 - Client: `utils/realtime.js` (satu koneksi per tab, putus bila tab tersembunyi > 1 menit karena browser membatasi ±6 koneksi per alamat), `hooks/useRealtime.js`, `hooks/useEditPresence.js`. Polling 60 detik dashboard tetap jalan sebagai cadangan.
 
@@ -117,7 +117,7 @@ flowchart TD
 - Semua panggilan API lewat `src/api/client.js` (`fetchWithError`, otomatis menambahkan `X-CSRF-Token` untuk method non-GET; 401 memicu event `unauthorized` → `GlobalLoginModal`) **[FAKTA]**. Pengecualian: `Ticker.jsx`/`TopNavbar.jsx` memakai `fetch` langsung untuk endpoint GET ticker.
 - Alias import `@` → `client/src` **[FAKTA]**.
 - Modul komponen: `admin`, `bandara`, `dashboard`, `editor`, `harian`, `layout`, `mingguan`, `modals`, `nowcasting`, `shared` **[FAKTA]** (folder `layout` dan `modals` juga ada, selain daftar awal di brief).
-- State global: `AuthContext` (user dari `/api/auth/me`), `AppContext`, `ToastContext`. Hook: `useAutoSave`, `useDashboard`, `useCheckboxExclusivity`, `useFormSession` (draf form di localStorage, key `formSession:v1:<userId>:<formId>`, TTL 24 jam, dihapus saat logout via `utils/formSessionStorage.js`).
+- State global: `AuthContext` (user dari `/api/auth/me`), `DashboardModeContext` (pilihan Observer/Forecaster), `AppContext`, `ToastContext`. Hook: `useAutoSave`, `useDashboard`, `useCheckboxExclusivity`, `useFormSession` (draf form di localStorage, key `formSession:v1:<userId>:<formId>`, TTL 24 jam, dihapus saat logout via `utils/formSessionStorage.js`).
 - Komponen UI form bersama di `components/form/` (`FormCard`, `Field`, `Button`, `Badge`, `SegmentedTabs`, `SessionBanner`, `fieldClass`); aturan desain: skill `bmkg-form-ui`. Font: Poppins (`font-display`) + Nunito (`font-sans`) **[FAKTA]** (`index.css`).
 - Tema (2026-12-25): `src/theme.css` memetakan kelas warna Tailwind ke palet BMKG, menyediakan token `surface`, `ink`, `line`, `accent`, dll., dan membalik tangga warnanya di mode gelap (class `dark` di `<html>`; sakelar di menu profil `TopNavbar`, dipasang lebih awal oleh skrip di `index.html`). Warna hex langsung (`bg-[#…]`) tidak ikut berbalik: pakai token, atau tambahkan padanannya di berkas itu **[FAKTA]**.
 - Catatan: setiap route membungkus halaman dengan `MainShell` sendiri, sehingga pindah menu me-unmount halaman; karena itu state form dipertahankan lewat `useFormSession`, bukan state React **[FAKTA]**.
@@ -140,6 +140,8 @@ Satu komponen `App.jsx` (189 baris): jam, polling `GET /api/display/settings` ti
 | Data TAF / METAR | `taf-db`, `metar-db` | `database_taf`, `database_metar`, `metar_sync_logs` |
 | Verifikasi TAF / Performa | `taf-verification` | `taf_verification_results` |
 | Prakicu Verifikator | `prakicu` | `prakicu_harian`, `curah_hujan_harian` |
+| CLIMAT | `climat` | `climat_laporan`, `climat_nilai`, `climat_petugas` |
+| Siaran Pers | `siaran-pers`, `qc`, `sosmed` | `database_siaran_pers` (+ gambar di `uploads/siaran-pers/`) |
 | Jadwal & tukar shift | `schedules`, `shift-swaps` | `monthly_schedules`, `schedule_entries`, `shift_codes`, `shift_code_sops`, `schedule_user_divisions`, `shift_swap_*` |
 
 Detail lengkap: [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md), [API_REFERENCE.md](API_REFERENCE.md).

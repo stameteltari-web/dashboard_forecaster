@@ -81,6 +81,43 @@ function Slots({ slots }) {
   );
 }
 
+// Slot 30 menit atau per jam. Yang kosong bergaris tepi supaya terbaca tanpa melihat warnanya.
+const TICK = {
+  ok: 'h-5 bg-emerald-500',
+  unsent: 'h-5 bg-amber-400',
+  error: 'h-5 bg-red-600',
+  missing: 'h-5 border-2 border-red-500',
+  waiting: 'h-5 bg-blue-400 animate-pulse',
+  upcoming: 'h-2 bg-slate-200',
+};
+const LEGEND = [['ok', 'ada'], ['unsent', 'belum terkirim'], ['error', 'galat'], ['missing', 'kosong'], ['waiting', 'sekarang']];
+
+function Timeline({ slots, unit }) {
+  const states = new Set(slots.map((s) => s.state));
+  return (
+    <div>
+      <ul className="flex items-end gap-px @2xl:gap-0.5">
+        {slots.map((s) => {
+          const hour = Number(s.time.slice(0, 2));
+          const mark = s.time.endsWith('.00') && hour % 3 === 0;
+          return (
+            <li key={s.time} title={`${s.time} ${unit}: ${s.label}`} className="relative min-w-0 flex-1 pb-4">
+              <span className={`block rounded-sm ${TICK[s.state] || TICK.upcoming}`} />
+              <span className="sr-only">{s.time} {unit}: {s.label}</span>
+              {mark && <span className="absolute bottom-0 left-0 font-mono text-xs leading-none text-slate-500" aria-hidden="true">{s.time.slice(0, 2)}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500" aria-hidden="true">
+        {LEGEND.filter(([id]) => states.has(id)).map(([id, label]) => (
+          <span key={id} className="flex items-center gap-1.5"><span className={`w-2.5 rounded-sm ${TICK[id].replace('h-5', 'h-2.5').replace(' animate-pulse', '')}`} />{label}</span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function RowMenu({ items, label }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
@@ -151,13 +188,13 @@ function Editors({ editors }) {
   );
 }
 
-function BoardRow({ card, row, icon, busy, editors, handlers: h }) {
+function BoardRow({ card, row, icon, busy, editors, handlers: h, infoColumn }) {
   const Icon = icon;
   const sev = SEVERITY[card.severity] || SEVERITY.info;
   const action = card.primaryAction;
   const alerts = card.alerts || [];
   const info = [...(card.info || []), card.meta?.forecaster && `Forecaster: ${card.meta.forecaster}`].filter(Boolean);
-  const notes = alerts.length ? alerts : info;
+  const notes = alerts.length || infoColumn ? alerts : info;
   const ActionIcon = ACTION_ICON[action?.key];
 
   const run = () => {
@@ -190,7 +227,7 @@ function BoardRow({ card, row, icon, busy, editors, handlers: h }) {
       </div>
 
       <div className="empty:hidden @2xl:order-3 @2xl:empty:block @4xl:order-none">
-        {card.steps?.length > 0 ? <Steps steps={card.steps} /> : card.meta?.slots?.length > 0 ? <Slots slots={card.meta.slots} /> : null}
+        {infoColumn && info.length > 0 ? <p className="text-xs text-ink-soft">{info.join(' · ')}</p> : card.steps?.length > 0 ? <Steps steps={card.steps} /> : card.meta?.slots?.length > 0 ? <Slots slots={card.meta.slots} /> : null}
       </div>
 
       <div className="min-w-0 @2xl:order-4 @4xl:order-none">
@@ -223,6 +260,8 @@ function BoardRow({ card, row, icon, busy, editors, handlers: h }) {
         ) : <span className="flex-1 text-center text-xs text-slate-500">Tidak ada tindakan</span>}
         <RowMenu items={menuFor(card, row, h)} label={card.label} />
       </div>
+
+      {card.meta?.timeline?.length > 0 && <div className="col-span-full min-w-0 @2xl:order-5"><Timeline slots={card.meta.timeline} unit={card.meta.unit} /></div>}
     </li>
   );
 }
@@ -237,13 +276,14 @@ function Tally({ value, label, dot, text }) {
 }
 
 /** Rangka papan (jam + judul). Tamu melihat rangka yang sama dengan ajakan login di dalamnya. */
-export function BoardFrame({ summary, online, children }) {
+export function BoardFrame({ summary, online, modeSwitch, children }) {
   return (
     <section className="relative flex h-full flex-col rounded-2xl border border-line bg-surface shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-4">
         <div>
-          <div className="flex flex-wrap items-center gap-x-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="font-display text-xl font-bold text-ink">Papan Produksi</h2>
+            {modeSwitch}
             {online !== undefined && (
               <span className="flex items-center gap-1.5 text-xs text-slate-500" title={online ? 'Status berubah sendiri saat ada input dari komputer mana pun' : 'Status tetap diperbarui tiap 60 detik'}>
                 <span className={`size-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
@@ -266,13 +306,14 @@ export function BoardFrame({ summary, online, children }) {
   );
 }
 
-export default function ProductionBoard({ status, getRow, getIcon, getHandlers, busy, others, onOpenModule }) {
+/** infoColumn: kolom kedua berisi ringkasan pekerjaan (papan Observer), bukan tahap produk. */
+export default function ProductionBoard({ status, getRow, getIcon, getHandlers, busy, others, onOpenModule, modeSwitch, infoColumn = false }) {
   const { presence, online } = useRealtimeState();
   return (
-    <BoardFrame summary={status.summary} online={online}>
+    <BoardFrame summary={status.summary} online={online} modeSwitch={modeSwitch}>
       {status.error && <p role="alert" className="border-t border-line px-4 py-3 text-sm text-red-700">{status.error}</p>}
       <div className={`hidden gap-x-5 border-t border-line bg-slate-50 px-4 py-2 font-display text-xs font-semibold text-slate-500 @4xl:grid ${COLS}`} aria-hidden="true">
-        <span>Produk</span><span>Tahap atau slot</span><span>Status</span><span>Tindakan</span>
+        <span>{infoColumn ? 'Pekerjaan' : 'Produk'}</span><span>{infoColumn ? 'Ringkasan' : 'Tahap atau slot'}</span><span>Status</span><span>Tindakan</span>
       </div>
       <ul className="flex flex-1 flex-col">
         {status.loading && !status.cards.length && [0, 1, 2, 3].map((i) => (
@@ -280,7 +321,7 @@ export default function ProductionBoard({ status, getRow, getIcon, getHandlers, 
         ))}
         {status.cards.map((card) => {
           const row = getRow(card);
-          return <BoardRow key={card.id} card={card} row={row} icon={getIcon(card.id)} busy={busy && !!row} editors={presence.filter((p) => p.form === card.type && p.cid !== CLIENT_ID)} handlers={getHandlers(card, row)} />;
+          return <BoardRow key={card.id} card={card} row={row} icon={getIcon(card.id)} busy={busy && !!row} editors={presence.filter((p) => p.form === card.type && p.cid !== CLIENT_ID)} handlers={getHandlers(card, row)} infoColumn={infoColumn} />;
         })}
       </ul>
       {others.length > 0 && (

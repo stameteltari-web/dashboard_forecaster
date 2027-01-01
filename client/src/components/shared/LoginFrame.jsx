@@ -17,7 +17,7 @@ export default function LoginFrame({ background, children }) {
 
       <div className="relative mx-auto grid w-full max-w-5xl flex-1 items-center gap-8 px-4 py-8 lg:grid-cols-[1.1fr_1fr] lg:gap-10">
         <div className="text-center lg:text-left">
-          <p className="font-display text-3xl font-bold leading-tight text-[#FAC016] lg:text-5xl">Portal Forecaster</p>
+          <p className="font-display text-3xl font-bold leading-tight text-[#FAC016] lg:text-5xl">Portal Operasional</p>
           <p className="mx-auto mt-3 max-w-md text-base text-white/85 lg:mx-0 lg:text-lg">
             Produksi, QC, dan arsip informasi cuaca Stasiun Meteorologi Kelas I El Tari Kupang.
           </p>

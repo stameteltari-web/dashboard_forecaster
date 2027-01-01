@@ -807,11 +807,15 @@ function finalize(result, C) {
     used.forEach((t) => { t.inBody = true; if (t.role === 'change') trend = true; t.inMain = !trend; });
     result.normalized = `${used.map((t) => t.asText || t.text).join(' ')}=`;
     result.translation = translate(result);
-    // Heading hanya untuk METAR WATT (SAID33, butir 5 no. 24); bandara lain & SPECI cukup sandinya.
-    if (P?.icao === 'WATT' && P.jenis === 'METAR' && P.obsMs != null) {
+    // WATT = 33 (butir 5 no. 24), bandara NTT lain = 40 (sesuai buletin yang beredar di GTS); waktu = jam pengamatan.
+    // SPECI memakai kode data WMO "SP"; belum ada contohnya di data GTS stasiun.
+    if (AERODROME_BY_ICAO[P?.icao] && P.obsMs != null) {
       const d = new Date(P.obsMs);
-      const heading = `SAID33 WATT ${pad2(d.getUTCDate())}${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${P.cor ? ' CCA' : ''}`;
-      result.bulletin = { heading, text: `${heading}\n${result.normalized}` };
+      const ttaaii = `${P.jenis === 'SPECI' ? 'SPID' : 'SAID'}${P.icao === 'WATT' ? '33' : '40'}`;
+      const time = `${pad2(d.getUTCDate())}${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}`;
+      const bbb = P.cor ? 'CCA' : '';
+      const heading = `${ttaaii} ${P.icao} ${time}${bbb ? ` ${bbb}` : ''}`;
+      result.bulletin = { heading, ttaaii, time, bbb, text: `${heading}\n${result.normalized}` };
     }
   }
   return refreshSummary(result);

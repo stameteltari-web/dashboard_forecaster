@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import api from '../api/client';
 import { clearAllFormSessions } from '../utils/formSessionStorage';
+import { clearDashboardModes } from '../utils/dashboardMode';
 
 const AuthContext = createContext();
 
@@ -59,6 +60,7 @@ export function AuthProvider({ children }) {
     await api.logout();
     authVersion.current += 1;
     clearAllFormSessions();
+    clearDashboardModes();
     setUser(null);
     setIsAuthenticated(false);
   };

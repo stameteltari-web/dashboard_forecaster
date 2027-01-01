@@ -5,6 +5,7 @@ import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
 import { useFormSession } from '@/hooks/useFormSession';
 import { FormCard, Field, Button, SegmentedTabs, SessionBanner, fieldClass, PANEL_CLASS } from '@/components/form';
+import GtsSendModal from '@/components/modals/GtsSendModal';
 import TafEditor from '@/components/tafValidator/TafEditor';
 import { SummaryBar, IssueList } from '@/components/tafValidator/TafPanels';
 import { TrendList, MetarContextPanel } from '@/components/metarValidator/MetarPanels';
@@ -17,6 +18,7 @@ const hm = (ms) => { const d = new Date(ms); return `${pad2(d.getUTCHours())}.${
 const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** Waktu METAR rutin yang sedang dibuat: slot 30 menit terdekat. */
 const routineTime = (now) => Math.round(now / (30 * MINUTE)) * 30 * MINUTE;
+const BBB_OPTIONS = ['', 'CCA', 'CCB', 'CCC', 'RRA', 'RRB', 'RRC'];
 const HEAD_RE = /\b(METAR|SPECI)\b(\s+COR\b)?(\s+[A-Z]{4}\b)?/;
 
 async function copyText(text) {
@@ -53,6 +55,8 @@ export default function MetarValidatorPage({ embedded = false }) {
   const [activeTokens, setActiveTokens] = useState([]);
   const [sync, setSync] = useState({ state: 'idle' });
   const [tick, setTick] = useState(0);
+  const [bbb, setBbb] = useState(null); // null = ikuti saran
+  const [gtsOpen, setGtsOpen] = useState(false);
   const textareaRef = useRef(null);
   const reqId = useRef(0);
   const autoSynced = useRef('');
@@ -175,10 +179,24 @@ export default function MetarValidatorPage({ embedded = false }) {
     if (sg.edits) setSandi((s) => [...sg.edits].sort((a, b) => b.start - a.start).reduce((t, e) => t.slice(0, e.start) + e.text + t.slice(e.end), s));
   };
 
+  // Saran BBB berlaku lagi bila laporannya berganti (jenis, COR, bandara, atau jam).
+  const reportKey = `${parsedHead}|${P?.obsIso || ''}`;
+  useEffect(() => { setBbb(null); }, [reportKey]);
+
+  const nError = result?.summary?.error || 0;
+  const bulletin = result?.bulletin;
+  const bulletinBbb = bbb ?? bulletin?.bbb ?? '';
+  const bulletinText = bulletin ? `${bulletin.ttaaii} ${P.icao} ${bulletin.time}${bulletinBbb ? ` ${bulletinBbb}` : ''}\n${result.normalized}` : '';
+  const obsAge = P?.obsIso ? now - Date.parse(P.obsIso) : 0;
+  const gtsBlocked = !fresh || !bulletin
+    ? 'Lengkapi sandi sampai heading buletin terbentuk.'
+    : refDate && Math.abs(Date.parse(`${refDate}T12:00:00Z`) - now) > 1.5 * DAY || obsAge > DAY
+      ? 'Laporan ini sudah lebih dari 24 jam.'
+      : obsAge < -30 * MINUTE ? 'Jam pengamatan masih lebih dari 30 menit lagi.' : '';
+
   const doCopy = async (kind) => {
-    const n = result?.summary?.error || 0;
-    if (n && !window.confirm(`Masih ada ${n} galat pada sandi. Tetap menyalin?`)) return;
-    const ok = await copyText(kind === 'bulletin' ? result.bulletin.text : result.normalized);
+    if (nError && !window.confirm(`Masih ada ${nError} galat pada sandi. Tetap menyalin?`)) return;
+    const ok = await copyText(kind === 'bulletin' ? bulletinText : result.normalized);
     showToast(ok ? (kind === 'bulletin' ? 'Buletin (heading + sandi) disalin.' : `Sandi ${P?.jenis || 'METAR'} disalin.`) : 'Gagal menyalin ke clipboard.', ok ? 'success' : 'error');
   };
 
@@ -199,7 +217,7 @@ export default function MetarValidatorPage({ embedded = false }) {
             <span className="w-11 h-11 rounded-xl bg-[#2A9DD8]/15 text-[#1A499A] flex items-center justify-center shrink-0"><CloudRain size={22} /></span>
             <div className="min-w-0">
               <h1 className="font-display text-lg font-bold text-[#182168] leading-tight">METAR Validator</h1>
-              <p className="text-[13px] text-slate-600">Validasi sandi METAR/SPECI sesuai Perdeputi BMKG No. 1/2017 sebelum dikirim (pengiriman di luar portal).</p>
+              <p className="text-[13px] text-slate-600">Validasi sandi METAR/SPECI sesuai Perdeputi BMKG No. 1/2017 dan kirim buletinnya ke GTS.</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#182168]"><Clock size={15} /> {hm(now)} UTC</span>
@@ -310,14 +328,23 @@ export default function MetarValidatorPage({ embedded = false }) {
             <MetarContextPanel context={result?.context} icao={P?.icao || head.icao} jenis={P?.jenis} sync={sync} onSync={syncMetar} />
           </FormCard>
 
-          <FormCard title="5. Siap kirim" className="order-6 min-w-0" subtitle="Salin ke GTS/BMKGsatu; pengiriman tetap dari aplikasi resmi" icon={Send}>
+          <FormCard title="5. Siap kirim" className="order-6 min-w-0" subtitle="Kirim ke GTS lewat n8n, atau salin ke BMKGsatu" icon={Send}>
             {result?.normalized ? (
               <div className="space-y-3">
-                <pre className={`${PANEL_CLASS} px-3 py-2.5 font-mono text-[12.5px] font-semibold text-[#182168] whitespace-pre-wrap break-words`}>{result.bulletin?.text || result.normalized}</pre>
+                <pre className={`${PANEL_CLASS} px-3 py-2.5 font-mono text-[12.5px] font-semibold text-[#182168] whitespace-pre-wrap break-words`}>{bulletinText || result.normalized}</pre>
+                {bulletin && (
+                  <Field label="Kelompok BBB (heading)" htmlFor="mv-bbb" hint="CCx = koreksi, RRx = terlambat. COR otomatis CCA; koreksi berikutnya CCB.">
+                    <select id="mv-bbb" value={bulletinBbb} onChange={(e) => setBbb(e.target.value)} className={fieldClass({ size: 'sm', mono: true, className: 'max-w-[10rem]' })}>
+                      {BBB_OPTIONS.map((o) => <option key={o || 'none'} value={o}>{o || '— (tanpa)'}</option>)}
+                    </select>
+                  </Field>
+                )}
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" icon={Copy} onClick={() => doCopy('sandi')} disabled={!fresh}>Salin {P?.jenis || 'METAR'}</Button>
-                  {result.bulletin && <Button variant="secondary" icon={Copy} onClick={() => doCopy('bulletin')} disabled={!fresh}>Salin Buletin</Button>}
+                  <Button variant="primary" icon={Send} onClick={() => setGtsOpen(true)} disabled={Boolean(gtsBlocked)} title={gtsBlocked || undefined}>Kirim ke GTS</Button>
+                  <Button variant="secondary" icon={Copy} onClick={() => doCopy('sandi')} disabled={!fresh}>Salin {P?.jenis || 'METAR'}</Button>
+                  {bulletin && <Button variant="secondary" icon={Copy} onClick={() => doCopy('bulletin')} disabled={!fresh}>Salin Buletin</Button>}
                 </div>
+                {gtsBlocked && fresh && <p className="text-[12px] font-semibold text-slate-600">Belum bisa dikirim ke GTS: {gtsBlocked}</p>}
                 <p className="text-[12px] text-slate-500">Tidak disimpan ke Data METAR: laporan yang sudah terkirim masuk sendiri dari GTS, sehingga tidak tercatat dua kali.</p>
               </div>
             ) : (
@@ -326,6 +353,15 @@ export default function MetarValidatorPage({ embedded = false }) {
           </FormCard>
         </div>
       </div>
+      {gtsOpen && bulletinText && (
+        <GtsSendModal
+          title={`${P.jenis}${P.cor ? ' COR' : ''} ${P.icao}`}
+          buletin={bulletinText}
+          warning={nError > 0 ? `Masih ada ${nError} galat pada sandi ini. Perbaiki dulu, kecuali memang harus dikirim apa adanya.` : ''}
+          send={(force) => api.sendMetarGts({ sandi, bbb: bulletinBbb, allowErrors: nError > 0, force })}
+          onClose={() => setGtsOpen(false)}
+        />
+      )}
     </div>
   );
 }

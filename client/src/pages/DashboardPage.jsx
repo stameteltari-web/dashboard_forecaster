@@ -14,7 +14,7 @@ import { useDashboard } from '@/hooks/useDashboard';
 import { useDataChange } from '@/hooks/useRealtime';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/api/client';
-import { ALL_PRODUCTS, DATABASE_NAV } from '@/components/layout/navConfig';
+import { ALL_PRODUCTS, DATABASE_NAV, TOOLS_NAV } from '@/components/layout/navConfig';
 
 import LogbookSopCard from '@/components/dashboard/LogbookSopCard';
 import ToolsCard from '@/components/dashboard/ToolsCard';
@@ -29,10 +29,20 @@ import ArchiveHistoryDrawer from '@/components/dashboard/ArchiveHistoryDrawer';
 import { useToast } from '@/context/ToastContext';
 import ArsipTable from '@/components/dashboard/ArsipTable';
 import AtmosferCarousel from '@/components/dashboard/AtmosferCarousel';
+import DashboardModeChooser from '@/components/dashboard/DashboardModeChooser';
+import MetarPerformanceCard from '@/components/dashboard/MetarPerformanceCard';
+import ObserverPanels from '@/components/dashboard/observer/ObserverPanels';
+import ReportLog from '@/components/dashboard/observer/ReportLog';
+import { SegmentedTabs } from '@/components/form';
+import { useDashboardMode } from '@/context/DashboardModeContext';
+import { DASHBOARD_MODES, MODE_LABEL } from '@/utils/dashboardMode';
 import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
+
+const EMPTY_STATUS = { loading: true, cards: [], others: [], summary: null, error: '' };
 
 export default function DashboardPage() {
   const { isAuthenticated } = useAuth();
+  const { mode, setMode, isObserver } = useDashboardMode();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [infoModal, setInfoModal] = useState({ open: false, title: '', slides: [], loading: false, missingImages: [], row: null, tglId: '', send: false, groups: [], groupId: null, theme: 'biru', themeSupported: false });
@@ -110,6 +120,10 @@ export default function DashboardPage() {
   };
 
   const handleArchivePreview = (row) => {
+    if (row.type === 'siaran-pers') {
+      window.open(`${row.pdfUrl}?lihat=1`, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (row.type === 'nowcasting') {
       navigate(`/nowcasting?id=${row.recordId}&tab=infographic`);
       return;
@@ -126,7 +140,7 @@ export default function DashboardPage() {
   };
 
   const handleArchivePrint = (row) => {
-    if (row.type === 'aerodrome' || row.type === 'flight' || row.type === 'lewotobi') {
+    if (row.type === 'siaran-pers' || row.type === 'aerodrome' || row.type === 'flight' || row.type === 'lewotobi') {
       if (row.pdfUrl) {
         const link = document.createElement('a');
         link.href = row.pdfUrl;
@@ -155,36 +169,27 @@ export default function DashboardPage() {
 
   // Quick Links State
   const [quickLinks, setQuickLinks] = useState([]);
-  const [myTodayShift, setMyTodayShift] = useState(null);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setMyTodayShift(null);
-      return;
-    }
-    api.getMyTodaySop()
-      .then((res) => setMyTodayShift(res))
-      .catch(() => setMyTodayShift(null));
-  }, [isAuthenticated]);
 
   // Papan Produksi: status dihitung di server (GET /api/dashboard/production-status).
   // Dimuat ulang tiap 60 detik dan setiap kali data arsip berubah (setelah QC/kirim sosmed).
-  const [prodStatus, setProdStatus] = useState({ loading: true, cards: [], others: [], summary: null, error: '' });
+  const [loadedStatus, setProdStatus] = useState({ ...EMPTY_STATUS, mode });
+  // Kartu mode sebelumnya tidak ikut tampil saat mode diganti.
+  const prodStatus = loadedStatus.mode === mode ? loadedStatus : EMPTY_STATUS;
   const [historyRow, setHistoryRow] = useState(null);
   const [statusTick, setStatusTick] = useState(0);
   const [contentTick, setContentTick] = useState(0);
-  useDataChange(['taf', 'metar'], () => setStatusTick((n) => n + 1), { includeOwn: true });
+  useDataChange(['taf', 'metar', 'jadwal'], () => setStatusTick((n) => n + 1), { includeOwn: true });
   useDataChange(['konten'], () => setContentTick((n) => n + 1));
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let alive = true;
-    const load = () => api.getProductionStatus()
-      .then((res) => alive && setProdStatus({ loading: false, cards: res.cards || [], others: res.others || [], summary: res.summary || null, error: '' }))
-      .catch((err) => alive && setProdStatus((prev) => ({ ...prev, loading: false, error: err.message || 'Gagal memuat status produk' })));
+    const load = () => api.getProductionStatus(isObserver ? 'observer' : undefined)
+      .then((res) => alive && setProdStatus({ mode, loading: false, cards: res.cards || [], others: res.others || [], summary: res.summary || null, error: '' }))
+      .catch((err) => alive && setProdStatus((prev) => ({ ...(prev.mode === mode ? prev : EMPTY_STATUS), mode, loading: false, error: err.message || 'Gagal memuat status produk' })));
     load();
     const interval = setInterval(load, 60000);
     return () => { alive = false; clearInterval(interval); };
-  }, [isAuthenticated, data, statusTick]);
+  }, [isAuthenticated, mode, isObserver, data, statusTick]);
 
   useEffect(() => {
     const fetchAuxiliaryData = async () => {
@@ -217,7 +222,7 @@ export default function DashboardPage() {
     }
   };
 
-  const PRODUCT_META = Object.fromEntries([...ALL_PRODUCTS, ...DATABASE_NAV].map((p) => [p.id, p]));
+  const PRODUCT_META = Object.fromEntries([...ALL_PRODUCTS, ...DATABASE_NAV, ...TOOLS_NAV].map((p) => [p.id, p]));
   const NAV_BY_CARD = {
     harian: (row) => handleNavHarian(row),
     mingguan: (row) => handleNavMingguan(row),
@@ -250,7 +255,7 @@ export default function DashboardPage() {
     return {
       onCreate: () => nav(null),
       onEdit: (r) => (r.type === 'lewotobi' ? navigate(`/lewotobi?id=${r.recordId}`) : nav(r)),
-      onOpen: (params) => nav(row, params),
+      onOpen: (params) => (params?.to ? navigate(params.to, { state: params.state }) : nav(row, params)), // to = halaman dari server (papan Observer)
       onQc: (r) => setConfirmModal({ isOpen: true, row: r }),
       onSend: (r) => handleOpenInfographic(r, { send: true }),
       onPreview: handlePreview,
@@ -265,7 +270,7 @@ export default function DashboardPage() {
         {/* Layar lebar (isi ≥ 1440px): Arsip masuk ke bawah papan. Lebih sempit: Arsip selebar halaman karena tabelnya butuh 1088px. */}
         <div className="grid grid-cols-1 lg:grid-cols-12 @min-[1440px]:grid-rows-[auto_1fr] gap-3 items-start">
           {/* KIRI: Papan Produksi (jam UTC & WITA menyatu di kepala papan) */}
-          <div className={`lg:col-span-8 @min-[1440px]:col-span-9 min-w-0 ${isAuthenticated ? 'lg:self-stretch @min-[1440px]:self-start' : ''}`}>
+          <div className={`lg:col-span-8 @min-[1440px]:col-span-9 min-w-0 ${isAuthenticated && !isObserver ? 'lg:self-stretch @min-[1440px]:self-start' : ''}`}>
             {isAuthenticated ? (
               <ProductionBoard
                 status={prodStatus}
@@ -275,6 +280,8 @@ export default function DashboardPage() {
                 getHandlers={boardHandlers}
                 others={prodStatus.others.map((id) => PRODUCT_META[id]).filter(Boolean)}
                 onOpenModule={(p) => navigate(p.path)}
+                infoColumn={isObserver}
+                modeSwitch={<SegmentedTabs size="sm" value={mode} onChange={setMode} items={DASHBOARD_MODES.map((id) => ({ id, label: MODE_LABEL[id] }))} />}
               />
             ) : (
               <BoardFrame>
@@ -285,11 +292,12 @@ export default function DashboardPage() {
                     onClick={() => navigate('/forecaster-login')}
                     className="inline-flex items-center gap-2 rounded-xl bg-[#1A499A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#182168]"
                   >
-                    <LogIn size={16} aria-hidden="true" /> Login Forecaster
+                    <LogIn size={16} aria-hidden="true" /> Login Petugas
                   </button>
                 </div>
               </BoardFrame>
             )}
+            {isAuthenticated && isObserver && <ObserverPanels />}
             {/* Tamu tidak punya kartu lain di kolom kiri */}
             {!isAuthenticated && <div className="mt-3"><AtmosferCarousel /></div>}
           </div>
@@ -339,54 +347,8 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* 3. Performa Prakirawan & Shift Hari Ini */}
-            {isAuthenticated && (
-              <>
-                {/* Shift Dinas Hari Ini sementara di-hide bersama menu Jadwal Dinas & Tukar Shift */}
-                {/* {myTodayShift?.hasPublishedSchedule && (
-                  <div className="bg-white rounded-2xl border border-[#E6E7E8] shadow-sm p-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                        Shift Dinas Hari Ini
-                      </p>
-                      <div className="flex items-center gap-2 mt-1">
-                        {myTodayShift.activeShift ? (
-                          <>
-                            <span
-                              style={{
-                                backgroundColor: myTodayShift.activeShift.color_hex,
-                                color: myTodayShift.activeShift.text_color_hex,
-                              }}
-                              className="px-2 py-0.5 rounded-md border border-slate-300 text-xs font-black shrink-0"
-                            >
-                              {myTodayShift.activeShift.code}
-                            </span>
-                            <span className="text-xs font-bold text-[#182168] truncate">
-                              {myTodayShift.activeShift.name}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-xs font-semibold text-slate-500">Belum terjadwal</span>
-                        )}
-                      </div>
-                      {myTodayShift.nextEntry && (
-                        <p className="text-[10px] text-slate-500 mt-1">
-                          Berikutnya: <strong>{myTodayShift.nextEntry.duty_date}</strong> ({myTodayShift.nextEntry.shift_label || myTodayShift.nextEntry.shift_code})
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/jadwal-dinas')}
-                      className="shrink-0 px-3 py-2 rounded-xl bg-[#182168] hover:bg-[#1A499A] text-white text-[10px] font-black uppercase tracking-wider"
-                    >
-                      Jadwal & Tukar
-                    </button>
-                  </div>
-                )} */}
-                <ForecasterPerformanceCard />
-              </>
-            )}
+            {/* 3. Performa menurut dashboard yang dipilih */}
+            {isAuthenticated && (isObserver ? <MetarPerformanceCard /> : <ForecasterPerformanceCard />)}
 
             {/* 4. Dinamika Atmosfer */}
             {isAuthenticated && <AtmosferCarousel />}
@@ -402,7 +364,10 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {isAuthenticated && (
+          {isAuthenticated && isObserver && (
+          <div className="lg:col-span-12 @min-[1440px]:col-span-9 min-w-0"><ReportLog /></div>
+          )}
+          {isAuthenticated && !isObserver && (
           <div className="lg:col-span-12 @min-[1440px]:col-span-9 min-w-0">
             <ArsipTable
               data={data}
@@ -418,6 +383,7 @@ export default function DashboardPage() {
                 if (row.type === 'aerodrome') return navigate('/aerodrome');
                 if (row.type === 'flight') return navigate('/flight-doc');
                 if (row.type === 'lewotobi') return navigate(`/lewotobi?id=${row.recordId}`);
+                if (row.type === 'siaran-pers') return navigate(`/siaran-pers?id=${row.recordId}`);
                 if (row.type === 'nowcasting') return navigate(`/nowcasting?id=${row.recordId}`);
               }}
               onSosmed={(row) => handleOpenInfographic(row, { send: true })}
@@ -428,6 +394,8 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
+
+      <DashboardModeChooser />
 
       {/* MODALS */}
       <ConfirmModal

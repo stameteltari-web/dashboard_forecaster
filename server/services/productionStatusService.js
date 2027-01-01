@@ -13,6 +13,7 @@ const { UTC_HOURS, ONE_HOUR_MS, getHourSlotStatus } = require('../utils/flightDo
 const { evaluateTafQuality } = require('./tafQuality');
 const { metarRelation } = require('./metarVersions');
 const { recentMetarErrors } = require('./metarCheck');
+const { peekWxrev } = require('./wxrevService');
 
 const SEVERITY_ORDER = { danger: 0, warn: 1, info: 2, ok: 3, off: 4 };
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -603,6 +604,35 @@ async function lewotobiCard(now = new Date()) {
   };
 }
 
+// ── Adapter: WXREV NTT (hasil terakhir di memori; dashboard tidak memanggil n8n) ─────
+async function wxrevCard(now = new Date()) {
+  const target = addDays(witaDateStr(now), -1); // WXREV = tinjauan 24 jam yang lalu
+  const data = peekWxrev();
+  const current = data && !data.old && data.date === target;
+  const base = {
+    id: 'get-wxrev', label: 'WXREV NTT', subtitle: 'WXREV se-NTT', type: 'wxrev', target, targetLabel: `WXREV ${labelDate(target)}`,
+    steps: [], rowRef: null, meta: {}, primaryAction: { key: 'open', label: 'Buka WXREV' },
+  };
+  if (!current) {
+    return { ...base, stage: 'idle', stageLabel: 'Belum diambil', severity: 'off', alerts: [], info: ['Buka WXREV untuk mengambil dan memeriksa stasiun yang belum mengirim'] };
+  }
+  const missing = data.items.filter((s) => s.status === 'missing');
+  const invalid = data.items.filter((s) => s.status === 'invalid');
+  const name = (s) => (s.name || s.wmo).replace(/^Stasiun (Meteorologi|Klimatologi) /, '');
+  const sent = data.items.length - missing.length;
+  return {
+    ...base,
+    stage: missing.length ? 'missing' : 'ok',
+    stageLabel: `${sent} dari ${data.items.length} stasiun`,
+    severity: missing.length || invalid.length ? 'warn' : 'ok',
+    alerts: [
+      missing.length && `Belum mengirim: ${missing.map(name).join(', ')}`,
+      invalid.length && `Cek format: ${invalid.map(name).join(', ')}`,
+    ].filter(Boolean),
+    info: [`Diambil ${hhmmUtc(data.fetchedAt)}`],
+  };
+}
+
 const ADAPTERS = {
   harian: (ctx) => harianCard(ctx.today),
   mingguan: (ctx) => mingguanCard(ctx.today),
@@ -612,7 +642,26 @@ const ADAPTERS = {
   flight: (ctx) => flightCard(ctx.now),
   'database-taf': (ctx) => tafCard(ctx.now),
   'database-metar': (ctx) => metarCard(ctx.now),
+  'get-wxrev': (ctx) => wxrevCard(ctx.now),
 };
+
+/** Jalankan adapter; yang gagal menjadi kartu peringatan supaya kartu lain tetap tampil. */
+async function runAdapters(adapters, ids, ctx) {
+  const settled = await Promise.allSettled(ids.map((id) => adapters[id](ctx)));
+  return settled.map((r, i) => (r.status === 'fulfilled'
+    ? r.value
+    : {
+      id: ids[i], label: ids[i], type: ids[i], severity: 'warn', stage: 'error',
+      stageLabel: 'Status gagal dimuat', steps: [], alerts: [String(r.reason?.message || r.reason).slice(0, 120)],
+      info: [], rowRef: null, meta: {}, primaryAction: null,
+    }));
+}
+
+const summarize = (cards) => ({
+  action: cards.filter((c) => c.severity === 'danger' || c.severity === 'warn').length,
+  progress: cards.filter((c) => c.severity === 'info').length,
+  done: cards.filter((c) => c.severity === 'ok').length,
+});
 
 /**
  * Kartu untuk produk yang tampil (visibleIds dari Admin → Produk Dashboard).
@@ -623,29 +672,18 @@ async function getProductionStatus({ visibleIds } = {}) {
   const ctx = { now, today: witaDateStr(now) };
   const ids = Array.isArray(visibleIds) && visibleIds.length ? visibleIds : Object.keys(ADAPTERS);
   const supported = ids.filter((id) => ADAPTERS[id]);
-  const settled = await Promise.allSettled(supported.map((id) => ADAPTERS[id](ctx)));
+  const cards = await runAdapters(ADAPTERS, supported, ctx);
   // Galat METAR tetap diberitahukan walau kartunya tidak dicentang di Admin → Produk Dashboard.
   const hiddenMetar = ids.includes('database-metar') ? null : await metarCard(now).catch(() => null);
-  const cards = settled.map((r, i) => (r.status === 'fulfilled'
-    ? r.value
-    : {
-      id: supported[i], label: supported[i], type: supported[i], severity: 'warn', stage: 'error',
-      stageLabel: 'Status gagal dimuat', steps: [], alerts: [String(r.reason?.message || r.reason).slice(0, 120)],
-      info: [], rowRef: null, meta: {}, primaryAction: null,
-    }));
   if (hiddenMetar?.urgent) cards.push(hiddenMetar);
   // Kartu ber-`urgent` (tenggat dekat, mis. jendela kirim TAF) selalu di depan; sisanya urut severity.
   cards.sort((a, b) => (Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
     || ((SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9)));
-  const summary = {
-    action: cards.filter((c) => c.severity === 'danger' || c.severity === 'warn').length,
-    progress: cards.filter((c) => c.severity === 'info').length,
-    done: cards.filter((c) => c.severity === 'ok').length,
-  };
-  return { generatedAt: now.toISOString(), today: ctx.today, cards, others: ids.filter((id) => !ADAPTERS[id]), summary };
+  return { generatedAt: now.toISOString(), today: ctx.today, cards, others: ids.filter((id) => !ADAPTERS[id]), summary: summarize(cards) };
 }
 
 module.exports = {
   harianCard, mingguanCard, bandaraCard, witaDateStr, utcDateStr, dayOfWeek, MINGGUAN_DAYS, // alarmService
+  metarCard, aerodromeCard, runAdapters, summarize, addDays, labelDate, // observerStatusService
   getProductionStatus, mingguanRequiredWarnings, inOpsHours,
 };

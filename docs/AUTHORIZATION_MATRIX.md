@@ -33,13 +33,18 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Data ber-NIP/TTD: `GET /forecasters`, `/dashboard-products/katim-forecaster`, `/aerodrome/default-verifikator` (sejak 2026-12-23) | — | ✔ | ✔ | ✔ |
 | Templates, auto-format, SOP (CRUD), assets POST | — | ✔ (**tidak dibatasi role**) | ✔ | ✔ |
 | TAF/METAR DB CRUD, rekap kualitas METAR (`GET /metar-db/quality`), sync, verifikasi run, cek cetak & ringkasan rekap verifikasi, TAF Validator (`/taf-validator/*`, hanya baca kecuali `sync-metar` yang mengisi Data METAR dari n8n), METAR Validator (`/metar-validator/validate`, hanya baca), Met Report Teks & Generator (`/met-report/*`; hapus laporan tersimpan hanya observer, pembuat, atau admin), Get Wxrev (`GET /wxrev`, tidak menyimpan), GenME45 (`/me45`, tidak menyimpan), Metar Doc Generator (`/metar-doc/*`, meng-assign METAR yang belum punya observer) | — | ✔ | ✔ | ✔ |
-| Pembaruan langsung (`/realtime/*`: nama yang sedang mengedit), kirim GTS TAF & Aerodrome (`/taf-validator/send-gts`, `/aerodrome/:id/send-gts`), kirim Met Report ke WhatsApp (`/met-report/send-wa`) | — | ✔ | ✔ | ✔ |
+| Pembaruan langsung (`/realtime/*`: nama yang sedang mengedit), kirim GTS TAF, METAR & Aerodrome (`/taf-validator/send-gts`, `/metar-validator/send-gts`, `/aerodrome/:id/send-gts`), kirim Met Report ke WhatsApp (`/met-report/send-wa`) | — | ✔ | ✔ | ✔ |
+| Dashboard Observer (`/dashboard/observer/*`, hanya baca), aktivitas akun sendiri (`/profile/activity`) | — | ✔ | ✔ | ✔ |
 | Template BMKGSatu (`/bmkgsatu/templates`): baca, simpan dan hapus milik sendiri | — | ✔ | ✔ | ✔ |
 | Template BMKGSatu bersama: buat, ubah, hapus | — | — | ✔ | ✔ |
 | Alarm produk (`GET /alarms`, hanya baca), bunyi alarm akun sendiri (`/alarms/sound`, `/alarms/sound/file`) | — | ✔ | ✔ | ✔ |
 | Pengaturan alarm produk (`/alarms/settings`) | — | — | ✔ | ✔ |
 | Prakicu Verifikator: rekap, PDF, baca berkas, simpan prakicu (`/prakicu/*`) | — | ✔ (prakicu terkunci setelah curah hujan terisi) | ✔ | ✔ |
 | Prakicu Verifikator: isi & impor curah hujan, hapus prakicu, ubah prakicu yang terkunci | — | hanya `team_role` `KETUA_TIM_FCT` | ✔ | ✔ |
+| CLIMAT: baca laporan, hitung tanpa menyimpan, data normal (`GET /climat/*`, `POST /climat/:bulan/hitung`) | — | ✔ | ✔ | ✔ |
+| CLIMAT: unggah, simpan laporan dan data normal | — | hanya akun di `climat_petugas` | ✔ | ✔ |
+| CLIMAT: memilih petugas (`/climat/petugas`) | — | — | ✔ | ✔ |
+| Siaran Pers (`/siaran-pers/*`: baca, preview, simpan, unduh, hapus) | — | ✔ | ✔ | ✔ |
 | Import CSV GTS TAF/METAR (`/taf-db/import-csv`, `/metar-db/import-csv`) | — | — | ✔ | ✔ |
 | Re-assign TAF/METAR yang sudah ter-assign | — | — | ✔ | ✔ |
 | Jadwal: `my`, `today-sop`, archives, PDF, shift-codes GET; tukar shift (ajukan, respon peer, batal) | — | ✔ | ✔ | ✔ |
@@ -61,7 +66,8 @@ Label: **[FAKTA]** · **[ASUMSI]** · **[BELUM DIKETAHUI]**.
 | Halaman produk & database & profil & BMKGSatu | `ProtectedRoute` | Belum login → `/forecaster-login` |
 | `/admin/*` | `AdminLayout` | Belum login → `/login`; tanpa role admin/superadmin → `/` |
 | Menu admin di sidebar | `Sidebar.jsx` | Hanya tampil untuk admin/superadmin |
-| Menu profil | `Sidebar.jsx`/`TopNavbar.jsx` | Memeriksa `user.role === 'forecaster'` (role utama saja) |
+| Menu profil | `Sidebar.jsx`/`TopNavbar.jsx` | Semua akun yang login (sejak 2026-12-31) |
+| Pilihan dashboard Observer/Forecaster | `DashboardModeContext` | Hanya mengatur tampilan dan alarm; tidak membatasi halaman |
 
 Penjagaan UI hanya kosmetik; otorisasi sebenarnya ada di server.
 

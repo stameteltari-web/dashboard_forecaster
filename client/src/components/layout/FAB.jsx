@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Layers, Grid, Wrench, ChevronLeft } from 'lucide-react';
-import { MAIN_PRODUCTS, OTHER_PRODUCTS, TOOLS_NAV } from './navConfig';
+import { MAIN_PRODUCTS, OTHER_PRODUCTS, toolsFor } from './navConfig';
+import { useDashboardMode } from '@/context/DashboardModeContext';
 
 export default function FAB() {
   const navigate = useNavigate();
+  const { isObserver } = useDashboardMode();
   const [hoveredGroup, setHoveredGroup] = useState(null); // 'main' | 'tools' | 'other' | null
 
   return (
@@ -90,7 +92,7 @@ export default function FAB() {
                   <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#F36821] border-b border-slate-100">
                     Tools
                   </div>
-                  {TOOLS_NAV.map((item) => {
+                  {toolsFor(isObserver).map((item) => {
                     const Icon = item.icon;
                     return (
                       <button

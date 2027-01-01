@@ -18,7 +18,8 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 | POST | `/auth/logout` | — | Hapus cookie |
 | GET | `/auth/me` | cookie | Profil terbaru dari DB + csrfToken |
 | GET | `/auth/forecasters` | — | Daftar akun operasional untuk dropdown login |
-| GET/PUT | `/profile` | Auth | Profil sendiri; ganti password memverifikasi password lama |
+| GET/PUT | `/profile` | Auth | Profil sendiri; PUT hanya mengubah field yang dikirim (sejak 2026-12-31); ganti password memverifikasi password lama |
+| GET | `/profile/activity?page=` | Auth | Aksi akun sendiri, 20 per halaman: `{ items[{ id, label, at }], page, hasMore }`. `api.getMyActivity` |
 | POST | `/profile/avatar`, `/profile/ttd` | Auth | Upload gambar (multer) |
 
 ## Pengguna & forecaster
@@ -88,6 +89,9 @@ Base path: `/api`. Semua router di-mount di `server/index.js`. Diekstrak dari de
 |---|---|---|
 | GET | `/dashboard` | — (arsip terpadu semua produk; dipakai tile produksi — bentuk tidak diubah) |
 | GET | `/dashboard/production-status` | Auth, hanya baca. Kartu "Prioritas & Status Produk" untuk produk di `visibleIds`: `{ generatedAt, today, cards[{ id, label, type, target, targetLabel, stage, stageLabel, severity (danger/warn/info/ok/off), steps[{key,label,state}], alerts[], info[], primaryAction{key,label}, rowRef{type,tglId,recordId?}|null, meta{slots[], forecaster, statusQC, statusSosmed,…} }], others[], summary{action,progress,done} }`. Adapter: harian, mingguan, bandara, aerodrome, flight, database-taf (kartu "TAF Hari Ini": slot berisi `state` valid/warning/error/unassigned/missing/window/upcoming, `errors`, `warnings`; kartu boleh berisi `menu[{label, params}]` dan `urgent: true` — kartu urgent diurutkan paling depan), database-metar. `api.getProductionStatus` |
+| GET | `/dashboard/production-status?view=observer` | Auth, hanya baca. Kartu papan Observer (`database-metar`, `database-met-report`, `metar-doc`, `me45-get`), bentuk sama ditambah `meta.timeline[{ time, state, label }]` dan `meta.unit`. Tombol membawa `params { to, state }`. Papan Forecaster mendapat kartu `get-wxrev` bila dicentang. `api.getProductionStatus('observer')` |
+| GET | `/dashboard/observer/summary` | Auth, hanya baca. `{ kondisi, rekap }`; `rekap` null bila tidak ada dinas. `api.getObserverSummary` |
+| GET | `/dashboard/observer/log?date=` | Auth, hanya baca. Tanggal UTC, 400 bila tidak valid. `{ metReportReady, items[] }`. `api.getObserverLog` |
 | GET | `/dashboard/archive` | Auth. Arsip terpaginasi. Query: `type`, `q`, `from`, `to` (YYYY-MM-DD), `createdBy`, `editedBy` (id akun), `forecaster`, `qc`, `doc`, `sort` (`tgl_desc`/`tgl_asc`/`edited_desc`/`edited_asc`), `page`, `pageSize` (≤ 100). Respons `{ items, total, page, pageSize, counts{Semua,…}, users[{id,name}], forecasters[], historyEnabled }`. Item berbentuk sama dengan `/dashboard` + `recordKey`, `typeLabel`, `summaryFull`, `docStatus`, `canPublish` (boleh dikirim ke sosmed), `expired` (masa berlaku Lewotobi lewat), `createdBy{name,at,legacy}`, `lastEdited{name,at}|null`. `api.getArchive` |
 | GET | `/dashboard/archive/export.csv` | Auth. Filter sama, maks. 5.000 baris, CSV UTF-8 BOM pemisah `;`. Dicatat `archive.export`. `api.exportArchiveCsv` |
 | GET | `/dashboard/archive/:type/:key/history` | Auth. `{ activities[], versions[{versionNo,isLatest,hasSnapshot,…}], historyEnabled }`. `key` = tgl (Harian/Mingguan/Bandara) atau id. `api.getArchiveHistory` |
@@ -171,14 +175,15 @@ Semua endpoint `Auth`. Sebelum migration 034, endpoint baca mengembalikan `ready
 ## Pembaruan langsung & GTS (2026-12-28)
 | Method | Path | Auth | Keterangan |
 |---|---|---|---|
-| GET | `/realtime/stream?cid=` | Auth | `text/event-stream`. Event `hello` `{ presence[], recent[] }`, `presence` `[{ cid, userId, name, form, kunci, label, since }]`, `change` `{ id, at, topic: produk/taf/metar/konten, form?, kunci?, activity?, cid, by{id,name} }`. Ditutup saat sesi login habis. `utils/realtime.js` |
+| GET | `/realtime/stream?cid=` | Auth | `text/event-stream`. Event `hello` `{ presence[], recent[] }`, `presence` `[{ cid, userId, name, form, kunci, label, since }]`, `change` `{ id, at, topic: produk/taf/metar/konten/jadwal, form?, kunci?, activity?, cid, by{id,name} }`. Ditutup saat sesi login habis. `utils/realtime.js` |
 | POST | `/realtime/editing` | Auth | `{ cid, form, kunci, label }`, atau `form: null` bila selesai; diulang tiap 60 detik, kedaluwarsa 150 detik. `api.setEditing` |
 | POST | `/taf-validator/send-gts` | Auth | `{ sandi, icao, jenis, bbb, allowErrors?, force? }`; buletin dirangkai server. `api.sendTafGts` |
+| POST | `/metar-validator/send-gts` | Auth | `{ sandi, bbb? (CCx/RRx), allowErrors?, force? }`; buletin dirangkai server. 400 bila tanpa heading, pengamatan > 24 jam lalu, atau > 30 menit lagi. `api.sendMetarGts` |
 | POST | `/aerodrome/:id/send-gts` | Auth | `{ force? }`; memakai sandi tersimpan. `api.sendAerodromeGts` |
 
-Respons kirim GTS: `{ status: success/error/unknown, message, buletin, sentAt }`. 409 `code: SUDAH_DIKIRIM` (+ `last`) atau `ADA_GALAT`; 409 tanpa `code` bila webhook belum diatur. Dicatat `taf.gts_send` / `aerodrome.gts_send`. `GET /aerodrome/list` menambah `gts { status, at }` per item.
+Respons kirim GTS: `{ status: success/error/unknown, message, buletin, sentAt }`. 409 `code: SUDAH_DIKIRIM` (+ `last`) atau `ADA_GALAT`; 409 tanpa `code` bila webhook belum diatur. Dicatat `taf.gts_send` / `metar.gts_send` / `aerodrome.gts_send`. `GET /aerodrome/list` menambah `gts { status, at }` per item.
 
-Payload ke n8n: `{ send_id, produk: taf/aerodrome, jenis, icao, heading, ttaaii, waktu, bbb, sandi, buletin, pengirim, dikirim_pada }` (`buletin` = heading + baris baru + sandi).
+Payload ke n8n: `{ send_id, produk: taf/metar/aerodrome, jenis, icao, heading, ttaaii, waktu, bbb, sandi, buletin, pengirim, dikirim_pada }` (`buletin` = heading + baris baru + sandi).
 
 Request non-GET dari client membawa header `X-Client-Id` (pengenal tab).
 
@@ -218,7 +223,7 @@ Kualitas sandi (2026-12-24): tiap item `GET /taf-db` dan `GET /metar-db` memuat 
 | GET | `/taf-verification/performance` | — |
 | POST | `/taf-validator/validate` | Auth, hanya baca. Body `{ sandi, icao?, jenis?: TAF/AMD/COR, refDate?: YYYY-MM-DD (acuan bulan untuk cek TAF terdahulu) }` (sandi maks. 2.000 karakter). Respons `{ issues[{level: error/warning/info, rule, ref, message, tokens[], suggestion?}], passed[], summary, tokens[{i,text,start,end,role,level}], parsed{jenis,icao,nil,cnl,issueIso,startIso,endIso,slot{tanggal,jam},header}, groups[], normalized, translation, bulletin{heading,ttaaii,time,bbb,suggestedBbb,text}, context{metar, slotTaf, previousSlotTaf} }`. Konteks METAR/TAF dari DB hanya untuk WATT. `api.validateTaf` |
 | POST | `/taf-validator/sync-metar` | Auth. Body `{ icao? }` (bawaan `WATT`). `WATA`: METAR hanya masuk memori server, tidak ke database (`insertedCount` 0); bandara tanpa sumber METAR → 400. Webhook n8n lengkap menerima POST `{ start, end, icao }`. Respons `/validate` memuat `context.metarSource` (`database`/`langsung`/`tidak_ada`/null). Untuk WATT: ambil METAR dari webhook n8n ke Data METAR (sama dengan `/metar-db/sync`, log `metar_sync_logs` MANUAL, `triggered_by` "TAF Validator · <nama>"), dibatasi sekali per 45 detik per bandara untuk semua pengguna (dalam jeda itu hasil terakhir dipakai, `reused: true`). Respons `{ status, reused, insertedCount, updatedCount, syncedAt, latest{sandi, observedAt} }`; 502 bila n8n gagal. Respons `/validate` kini menyertakan `context.metarExpectedIso` (METAR jam penuh terakhir yang seharusnya ada) dan `context.metarStale`. `api.syncTafValidatorMetar` |
-| POST | `/metar-validator/validate` | Auth, hanya baca. Body `{ sandi, refDate? }` (maks. 2.000 karakter). Respons `{ issues[{level, rule, ref, message, tokens[], suggestion?{appendEq}|{edits[{start,end,text}]}}], passed[], summary, tokens[], parsed{jenis,cor,auto,nil,icao,obsIso}, trend[], normalized, translation, bulletin{heading,text}|null, context{previous{sandi,observedAt,reasons[]}, sameTime, expectedIso, stale} }`. Pembanding dari DB hanya untuk WATT. `api.validateMetar` |
+| POST | `/metar-validator/validate` | Auth, hanya baca. Body `{ sandi, refDate? }` (maks. 2.000 karakter). Respons `{ issues[{level, rule, ref, message, tokens[], suggestion?{appendEq}|{edits[{start,end,text}]}}], passed[], summary, tokens[], parsed{jenis,cor,auto,nil,icao,obsIso}, trend[], normalized, translation, bulletin{heading,ttaaii,time,bbb,text}|null, context{previous{sandi,observedAt,reasons[]}, sameTime, expectedIso, stale} }`. Pembanding dari DB hanya untuk WATT. `api.validateMetar` |
 | POST | `/metar-doc/list` | Auth. Body `{ start, end (YYYY-MM-DDTHH:mm UTC, maks. 31 hari), observerId }`. Melengkapi Data METAR dari n8n bila perlu. Respons `{ observer{id,name,hasTtd}, rows[{ id, type, sandi, slotIso, receivedIso|null, observer|null, owner: self/none/other }], added, missing[], warning|null }`; 409 sebelum migration 037. `api.getMetarDocList` |
 | POST | `/metar-doc/pdf` | Auth. Body sama + `{ ids[], via, useTtd }` → PDF. Meng-assign baris yang belum punya observer; 409 bila daftar berubah atau ada milik observer lain. Dicatat `metar.document`. `api.downloadMetarDocPdf` |
 | POST | `/me45` | Auth, tidak menyimpan. Body `{ date: YYYY-MM-DD (UTC), from?, to? (jam 0–23), refresh? }`. Data tersimpan per jam di memori; n8n hanya diminta mulai jam pertama yang kosong, atau seluruh rentang bila `refresh: true`. Respons `{ date, from, to, columns[{key,label}], extraColumns[], rows[{ gmt, status: ok/missing/pending, cells{}, notes[], sandi }], otherDates[], fetchedFrom (jam|null), added[], warning?, fetchedAt }`; jeda minimal 30 detik ke n8n; 502 bila n8n gagal dan belum ada data tersimpan. `api.getMe45` |
@@ -254,6 +259,35 @@ Semua endpoint `Auth`. Sebelum migration 039, `options` mengembalikan `ready: fa
 | PUT | `/prakicu/ch` | Kelola. `{ items[{tgl,wilayah,isi}] }`, isi kosong = hapus; satu nilai salah menolak semuanya (400). Body maks. 2 MB. Dicatat `prakicu.ch_save`. `api.saveCurahHujan` |
 | POST | `/prakicu/ch/baca` | Kelola. Multipart `file` (.csv/.xlsx ≤ 5 MB), `month`, `penakaran` (`1`), `mapping` (JSON kolom → wilayah) → pratinjau `{ nilai[], masalah[], kolomAsing[], menimpa, … }`. `api.bacaCurahHujan` |
 | GET | `/prakicu/ch/template?month=` | Template `.xlsx`. `api.downloadTemplateCh` |
+
+## CLIMAT (2027-01-01)
+Semua endpoint `Auth`. Sebelum migration 043, `options` mengembalikan `ready: false` dan lainnya 409. **Isi** = petugas CLIMAT atau admin (selain itu 403). `bulan` = `YYYY-MM`, tidak boleh setelah bulan berjalan.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/climat/options` | `{ ready, isAdmin, canEdit, bulanIni, stasiun, harian[], bulanan[], petugas[{id,name}] }`. `api.getClimatOptions` |
+| GET | `/climat/:bulan` | `{ bulan, koreksi, koreksiBulanan, opsi, versi, updatedBy, updatedAt, hasil }`; `hasil` = `{ hari[], bulanan{hitungan,dipakai,hilang}, normal, rd, ekstrem, kelengkapan, temuan[], sandi }`. `api.getClimat` |
+| POST | `/climat/:bulan/hitung` | `{ koreksi, koreksiBulanan, opsi }` → `{ hasil }`, tidak menyimpan. `api.hitungClimat` |
+| PUT | `/climat/:bulan` | Isi. Body sama + `versi`; 409 `code: VERSI` bila sudah disimpan orang lain. Dicatat `climat.save`. `api.saveClimat` |
+| POST | `/climat/:bulan/unggah` | Isi. Multipart `files` (1–4, `.csv`/`.xlsx`, ≤ 10 MB) + `versi`. Langsung menyimpan; respons ditambah `unggah { masuk, diganti, diluar }`. Kolom kurang atau stasiun lain → 400. Dicatat `climat.import`. `api.unggahClimat` |
+| GET | `/climat/nilai?bulan=1..12` | Nilai per tahun `{ items[] }`. `api.getClimatNilai` |
+| PUT | `/climat/nilai` | Isi. `{ items[{ tahun, bulan, po, … }] }`, semua kolom kosong = hapus; nilai dari laporan ditolak 409. Dicatat `climat.nilai_save`. `api.saveClimatNilai` |
+| GET/PUT | `/climat/petugas` | Admin. Daftar akun / `{ ids[] }` mengganti seluruh daftar. Dicatat `climat.petugas_update`. `api.getClimatPetugas`, `api.saveClimatPetugas` |
+
+## Siaran Pers (2027-01-01)
+Semua endpoint `Auth`. Sebelum migration 044, `options` dan `list` mengembalikan `ready: false`, preview tetap jalan, lainnya 409. Body maks. 14 MB.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/siaran-pers/options` | `{ ready, jenis[], tingkat[], ttdMode[], ikon[], istilah[], defaults, layanan, kabupaten[] }`. `api.getSiaranPersOptions` |
+| GET | `/siaran-pers/list` | 15 terakhir tanpa isi `{ ready, items[] }`. `api.listSiaranPers` |
+| GET | `/siaran-pers/:id` | `{ item{ id, tglId, jenis, judul, periodeMulai, periodeAkhir, nomor, forecaster, isi, periode, statusQC, statusSosmed, updatedAt } }`. `api.getSiaranPers` |
+| POST | `/siaran-pers/save` | `{ id?, tglId, jenis, judul, periodeMulai, periodeAkhir, forecaster, isi, gambar{ cover, citra[≤2] } }`, gambar = `{ data }` (PNG/JPG ≤ 3 MB) atau `{ path }` milik record itu. 409 bila sedang dikirim ke sosmed. Dicatat `siaran_pers.save`. `api.saveSiaranPers` |
+| POST | `/siaran-pers/preview`, `/siaran-pers/preview-infographic` | Body sama, tidak menyimpan → PDF / `{ slides, group, theme, themeSupported }`. `api.previewSiaranPers`, `api.previewSiaranPersInfographic` |
+| GET | `/siaran-pers/:id/pdf`, `/siaran-pers/:id/docx` | Dicatat `siaran_pers.document`; `pdf?lihat=1` = tampil di tab, tidak dicatat. `api.downloadSiaranPers` |
+| DELETE | `/siaran-pers/:id` | Hapus record dan gambarnya. Dicatat `siaran_pers.delete`. `api.deleteSiaranPers` |
+
+`/qc/approve` dan `/qc/update` dengan `type: 'siaran-pers'` wajib memakai `recordId` (400 bila kosong). `/sosmed/publish` juga memakai `recordId`.
 
 ## BMKGSatu (2026-12-31)
 | Method | Path | Auth | Keterangan |

@@ -14,6 +14,7 @@ const PRODUCT_LABELS = {
   mingguan: 'Prospek Cuaca Mingguan NTT',
   bandara: 'Prakiraan Cuaca Bandara El Tari Kupang',
   lewotobi: 'Peringatan Dini Cuaca Kawasan G. Lewotobi Laki-Laki',
+  'siaran-pers': 'Siaran Pers Stasiun Meteorologi El Tari Kupang',
 };
 
 const COMMON_KEYS = [
@@ -53,6 +54,16 @@ const CAPTION_KEYS = {
     { key: 'dampak', label: 'Potensi dampak', example: 'Banjir dan Jalan Licin di Kec. Wulanggitang' },
     { key: 'rekomendasi', label: 'Poin rekomendasi (daftar)', example: '• Menjauhi bantaran sungai' },
   ],
+  'siaran-pers': [
+    ...COMMON_KEYS,
+    { key: 'judul', label: 'Judul', example: 'Potensi Cuaca Ekstrem di Wilayah Nusa Tenggara Timur' },
+    { key: 'periode', label: 'Masa berlaku', example: '20 – 24 Desember 2026' },
+    { key: 'nomor', label: 'Nomor surat', example: 'e.B/ME.02.04/098/KKOE/XII/2026' },
+    { key: 'analisis', label: 'Paragraf pertama analisis', example: 'Berdasarkan analisis terkini …' },
+    { key: 'wilayah', label: 'Wilayah per tingkat hujan (beberapa baris)', example: '- Hujan Sedang – Lebat: Kota Kupang dan TTS' },
+    { key: 'peringatan', label: 'Poin peringatan dini (daftar)', example: '• Waspada potensi hujan …' },
+    { key: 'himbauan', label: 'Poin himbauan (daftar)', example: '• Tetap tenang dan waspada' },
+  ],
 };
 
 const DEFAULT_CAPTIONS = {
@@ -76,6 +87,11 @@ const DEFAULT_CAPTIONS = {
     'Sobat BMKG di sekitar G. Lewotobi Laki-Laki, waspadai potensi cuaca buruk {{masa_berlaku}}.\n\n{{wilayah}}\n\nPotensi dampak: {{dampak}}\n\nTetap pantau info cuaca terkini dan ikuti arahan Pemerintah Daerah setempat.\n#BMKG #InfoBMKG #FloresTimur',
     'Update cuaca Kawasan G. Lewotobi Laki-Laki ({{masa_berlaku}}):\n\n{{narasi}}\n\n{{wilayah}}\n\n{{rekomendasi}}\n\n#BMKG #StametElTari #Lewotobi',
   ],
+  'siaran-pers': [
+    'SIARAN PERS\n{{judul}}\nBerlaku {{periode}}\n\n{{wilayah}}\n\nHimbauan:\n{{himbauan}}\n\n#BMKG #InfoBMKG #CuacaNTT',
+    'Sobat BMKG, simak {{judul}} periode {{periode}}.\n\n{{wilayah}}\n\nTetap tenang, waspada, dan pantau info cuaca terkini di aplikasi InfoBMKG.\n#BMKG #InfoBMKG #NTT',
+    '{{judul}} ({{periode}})\n\n{{analisis}}\n\n{{wilayah}}\n\n#BMKG #StametElTari #CuacaNTT',
+  ],
 };
 
 const DEFAULT_WA_CAPTION = {
@@ -83,6 +99,7 @@ const DEFAULT_WA_CAPTION = {
   mingguan: '*{{produk}}*\nPeriode {{periode}}\n\n{{ringkasan_cuaca}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
   bandara: '*{{produk}}*\n{{tanggal}}\n\n{{ringkasan_periode}}\n\n*Peringatan:*\n{{peringatan}}\n\nForecaster: {{forecaster}}',
   lewotobi: '*{{produk}}*\nBerlaku {{masa_berlaku}}\n\n{{wilayah}}\n\n*Potensi dampak:* {{dampak}}\n\n*Rekomendasi:*\n{{rekomendasi}}\n\nForecaster: {{forecaster}}',
+  'siaran-pers': '*SIARAN PERS*\n*{{judul}}*\nBerlaku {{periode}}\n\n{{analisis}}\n\n*Peringatan Dini:*\n{{peringatan}}\n\n*Himbauan:*\n{{himbauan}}',
 };
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -172,6 +189,14 @@ function buildCaptionVars(type, row) {
     vars.narasi = String(row.narasi || '').trim() || '-';
     vars.dampak = String(row.dampak || '').trim().replace(/\.$/, '') || '-';
     vars.rekomendasi = bullets(c.rekomendasi_list);
+  } else if (type === 'siaran-pers') {
+    vars.judul = [c.judul_title, c.wilayah_title].filter(Boolean).join(' ');
+    vars.periode = c.periode_label;
+    vars.nomor = c.nomor || '-';
+    vars.analisis = c.analisis_list[0] || '-';
+    vars.wilayah = c.tingkat.map((t) => `- Hujan ${t.label}: ${t.text}`).join('\n') || bullets(c.pd_list);
+    vars.peringatan = bullets(c.pd_list);
+    vars.himbauan = bullets(c.himbauan_list.map((h) => h.slide.text));
   }
   return vars;
 }

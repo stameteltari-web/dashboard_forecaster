@@ -1,7 +1,7 @@
 /**
  * Pelacak pengiriman sosmed (in-memory) + token callback per pengiriman.
  *
- * - `tglId` di berkas ini = kunci record: tanggal (Harian/Mingguan/Bandara) atau id terbitan (Lewotobi).
+ * - `tglId` di berkas ini = kunci record: tanggal (Harian/Mingguan/Bandara) atau id record (Lewotobi, Siaran Pers).
  * - Setiap kirim mendapat send_id unik `<type>.<tglId>.<ts36>.<acak>` dan token HMAC-SHA256(send_id)
  *   (kunci diturunkan dari JWT_SECRET). n8n mengirim balik keduanya ke /api/sosmed/publish-callback.
  *   Token tidak bisa ditebak dan hanya berlaku untuk produk + tanggal + pengiriman itu → tanpa tabel baru.
@@ -13,7 +13,7 @@ const crypto = require('crypto');
 
 const sends = new Map(); // key `${type}:${tglId}` → { sendId, startedAt, deadline, done }
 const MAX_CALLBACK_AGE_MS = 24 * 60 * 60 * 1000;
-const SEND_ID_RE = /^(?:(harian|mingguan|bandara)\.(\d{4}-\d{2}-\d{2})|(lewotobi)\.(\d{1,10}))\.([0-9a-z]+)\.([0-9a-f]{8})$/;
+const SEND_ID_RE = /^(?:(harian|mingguan|bandara)\.(\d{4}-\d{2}-\d{2})|(lewotobi|siaran-pers)\.(\d{1,10}))\.([0-9a-z]+)\.([0-9a-f]{8})$/;
 
 const keyOf = (type, tglId) => `${type}:${String(tglId).slice(0, 10)}`;
 

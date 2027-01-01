@@ -3,6 +3,7 @@
  * for the EJS Infographic Template Editor.
  */
 
+const { DEFAULTS: SIARAN_DEFAULTS, ISTILAH: SIARAN_ISTILAH } = require('./siaranPers');
 const { DEFAULT_SETTINGS: LEWOTOBI_SETTINGS } = require('./lewotobi');
 
 const DEFAULT_STARTER_EJS = `<!DOCTYPE html>
@@ -587,6 +588,70 @@ const INFOGRAPHIC_FORMS = [
       narasi: 'Berpotensi terjadi hujan dengan intensitas sedang – lebat yang dapat disertai kilat/petir dan angin kencang.',
       dampak: 'Banjir, Tanah Longsor dan Jalan Licin di Kec. Wulanggitang, Kec. Ile Bura dan Kec. Titehena dan sekitarnya.',
       rekomendasi_json: LEWOTOBI_SETTINGS.rekomendasiPd.map((t) => t.replace('{LEVEL}', 'WASPADA')),
+      forecaster: 'Andi Wijaya, S.Tr',
+      status_qc: 'QC PASS',
+    },
+  },
+  {
+    id: 'siaran-pers',
+    label: 'Siaran Pers',
+    description: 'Siaran pers / press release stasiun: grup Utama (biru & putih) dan grup Koran',
+    tableName: 'database_siaran_pers',
+    fields: [
+      { key: 'data.judul', label: 'Judul (huruf kapital seperti di dokumen)', group: 'input' },
+      { key: 'data.nomor', label: 'Nomor surat', group: 'input' },
+      { key: 'data.isi_json', label: 'Isi form lengkap', group: 'input' },
+
+      { key: 'computed.judul_title', label: 'Judul (wilayah_title = baris wilayah)', group: 'computed' },
+      { key: 'computed.periode_label', label: 'Masa berlaku ("20 – 24 Desember 2026")', group: 'computed' },
+      { key: 'computed.analisis_points', label: 'Paragraf analisis [{ text, html }] (pembuka = kalimat awal)', group: 'computed' },
+      { key: 'computed.faktor', label: 'Faktor [{ nama, ket }] (dampak = teks dampak)', group: 'computed' },
+      { key: 'computed.tingkat', label: 'Wilayah per tingkat, terberat dulu [{ label, warna, wilayah[], jumlah, text }]', group: 'computed' },
+      { key: 'computed.intensitas', label: 'Rentang hujan keseluruhan (wilayah_ringkas, penyerta)', group: 'computed' },
+      { key: 'computed.pd_points', label: 'Poin peringatan dini di dokumen (pd_manual = diedit manual)', group: 'computed' },
+      { key: 'computed.bagian', label: 'Bagian tambahan [{ judul, poin[] }]', group: 'computed' },
+      { key: 'computed.himbauan_list', label: 'Himbauan [{ ikon, text, slide{ text, html } }]', group: 'computed' },
+      { key: 'computed.glosarium', label: 'Glosarium [{ istilah, arti }]', group: 'computed' },
+      { key: 'computed.layanan', label: 'Kontak layanan 24 jam', group: 'computed' },
+      { key: 'computed.cover', label: 'Foto cover (citra[] = gambar analisis)', group: 'computed' },
+      { key: 'computed.peta', label: 'Peta NTT berwarna per tingkat (null bila belum ada wilayah)', group: 'computed' },
+
+      ...COMMON_ASSET_FIELDS,
+    ],
+    sampleData: {
+      tgl_id: '2026-12-19',
+      jenis: 'SIARAN PERS',
+      judul: 'POTENSI CUACA EKSTREM',
+      periode_mulai: '2026-12-20',
+      periode_akhir: '2026-12-24',
+      nomor: 'e.B/ME.02.04/098/KKOE/XII/2026',
+      isi_json: {
+        wilayahJudul: 'DI WILAYAH NUSA TENGGARA TIMUR',
+        analisisJudul: 'Analisis',
+        analisis: ['Wilayah Nusa Tenggara Timur saat ini berada pada periode Musim Hujan. Terpantau adanya <b>Sirkulasi Siklonik</b> di selatan NTT yang membentuk daerah belokan angin (<b>shear line</b>) dan perlambatan kecepatan angin. Kondisi ini didukung aktifnya <b>Gelombang Ekuatorial Kelvin</b> serta <b>suhu muka laut</b> yang hangat sehingga meningkatkan potensi hujan sedang hingga sangat lebat yang dapat disertai petir dan angin kencang.'],
+        faktor: [
+          { nama: 'Sirkulasi Siklonik', ket: 'Terpantau di selatan NTT.' },
+          { nama: 'Shear Line', ket: 'Daerah belokan angin yang mendukung pembentukan awan hujan.' },
+          { nama: 'Gelombang Ekuatorial Kelvin', ket: 'Aktif di wilayah NTT.' },
+          { nama: 'Suhu Muka Laut Hangat', ket: 'Menambah pasokan uap air pembentuk awan hujan.' },
+        ],
+        dampak: 'Genangan, banjir, banjir bandang, tanah longsor, dan pohon tumbang',
+        pdJudul: 'Peringatan Dini',
+        pdPoin: ['Waspada potensi hujan dengan intensitas <b>Lebat hingga Sangat Lebat</b> disertai petir/kilat dan angin kencang berdurasi singkat di Wilayah Manggarai Barat, Manggarai, Manggarai Timur, Ngada, Nagekeo dan Ende.', 'Waspada potensi hujan dengan intensitas <b>Sedang hingga Lebat</b> disertai petir/kilat dan angin kencang berdurasi singkat di Wilayah Kabupaten Kupang, Kota Kupang, TTS, TTU, Belu, Malaka, Rote Ndao, Sabu Raijua, Sumba Timur dan Sumba Barat.'],
+        wilayah: {
+          'Kabupaten Kupang': 'sedang-lebat', 'Kota Kupang': 'sedang-lebat', TTS: 'sedang-lebat', TTU: 'sedang-lebat', Belu: 'sedang-lebat',
+          Malaka: 'sedang-lebat', 'Rote Ndao': 'sedang-lebat', 'Sabu Raijua': 'sedang-lebat', 'Sumba Timur': 'sedang-lebat', 'Sumba Barat': 'sedang-lebat',
+          'Manggarai Barat': 'lebat-sangat-lebat', Manggarai: 'lebat-sangat-lebat', 'Manggarai Timur': 'lebat-sangat-lebat',
+          Ngada: 'lebat-sangat-lebat', Nagekeo: 'lebat-sangat-lebat', Ende: 'lebat-sangat-lebat',
+        },
+        petir: true, angin: true, singkat: true, pdManual: false,
+        bagian: [],
+        himbauanJudul: 'Himbauan',
+        himbauan: SIARAN_DEFAULTS.himbauan,
+        glosarium: ['sirkulasi-siklonik', 'shear-line', 'kelvin', 'sst', 'hidrometeorologi']
+          .map((id) => SIARAN_ISTILAH.find((x) => x.id === id)).map((x) => ({ istilah: x.nama, arti: x.arti })),
+        gambar: { cover: '', citra: [] },
+      },
       forecaster: 'Andi Wijaya, S.Tr',
       status_qc: 'QC PASS',
     },

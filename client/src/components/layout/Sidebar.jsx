@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   PanelLeftClose,
@@ -21,14 +21,16 @@ import {
   BMKGSATU_NAV,
   TUTORIAL_NAV,
   MAIN_PRODUCTS,
-  DATABASE_NAV,
-  TOOLS_NAV,
   OTHER_PRODUCTS,
   ADMIN_HOME_NAV,
   ADMIN_SUMMARY_NAV,
   ADMIN_NAV_GROUPS,
+  databaseFor,
+  toolsFor,
 } from './navConfig';
 import { useAuth } from '../../context/AuthContext';
+import { useDashboardMode } from '../../context/DashboardModeContext';
+import { useSwapInbox } from '../../hooks/useSwapInbox';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
 
 function FloatingTooltip({ targetRect, label }) {
@@ -113,15 +115,17 @@ export default function Sidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
+  const { isObserver } = useDashboardMode();
+  const swapInbox = useSwapInbox();
   const isAdminRoute = location.pathname.startsWith('/admin');
-  const isDatabaseRoute = DATABASE_NAV.some((p) => p.path === location.pathname);
-  const isToolsRoute = TOOLS_NAV.some((p) => p.path === location.pathname);
-  const isOtherProductRoute = OTHER_PRODUCTS.some((p) => p.path === location.pathname);
 
-  const [mainOpen, setMainOpen] = useState(true);
-  const [databaseOpen, setDatabaseOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(true);
-  const [otherOpen, setOtherOpen] = useState(isOtherProductRoute);
+  // Kelompok bidang sendiri terbuka; kelompok lain terlipat, kecuali halamannya sedang dibuka.
+  const main = { id: 'main', title: 'Produk Utama', icon: Layers, tone: 'text-[#4D99D3]', items: MAIN_PRODUCTS, folded: isObserver };
+  const database = { id: 'database', title: 'Database', icon: Database, tone: 'text-[#4D99D3]', items: databaseFor(isObserver) };
+  const tools = { id: 'tools', title: 'Tools', icon: Wrench, tone: 'text-[#FAC016]', items: toolsFor(isObserver), flyout: !isObserver };
+  const other = { id: 'other', title: 'Produk Lainnya', icon: Grid, tone: 'text-[#8DC341]', items: OTHER_PRODUCTS, folded: true };
+  const groups = isObserver ? [database, tools, main, other] : [main, database, tools, other];
+  const [toggled, setToggled] = useState({}); // { <id kelompok>: terbuka? } setelah diklik pengguna
   const [hoveredTooltip, setHoveredTooltip] = useState(null);
   const [flyout, setFlyout] = useState(null); // { rect, title, items } saat sidebar diciutkan
   const flyoutTimerRef = useRef(null);
@@ -136,14 +140,6 @@ export default function Sidebar({
     ...g,
     items: g.items.filter((i) => !i.hidden && (!i.superadminOnly || userRoles.includes('superadmin'))),
   }));
-
-  useEffect(() => {
-    if (isOtherProductRoute) setOtherOpen(true);
-  }, [isOtherProductRoute]);
-
-  useEffect(() => {
-    if (isDatabaseRoute) setDatabaseOpen(true);
-  }, [isDatabaseRoute]);
 
   const handleMouseEnter = (e, label) => {
     if (!collapsed) return;
@@ -231,6 +227,54 @@ export default function Sidebar({
     );
   };
 
+  const renderGroup = ({ id, title, icon: Icon, tone, items, folded, flyout: asFlyout }) => {
+    const active = items.some((p) => p.path === location.pathname);
+    const open = toggled[id] ?? (active || !folded);
+    if (!collapsed) {
+      return (
+        <div key={id} className="pt-2 mt-2 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => setToggled((prev) => ({ ...prev, [id]: !open }))}
+            aria-expanded={open}
+            className={`w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] ${tone} hover:text-white transition-colors`}
+          >
+            <span className="flex items-center gap-2">
+              <Icon size={13} />
+              {title}
+            </span>
+            <ChevronDown size={14} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          </button>
+          {open && <div className="mt-1 space-y-0.5">{items.map((item) => renderNavLink(item, true))}</div>}
+        </div>
+      );
+    }
+    if (!folded && !asFlyout) {
+      return <div key={id} className="pt-2 mt-2 border-t border-white/10 space-y-1">{items.map((item) => renderNavLink(item, true))}</div>;
+    }
+    // Sidebar diciutkan: kelompok terlipat menjadi satu ikon dengan daftar di sampingnya.
+    return (
+      <div key={id} className="pt-2 mt-2 border-t border-white/10">
+        <button
+          type="button"
+          onMouseEnter={(e) => openFlyout(e, title, items)}
+          onMouseLeave={scheduleCloseFlyout}
+          onClick={(e) => openFlyout(e, title, items)}
+          aria-label={title}
+          className={`group relative flex items-center justify-center mx-2.5 h-11 w-[calc(100%-20px)] rounded-xl transition-all duration-200 ${
+            active
+              ? 'bg-[#1A499A] text-white shadow-md shadow-black/20 ring-1 ring-[#4D99D3]/40'
+              : 'text-slate-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          {active && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#FAC016]" aria-hidden="true" />}
+          <Icon size={18} className={`shrink-0 ${tone} ${active ? '' : 'opacity-80 group-hover:text-white'}`} />
+          <ChevronRight size={10} className="absolute right-1.5 text-white/50" />
+        </button>
+      </div>
+    );
+  };
+
   const sidebarBody = (
     <aside
       className={`relative flex flex-col h-full bg-[#182168] text-white border-r border-[#1A499A]/50 shadow-2xl transition-all duration-300 ease-in-out overflow-hidden ${
@@ -264,7 +308,7 @@ export default function Sidebar({
                 BMKG EL TARI
               </div>
               <div className="text-[10px] font-bold text-[#4D99D3] uppercase tracking-widest mt-1 truncate">
-                Portal Forecaster
+                Portal Operasional
               </div>
             </div>
           )}
@@ -325,177 +369,8 @@ export default function Sidebar({
           </div>
         )}
 
-        {/* Authenticated Operational Groups */}
-        {isAuthenticated && !adminMode && (
-          <>
-            {/* Produk Utama */}
-            {!collapsed ? (
-              <div className="pt-3 mt-3 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setMainOpen((prev) => !prev)}
-                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#4D99D3] hover:text-white transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Layers size={13} />
-                    Produk Utama
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${
-                      mainOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {mainOpen && (
-                  <div className="mt-1 space-y-0.5">
-                    {MAIN_PRODUCTS.map((item) => renderNavLink(item, true))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Collapsed: all 6 Produk Utama icons directly on sidebar */
-              <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
-                {MAIN_PRODUCTS.map((item) => renderNavLink(item, true))}
-              </div>
-            )}
-
-            {/* Database (Grup Tersendiri) */}
-            {!collapsed ? (
-              <div className="pt-2 mt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setDatabaseOpen((prev) => !prev)}
-                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#4D99D3] hover:text-white transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Database size={13} />
-                    Database
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${
-                      databaseOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {databaseOpen && (
-                  <div className="mt-1 space-y-0.5">
-                    {DATABASE_NAV.map((item) => renderNavLink(item, true))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
-                {DATABASE_NAV.map((item) => renderNavLink(item, true))}
-              </div>
-            )}
-
-            {/* Tools (alat bantu) */}
-            {!collapsed ? (
-              <div className="pt-2 mt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setToolsOpen((prev) => !prev)}
-                  aria-expanded={toolsOpen}
-                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#FAC016] hover:text-white transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Wrench size={13} />
-                    Tools
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${toolsOpen ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                {toolsOpen && (
-                  <div className="mt-1 space-y-0.5">
-                    {TOOLS_NAV.map((item) => renderNavLink(item, true))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="pt-2 mt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onMouseEnter={(e) => openFlyout(e, 'Tools', TOOLS_NAV)}
-                  onMouseLeave={scheduleCloseFlyout}
-                  onClick={(e) => openFlyout(e, 'Tools', TOOLS_NAV)}
-                  aria-label="Tools"
-                  className={`group relative flex items-center justify-center mx-2.5 h-11 w-[calc(100%-20px)] rounded-xl transition-all duration-200 ${
-                    isToolsRoute
-                      ? 'bg-[#1A499A] text-white shadow-md shadow-black/20 ring-1 ring-[#4D99D3]/40'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {isToolsRoute && (
-                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#FAC016]" aria-hidden="true" />
-                  )}
-                  <Wrench size={18} className={`shrink-0 ${isToolsRoute ? 'text-[#FAC016]' : 'text-[#FAC016]/80 group-hover:text-white'}`} />
-                  <ChevronRight size={10} className="absolute right-1.5 text-white/50" />
-                </button>
-              </div>
-            )}
-
-            {/* Produk Lainnya */}
-            {!collapsed ? (
-              <div className="pt-2 mt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setOtherOpen((prev) => !prev)}
-                  className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.2em] text-[#8DC341] hover:text-white transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Grid size={13} />
-                    Produk Lainnya
-                  </span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${
-                      otherOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {otherOpen && (
-                  <div className="mt-1 space-y-0.5">
-                    {OTHER_PRODUCTS.map((item) => renderNavLink(item, true))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Collapsed: Produk Lainnya as single icon with hover flyout to the right */
-              <div className="pt-2 mt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onMouseEnter={(e) => openFlyout(e, 'Produk Lainnya', OTHER_PRODUCTS)}
-                  onMouseLeave={scheduleCloseFlyout}
-                  onClick={(e) => openFlyout(e, 'Produk Lainnya', OTHER_PRODUCTS)}
-                  aria-label="Produk Lainnya"
-                  className={`group relative flex items-center justify-center mx-2.5 h-11 w-[calc(100%-20px)] rounded-xl transition-all duration-200 ${
-                    isOtherProductRoute
-                      ? 'bg-[#1A499A] text-white shadow-md shadow-black/20 ring-1 ring-[#4D99D3]/40'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {isOtherProductRoute && (
-                    <span
-                      className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#8DC341]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Grid
-                    size={18}
-                    className={`shrink-0 ${
-                      isOtherProductRoute ? 'text-[#8DC341]' : 'text-[#8DC341]/80 group-hover:text-white'
-                    }`}
-                  />
-                  <ChevronRight size={10} className="absolute right-1.5 text-white/50" />
-                </button>
-              </div>
-            )}
-          </>
-        )}
+        {/* Kelompok menu operasional; urutannya mengikuti dashboard yang dipilih */}
+        {isAuthenticated && !adminMode && groups.map(renderGroup)}
 
         {/* Menu panel admin per kelompok */}
         {adminMode && adminGroups.map((group) => (
@@ -507,9 +382,9 @@ export default function Sidebar({
           </div>
         ))}
 
-        {/* Forecaster Profile & Auth Section */}
+        {/* Profil & login */}
         <div className={adminMode ? 'pt-2 mt-2 border-t border-white/10' : 'pt-4 mt-4 border-t border-white/10'}>
-          {isAuthenticated && !adminMode && user?.role === 'forecaster' && (
+          {isAuthenticated && !adminMode && (
             <>
               {!collapsed ? (
                 <div className="px-5 mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#8DC341]/90">
@@ -542,6 +417,7 @@ export default function Sidebar({
                     {isActive && (
                       <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#8DC341]" aria-hidden="true" />
                     )}
+                    {collapsed && swapInbox > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-[#DD101A]" aria-hidden="true" />}
                     <UserCircle
                       size={17}
                       className={`shrink-0 transition-colors ${
@@ -552,6 +428,9 @@ export default function Sidebar({
                       <span className={`truncate text-xs ${isActive ? 'font-bold text-white' : 'font-medium'}`}>
                         Profil Saya
                       </span>
+                    )}
+                    {!collapsed && swapInbox > 0 && (
+                      <span className="ml-auto rounded-full bg-[#DD101A] px-2 py-0.5 text-xs font-semibold text-white" title="Permintaan tukar dinas perlu jawaban Anda">{swapInbox}</span>
                     )}
                   </>
                 )}
@@ -581,7 +460,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={() => navigate('/forecaster-login')}
-              onMouseEnter={(e) => handleMouseEnter(e, 'Login Forecaster')}
+              onMouseEnter={(e) => handleMouseEnter(e, 'Login Petugas')}
               onMouseLeave={handleMouseLeave}
               className={`group relative flex items-center transition-all duration-200 rounded-xl text-slate-300 hover:bg-[#8DC341]/20 hover:text-[#8DC341] mt-1 ${
                 collapsed
@@ -591,7 +470,7 @@ export default function Sidebar({
             >
               <LogIn size={17} className="shrink-0 text-[#8DC341]/70 group-hover:text-[#8DC341]" />
               {!collapsed && (
-                <span className="truncate text-xs font-medium">Login Forecaster</span>
+                <span className="truncate text-xs font-medium">Login Petugas</span>
               )}
             </button>
           )}

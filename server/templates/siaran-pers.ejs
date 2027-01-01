@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title><%= judul %></title>
+  <style>
+    /* Siaran Pers — 8,5 × 14 inci seperti contoh stasiun; teks panjang mengalir ke halaman berikutnya. */
+    @page { size: 8.5in 14in; margin: 18mm 0 16mm; }
+    @page :first { margin-top: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 8.5in; }
+    body {
+      font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 12pt; line-height: 1.3; color: #000;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .kop { width: 100%; display: block; }
+    main { padding: 7mm 24mm 0 22mm; }
+    .kepala { text-align: center; font-weight: bold; line-height: 1.35; margin-bottom: 8mm; overflow-wrap: anywhere; }
+    .kepala .jenis { text-decoration: underline; }
+    section { margin-bottom: 4.5mm; }
+    h2 { font-size: 12pt; display: grid; grid-template-columns: 9mm 1fr; break-after: avoid; }
+    .isi { padding-left: 9mm; }
+    .poin { text-align: justify; margin-bottom: 1.2mm; orphans: 2; widows: 2; overflow-wrap: anywhere; }
+    .bertanda { display: grid; grid-template-columns: 7mm 1fr; }
+    .akhir { break-inside: avoid; }
+    .penutup { padding-left: 9mm; text-align: justify; margin-bottom: 7mm; }
+    .ttd { margin-left: 58%; position: relative; }
+    .ttd .ruang { height: 27mm; position: relative; display: flex; align-items: center; }
+    .ttd .ruang .tanda { padding-left: 8mm; }
+    .ttd img.tt { position: absolute; left: 8mm; top: 2mm; height: 22mm; }
+    .ttd img.cap { position: absolute; left: -16mm; top: -3mm; height: 31mm; opacity: .9; }
+    .ttd .nama { white-space: nowrap; }
+  </style>
+</head>
+<body>
+<%
+  // Potongan teks berasal dari htmlToLines (sudah teks polos), jadi aman di-escape di sini.
+  function runs(list) {
+    return list.map(function (r) {
+      var t = escapeXML(r.t);
+      if (r.u) t = '<u>' + t + '</u>';
+      if (r.i) t = '<i>' + t + '</i>';
+      return r.b ? '<b>' + t + '</b>' : t;
+    }).join('');
+  }
+  function escapeXML(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function baris(lines) { return lines.map(runs).join('<br>'); }
+%>
+  <% if (KOP_SURAT_URL) { %><img class="kop" src="<%= KOP_SURAT_URL %>" alt="Kop Surat" /><% } %>
+  <main>
+    <div class="kepala">
+      <div class="jenis"><%= jenis %></div>
+      <div><%= judul %></div>
+      <% if (wilayahJudul) { %><div><%= wilayahJudul %></div><% } %>
+      <div>TANGGAL <%= periode %></div>
+      <div>Nomor : <%= nomor %></div>
+    </div>
+    <% bagian.forEach(function (b) { %>
+      <section>
+        <h2><span><%= b.romawi %>.</span><span><%= b.judul %></span></h2>
+        <div class="isi">
+          <% b.poin.forEach(function (lines, i) {
+            var tanda = b.gaya === 'nomor' ? (i + 1) + '.' : b.gaya === 'butir' ? '•' : ''; %>
+            <div class="poin<%= tanda ? ' bertanda' : '' %>"><% if (tanda) { %><span><%= tanda %></span><% } %><div><%- baris(lines) %></div></div>
+          <% }) %>
+        </div>
+      </section>
+    <% }) %>
+    <div class="akhir">
+      <% if (penutup) { %><p class="penutup"><%= penutup %></p><% } %>
+      <div class="ttd">
+        <div>Kupang, <%= tanggalSurat %></div>
+        <div><%= ttdMode === 'tte' ? 'Kepala,' : 'Kepala Stasiun' %></div>
+        <div class="ruang">
+          <% if (ttdMode === 'tte') { %><span class="tanda">${ttd}</span><% } %>
+          <% if (ttdMode === 'basah') { %>
+            <% if (TTD_URL) { %><img class="tt" src="<%= TTD_URL %>" alt="Tanda tangan" /><% } %>
+            <% if (CAP_URL) { %><img class="cap" src="<%= CAP_URL %>" alt="Cap" /><% } %>
+          <% } %>
+        </div>
+        <div class="nama"><%= kepala.nama %></div>
+        <% if (kepala.nip) { %><div>NIP. <%= kepala.nip %></div><% } %>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

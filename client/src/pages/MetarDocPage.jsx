@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { FileText, ListChecks, Download, AlertTriangle } from 'lucide-react';
 import api from '@/api/client';
 import { useApp } from '@/context/AppContext';
@@ -23,7 +24,9 @@ export default function MetarDocPage({ embedded = false }) {
   const { showToast } = useToast();
   const { forecasters } = useApp();
   const { user } = useAuth();
-  const [range, setRange] = useState(defaultRange);
+  const location = useLocation();
+  // Dari dashboard Observer: rentang jam dinas lewat state navigasi.
+  const [range, setRange] = useState(() => (!embedded && location.state?.metarDoc) || defaultRange());
   const [observerPick, setObserverPick] = useState(null); // null = akun yang login
   const [via, setVia] = useState('BMKGSATU');
   const [paraf, setParaf] = useState('ttd');

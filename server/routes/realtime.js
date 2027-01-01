@@ -4,7 +4,7 @@ const requireAuth = require('../middleware/requireAuth');
 const hub = require('../services/realtimeHub');
 const { CID } = require('../utils/realtimeEvents');
 
-const FORMS = new Set(['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'lewotobi', 'taf']);
+const FORMS = new Set(['harian', 'mingguan', 'bandara', 'aerodrome', 'flight', 'lewotobi', 'siaran-pers', 'taf']);
 
 // GET /api/realtime/stream?cid=
 router.get('/stream', requireAuth, (req, res) => {

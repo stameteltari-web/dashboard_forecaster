@@ -84,6 +84,7 @@ function loadLocalImageBase64(filename) {
 const KEPALA_STASIUN = {
   nama: 'Sti Nenotek, S.Si., M. Si',
   nip: '19860623 200801 1 001',
+  namaResmi: "Sti Nenot'ek, S.Si., M.Si.", // ejaan di laporan Prakicu dan Siaran Pers
   ttd_url: '',  // Will use local file kepala-ttd.png
   cap_url: '',  // Will use local file cap-stasiun.png
 };
@@ -616,7 +617,7 @@ function buildPrakicuReportHtml({ rekap, katim, today }) {
     r: rekap,
     today,
     katim,
-    kepala: { nama: "Sti Nenot'ek, S.Si., M.Si.", nip: KEPALA_STASIUN.nip },
+    kepala: { nama: KEPALA_STASIUN.namaResmi, nip: KEPALA_STASIUN.nip },
     KOP_SURAT_URL: loadLocalImageBase64('kop-surat.png'),
   });
 }

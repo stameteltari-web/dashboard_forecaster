@@ -1,7 +1,7 @@
 /*
- * Tema Portal Forecaster. Palet: skill bmkg-key-visual §2.
+ * Tema Portal Operasional. Palet: skill bmkg-key-visual §2.
  * Kelas warna bawaan Tailwind (slate, emerald, amber, …) dipetakan ke turunan palet BMKG,
- * lalu tangga yang sama dibalik di mode gelap (class `dark` di <html>, diatur TopNavbar).
+ * lalu tangga yang sama dibalik di mode gelap (class `dark` di <html>, diatur hooks/useDisplayPreferences).
  */
 @custom-variant dark (&:where(.dark, .dark *));
 

@@ -1,6 +1,6 @@
 # Database Schema (PostgreSQL)
 
-Sumber: `server/migrations/*.sql` (001–042), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
+Sumber: `server/migrations/*.sql` (001–044), `server/seeds/seed.sql`, `server/migrate.js`, `server/setup-db.js`.
 Skema di bawah adalah hasil **rekonstruksi dari file migration**, bukan dump database live. **[BELUM DIKETAHUI]** apakah database produksi identik (ada skrip ad-hoc seperti `server/add_cols.js`, `server/scratch/run_migration_00x.js` yang mungkin pernah mengubah skema di luar migration).
 
 ## 1. Mekanisme migration — PENTING
@@ -139,6 +139,22 @@ Sebelum migration, `/api/met-report/saved` mengembalikan `ready: false` dan meny
 | Tabel | Catatan |
 |---|---|
 | `bmkgsatu_templates` | Template isian Sinoptik. `owner_id` → `admin_users` (CASCADE); template bersama: `is_shared` dan `owner_id` NULL (CHECK). `name` unik per pemilik (tanpa beda huruf besar), `data JSONB` (`cuaca`, `langit`, `rendah`, `menengah`, `tinggi`, `tanah`), `updated_by_name`. Maks. 100 per pemilik |
+
+### 3.10 CLIMAT (migration 043; DB lokal sudah dijalankan 2027-01-01, produksi belum)
+| Tabel | Catatan |
+|---|---|
+| `climat_petugas` | PK `user_id` → `admin_users` (CASCADE), `added_by` (SET NULL). Akun yang boleh mengisi CLIMAT |
+| `climat_laporan` | PK `bulan` (`YYYY-MM`, CHECK). `data_jam JSONB` (nilai sinoptik per jam UTC, ± 80 KB per bulan, tanpa nama pengamat), `koreksi` per tanggal, `koreksi_bulanan`, `opsi` (`tulisSemua`, `normalAwal`, `normalAkhir`), `versi` (naik tiap simpan), `updated_by` (SET NULL) + nama. Sandi dihitung saat dibaca, tidak disimpan |
+| `climat_nilai` | PK (`tahun`, `bulan`); nilai seksi 1 per tahun (`po`, `p`, `t`, `sd`, `tx`, `tn`, `e`, `r`, `nr`, `s`), `sumber` (`laporan`/`manual`, CHECK) |
+
+Sebelum migration, `/api/climat/options` mengembalikan `ready: false` dan endpoint lain 409.
+
+### 3.11 Siaran Pers (migration 044; DB lokal sudah dijalankan 2027-01-01, produksi belum)
+| Tabel | Catatan |
+|---|---|
+| `database_siaran_pers` | PK `id`. `tgl_id` (tanggal surat), `jenis` (`SIARAN PERS`/`PRESS RELEASE`, CHECK), `judul`, `periode_mulai`, `periode_akhir` (CHECK ≥ mulai), `nomor`, `isi_json JSONB` (isi surat, pilihan kab/kota, dan path gambar), `forecaster`, `nip`, `status_qc` (default `NEED QC`), `status_sosmed` (NULL = belum terkirim), `created_at`, `updated_at`. Index `(tgl_id DESC, id DESC)` |
+
+Server memeriksa keberadaan tabel, jadi arsip dan dashboard tetap jalan sebelum migration.
 
 ## 4. Seeds
 - `seeds/seed.sql`: `forecasters`, `config_sop`, `templates`, `assets`.

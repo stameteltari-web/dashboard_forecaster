@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { useToast } from '../../context/ToastContext';
-import { MAIN_PRODUCTS, OTHER_PRODUCTS, DATABASE_NAV } from '../../components/layout/navConfig';
+import { MAIN_PRODUCTS, OTHER_PRODUCTS, DATABASE_NAV, TOOLS_NAV } from '../../components/layout/navConfig';
 import { AdminPageActions } from '@/components/admin/ui';
 import { Button, LABEL_CLASS, fieldClass } from '@/components/form';
 import { FlightAssetConfigs, FlightDefaultsFields } from '@/components/admin/FlightDocSettings';
@@ -40,6 +40,7 @@ const CONFIGURABLE_FORMS = [
   { id: 'bandara', label: 'Peringatan Bandara', ejsFile: '' },
   { id: 'aerodrome', label: 'Aerodrome & WS Warning', ejsFile: 'aerodrome-warning.ejs' },
   { id: 'lewotobi', label: 'Info Cuaca Lewotobi', ejsFile: '' },
+  { id: 'siaran-pers', label: 'Siaran Pers', ejsFile: '' },
   { id: 'flight', label: 'Flight Document', ejsFile: 'flight-doc.ejs' },
   { id: 'nowcasting', label: 'Nowcasting (Perban 9)', ejsFile: '' },
 ];
@@ -439,6 +440,7 @@ export default function AdminDashboardProducts() {
       {!configuringProduct ? (
         <>
           {renderGroup('Produk Utama (Dashboard)', 'bg-[#60A945]', MAIN_PRODUCTS)}
+          {renderGroup('Tools', 'bg-[#F36821]', TOOLS_NAV.filter((t) => t.id === 'get-wxrev'))}
           {renderGroup('Produk & Modul Lainnya', 'bg-[#FAC016]', OTHER_PRODUCTS)}
           {renderGroup('Database TAF & METAR', 'bg-[#4D99D3]', DATABASE_NAV)}
           <AlarmSettingsPanel />
@@ -838,7 +840,7 @@ export default function AdminDashboardProducts() {
               </div>
             </div>
 
-            {['harian', 'mingguan', 'bandara', 'lewotobi'].includes(selectedProduct) && (
+            {['harian', 'mingguan', 'bandara', 'lewotobi', 'siaran-pers'].includes(selectedProduct) && (
               <SosmedCaptionSettings
                 key={selectedProduct}
                 productId={selectedProduct}

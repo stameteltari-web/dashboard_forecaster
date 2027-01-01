@@ -10,6 +10,7 @@ const TABLE_MAP = {
   flight: 'database_flight_doc',
   nowcasting: 'database_nowcasting',
   lewotobi: 'database_lewotobi',
+  'siaran-pers': 'database_siaran_pers',
 };
 
 /**

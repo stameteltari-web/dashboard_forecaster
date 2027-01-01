@@ -3,9 +3,10 @@
 const pool = require('../db');
 const dispatchTracker = require('./sosmedDispatchTracker');
 const { TABLE_MAP } = require('../utils/tableHelper');
+const { periodeLabel } = require('../utils/siaranPersText');
 const { enrichInfographicData } = require('../utils/infographicDataEnricher');
 
-const TYPES = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'flight', 'nowcasting'];
+const TYPES = ['harian', 'mingguan', 'bandara', 'aerodrome', 'lewotobi', 'siaran-pers', 'flight', 'nowcasting'];
 const HMB = ['harian', 'mingguan', 'bandara'];
 const TYPE_LABELS = {
   harian: 'Peringatan Dini Harian 3 Hari',
@@ -15,6 +16,7 @@ const TYPE_LABELS = {
   flight: 'Flight Document',
   nowcasting: 'Nowcasting',
   lewotobi: 'Info Cuaca Lewotobi',
+  'siaran-pers': 'Siaran Pers',
 };
 const QC_VALUES = ['NEED QC', 'QC PASS', 'REJECTED', 'REVISION'];
 const SORTS = {
@@ -82,8 +84,20 @@ const LEWOTOBI_SQL = `
     FROM database_lewotobi lw
 `;
 
-function baseSql(hasLw) {
-  return hasLw ? BASE_SQL + LEWOTOBI_SQL : BASE_SQL;
+// Siaran Pers (migration 044) — hanya digabung bila tabelnya sudah ada.
+const SIARAN_SQL = `
+  UNION ALL
+  SELECT 'siaran-pers', id::text, tgl_id, created_at, forecaster, '',
+         status_qc, status_sosmed, NULL, NULL, NULL,
+         jsonb_build_object('jenis', jenis, 'judul', judul, 'nomor', nomor,
+           'mulai', to_char(periode_mulai, 'YYYY-MM-DD'), 'akhir', to_char(periode_akhir, 'YYYY-MM-DD')),
+         concat_ws(' ', forecaster, jenis, judul, nomor, isi_json->>'analisis', isi_json->>'pdPoin')
+    FROM database_siaran_pers
+`;
+
+/** has = { lw, sp }: tabel opsional yang sudah ada. */
+function baseSql(has) {
+  return BASE_SQL + (has.lw ? LEWOTOBI_SQL : '') + (has.sp ? SIARAN_SQL : '');
 }
 
 const PAL_JOIN = `
@@ -102,9 +116,9 @@ const NO_PAL_JOIN = `
   LEFT JOIN LATERAL (SELECT NULL::int AS user_id, NULL::text AS user_name, NULL::timestamptz AS created_at) c ON TRUE
   LEFT JOIN LATERAL (SELECT NULL::int AS user_id, NULL::text AS user_name, NULL::timestamptz AS created_at) e ON TRUE`;
 
-async function lewotobiTableExists() {
-  const { rows } = await pool.query("SELECT to_regclass('database_lewotobi') IS NOT NULL AS ok");
-  return rows[0]?.ok === true;
+async function optionalTables() {
+  const { rows } = await pool.query("SELECT to_regclass('database_lewotobi') IS NOT NULL AS lw, to_regclass('database_siaran_pers') IS NOT NULL AS sp");
+  return rows[0];
 }
 
 async function activityTableExists() {
@@ -142,9 +156,9 @@ function flightSummary(x) {
   return { short: parts.join(' · '), full };
 }
 
-function enrichedSql(hasPal, hasLw) {
+function enrichedSql(hasPal, has) {
   return `
-    WITH b AS (${baseSql(hasLw)}),
+    WITH b AS (${baseSql(has)}),
     a AS (
       SELECT b.*,
         c.user_id AS created_uid, c.user_name AS created_name, c.created_at AS created_evt_at,
@@ -285,8 +299,8 @@ function lewotobiExpired(tgl, { jamMulai, jamBerakhir }) {
 
 function toItem(r, summaries) {
   const x = r.extra || {};
-  // Kirim sosmed: Harian/Mingguan/Bandara dan Lewotobi Cuaca Buruk (PD).
-  const canPublish = HMB.includes(r.type) || (r.type === 'lewotobi' && x.mode === 'PD');
+  // Kirim sosmed: Harian/Mingguan/Bandara, Siaran Pers, dan Lewotobi Cuaca Buruk (PD).
+  const canPublish = HMB.includes(r.type) || r.type === 'siaran-pers' || (r.type === 'lewotobi' && x.mode === 'PD');
   const base = {
     id: `${r.type}_${r.record_key}`,
     recordKey: r.record_key,
@@ -340,6 +354,11 @@ function toItem(r, summaries) {
       : `Normal · ${x.cuaca || 'kondisi cuaca'}`;
     base.summaryFull = kec.length ? `Kecamatan: ${kec.join(', ')}` : '';
     base.pdfUrl = r.pdf_file_path ? `/api/lewotobi/${r.record_key}/pdf` : null;
+  } else if (r.type === 'siaran-pers') {
+    base.subType = x.jenis === 'PRESS RELEASE' ? 'Press Release' : 'Siaran Pers';
+    base.summary = `${x.judul} · ${periodeLabel(x.mulai, x.akhir)}`;
+    base.summaryFull = [x.jenis, x.judul, x.nomor && `Nomor: ${x.nomor}`].filter(Boolean).join('\n');
+    base.pdfUrl = `/api/siaran-pers/${r.record_key}/pdf`;
   }
   return base;
 }
@@ -347,8 +366,8 @@ function toItem(r, summaries) {
 /** Daftar arsip terpaginasi + jumlah per kategori + daftar user untuk filter. */
 async function listArchive(query, { limitOverride } = {}) {
   const f = parseFilters(query);
-  const [hasPal, hasLw] = await Promise.all([activityTableExists(), lewotobiTableExists()]);
-  const head = enrichedSql(hasPal, hasLw);
+  const [hasPal, has] = await Promise.all([activityTableExists(), optionalTables()]);
+  const head = enrichedSql(hasPal, has);
 
   const main = buildWhere(f);
   const limit = limitOverride || f.pageSize;
@@ -369,7 +388,7 @@ async function listArchive(query, { limitOverride } = {}) {
          FROM product_activity_logs p LEFT JOIN admin_users u ON u.id = p.user_id
         WHERE p.user_id IS NOT NULL ORDER BY p.user_id, p.created_at DESC`
     : 'SELECT NULL::int AS id, NULL::text AS name WHERE FALSE';
-  const forecastersSql = `SELECT DISTINCT TRIM(forecaster) AS name FROM (${baseSql(hasLw)}) b
+  const forecastersSql = `SELECT DISTINCT TRIM(forecaster) AS name FROM (${baseSql(has)}) b
     WHERE COALESCE(TRIM(forecaster), '') NOT IN ('', '-') ORDER BY 1`;
 
   const [pageRes, countRes, usersRes, fcRes, infoRes] = await Promise.all([

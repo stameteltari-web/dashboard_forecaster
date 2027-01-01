@@ -3,6 +3,7 @@ const pool = require('../db');
 const bcrypt = require('bcryptjs');
 const requireAuth = require('../middleware/requireAuth');
 const auditLog = require('../utils/auditLog');
+const { labelOf } = require('../config/auditActions');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -73,10 +74,33 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/profile/activity?page= - Aktivitas akun sendiri dari audit log (tanpa IP dan rincian)
+router.get('/activity', requireAuth, async (req, res) => {
+  try {
+    const size = 20;
+    const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 10000);
+    const { rows } = await pool.query(
+      'SELECT id, action, created_at FROM audit_logs WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3',
+      [req.user.id, size + 1, (page - 1) * size]
+    );
+    res.json({
+      items: rows.slice(0, size).map((r) => ({ id: r.id, label: labelOf(r.action), at: r.created_at })),
+      page,
+      hasMore: rows.length > size,
+    });
+  } catch (err) {
+    console.error('Error fetching profile activity:', err);
+    res.status(500).json({ error: 'Gagal memuat aktivitas' });
+  }
+});
+
 // PUT /api/profile - Update own profile (display_name, nip, motto, password)
 router.put('/', requireAuth, async (req, res) => {
   try {
-    const { display_name, nip, motto, current_password, new_password } = req.body;
+    const { current_password, new_password } = req.body;
+    // Hanya field yang dikirim yang diubah; ganti password tidak menyentuh nama, NIP, atau motto.
+    const fields = {};
+    for (const key of ['display_name', 'nip', 'motto']) if (req.body[key] !== undefined) fields[key] = req.body[key] || null;
 
     // If changing password, verify current password first
     if (new_password) {
@@ -99,15 +123,14 @@ router.put('/', requireAuth, async (req, res) => {
         return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
       }
 
-      const hash = await bcrypt.hash(new_password, 10);
+      fields.password_hash = await bcrypt.hash(new_password, 10);
+    }
+
+    const columns = Object.keys(fields);
+    if (columns.length) {
       await pool.query(
-        'UPDATE admin_users SET password_hash = $1, display_name = $2, nip = $3, motto = $4 WHERE id = $5',
-        [hash, display_name || null, nip || null, motto || null, req.user.id]
-      );
-    } else {
-      await pool.query(
-        'UPDATE admin_users SET display_name = $1, nip = $2, motto = $3 WHERE id = $4',
-        [display_name || null, nip || null, motto || null, req.user.id]
+        `UPDATE admin_users SET ${columns.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = $${columns.length + 1}`,
+        [...Object.values(fields), req.user.id]
       );
     }
 

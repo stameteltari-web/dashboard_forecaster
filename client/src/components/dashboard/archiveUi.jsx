@@ -9,6 +9,7 @@ export const PRODUCT_FILTERS = [
   { id: 'bandara', label: 'Bandara' },
   { id: 'aerodrome', label: 'Aerodrome & WS' },
   { id: 'lewotobi', label: 'Lewotobi' },
+  { id: 'siaran-pers', label: 'Siaran Pers' },
   { id: 'flight', label: 'Flight Doc' },
   { id: 'nowcasting', label: 'Nowcasting' },
 ];
@@ -17,7 +18,7 @@ export const QC_OPTIONS = ['NEED QC', 'QC PASS', 'REJECTED', 'REVISION'];
 
 // Status dokumen per jenis produk (tidak sama dengan status QC).
 export const DOC_STATUS_GROUPS = [
-  { label: 'Sosmed (Harian, Mingguan, Bandara, Lewotobi PD, Nowcasting)', options: ['Belum Terkirim', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi'] },
+  { label: 'Sosmed (Harian, Mingguan, Bandara, Lewotobi PD, Siaran Pers, Nowcasting)', options: ['Belum Terkirim', 'Sending', 'Terkirim', 'ERROR', 'Belum Dikonfirmasi'] },
   { label: 'Aerodrome & WS Warning', options: ['ACTIVE', 'CANCELLED', 'ENDED'] },
   { label: 'Flight Document & Lewotobi Normal', options: ['PDF SIAP', 'TERSIMPAN'] },
 ];
@@ -30,6 +31,7 @@ export const PRODUCT_BADGE = {
   nowcasting: 'bg-amber-100 text-amber-800 border-amber-300',
   flight: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   lewotobi: 'bg-[#7F4924]/10 text-[#7F4924] border-[#7F4924]/25',
+  'siaran-pers': 'bg-sky-50 text-sky-700 border-sky-200',
 };
 
 const QC_BADGE = {

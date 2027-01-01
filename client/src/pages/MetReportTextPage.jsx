@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MessageSquareCode, FileCode2, MessageSquareText, Copy, Clock, Send, RefreshCw, Eraser, Save, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '@/api/client';
 import { useToast } from '@/context/ToastContext';
@@ -11,6 +11,7 @@ import { alignMono, buildMetReportText, parseNumber, toInch, whatsappText, whole
 import { EMPTY_FORM, checkForm, layersFromCloud, normalizeForm, windLine } from '@/utils/metReportInput';
 import { parseMetReport } from '@/utils/metReportParser';
 import { storeMetReport } from '@/utils/metReportStore';
+import { copyText } from '@/utils/copyText';
 
 const MINUTE = 60000;
 const SLOT = 30 * MINUTE;
@@ -36,21 +37,6 @@ function readDiffs() {
   try { return { ...DEFAULT_DIFF, ...JSON.parse(localStorage.getItem(DIFF_KEY) || '{}') }; } catch { return DEFAULT_DIFF; }
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  }
-}
-
 /** Isian dari server (/draft) → bentuk form. */
 function formFromDraft(d) {
   const w = parseMetReport(`MET REPORT\nWIND : ${d.wind}\nVIS : -\nRMK : -`).fields;
@@ -67,17 +53,20 @@ function formFromDraft(d) {
 export default function MetReportTextPage({ embedded = false }) {
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Dari dashboard Observer: { at: ISO, jenis?, sandi? } = laporan yang akan dibuat.
+  const [target] = useState(() => (!embedded && location.state?.metTarget) || null);
   const [now, setNow] = useState(() => Date.now());
-  const [mode, setMode] = useState('manual'); // manual | metar
-  const [form, setForm] = useState(EMPTY_FORM); // tanggal & jam kosong = mengikuti jam sekarang
+  const [mode, setMode] = useState(target?.sandi ? 'metar' : 'manual'); // manual | metar
+  const [form, setForm] = useState(() => (target ? { ...EMPTY_FORM, ...(target.jenis && { jenis: target.jenis }), ...at(Date.parse(target.at)) } : EMPTY_FORM)); // tanggal & jam kosong = mengikuti jam sekarang
   const [pressure, setPressure] = useState(EMPTY_PRESSURE);
-  const [edited, setEdited] = useState(false);
+  const [edited, setEdited] = useState(Boolean(target));
   const [aerodromes, setAerodromes] = useState([{ icao: 'WATT', name: 'El Tari' }]);
   const [diffs, setDiffs] = useState(readDiffs);
   // Bantuan METAR
   const [recent, setRecent] = useState(null);
   const [sync, setSync] = useState({ state: 'idle' });
-  const [sandi, setSandi] = useState('');
+  const [sandi, setSandi] = useState(target?.sandi || '');
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +75,8 @@ export default function MetReportTextPage({ embedded = false }) {
   const [waText, setWaText] = useState(null); // teks yang sedang dikonfirmasi untuk WhatsApp
   const reqId = useRef(0);
   const timer = useRef(null);
-  const editedRef = useRef(false);
+  const editedRef = useRef(Boolean(target));
+  const restoredRef = useRef(false);
   const loadedAt = useRef('');
   const syncedSlot = useRef(null);
   const formBox = useRef(null);
@@ -112,8 +102,11 @@ export default function MetReportTextPage({ embedded = false }) {
     enabled: edited,
     snapshot: { v: 3, mode, form: live, pressure, sandi, draft },
     // Draf hanya dilanjutkan selama laporan itu masih yang sedang dibuat.
-    shouldRestore: (d) => d?.v === 3 && Boolean(d.form) && Date.now() - obsMs(d.form) < SLOT + GTS_DELAY,
+    shouldRestore: (d) => d?.v === 3 && Boolean(d.form) && (target
+      ? obsMs(d.form) === Date.parse(target.at) && d.form.jenis === (target.jenis || EMPTY_FORM.jenis)
+      : Date.now() - obsMs(d.form) < SLOT + GTS_DELAY),
     onRestore: (d) => {
+      restoredRef.current = true;
       setMode(d.mode === 'metar' ? 'metar' : 'manual');
       setForm({ ...EMPTY_FORM, ...d.form });
       setPressure({ ...EMPTY_PRESSURE, ...d.pressure });
@@ -185,6 +178,11 @@ export default function MetReportTextPage({ embedded = false }) {
       if (id === reqId.current) setLoading(false);
     }
   }, []);
+
+  // Laporan dari dashboard yang METAR-nya sudah ada: langsung dibaca, kecuali drafnya dilanjutkan.
+  useEffect(() => {
+    if (target?.sandi && !restoredRef.current) runDraft(target.sandi, target.at);
+  }, [target, runDraft]);
 
   const loadMetar = useCallback((item) => {
     clearTimeout(timer.current);

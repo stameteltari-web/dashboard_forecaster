@@ -18,9 +18,9 @@ const label = 'text-xs font-semibold text-ink-soft';
 function Login() {
   return (
     <div className="mx-auto max-w-xs space-y-3 rounded-2xl border border-line bg-surface p-4">
-      <div><p className={label}>Pilih Nama Forecaster / Observer</p><p className={`${input} mt-1 w-full`}><UserRound size={14} /> Petugas A</p></div>
+      <div><p className={label}>Pilih Nama Petugas</p><p className={`${input} mt-1 w-full`}><UserRound size={14} /> Petugas A</p></div>
       <div><p className={label}>Password</p><p className={`${input} mt-1 w-full tracking-widest`}>••••••••</p></div>
-      <Button className="w-full">Masuk sebagai Forecaster</Button>
+      <Button className="w-full">Masuk</Button>
     </div>
   );
 }

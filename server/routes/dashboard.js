@@ -7,6 +7,7 @@ const auditLog = require('../utils/auditLog');
 const { recordActivity } = require('../utils/productActivity');
 const archiveService = require('../services/archiveService');
 const { getProductionStatus } = require('../services/productionStatusService');
+const { getObserverStatus, getObserverSummary, getObserverLog } = require('../services/observerStatusService');
 const { getConfig: getProductsConfig } = require('../services/dashboardProductsService');
 const { getTableForType } = require('../utils/tableHelper');
 const {
@@ -272,10 +273,36 @@ router.get('/', async (req, res) => {
 // diurutkan menurut severity. Lihat services/productionStatusService.js.
 router.get('/production-status', requireAuth, async (req, res) => {
   try {
+    // ?view=observer: pekerjaan observasi (services/observerStatusService.js), tidak mengikuti visibleIds.
+    if (req.query.view === 'observer') return res.json({ status: 'success', ...(await getObserverStatus(req.user)) });
     const { visibleIds } = getProductsConfig();
     res.json({ status: 'success', ...(await getProductionStatus({ visibleIds })) });
   } catch (err) {
     handleRouteError(res, err, 'Gagal memuat status produk');
+  }
+});
+
+// ── Dashboard Observer (butuh login, hanya baca) ──────────────────────────────
+// GET /api/dashboard/observer/summary — kondisi terkini WATT dan rekap dinas akun yang login.
+router.get('/observer/summary', requireAuth, async (req, res) => {
+  try {
+    res.json({ status: 'success', ...(await getObserverSummary(req.user)) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat kondisi terkini');
+  }
+});
+
+// GET /api/dashboard/observer/log?date=YYYY-MM-DD (UTC, bawaan hari ini)
+router.get('/observer/log', requireAuth, async (req, res) => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const date = req.query.date || today;
+    requireDate(date, 'Tanggal');
+    if (Number.isNaN(Date.parse(date))) return res.status(400).json({ error: 'Tanggal tidak valid.' });
+    if (date > today) return res.status(400).json({ error: 'Tanggal belum terjadi (UTC).' });
+    res.json({ status: 'success', ...(await getObserverLog(req.user, date)) });
+  } catch (err) {
+    handleRouteError(res, err, 'Gagal memuat log laporan');
   }
 });
 
@@ -482,11 +509,13 @@ router.delete('/:type/:tglId', requireAuth, requireRole('superadmin'), async (re
     const table = getTableForType(type);
 
     // Produk yang boleh punya banyak record per tanggal dihapus per id, bukan per tanggal.
-    if (['aerodrome', 'flight', 'lewotobi', 'nowcasting'].includes(type) && !/^\d+$/.test(tglId)) {
+    if (['aerodrome', 'flight', 'lewotobi', 'nowcasting', 'siaran-pers'].includes(type) && !/^\d+$/.test(tglId)) {
       return res.status(400).json({ error: 'ID record tidak valid' });
     }
 
-    if (type === 'nowcasting') {
+    if (type === 'siaran-pers') {
+      await require('./siaranPers').hapusRecord(tglId); // termasuk gambar unggahannya
+    } else if (type === 'nowcasting') {
       await pool.query(`DELETE FROM ${table} WHERE id = $1`, [tglId]);
     } else if (type === 'aerodrome' || type === 'flight' || type === 'lewotobi') {
       const { rows } = await pool.query(`SELECT pdf_file_path FROM ${table} WHERE id = $1`, [tglId]);

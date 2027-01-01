@@ -77,7 +77,7 @@ export default function ForecasterPerformanceCard() {
               to="/forecaster-login"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#182168] text-white text-[10px] font-black uppercase tracking-wider hover:bg-[#1A499A] transition-colors"
             >
-              Login Forecaster
+              Login Petugas
             </Link>
           </div>
         ) : loading ? (

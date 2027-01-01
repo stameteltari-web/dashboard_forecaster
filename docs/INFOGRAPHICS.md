@@ -297,6 +297,16 @@ Permintaan pemilik project. Halaman `/admin/infographics/:slideId/visual` (admin
 - **Batasan**: **gaya** elemen berulang (mis. 3 kartu hari) berubah bersama; HTML yang dirangkai di dalam script EJS hanya bisa dipilih lewat pembungkusnya; rumus gaya otomatis menjadi nilai tetap bila diedit.
 - **Uji** (2026-12-24, database sementara): 78 render (26 slide × data contoh, teks panjang, kosong) identik per piksel dengan dan tanpa tanda; 28 slide terbuka tanpa galat atau catatan palsu; kanvas sama sebelum dan sesudah simpan + muat ulang; PNG server diperiksa mata terhadap kanvas; grup event dan mode putih.
 
+## 4l. Siaran Pers (2027-01-01)
+Permintaan pengguna: versi baru desain Canva "TEMPLATE SIARAN PERS", ditambah versi putih dan versi koran. Foto dan ilustrasi Canva tidak disalin; foto berasal dari unggahan di form.
+
+- **Grup bawaan** (`SP KV - …`, mode biru dan putih §4i): `01-cover`, `02-analisis` (maks. 2 citra dan 6 faktor), `03-peringatan-dini` (peta 22 kab/kota berwarna per tingkat), `04-informasi-lainnya` (bagian tambahan), `05-himbauan`, `06-glosarium`. Slide tanpa isi dilewati.
+- **Grup "Koran"** (`SP Koran - …`): halaman depan, analisis, peringatan dini, himbauan. Font dan latar kertasnya sengaja di luar key visual sesuai permintaan; logo dan footer tetap. Foto otomatis hitam putih.
+- **Olahan** `computeSiaranPers`. Ukuran huruf dihitung di EJS dari panjang teks karena preview tidak menjalankan skrip; teks yang tetap tidak muat dipotong "…".
+- **Impor**: `import-infographics.js --form=siaran-pers` membuat grup "Koran" bila belum ada. Sebelum migration 035, semua slide masuk satu grup.
+- **Uji render** (Puppeteer): 7 jenis data (contoh, ekstrem, kosong, kalimat manual, dengan gambar, seluruh NTT, teks pendek) tanpa luapan.
+- **Status**: DB **lokal** sudah berisi 10 slide (aktif). Produksi belum.
+
 ## 4d. Ekspor PNG (2026-12-11)
 - Render & ekspor ada di `server/services/infographicRenderService.js` (`renderArchiveSlides`, `renderSlidesToPng`, `publishArchiveInfographics`), dipakai dashboard dan sosmed.
 - **Unduh Semua**: `POST /api/dashboard/infographic-zip` merender semua slide tidak kosong dalam satu Chromium → ZIP `Infografis_<type>_<tgl>.zip` (dikemas dengan `pizzip`). Dicatat `infographic.zip_export`.
@@ -328,7 +338,7 @@ Permintaan pemilik project. Halaman `/admin/infographics/:slideId/visual` (admin
 ## 6. Impor slide ke database baru (2026-12-13)
 File template ikut masuk image Docker, tetapi slide baru dipakai setelah ada di tabel `infographic_templates`. Database lain (mis. server Docker) hanya berisi 2 slide Nowcasting dari migration 027 **[FAKTA]**, sehingga infografis Harian/Mingguan/Bandara kosong.
 
-Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) memasukkan slide KV Harian (`PD3 KV - …`), Mingguan (`PMG KV - …`), Bandara (`PBU KV - …`), dan Lewotobi (`LWT KV - …`) dari file, dengan dummy = `sampleData` form.
+Skrip `server/scripts/import-infographics.js` (`npm run infographics:import`) memasukkan slide KV Harian (`PD3 KV - …`), Mingguan (`PMG KV - …`), Bandara (`PBU KV - …`), Lewotobi (`LWT KV - …`), dan Siaran Pers (`SP KV - …`, `SP Koran - …`) dari file, dengan dummy = `sampleData` form.
 
 | Perintah | Efek |
 |---|---|

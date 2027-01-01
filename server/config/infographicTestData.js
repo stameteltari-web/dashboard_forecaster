@@ -38,6 +38,21 @@ const BUILDERS = {
     d.input_json.dampak = ['Banjir', 'Tanah Longsor', 'Jalan Licin', 'Pohon Tumbang', 'Banjir Lahar Hujan'];
     d.rekomendasi_json = [...(d.rekomendasi_json || []), ...(d.rekomendasi_json || [])];
   },
+  'siaran-pers'(d) {
+    const x = d.isi_json;
+    const tingkat = ['sedang-lebat', 'sedang-sangat-lebat', 'lebat-sangat-lebat', 'sangat-lebat-ekstrem'];
+    d.judul = 'INFORMASI CUACA DAN POTENSI CUACA EKSTREM MENJELANG LIBUR NATAL DAN TAHUN BARU';
+    d.periode_mulai = '2026-12-28';
+    d.periode_akhir = '2027-01-04';
+    x.analisis = Array(4).fill(x.analisis[0]);
+    x.faktor = [...x.faktor, ...x.faktor].slice(0, 6).map((f) => ({ nama: f.nama, ket: LONG_POINT.slice(0, 155) }));
+    x.dampak = Array(3).fill(x.dampak).join('; ');
+    x.wilayah = Object.fromEntries(kabupatenNames().map((k, i) => [k, tingkat[i % 4]]));
+    x.pdPoin = Array(4).fill(x.pdPoin[1]);
+    x.bagian = [1, 2, 3].map((n) => ({ judul: `Peringatan Dini Gelombang Tinggi Bagian ${n}`, posisi: 'sesudah', gaya: 'butir', isi: Array(4).fill(LONG_POINT) }));
+    x.himbauan = [...x.himbauan, ...x.himbauan].map(({ ikon, html }) => ({ ikon, html, ringkas: '' }));
+    x.glosarium = Array(8).fill({ istilah: 'Madden-Julian Oscillation (MJO)', arti: Array(2).fill(x.glosarium[3].arti).join(' ') });
+  },
 };
 
 /** { ekstrem, kosong } untuk satu form. */

@@ -210,21 +210,21 @@ export const OTHER_PRODUCTS = [
     id: 'climat',
     path: '/climat',
     label: 'CLIMAT',
-    subtitle: 'Pelaporan & Pengolahan Data Klimatologi Bulanan',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    subtitle: 'Sandi Data Iklim Bulanan dari BMKGSoft',
+    shortSubtitle: 'BULANAN',
     icon: CalendarRange,
     accentColor: 'blue',
-    implemented: false,
+    implemented: true,
   },
   {
     id: 'siaran-pers',
     path: '/siaran-pers',
     label: 'Siaran Pers',
-    subtitle: 'Penyusunan & Publikasi Siaran Pers Cuaca',
-    shortSubtitle: 'UNDER CONSTRUCTION',
+    subtitle: 'Dokumen & Infografis Siaran Pers Cuaca',
+    shortSubtitle: 'PDF & INFOGRAFIS',
     icon: Newspaper,
     accentColor: 'sky',
-    implemented: false,
+    implemented: true,
   },
   {
     id: 'taf-verification',
@@ -358,6 +358,17 @@ export const TOOLS_NAV = [
 ];
 
 export const ALL_PRODUCTS = [...MAIN_PRODUCTS, ...OTHER_PRODUCTS];
+
+const startWith = (items, ids) => [
+  ...ids.map((id) => items.find((i) => i.id === id)),
+  ...items.filter((i) => !ids.includes(i.id)),
+];
+const OBSERVER_TOOLS = startWith(TOOLS_NAV, ['metar-validator', 'met-report-teks', 'met-report', 'metar-doc', 'me45-get']);
+const OBSERVER_DATABASE = startWith(DATABASE_NAV, ['database-metar', 'database-met-report']);
+
+/** Isi menu sama di kedua dashboard; di mode Observer alat dan data observasi didahulukan. */
+export const toolsFor = (isObserver) => (isObserver ? OBSERVER_TOOLS : TOOLS_NAV);
+export const databaseFor = (isObserver) => (isObserver ? OBSERVER_DATABASE : DATABASE_NAV);
 
 export const OPERATIONAL_NAV = [
   DASHBOARD_NAV,
@@ -534,7 +545,7 @@ export function getActiveRouteMeta(pathname) {
     return {
       path: pathname,
       label: 'Profil Saya',
-      subtitle: 'Pengaturan Nama, Foto Profil, Password, NIP, TTD & Motto',
+      subtitle: 'Performa, Jadwal & Tukar Dinas, Aktivitas, dan Pengaturan Akun',
     };
   }
 
@@ -542,13 +553,13 @@ export function getActiveRouteMeta(pathname) {
     return {
       path: pathname,
       label: 'Pengaturan Admin',
-      subtitle: 'Panel Konfigurasi Sistem Portal Forecaster',
+      subtitle: 'Panel Konfigurasi Sistem Portal Operasional',
     };
   }
 
   return {
     path: pathname,
-    label: 'Portal Forecaster BMKG',
+    label: 'Portal Operasional BMKG',
     subtitle: 'Stasiun Meteorologi Kelas I El Tari Kupang',
   };
 }

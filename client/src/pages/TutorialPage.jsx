@@ -88,7 +88,7 @@ function Home() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="max-w-2xl">
-        <h2 className="font-display text-2xl font-bold text-ink">Tutorial Portal Forecaster</h2>
+        <h2 className="font-display text-2xl font-bold text-ink">Tutorial Portal Operasional</h2>
         <p className="mt-1 text-[15px] text-ink-soft">Langkah kerja tiap menu, dari login sampai produk terkirim.</p>
         <SearchBox value={query} onChange={setQuery} placeholder="Cari, misalnya: kirim sosmed" className="mt-4" />
       </div>

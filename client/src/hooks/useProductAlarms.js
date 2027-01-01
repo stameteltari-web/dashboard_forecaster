@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { useDashboardMode } from '@/context/DashboardModeContext';
 import { useDataChange } from '@/hooks/useRealtime';
 
 const POLL_MS = 60000;
@@ -18,7 +19,9 @@ function readMuted() {
 
 /** Alarm produk yang sedang berbunyi: { ringing[], mute(items) }. */
 export function useProductAlarms() {
-  const { user } = useAuth();
+  const { user: account } = useAuth();
+  const { isObserver } = useDashboardMode();
+  const user = isObserver ? null : account; // semua alarm milik produk forecaster: diam di dashboard Observer
   const [items, setItems] = useState([]);
   const [offset, setOffset] = useState(0); // selisih jam server dengan jam komputer
   const [now, setNow] = useState(() => Date.now());

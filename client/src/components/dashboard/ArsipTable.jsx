@@ -37,6 +37,8 @@ import {
 } from './archiveUi';
 
 const HMB = ['harian', 'mingguan', 'bandara'];
+// Status QC bisa diubah ke QC PASS dari arsip.
+const QC_TYPES = [...HMB, 'siaran-pers'];
 const FILTER_LABELS = {
   from: 'Dari',
   to: 'Sampai',
@@ -154,7 +156,7 @@ function StatusCell({ row, onApproveQC, onSosmed }) {
         <span className="w-10 shrink-0 text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">QC</span>
         {row.statusQC == null ? (
           <span className="text-[10.5px] italic text-slate-400" title="Produk ini tidak melalui QC">Tidak berlaku</span>
-        ) : isHmb && row.statusQC !== 'QC PASS' ? (
+        ) : QC_TYPES.includes(row.type) && row.statusQC !== 'QC PASS' ? (
           <button type="button" onClick={() => onApproveQC(row)} className={`${pill} ${qcBadgeClass(row.statusQC)} hover:brightness-95 active:scale-95`}
             title="Klik untuk QC PASS">
             <Clock size={10} className="text-[#F36821]" /> {row.statusQC}
@@ -381,7 +383,7 @@ export default function ArsipTable({
         onClick: () => onInfographic(row),
       });
     }
-    if (isHmb && row.statusQC !== 'QC PASS') {
+    if (QC_TYPES.includes(row.type) && row.statusQC !== 'QC PASS') {
       list.push({ label: 'Tandai QC PASS', icon: CheckCircle2, onClick: () => onApproveQC(row) });
     }
     if (isHmb || row.canPublish) {

@@ -12,7 +12,7 @@
 | Bahasa UI / pesan error | Bahasa Indonesia **[FAKTA]** |
 | Zona waktu operasional | WITA (UTC+8) untuk shift, UTC untuk produk penerbangan (TAF/METAR/aerodrome) **[FAKTA]** |
 
-Nama resmi: **Stasiun Meteorologi Kelas I El Tari Kupang** (dikonfirmasi pemilik project, 2026-12-11). Teks "Kelas II" di `navConfig.js` dan `server/config/infographicForms.js` sudah dikoreksi. Sisa: motto satu akun di data migration `013` masih menyebut "Kelas II" (data, bisa diubah lewat halaman Profil).
+Nama resmi: **Stasiun Meteorologi Kelas I El Tari Kupang** (dikonfirmasi pemilik project, 2026-12-11). Teks "Kelas II" di `navConfig.js` dan `server/config/infographicForms.js` sudah dikoreksi. Sisa: motto satu akun di data migration `013` masih menyebut "Kelas II" (data, bisa diubah lewat halaman Profil). Sejak 2026-12-31 nama yang tampil di layar adalah **Portal Operasional**, karena dipakai forecaster, observer, dan petugas lain.
 
 ## 2. Tujuan sistem
 
@@ -48,7 +48,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 **Standalone**
 | Menu | Path | Status | Keterangan |
 |---|---|---|---|
-| Dashboard | `/` | Aktif | Ringkasan operasional & monitoring produk; publik |
+| Dashboard | `/` | Aktif | Pilihan **Observer** atau **Forecaster** setelah login; tanpa login hanya jam, citra, dan tautan |
 | Tutorial | `/tutorial` | Aktif | Panduan pemakaian portal per menu untuk petugas; publik, tampil juga tanpa login |
 | Performa | `/performa` | Aktif | Evaluasi kinerja & akurasi verifikasi TAF per forecaster; tampil hanya bila login |
 | BMKGSatu | `/bmkgsatu` | Aktif | BMKGSatu (iframe) dengan tab submenu template Sinoptik (perlu migration 042), dan panel Bahan isian TAF/METAR; tampil hanya bila login |
@@ -63,7 +63,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Info Cuaca Lewotobi | `/lewotobi` | Aktif (perlu migration 034) | Informasi cuaca Kawasan G. Lewotobi Laki-Laki: Normal (Template 1) / Cuaca Buruk PD (Template 2) → PDF; self QC |
 | Flight Document | `/flight-doc` | UC (label) | Ditandai UC di menu, tetapi halaman `FlightDocPage` & API sudah berjalan |
 | Nowcasting | `/nowcasting` | UC | Perban No. 9/2022; kode dipertahankan. Halaman ini memuat tombol ke Helper Nowcasting (pindah ke Tools) |
-| ~~Jadwal Dinas & Tukar Shift~~ | `/jadwal-dinas` | Disembunyikan | Route & menu dikomentari; API jadwal tetap aktif, dikelola via `/admin/schedules` |
+| Jadwal Dinas & Tukar Dinas | `/profile?tab=jadwal` | Aktif (2026-12-31) | Tab di Profil Saya, tidak ada menu sendiri; `/jadwal-dinas` dialihkan. Dikelola admin di `/admin/schedules` |
 
 **Database** (`DATABASE_NAV`, perlu login)
 | Menu | Path | Status | Keterangan |
@@ -77,7 +77,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 |---|---|---|---|
 | Helper Nowcasting | `/helper-nowcasting` | Aktif | Teks peringatan dini → peta kecamatan NTT |
 | TAF Validator | `/taf-validator` | Aktif | Validasi sandi TAF sesuai SOP TAF BMKG 2025 sebelum dikirim ke GTS/BMKGsatu |
-| METAR Validator | `/metar-validator` | Aktif | Validasi sandi METAR/SPECI sesuai Perdeputi BMKG No. 1/2017 sebelum dikirim |
+| METAR Validator | `/metar-validator` | Aktif | Validasi sandi METAR/SPECI sesuai Perdeputi BMKG No. 1/2017 dan kirim ke GTS |
 | Get Wxrev | `/get-wxrev` | Aktif | WXREV stasiun se-NTT dari n8n dan pemberitahuan stasiun yang belum mengirim |
 | GenME45 | `/me45-get` | Aktif | Formulir ME.45 satu hari dari sandi synop (n8n), salin/unduh Excel |
 | Met Report Generator | `/met-report` | Aktif | Dokumen PDF MET REPORT / SPECIAL REPORT dari teks laporan petugas |
@@ -88,8 +88,8 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 | Menu | Path | Status | Keterangan (rencana untuk UC) |
 |---|---|---|---|
 | Prakiraan Kemudahan Kebakaran | `/kemudahan-kebakaran` | UC | Prakiraan tingkat kemudahan terjadi kebakaran hutan & lahan |
-| CLIMAT | `/climat` | UC | Pelaporan & pengolahan data klimatologi bulanan |
-| Siaran Pers | `/siaran-pers` | UC | Penyusunan & publikasi siaran pers cuaca |
+| CLIMAT | `/climat` | Aktif (perlu migration 043) | Sandi CLIMAT bulanan dari data BMKGSoft; diisi petugas pilihan admin |
+| Siaran Pers | `/siaran-pers` | Aktif (perlu migration 044) | Dokumen PDF/DOCX dan infografis siaran pers; QC dan kirim sosmed dari Dashboard |
 | Taf Verification | `/taf-verification` | Aktif | Verifikasi akurasi TAF terhadap METAR (SOP/024/DM/X/2025) |
 | Prakicu Verifikator | `/prakicu-verifikator` | Aktif (perlu migration 039) | Verifikasi prakiraan hujan harian 22 kab/kota terhadap curah hujan |
 | ACS | `/acs` | UC | Aviation Climatological Summary |
@@ -103,7 +103,7 @@ Sumber: `client/src/components/layout/Sidebar.jsx` + `navConfig.js` (2026-12-11)
 - **Sistem**: Webhook TAF & METAR, Webhook Umum (hanya superadmin), Riwayat Produk, Audit Log
 - Tidak ada di menu, hanya lewat URL: `/admin/sosmed` (alur sosmed lama).
 
-**Akun**: Profil Saya (`/profile`, untuk role utama `forecaster`), Login/Logout.
+**Akun**: Profil Saya (`/profile`, semua akun: performa, jadwal, tukar dinas, aktivitas, pengaturan), Login/Logout.
 
 Tools tampil di sidebar, tombol cepat, dan kartu **Tools** dashboard; tidak diatur dari Admin → Produk Dashboard. Menu yang sama (Produk Utama & Lainnya) juga dipakai oleh `FAB.jsx` (tombol cepat), tile dashboard (`DashboardPage.jsx`, tampil bila id ada di `visibleIds` konfigurasi Produk Dashboard), dan daftar status di Admin → Produk Dashboard.
 

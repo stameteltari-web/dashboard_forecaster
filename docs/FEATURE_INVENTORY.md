@@ -8,7 +8,7 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 
 | Fitur | Route UI | Status | Halaman |
 |---|---|---|---|
-| Dashboard | `/` (publik) | Aktif | `DashboardPage.jsx` |
+| Dashboard Observer/Forecaster | `/` (publik; isi papan perlu login) | Aktif | `DashboardPage.jsx` |
 | Tutorial | `/tutorial`, `/tutorial/<panduan>` (publik) | Aktif (2026-12-30) | `TutorialPage.jsx` |
 | Peringatan Dini Harian | `/harian` | Aktif | `HarianPage.jsx` |
 | Prospek Mingguan | `/mingguan` | Aktif | `MingguanPage.jsx` |
@@ -24,8 +24,8 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | TAF Verification | `/taf-verification` | Aktif (belum di-commit) | `TafVerificationPage.jsx` |
 | Performa | `/performa` | Aktif (belum di-commit) | `PerformaPage.jsx` |
 | BMKGSatu | `/bmkgsatu` | Aktif (2026-12-31) | `BmkgSatuPage.jsx` |
-| Profil | `/profile` | Aktif | `ForecasterProfilePage.jsx` |
-| Jadwal Dinas & Tukar Shift (user) | `/jadwal-dinas` | **Disembunyikan** (route & nav dikomentari); API tetap aktif | `JadwalDinasPage.jsx` |
+| Profil Saya | `/profile`, tab lewat `?tab=` | Aktif, semua akun (dirombak 2026-12-31) | `ProfilePage.jsx` |
+| Jadwal Dinas & Tukar Dinas (petugas) | `/profile?tab=jadwal`, `/profile?tab=tukar` (`/jadwal-dinas` dialihkan ke sini) | Aktif lagi (2026-12-31) | `components/jadwal/` |
 | TAF Validator | `/taf-validator` & modal Tools | Aktif (2026-12-15) | `TafValidatorPage.jsx` |
 | METAR Validator | `/metar-validator` & modal Tools | Aktif (2026-12-24) | `MetarValidatorPage.jsx` |
 | Met Report Generator | `/met-report` & modal Tools | Aktif (2026-12-24) | `MetReportPage.jsx` |
@@ -34,7 +34,9 @@ Peta lengkap menu sidebar beserta deskripsi fitur yang belum diimplementasikan: 
 | Metar Doc Generator | `/metar-doc` & modal Tools | Aktif (2026-12-24; perlu migration 037) | `MetarDocPage.jsx` |
 | Get Wxrev | `/get-wxrev` & modal Tools | Aktif (2026-12-24) | `WxrevPage.jsx` |
 | Prakicu Verifikator | `/prakicu-verifikator` | Aktif (2026-12-25; perlu migration 039) | `PrakicuVerifikatorPage.jsx` |
-| Kemudahan Kebakaran, CLIMAT, Siaran Pers, ACS, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
+| CLIMAT | `/climat` | Aktif (2027-01-01; perlu migration 043) | `ClimatPage.jsx` |
+| Siaran Pers | `/siaran-pers` | Aktif (2027-01-01; perlu migration 044) | `SiaranPersPage.jsx` |
+| Kemudahan Kebakaran, ACS, METAR AUTO LOG | masing-masing | Placeholder `UnderConstructionPage` | — |
 | Login admin / login forecaster | `/login`, `/forecaster-login` | Aktif | `LoginPage.jsx`, `ForecasterLoginPage.jsx` |
 
 ## 2. Produk operasional
@@ -168,12 +170,12 @@ Alat bantu baca, **berbeda** dari Nowcasting: tidak menerbitkan produk, tidak ad
 - **API**: `POST /api/taf-validator/validate`, `GET /api/taf-validator/aerodromes` (login, hanya baca). Logika: `server/utils/tafValidator.js` (parser TAF lengkap, terpisah dari engine verifikasi); route `server/routes/tafValidator.js`.
 
 ### 2.10 METAR Validator (2026-12-24)
-- Memvalidasi sandi METAR/SPECI **sebelum** dikirim; pengiriman tetap di luar portal. Acuan: Perdeputi BMKG No. 1/2017. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6c.
+- Memvalidasi sandi METAR/SPECI **sebelum** dikirim; sejak 2026-12-31 buletinnya bisa dikirim ke GTS dari portal (**Kirim ke GTS**, [BUSINESS_RULES.md](BUSINESS_RULES.md) §11e). Acuan: Perdeputi BMKG No. 1/2017. Aturan lengkap: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6c.
 - **Header**: bandara, METAR/SPECI, Baru/COR, dan tanggal. Pilihan dan sandi saling mengikuti (mis. klik COR menyisipkan `COR`). Mengubah tanggal = cek METAR terdahulu.
 - **Editor** sama dengan TAF Validator: sorotan token, Template (METAR: slot 30 menit terdekat; SPECI: menit sekarang), Rapikan, Kosongkan. Draf di `useFormSession` (`metar-validator`).
 - **Hasil validasi**: galat/peringatan/info dengan nomor butir dan **Perbaiki otomatis** (salah ketik NOSIG, pembulatan, urutan, gust, variasi arah, posisi COR, tanda `=`).
 - **Pembanding** (WATT saja): laporan sebelumnya (≤ 3 jam) dari Data METAR + kriteria SPECI yang terpenuhi, dan laporan pada jam yang sama beserta perbedaannya. Bila laporan 30 menit sebelumnya belum ada, METAR diambil dari n8n sekali otomatis (endpoint yang sama dengan TAF Validator), atau lewat tombol.
-- **TREND**, **Terjemahan**, dan **Siap kirim** (Salin METAR; Salin Buletin `SAID33 WATT DDHHmm [CCA]` hanya untuk METAR WATT).
+- **TREND**, **Terjemahan**, dan **Siap kirim** (Kirim ke GTS, Salin METAR, Salin Buletin; heading `SAID33 WATT DDHHmm [BBB]`, `SAID40` untuk bandara lain, `SPID..` untuk SPECI).
 - **Tidak menyimpan ke Data METAR**: METAR yang terkirim masuk dari GTS lewat n8n dengan kunci berbeda, sehingga simpan manual akan tercatat dua kali.
 - Uji (2026-12-24): 2.237 METAR WATT di DB lokal tanpa crash; 46 berisi galat (salah ketik, variasi arah saat < 3 kt, NCD pada METAR manual, `-TS`, TREND di luar 2 jam, dsb.).
 
@@ -234,7 +236,34 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 - Draf di `useFormSession` (`prakicu`, `prakicu-ch`).
 - Uji (2026-12-25, database sementara): rekap sama persis dengan kode GAS asli pada 400 bulan data acak; ikon pada dua gambar contoh dikenali 88 dari 88, dan pada versi terkompresinya 343 dari 352 tepat, 9 kosong, tidak ada yang salah. Berkas curah hujan asli dari stasiun belum dicoba.
 
+### 2.17 CLIMAT (2027-01-01)
+Sandi data iklim bulanan (FM 71), menggantikan spreadsheet petugas. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6h.
+- **Sandi**: unggah 1–4 berkas Form Sinop BMKGSoft (`.csv`/`.xlsx`; langsung tersimpan, jam yang sama diganti), kelengkapan jam, nilai bulanan (Hitungan dan Dipakai), hasil sandi dengan **Salin Sandi** / **Salin + Heading** (`CSID53 WATT DDHHmm`), daftar Perlu dicek, dan ekstrem beserta tanggalnya. Tidak ada pengiriman ke GTS.
+- **Data Harian**: 10 parameter dan hari guntur per tanggal, bisa dikoreksi. Kosong = kembali ke hitungan, `/` = tidak ada data.
+- **Data Normal**: periode normal, dan nilai per tahun untuk bulan yang sama. Terisi dari laporan tersimpan, diketik, atau ditempel dari Excel.
+- **Petugas** (hanya admin): memilih akun pengisi. Akun lain hanya membaca dan menyalin.
+- Kolom berkas dicari dari namanya. Nama pengamat di berkas tidak dibaca maupun disimpan. Draf di `useFormSession` (`climat`, `climat-normal-<bulan>`).
+- Uji (2027-01-01, database sementara): November 2026 sama persis dengan spreadsheet petugas. Januari 2026 dibanding BMKGSatu: seksi 3 dan 4 sama; seksi 1 beda di Po (`1966` di BMKGSatu kurang satu angka), P (`20081` dan `20080`), dan e (`5307` dan `5290`, penyebabnya **[BELUM DIKETAHUI]**). Contoh Rd dan seksi 2 di peraturan cocok.
+
+### 2.18 Siaran Pers (2027-01-01)
+Satu isian menjadi surat (PDF dan DOCX) dan infografis. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §6i. Susunan dokumen mengikuti siaran pers stasiun 2025–2026.
+- **Form**: identitas (jenis, judul, masa berlaku, nomor, tanda tangan), analisis, tingkat hujan per kab/kota, bagian tambahan (maks. 5), himbauan (maks. 10), gambar (1 foto cover, 2 citra), dan glosarium.
+- **Terisi otomatis, bisa diubah**: kalimat peringatan dini dari pilihan kab/kota; faktor infografis dan glosarium dari istilah di teks (`ISTILAH` di `server/config/siaranPers.js`, bersama himbauan bawaan).
+- **Preview PDF** dan **Preview Infografis** dari isian yang belum disimpan. PDF dan DOCX selalu dibuat dari data tersimpan saat diunduh, tidak ada berkas dokumen di server.
+- **Siaran Pers Terakhir**: 15 terakhir; edit, unduh, salin sebagai baru, hapus.
+- Gambar diperkecil di browser (1600 px) dan disimpan di `uploads/siaran-pers/`. Draf di `useFormSession` (`siaran-pers`), tanpa gambar yang belum disimpan.
+- Infografis: [INFOGRAPHICS.md](INFOGRAPHICS.md) §4l. Tidak ada kartu Papan Produksi maupun alarm karena tidak berjadwal tetap.
+- Uji (2027-01-01, database sementara): endpoint, simpan sampai kirim ke webhook tiruan, tampilan 1280/768/375 px; DOCX dibuka di Word. Pengiriman ke n8n asli belum diuji.
+
 ## 3. Dashboard & statistik
+- **Pilihan dashboard** (2026-12-31, `DashboardModeContext`, `DashboardModeChooser`): Observer atau Forecaster, ditanyakan di halaman Dashboard setelah login. Disimpan per akun di localStorage dan dihapus saat logout. Divisi `OBSERVASI` disarankan Observer. Bisa diganti di judul papan, menu profil, dan Profil → Pengaturan. Hanya tampilan, bukan hak akses.
+- **Dashboard Observer** (`services/observerStatusService.js`, `components/dashboard/observer/`; aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §11g):
+  - Papan: METAR/SPECI (48 slot hari UTC), Met Report (slot 30 menit), Metar Document (METAR sejak kemarin yang belum punya observer), dan ME.45/Synop (per jam). Tombolnya membawa jam ke halaman tujuan.
+  - **Kondisi terkini WATT**: METAR terakhir yang diuraikan, TAF yang berlaku, dan AD/WS WRNG aktif.
+  - **Rekap dinas saya**: jumlah METAR, galat, dan Met Report selama shift, serta tombol Metar Document dengan rentang jam shift.
+  - **Log laporan**: per tanggal UTC, dengan saringan Semua, Perlu tindakan, dan Milik saya.
+  - Tanpa Arsip. Produk Utama dan Produk Lainnya terlipat di bawah sidebar.
+  - ME.45 dan WXREV dibaca dari data yang sudah pernah diambil; dashboard tidak memanggil n8n untuk keduanya.
 - **Pembaruan langsung** (2026-12-28): Papan Produksi, Arsip, logbook, dan quick links berubah sendiri saat ada input dari komputer lain (penanda **Langsung** di judul papan). Baris papan menampilkan siapa yang **sedang mengedit** dan tanggal/jamnya. Data TAF, Data METAR, daftar Aerodrome, dan daftar Lewotobi ikut diperbarui.
 - **Peringatan edit bersamaan** di 6 form produk dan TAF Validator (`EditPresenceBanner`): sedang diedit siapa, dan siapa yang baru menyimpan (**Muat data terbaru** / **Tetap pakai isian saya**). Isi yang belum disimpan tidak terlihat di komputer lain. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §11d.
 - **Alarm produk** (2026-12-30, `components/alarm/ProductAlarm.jsx`): kotak alarm berbunyi di semua halaman portal selama login, dengan tombol **Buka**, **Mute**, dan **Mute semua**. Aturan: [BUSINESS_RULES.md](BUSINESS_RULES.md) §11f. Jam diatur di Admin → Produk Dashboard → **Alarm Produk**. Bunyi (termasuk file unggahan, `uploads/alarm/<id akun>.wav`) dan volume dipilih tiap akun di menu profil → **Bunyi Alarm**. Setelah halaman dimuat ulang, browser bisa menahan suara sampai ada klik; kotak alarm memberi tahu. Tab portal harus tetap terbuka.
@@ -311,8 +340,15 @@ Menggantikan aplikasi Google Apps Script verifikasi prakicu. Aturan: [BUSINESS_R
 - **TAF & METAR** (tab kedua): 4 METAR/SPECI dan 2 TAF terakhir siap salin, serta slot hari ini (UTC) yang belum ada di Data METAR/Data TAF. Sumbernya database portal, bukan status di BMKGSatu.
 - Tanpa skrip itu portal tidak bisa mengisi formulir: browser melarang halaman mengubah isi iframe dari alamat lain.
 
+## 5c. Profil Saya (2026-12-31)
+- **Ringkasan**: dinas berikutnya, hari dan jam dinas bulan ini, tukar dinas, performa, rekan dinas, dan SOP. Kartu di atas memberi tahu bila NIP atau tanda tangan belum diisi.
+- **Performa**: skor METAR (§6c-1), akurasi dan kualitas TAF, jumlah Met Report, dan tren setahun, hanya atas nama sendiri. METAR baru terhitung setelah di-assign lewat Metar Document.
+- **Jadwal Dinas**: kalender dari jadwal PUBLISHED, PDF jadwal stasiun, klik tanggal mendatang untuk tukar. **Tukar Dinas**: ajukan, jawab, batalkan; angka permintaan masuk tampil di tab dan menu profil. Alurnya tidak berubah ([BUSINESS_RULES.md](BUSINESS_RULES.md) §9).
+- **Aktivitas**: aksi akun sendiri dari audit log, hanya label dan waktu.
+- **Pengaturan**: edit profil, foto, tanda tangan, ganti password, dan preferensi (dashboard, bunyi alarm, ukuran huruf, mode gelap).
+
 ## 5b. Tutorial (2026-12-30)
-- Panduan langkah kerja untuk petugas: 23 panduan dalam 6 kelompok, pencarian, dan tautan langsung ke satu panduan atau langkah (mis. `/tutorial/qc-sosmed#langkah-4`). Panel admin dan menu Under Construction tidak dibahas.
+- Panduan langkah kerja untuk petugas: 27 panduan dalam 6 kelompok, pencarian, dan tautan langsung ke satu panduan atau langkah (mis. `/tutorial/qc-sosmed#langkah-4`). Panel admin dan menu Under Construction tidak dibahas.
 - Isi ditulis tetap di `client/src/data/tutorialContent.js` (tanpa database dan tanpa API). **Bila nama tombol atau alur halaman berubah, perbarui juga berkas ini.** Format penulisannya ada di komentar awal berkas.
 - Ilustrasi di `components/tutorial/TutorialIllustrations.jsx` berupa tiruan komponen portal dengan data contoh ("Petugas A"), bukan tangkapan layar, sehingga ikut mode gelap dan tidak memuat data petugas.
 

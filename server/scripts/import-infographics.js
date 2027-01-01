@@ -2,7 +2,7 @@
  * Impor slide infografis EJS dari server/templates/infographics/<form>/ ke tabel infographic_templates.
  *
  * Aplikasi membaca slide dari DATABASE, bukan dari folder template. Skrip ini dipakai untuk
- * database baru / komputer lain yang belum punya slide KV Harian, Mingguan, Bandara, dan Lewotobi.
+ * database baru / komputer lain yang belum punya slide KV Harian, Mingguan, Bandara, Lewotobi, dan Siaran Pers.
  *
  * Penggunaan (di folder server/, atau: docker compose exec portal_backend node scripts/import-infographics.js):
  *   node scripts/import-infographics.js              → tampilkan rencana saja (tidak menulis apa pun)
@@ -12,7 +12,7 @@
  *                                                      (status aktif & urutan tidak diubah);
  *                                                      slide yang punya editan dari editor visual dilewati
  *   ... --jalankan --perbarui --timpa                → slide dengan editan visual ikut ditimpa
- *   ... --form=harian                                → hanya satu form (harian | mingguan | bandara | lewotobi)
+ *   ... --form=harian                                → hanya satu form (harian | mingguan | bandara | lewotobi | siaran-pers)
  *
  * Aman dijalankan ulang: slide yang namanya sudah ada untuk form itu dilewati (kecuali --perbarui).
  * Tidak menghapus slide apa pun. Semua perubahan dalam satu transaksi.
@@ -22,6 +22,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true });
 const { Pool } = require('pg');
 const { getInfographicFormById } = require('../config/infographicForms');
+const groupSvc = require('../services/infographicGroupService');
 const versionSvc = require('../services/infographicVersionService');
 
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates', 'infographics');
@@ -62,6 +63,19 @@ const SLIDES = {
   lewotobi: [
     ['01-info-cuaca.ejs', 'LWT KV - Info Cuaca'],
   ],
+  // Kolom ketiga = nama grup; tanpa itu slide masuk grup bawaan.
+  'siaran-pers': [
+    ['01-cover.ejs', 'SP KV - Cover'],
+    ['02-analisis.ejs', 'SP KV - Analisis'],
+    ['03-peringatan-dini.ejs', 'SP KV - Peringatan Dini'],
+    ['04-informasi-lainnya.ejs', 'SP KV - Informasi Lainnya'],
+    ['05-himbauan.ejs', 'SP KV - Himbauan'],
+    ['06-glosarium.ejs', 'SP KV - Glosarium'],
+    ['koran-1-depan.ejs', 'SP Koran - Halaman Depan', 'Koran'],
+    ['koran-2-analisis.ejs', 'SP Koran - Analisis', 'Koran'],
+    ['koran-3-peringatan-dini.ejs', 'SP Koran - Peringatan Dini', 'Koran'],
+    ['koran-4-himbauan.ejs', 'SP Koran - Himbauan', 'Koran'],
+  ],
 };
 
 function parseArgs(argv) {
@@ -82,6 +96,18 @@ function parseArgs(argv) {
   return opts;
 }
 
+/** Id grup bernama `name`; dibuat bila belum ada. Grup bawaan dibuat dulu supaya tetap menjadi pilihan pertama. */
+async function ensureGroup(client, formId, name) {
+  await groupSvc.ensureDefaultGroup(formId, client);
+  const { rows } = await client.query(
+    `INSERT INTO infographic_groups (form_id, name, kind, sort_order)
+     VALUES ($1::varchar, $2, 'normal', (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM infographic_groups WHERE form_id = $1::varchar))
+     ON CONFLICT (form_id, name) DO UPDATE SET updated_at = infographic_groups.updated_at RETURNING id`,
+    [formId, name]
+  );
+  return rows[0].id;
+}
+
 async function importInfographics(client, opts) {
   const summary = [];
   for (const formId of opts.forms) {
@@ -97,7 +123,8 @@ async function importInfographics(client, opts) {
     )).rows[0].m;
     let nextOrder = Number(maxOrder) + 1;
 
-    for (const [file, name] of SLIDES[formId]) {
+    const groupsReady = await groupSvc.isReady();
+    for (const [file, name, groupName] of SLIDES[formId]) {
       const filePath = path.join(TEMPLATE_DIR, formId, file);
       if (!fs.existsSync(filePath)) {
         summary.push({ form: formId, slide: name, aksi: 'FILE TIDAK ADA' });
@@ -133,9 +160,12 @@ async function importInfographics(client, opts) {
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
           [formId, nextOrder, name, content, JSON.stringify(sample), opts.active]
         )).rows[0].id;
+        if (groupName && groupsReady) {
+          await client.query('UPDATE infographic_templates SET group_id = $1 WHERE id = $2', [await ensureGroup(client, formId, groupName), newId]);
+        }
       }
       summary.push({
-        form: formId, slide: name, aksi: opts.active ? 'ditambah (aktif)' : 'ditambah (nonaktif)',
+        form: formId, slide: name, ...(groupName ? { grup: groupName } : {}), aksi: opts.active ? 'ditambah (aktif)' : 'ditambah (nonaktif)',
         urutan: nextOrder, id: newId,
       });
       nextOrder += 1;
@@ -173,6 +203,7 @@ async function main() {
   } finally {
     client.release();
     await pool.end();
+    await require('../db').end(); // dipakai infographicGroupService
   }
 }
 

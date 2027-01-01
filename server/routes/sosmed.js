@@ -32,9 +32,10 @@ function requireWebhookSecret(req, res, next) {
   next();
 }
 
-const SOSMED_PUBLISH_TYPES = new Set(['harian', 'mingguan', 'bandara', 'lewotobi']);
-// Kolom kunci record: Lewotobi satu baris per terbitan (id), produk lain satu baris per tanggal.
-const keyColumn = (type) => (type === 'lewotobi' ? 'id' : 'tgl_id');
+const SOSMED_PUBLISH_TYPES = new Set(['harian', 'mingguan', 'bandara', 'lewotobi', 'siaran-pers']);
+// Kolom kunci record: Lewotobi dan Siaran Pers satu baris per terbitan (id), produk lain satu baris per tanggal.
+const ID_KEYED_TYPES = new Set(['lewotobi', 'siaran-pers']);
+const keyColumn = (type) => (ID_KEYED_TYPES.has(type) ? 'id' : 'tgl_id');
 
 /** URL webhook sosmed: pengaturan produk (Admin → Produk Dashboard) → tabel webhooks (n8n aktif) → env. */
 async function resolveSosmedWebhook(type, productSettings) {
@@ -120,15 +121,16 @@ router.post('/publish', requireAuth, async (req, res) => {
       return res.status(400).json({ status: 'error', error: 'Produk ini belum mendukung kirim sosmed.' });
     }
     const isLewotobi = type === 'lewotobi';
-    if (!isLewotobi) requireDate(req.body.tglId);
+    const byId = ID_KEYED_TYPES.has(type);
+    if (!byId) requireDate(req.body.tglId);
     else if (!/^\d{1,9}$/.test(String(recordId ?? ''))) return res.status(400).json({ status: 'error', error: 'Terbitan tidak valid.' });
-    const key = isLewotobi ? String(recordId) : req.body.tglId;
+    const key = byId ? String(recordId) : req.body.tglId;
     const keyCol = keyColumn(type);
     const table = getTableForType(type);
     const { rows } = await pool.query(`SELECT * FROM ${table} WHERE ${keyCol} = $1`, [key]);
-    if (!rows.length) return res.status(404).json({ status: 'error', error: isLewotobi ? 'Terbitan tidak ditemukan.' : 'Data tanggal ini tidak ditemukan.' });
+    if (!rows.length) return res.status(404).json({ status: 'error', error: byId ? 'Terbitan tidak ditemukan.' : 'Data tanggal ini tidak ditemukan.' });
     const row = rows[0];
-    const tglId = isLewotobi ? toIsoDateString(row.tgl_id) : key;
+    const tglId = byId ? toIsoDateString(row.tgl_id) : key;
     if (isLewotobi && row.mode !== 'PD') {
       return res.status(400).json({ status: 'error', error: 'Hanya terbitan Cuaca Buruk (PD) yang dikirim ke sosmed.' });
     }
@@ -164,7 +166,7 @@ router.post('/publish', requireAuth, async (req, res) => {
 
     const { caption, source, aiError } = await buildSosmedCaption(type, row, productSettings);
     await pool.query(`UPDATE ${table} SET status_sosmed = 'Sending' WHERE ${keyCol} = $1`, [key]);
-    await auditLog(req, 'sosmed.publish', { tglId, type, ...(isLewotobi ? { id: row.id } : {}), caption_source: source, group: chosen.group ? chosen.group.name : null, theme });
+    await auditLog(req, 'sosmed.publish', { tglId, type, ...(byId ? { id: row.id } : {}), caption_source: source, group: chosen.group ? chosen.group.name : null, theme });
     await recordActivity(req, {
       type, key, activity: 'sosmed',
       description: `Kirim ke sosmed dimulai (caption ${source === 'ai' ? 'AI' : 'manual'})`,
@@ -189,7 +191,7 @@ router.post('/publish', requireAuth, async (req, res) => {
     (async () => {
       let published;
       try {
-        published = await publishArchiveInfographics({ type, tglId, recordId: isLewotobi ? row.id : undefined, baseUrl, groupId: chosenGroupId, theme });
+        published = await publishArchiveInfographics({ type, tglId, recordId: byId ? row.id : undefined, baseUrl, groupId: chosenGroupId, theme });
         if (!published.images.length) throw new Error('Tidak ada slide infografis aktif untuk dikirim');
       } catch (err) {
         console.error(`[SOSMED] publish ${type} ${key}: render/unggah gagal:`, err.message);
@@ -303,7 +305,7 @@ router.post('/caption-preview', requireAuth, requireRole('admin'), async (req, r
     const table = getTableForType(type);
     const { rows } = await pool.query(type === 'lewotobi'
       ? `SELECT * FROM ${table} WHERE mode = 'PD' ORDER BY tgl_id DESC, jam_mulai DESC, id DESC LIMIT 1`
-      : `SELECT * FROM ${table} ORDER BY tgl_id DESC LIMIT 1`);
+      : `SELECT * FROM ${table} ORDER BY tgl_id DESC, id DESC LIMIT 1`);
     let row = rows[0];
     let source = 'latest';
     if (!row) {

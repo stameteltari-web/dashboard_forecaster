@@ -1,0 +1,146 @@
+<%
+  /* Helper tampilan. Olahan data ada di server (computed.*, computeSiaranPers). */
+  var A = (typeof assets !== 'undefined' && assets) ? assets : {};
+  var C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  var K = C.layanan || {};
+  /* Ukuran huruf terbesar yang muat. items = teks; w, h = ruang px; cw = lebar rata-rata huruf (em); pad = tinggi tetap per item. */
+  function tinggi(items, size, o) {
+    var per = Math.max(4, Math.floor(o.w / (size * (o.cw || 0.52))));
+    return items.reduce(function (sum, t) {
+      var lines = 1, len = 0;
+      String(t || '').split(/\s+/).forEach(function (word) {
+        if (len && len + 1 + word.length > per) { lines += 1; len = word.length; } else len += (len ? 1 : 0) + word.length;
+      });
+      return sum + Math.max(o.minItem || 0, lines * size * (o.lh || 1.35) + (o.pad || 0));
+    }, 0) + (o.gap || 0) * Math.max(0, items.length - 1);
+  }
+  function muat(items, o) {
+    for (var s = o.max; s > o.min; s -= 0.5) if (tinggi(items, s, o) <= o.h) return s;
+    return o.min;
+  }
+  /* Poin { text, html } dipotong per kata bila pada ukuran terkecil pun tidak muat. */
+  function potong(points, o) {
+    var size = muat(points.map(function (p) { return p.text; }), o);
+    var out = points, cut = false;
+    while (out.length && tinggi(out.map(function (p) { return p.text; }), size, o) > o.h) {
+      cut = true;
+      var last = out[out.length - 1].text.split(' ');
+      out = out.slice(0, -1);
+      if (last.length > 12) {
+        var t = last.slice(0, Math.floor(last.length * 0.85)).join(' ').replace(/[,;.…\s]+$/, '') + '…';
+        out = out.concat([{ text: t, html: t.replace(/&/g, '&amp;').replace(/</g, '&lt;') }]);
+      }
+    }
+    return { size: size, points: out, cut: cut };
+  }
+%>
+<%
+  /* Ikon garis Lucide (lisensi ISC) */
+  var IKON = {
+    tenang: '<path d="M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.67-.01C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    perjalanan: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.700-1.500-1.900C18.700 10.600 16 10 16 10s-1.300-1.400-2.200-2.300c-.5-.4-1.100-.7-1.800-.7H5c-.6 0-1.100.4-1.400.9l-1.400 2.900A3.700 3.700 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+    longsor: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/><path d="M4.140 15.080c2.620-1.570 5.240-1.430 7.860.42 2.740 1.940 5.490 2 8.230.19"/>',
+    banjir: '<path d="M2 6c.6.5 1.200 1 2.500 1C7 7 7 5 9.500 5c2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/><path d="M2 12c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/><path d="M2 18c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/>',
+    gunung: '<path d="M2 21 9 10h6l7 11z"/><path d="M9 10l1.500 3 1.500-2 1.500 3L15 10"/><path d="M12 7V3M8.500 7 7 4.500M15.500 7 17 4.500"/>',
+    petir: '<path d="M6 16.326A7 7 0 1 1 15.710 8h1.790a4.500 4.500 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/>',
+    angin: '<path d="M12.800 19.600A2 2 0 1 0 14 16H2"/><path d="M17.500 8a2.500 2.500 0 1 1 2 4H2"/><path d="M9.800 4.400A2 2 0 1 1 11 8H2"/>',
+    laut: '<path d="M12 10.189V14"/><path d="M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.380 20A11.600 11.600 0 0 0 21 14l-8.188-3.639a2 2 0 0 0-1.624 0L3 14a11.600 11.600 0 0 0 2.810 7.760"/><path d="M2 21c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1s1.200 1 2.500 1c2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/>',
+    panas: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/>',
+    pantau: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M9 9.500a4 4 0 0 1 6 0M10.800 12a1.600 1.600 0 0 1 2.400 0M12 18h.01"/>',
+    koordinasi: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>',
+    lokasi: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    hujan: '<path d="M4 14.899A7 7 0 1 1 15.710 8h1.790a4.500 4.500 0 0 1 2.500 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/>',
+    waspada: '<path d="m21.730 18-8-14a2 2 0 0 0-3.480 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.730-3z"/><path d="M12 9v4M12 17h.01"/>',
+    kalender: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    dokumen: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6M9 13h6M9 17h6"/>',
+    telepon: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+    whatsapp: '<path d="M7.900 20A9 9 0 1 0 4 16.100L2 22z"/>',
+    sosmed: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.300 6.700h.01"/>'
+  };
+  function ikon(id, warna, tebal) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="' + (warna || '#fff') + '" stroke-width="' + (tebal || 1.9) + '" stroke-linecap="round" stroke-linejoin="round">' + (IKON[id] || IKON.pantau) + '</svg>';
+  }
+%>
+<%
+  var H = (C.himbauan_list || []).map(function (h) { return { ikon: h.ikon, text: h.slide.text, html: h.slide.html }; });
+  if (H.length) {
+  var nB = Math.ceil(H.length / 2), ruang = 1214 - 50 - 170 - 13 - 54 - 20, tiap = ruang / nB;
+  var ic = Math.max(60, Math.min(150, tiap * 0.30));
+  var opsi = { w: 300, h: tiap - 34 - ic - 14, max: 30, min: 17, lh: 1.3, cw: 0.475 };
+  /* Jumlah ganjil: kotak terakhir selebar dua kolom */
+  function ruangH(i) { return H.length % 2 && i === H.length - 1 ? Object.assign({}, opsi, { w: 630 }) : opsi; }
+  var uk = Math.min.apply(null, H.map(function (h, i) { return muat([h.text], ruangH(i)); }));
+%>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@700;800;900&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+<style>
+  /* ===== SP Koran - Himbauan — gaya koran (permintaan stasiun): font dan latar sengaja di luar key visual BMKG; logo & footer tetap. ===== */
+  :root { --tinta: #1D1B18; --judul: 'Playfair Display', Georgia, serif; --padat: 'Anton', Impact, 'Arial Narrow', sans-serif; --isi: 'Tinos', 'Times New Roman', Times, serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { position: relative; font-family: var(--isi); color: var(--tinta); }
+  .hal { position: absolute; z-index: 2; top: 44px; left: 52px; right: 52px; bottom: 92px; display: flex; flex-direction: column; gap: 18px; }
+  .ganda { border-top: 7px solid var(--tinta); border-bottom: 2px solid var(--tinta); height: 13px; flex: none; }
+  .kepala { display: grid; grid-template-columns: 1fr 1.15fr 1.25fr; align-items: center; text-align: center; border-bottom: 2px solid var(--tinta); font: 400 22px/1.2 var(--isi); letter-spacing: .5px; flex: none; }
+  .kepala b { background: var(--tinta); color: #F3EFE6; padding: 13px 8px; font-weight: 400; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .besar { font-family: var(--padat); font-weight: 400; text-transform: uppercase; text-align: center; line-height: 1.12; letter-spacing: 1px; flex: none; }
+  .kol p { line-height: 1.3; text-align: justify; overflow-wrap: anywhere; } .kol p + p { margin-top: 10px; }
+  .foto { border: 4px solid var(--tinta); overflow: hidden; background: #CFCBC2; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15); }
+  .footer { position: absolute; z-index: 3; left: 52px; right: 52px; bottom: 0; height: 78px; display: flex; align-items: center; justify-content: center; gap: 18px; font: 600 23px 'Poppins', 'Segoe UI', Arial, sans-serif; white-space: nowrap; }
+  .footer::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: var(--tinta); }
+  .footer .item { display: flex; align-items: center; gap: 8px; } .footer .sep { width: 2px; height: 30px; background: currentColor; } .footer svg { width: 26px; height: 26px; flex: none; }
+  .isi { display: grid; grid-template-columns: 1fr 300px; gap: 30px; flex: 1; min-height: 0; }
+  .hb { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; align-content: start; }
+  .hb > div { padding: 16px 0; border-bottom: 2px solid var(--tinta); } .hb .ic { height: var(--ic); background: var(--tinta); display: grid; place-items: center; margin-bottom: 10px; } .hb .ic svg { height: 66%; }
+  .hb > .lebar { grid-column: 1 / -1; }
+  .hubungi { border-left: 2px solid var(--tinta); padding-left: 28px; display: flex; flex-direction: column; gap: 20px; }
+  .hubungi h2 { font: 900 46px/1.02 var(--judul); text-transform: uppercase; } .hubungi div { font-size: 23px; line-height: 1.3; } .hubungi b { display: block; font: 400 25px/1.3 var(--padat); text-transform: uppercase; letter-spacing: .5px; } .hubungi svg { width: 44px; height: 44px; }
+</style>
+<style id="style-background">
+  .background { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(circle at 20% 15%, #F7F4EC 0, transparent 45%), radial-gradient(circle at 85% 70%, #F5F1E7 0, transparent 50%), linear-gradient(135deg, #EDE8DC, #E4DED0); }
+  .background svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+  <div class="background"><svg viewBox="0 0 1080 1350">
+    <filter id="kertas"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .25  0 0 0 0 .22  0 0 0 0 .18  0 0 0 .16 0"/></filter>
+    <rect width="1080" height="1350" filter="url(#kertas)"/>
+    <g fill="none" stroke="#fff" stroke-width="5" opacity=".38"><path d="M-20 330 L420 300 L1100 372"/><path d="M420 -10 L448 660 L398 1360"/><path d="M-20 942 L640 902 L1100 962"/></g>
+    <g fill="none" stroke="#B9B1A0" stroke-width="2" opacity=".5"><path d="M-20 334 L420 304 L1100 376"/><path d="M424 -10 L452 660 L402 1360"/><path d="M-20 946 L640 906 L1100 966"/></g>
+  </svg></div>
+  <div class="hal">
+    <div class="kepala"><span><%= C.jenis %></span><b><%= C.himbauan_judul %></b><span><%= C.periode_label %></span></div>
+    <div class="besar" style="font-size:<%= muat([C.himbauan_judul], { w: 976, h: 170, max: 148, min: 40, lh: 1.12, cw: 0.5 }) %>px"><%= C.himbauan_judul %></div>
+    <div class="ganda"></div>
+    <div class="isi">
+      <div class="hb" style="--ic:<%= Math.round(ic) %>px"><% H.forEach(function (h, i) { var x = potong([h], Object.assign({}, ruangH(i), { max: uk, min: uk })).points[0] || h; %>
+        <div class="kol<%= ruangH(i) !== opsi ? ' lebar' : '' %>"><div class="ic"><%- ikon(h.ikon, '#F3EFE6', 1.5) %></div><p style="font-size:<%= uk %>px"><%- x.html %></p></div><% }) %></div>
+      <div class="hubungi"><h2>Hubungi Kami</h2>
+        <div>Layanan informasi cuaca 24 jam, 7 hari dari Stasiun Meteorologi Kelas I El Tari Kupang.</div>
+        <div><%- ikon('telepon', '#1D1B18') %><b>Telepon</b><%= K.telepon %></div><div><%- ikon('whatsapp', '#1D1B18') %><b>WhatsApp</b><%= K.whatsapp %></div>
+        <div><%- ikon('pantau', '#1D1B18') %><b>Aplikasi</b><%= K.aplikasi %></div><div><%- ikon('sosmed', '#1D1B18') %><b>Media sosial</b><%= K.sosmed %></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.500 6.500 4.500 10S15 19 12 22M12 2C9 5 7.500 8.500 7.500 12S9 19 12 22"/></svg>www.bmkg.go.id</span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3v12a3.500 3.500 0 1 1-3.500-3.500M13 3c.5 2.500 2.500 4.500 5 4.800"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.500v5l4.500-2.500z" fill="currentColor"/></svg>
+      @InfoBMKGEltari
+    </span>
+    <span class="sep"></span>
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.200a4 4 0 1 0 0 5.600"/></svg>Humas Stamet Eltari</span>
+  </div>
+</body>
+</html>
+<% } %>

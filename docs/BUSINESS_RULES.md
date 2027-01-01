@@ -54,7 +54,7 @@ n8n tidak lagi mengirim balik gambar preview. Alurnya:
    - Rekomendasi workflow: Webhook node respond **Immediately**, lalu HTTP Request ke `callback_url` di akhir (cabang sukses & gagal).
 - Webhook: `productSettings[type].webhookUrl` (Admin → Produk Dashboard) → tabel `webhooks` n8n aktif → env `N8N_WEBHOOK_URL`.
 - Caption WhatsApp (`waCaption`, satu template) disimpan tetapi **tidak** dikirim ke sosmed; disiapkan untuk tombol Kirim ke WA.
-- Key caption `{{...}}`: umum `produk`, `tanggal`, `forecaster`; Harian `periode`, `ringkasan_peringatan`, `dinamika`, `himbauan`; Mingguan `periode`, `periode_1`, `periode_2`, `ringkasan_cuaca`, `dinamika`, `peringatan`; Bandara `ringkasan_periode`, `peringatan`; Lewotobi `masa_berlaku`, `level`, `wilayah`, `narasi`, `dampak`, `rekomendasi`.
+- Key caption `{{...}}`: umum `produk`, `tanggal`, `forecaster`; Harian `periode`, `ringkasan_peringatan`, `dinamika`, `himbauan`; Mingguan `periode`, `periode_1`, `periode_2`, `ringkasan_cuaca`, `dinamika`, `peringatan`; Bandara `ringkasan_periode`, `peringatan`; Siaran Pers `judul`, `periode`, `wilayah`, `analisis`, `himbauan` (teks singkat); Lewotobi `masa_berlaku`, `level`, `wilayah`, `narasi`, `dampak`, `rekomendasi`.
 
 ### 3b. Alur lama (tidak dipakai UI sejak 2026-12-13; endpoint dipertahankan)
 
@@ -213,6 +213,28 @@ Sumber: `server/utils/prakicuVerification.js`, `server/routes/prakicu.js` **[FAK
 - **Hak isi**: prakicu oleh semua akun login (satu per tanggal, menimpa perlu konfirmasi); curah hujan oleh admin dan `KETUA_TIM_FCT`. Setelah curah hujan suatu tanggal terisi, prakicunya hanya bisa diubah oleh admin atau katim.
 - Penanda tangan laporan: Kepala Stasiun (tetap di `pdfService.js`) dan akun `KETUA_TIM_FCT`.
 
+## 6h. CLIMAT (Peraturan BMKG No. 5/2022, 2027-01-01)
+Sumber: `server/utils/climat.js` **[FAKTA]**. Hanya untuk 97372 (WATT).
+- **Hari** = 00.00–23.59 WITA. Rata-rata harian memakai 18 dan 21 UTC hari sebelumnya serta 00–15 UTC hari itu, jadi perlu data sehari sebelum. Hujan dihitung 06.01 UTC sampai 06.00 UTC esoknya dan matahari dibaca dari laporan 00 UTC esoknya, jadi perlu data sehari sesudah.
+- **Rata-rata harian** dari 8 pengamatan, dibulatkan 1 desimal; bila ada yang kosong, 4 jam utama atau 4 jam sela; selain itu hari hilang. Uap air dihitung per jam dari RH dan suhu. Simpangan baku dari rata-rata harian dengan pembagi n−1.
+- **Hujan**: 8888 = 0 mm; kosong dengan iR 3 = 0; kosong lainnya = hilang. 0 < R < 1 mm disandi `9999`, bulan tanpa hujan `0000`.
+- **Data hilang**: lebih dari 10 hari, atau 5 hari berturut-turut → parameter tidak dihitung (Handbook WMO). Satu hari hilang → kelompok ekstrem parameter itu di seksi 4 tidak ditulis.
+- **Kelompok nol** seksi 3 dan `711200` tidak ditulis, kecuali petugas mencentang "Tulis semua kelompok" (bentuk BMKGSatu).
+- **Hari guntur**: otomatis dari ww 17 dan 91–99. Hari yang hanya punya ww 29 atau W1/W2 = 9 diputuskan petugas; sebelum diputuskan tidak dihitung. Hujan es selalu 00.
+- **Data normal**: periode 10, 20, atau 30 tahun, parameter dipakai bila terisi minimal 10 tahun; bila tidak, seksi 2 tidak ditulis dan persen matahari `///`. **Rd** perlu 30 tahun lengkap sampai tahun akhir periode; bila tidak, `/`.
+- Menyimpan laporan ikut mencatat nilai seksi 1 sebagai nilai tahun itu dan menggantikan nilai manual; setelah itu hanya berubah lewat laporannya.
+- **Hak isi**: petugas yang dipilih admin (`climat_petugas`, id akun) dan admin, diperiksa di server. Simpan ditolak (409) bila laporan sudah disimpan orang lain sejak dibuka.
+- Batas kirim yang ditampilkan: tanggal 4 bulan berikutnya, 03.00 UTC. Hanya pengingat.
+
+## 6i. Siaran Pers (2027-01-01)
+Sumber: `server/routes/siaranPers.js`, `server/config/siaranPers.js` **[FAKTA]**.
+- Kunci = `id`, jadi boleh beberapa per tanggal. **Menunggu QC** (keputusan pengguna): setiap simpan kembali ke `NEED QC` dan `Belum Terkirim`. QC mandiri seperti §2.
+- PDF dan DOCX boleh diunduh sebelum QC PASS karena diperlukan untuk tanda tangan. Kirim ke sosmed wajib QC PASS, lewat alur §3a dengan `produk: "siaran-pers"`.
+- **Nomor** = `<depan>/<urut>/<unit>/<bulan Romawi>/<tahun>` dari tanggal surat. Nomor urut diketik petugas karena dipakai bersama surat lain; kosong = nomor dikosongkan.
+- **Tanda tangan**: `${ttd}` untuk TTE e-office, TTD + cap, atau kosong. Portal tidak terhubung ke e-office.
+- Kalimat peringatan dini yang diedit sendiri tidak lagi mengikuti pilihan kab/kota; slide Peringatan Dini lalu memakai kalimat itu.
+- Semua akun login boleh mengubah dan menghapus, sama seperti Lewotobi.
+
 ## 7. TAF / METAR database
 - **Versi METAR** (2026-12-30, permintaan pengguna; menggantikan aturan 2026-12-24 yang menyimpan semua versi): `database_metar` hanya menyimpan **versi terakhir** per jam dan jenis laporan. Laporan yang sudah dikoreksi tidak disimpan; bila koreksi datang belakangan, isi baris itu diganti, sedangkan observer dan sumbernya tetap. "Terakhir" = waktu terima GTS paling akhir; tanpa waktu terima, COR tidak digantikan laporan biasa. Input manual selalu menggantikan. SPECI tetap disimpan sebagai laporan sendiri. TAF sejak awal hanya menyimpan versi terakhir per slot **[FAKTA]** (`services/metarSyncService.js`).
 - **Saringan** (`services/metarVersions.js`): semua pembacaan memakai versi terakhir, karena baris versi lama dari 24–30 Desember 2026 mungkin masih ada. Verifikasi TAF hanya memakai METAR menit 00/30 (baris manual/impor CSV di menit lain tetap dihitung seperti dulu) dan **tidak** memakai SPECI. TAF Validator, METAR Validator, Met Report Teks, dan kartu dashboard ikut membaca SPECI.
@@ -277,10 +299,12 @@ stateDiagram-v2
 
 ## 11e. Kirim GTS (2026-12-28, permintaan pengguna)
 Sumber: `server/services/gtsService.js` **[FAKTA]**.
-- TAF Validator dan Aerodrome/WS Warning (termasuk CNL) mengirim buletin ke webhook n8n setelah konfirmasi. Tidak ada pengiriman otomatis.
-- Webhook: tabel `webhooks` aktif yang namanya memuat **GTS**; bila memuat juga `TAF` atau `AERODROME`, hanya untuk produk itu. Nama ber-GTS tidak pernah dipakai untuk sosmed, WhatsApp, atau Flight Document.
+- TAF Validator, METAR Validator (sejak 2026-12-31), dan Aerodrome/WS Warning (termasuk CNL) mengirim buletin ke webhook n8n setelah konfirmasi. Tidak ada pengiriman otomatis.
+- Webhook: tabel `webhooks` aktif yang namanya memuat **GTS**; bila memuat juga `TAF`, `METAR`, atau `AERODROME`, hanya untuk produk itu. Nama ber-GTS tidak pernah dipakai untuk sosmed, WhatsApp, atau Flight Document.
 - Balasan n8n: `{ "status": "success" | "error", "message": "..." }` (node **Respond to Webhook** di akhir workflow), ditunggu maks. 60 detik. Timeout, gateway error, atau balasan tanpa status = **belum pasti**, tidak dianggap terkirim.
-- Ditolak: masa berlaku sudah lewat, sandi tanpa heading, warning yang sudah dibatalkan/diakhiri. TAF bergalat bisa dikirim setelah peringatan.
+- Ditolak: masa berlaku sudah lewat, sandi tanpa heading, warning yang sudah dibatalkan/diakhiri. TAF dan METAR bergalat bisa dikirim setelah peringatan.
+- **Heading METAR/SPECI**: `SAID33 WATT DDHHmm` (Perdeputi butir 5 no. 24) dan `SAID40 <ICAO> DDHHmm` untuk bandara NTT lain (dicek terhadap buletin di GTS, 28–31 Desember 2026); waktu = jam pengamatan. COR → `CCA`, bisa diganti `CCB`/`CCC` atau `RRx`. SPECI memakai `SPID33`/`SPID40` menurut kode data WMO **[ASUMSI]**: belum ada SPECI di data GTS untuk memastikannya.
+- METAR/SPECI ditolak bila jam pengamatannya lebih dari 24 jam yang lalu atau lebih dari 30 menit lagi **[ASUMSI]**, ketentuan portal.
 - Buletin yang sama persis meminta konfirmasi sebelum dikirim lagi (dicek dari `audit_logs`), kecuali pengiriman sebelumnya error.
 
 ## 11f. Alarm produk (2026-12-30, permintaan pengguna)
@@ -300,6 +324,14 @@ Sumber: `server/services/alarmService.js` **[FAKTA]**. Hanya mengingatkan; tidak
 - **Bunyi sendiri**: file MP3/WAV/OGG/M4A maks. 5 MB, minimal 0,5 detik dan terdengar. Browser mengambil 10 detik pertama dan mengubahnya ke WAV mono 22 kHz (maks. ± 430 KB); server menolak format lain. Satu file per akun, unggahan baru mengganti yang lama, dan ikut terhapus bersama akun. Bila file gagal dimuat, alarm memakai bunyi Standar.
 - Berbunyi untuk semua akun yang login; tidak melihat jadwal dinas.
 - Batas "paling lama" untuk Lewotobi dan hari WITA adalah ketentuan portal **[ASUMSI]**.
+
+## 11g. Dashboard Observer (2026-12-31, permintaan pengguna)
+Sumber: `server/services/observerStatusService.js`, `server/utils/dutyShift.js` **[FAKTA]**. Hanya memberi tahu; tidak mengunci apa pun.
+- **Met Report rutin** tiap 30 menit dari **21.00 UTC** (keputusan pengguna) sampai `opsConfig.endUtc` Aerodrome (sekarang 14.00 UTC, jadi 35 laporan, 05.00–22.00 WITA). Jam akhir ini dipakai walaupun Aerodrome dicentang 24 jam **[ASUMSI]**. Laporan dianggap belum dibuat 15 menit setelah jamnya; di luar jam itu tanpa peringatan. Papan pindah ke hari berikutnya 20.50 UTC.
+- **METAR belum ada**: 6 jam terakhir, 20 menit setelah jam pengamatan karena sync masih mengulang sampai saat itu. Galat sandi mengikuti §7.
+- **Rekap dinas** memakai shift yang sedang berjalan, atau yang selesai paling lama 12 jam lalu. Shift lewat tengah malam dan sel 2 shift digabung.
+- **Alarm produk** (§11f) tidak berbunyi selama dashboard Observer dipilih, hanya di browser itu.
+- WXREV adalah pekerjaan **forecaster** (keputusan pengguna), jadi tidak ada di papan Observer.
 
 ## 12. Hal yang belum dapat diverifikasi
 - Aturan jam produksi (mis. batas waktu harian, jadwal Mingguan Selasa/Jumat) tidak ditegakkan di server **[BELUM DIKETAHUI]** apakah ada SOP di luar sistem.

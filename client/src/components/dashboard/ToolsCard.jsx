@@ -1,7 +1,8 @@
 import React, { createElement, memo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
-import { TOOLS_NAV } from '@/components/layout/navConfig';
+import { BMKGSATU_NAV, TOOLS_NAV, toolsFor } from '@/components/layout/navConfig';
+import { useDashboardMode } from '@/context/DashboardModeContext';
 import ToolModal from '@/components/dashboard/ToolModal';
 import SupergraphicPattern from '@/components/shared/SupergraphicPattern';
 import UnderConstructionPage from '@/pages/UnderConstructionPage';
@@ -22,6 +23,9 @@ const TOOL_VIEWS = {
 /** Kartu Tools dashboard: klik = modal (di dalamnya ada "Buka halaman"). memo: dashboard dirender ulang tiap detik oleh jam. */
 function ToolsCard() {
   const navigate = useNavigate();
+  const { isObserver } = useDashboardMode();
+  // BMKGSatu dipakai observer mengirim Sinoptik; dibuka sebagai halaman supaya isiannya tidak dimuat ulang.
+  const tiles = isObserver ? [...toolsFor(true).slice(0, 5), { ...BMKGSATU_NAV, implemented: true }, ...toolsFor(true).slice(5)] : TOOLS_NAV;
   const [openId, setOpenId] = useState(null);
   const tool = TOOLS_NAV.find((t) => t.id === openId);
 
@@ -33,14 +37,14 @@ function ToolsCard() {
       </h3>
       <div className="relative z-10 @container">
         <div className="grid grid-cols-3 @[16rem]:grid-cols-4 @[34rem]:grid-cols-8 gap-x-1 gap-y-2.5 pt-1">
-          {TOOLS_NAV.map((t) => {
+          {tiles.map((t) => {
             const Icon = t.icon;
             return (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setOpenId(t.id)}
-                aria-haspopup="dialog"
+                onClick={() => (t.id === BMKGSATU_NAV.id ? navigate(t.path) : setOpenId(t.id))}
+                aria-haspopup={t.id === BMKGSATU_NAV.id ? undefined : 'dialog'}
                 aria-label={t.label}
                 title={t.implemented ? t.subtitle : `${t.subtitle} (segera)`}
                 className="group flex flex-col items-center gap-1.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#FAC016]"

@@ -1,0 +1,196 @@
+<%
+  /* Helper tampilan. Olahan data ada di server (computed.*, computeSiaranPers). */
+  var A = (typeof assets !== 'undefined' && assets) ? assets : {};
+  var C = (typeof computed !== 'undefined' && computed) ? computed : {};
+  var K = C.layanan || {};
+  /* Ukuran huruf terbesar yang muat. items = teks; w, h = ruang px; cw = lebar rata-rata huruf (em); pad = tinggi tetap per item. */
+  function tinggi(items, size, o) {
+    var per = Math.max(4, Math.floor(o.w / (size * (o.cw || 0.52))));
+    return items.reduce(function (sum, t) {
+      var lines = 1, len = 0;
+      String(t || '').split(/\s+/).forEach(function (word) {
+        if (len && len + 1 + word.length > per) { lines += 1; len = word.length; } else len += (len ? 1 : 0) + word.length;
+      });
+      return sum + Math.max(o.minItem || 0, lines * size * (o.lh || 1.35) + (o.pad || 0));
+    }, 0) + (o.gap || 0) * Math.max(0, items.length - 1);
+  }
+  function muat(items, o) {
+    for (var s = o.max; s > o.min; s -= 0.5) if (tinggi(items, s, o) <= o.h) return s;
+    return o.min;
+  }
+  /* Poin { text, html } dipotong per kata bila pada ukuran terkecil pun tidak muat. */
+  function potong(points, o) {
+    var size = muat(points.map(function (p) { return p.text; }), o);
+    var out = points, cut = false;
+    while (out.length && tinggi(out.map(function (p) { return p.text; }), size, o) > o.h) {
+      cut = true;
+      var last = out[out.length - 1].text.split(' ');
+      out = out.slice(0, -1);
+      if (last.length > 12) {
+        var t = last.slice(0, Math.floor(last.length * 0.85)).join(' ').replace(/[,;.…\s]+$/, '') + '…';
+        out = out.concat([{ text: t, html: t.replace(/&/g, '&amp;').replace(/</g, '&lt;') }]);
+      }
+    }
+    return { size: size, points: out, cut: cut };
+  }
+%>
+<%
+  /* Ikon garis Lucide (lisensi ISC) */
+  var IKON = {
+    tenang: '<path d="M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.67-.01C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    perjalanan: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.700-1.500-1.900C18.700 10.600 16 10 16 10s-1.300-1.400-2.200-2.300c-.5-.4-1.100-.7-1.800-.7H5c-.6 0-1.100.4-1.400.9l-1.400 2.900A3.700 3.700 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+    longsor: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/><path d="M4.140 15.080c2.620-1.570 5.240-1.430 7.860.42 2.740 1.940 5.490 2 8.230.19"/>',
+    banjir: '<path d="M2 6c.6.5 1.200 1 2.500 1C7 7 7 5 9.500 5c2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/><path d="M2 12c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/><path d="M2 18c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 2.600 0 2.400 2 5 2 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/>',
+    gunung: '<path d="M2 21 9 10h6l7 11z"/><path d="M9 10l1.500 3 1.500-2 1.500 3L15 10"/><path d="M12 7V3M8.500 7 7 4.500M15.500 7 17 4.500"/>',
+    petir: '<path d="M6 16.326A7 7 0 1 1 15.710 8h1.790a4.500 4.500 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/>',
+    angin: '<path d="M12.800 19.600A2 2 0 1 0 14 16H2"/><path d="M17.500 8a2.500 2.500 0 1 1 2 4H2"/><path d="M9.800 4.400A2 2 0 1 1 11 8H2"/>',
+    laut: '<path d="M12 10.189V14"/><path d="M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.380 20A11.600 11.600 0 0 0 21 14l-8.188-3.639a2 2 0 0 0-1.624 0L3 14a11.600 11.600 0 0 0 2.810 7.760"/><path d="M2 21c.6.5 1.200 1 2.500 1 2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1s1.200 1 2.500 1c2.500 0 2.500-2 5-2 1.300 0 1.900.5 2.500 1"/>',
+    panas: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/>',
+    pantau: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M9 9.500a4 4 0 0 1 6 0M10.800 12a1.600 1.600 0 0 1 2.400 0M12 18h.01"/>',
+    koordinasi: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>',
+    lokasi: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    hujan: '<path d="M4 14.899A7 7 0 1 1 15.710 8h1.790a4.500 4.500 0 0 1 2.500 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/>',
+    waspada: '<path d="m21.730 18-8-14a2 2 0 0 0-3.480 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.730-3z"/><path d="M12 9v4M12 17h.01"/>',
+    kalender: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    dokumen: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6M9 13h6M9 17h6"/>',
+    telepon: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+    whatsapp: '<path d="M7.900 20A9 9 0 1 0 4 16.100L2 22z"/>',
+    sosmed: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.300 6.700h.01"/>'
+  };
+  function ikon(id, warna, tebal) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="' + (warna || '#fff') + '" stroke-width="' + (tebal || 1.9) + '" stroke-linecap="round" stroke-linejoin="round">' + (IKON[id] || IKON.pantau) + '</svg>';
+  }
+%>
+<%
+  var H = (C.himbauan_list || []).map(function (h) { return { ikon: h.ikon, text: h.slide.text, html: h.slide.html }; });
+  if (H.length) {
+  var dua = H.length > 6, ruang = 1088 - 28 - 22 - 98 - 22 - 126 - 22;
+  var ic = dua ? 62 : 92, pas = { w: dua ? 330 : 800, h: dua ? ruang / Math.ceil(H.length / 2) - 14 - 34 : ruang, max: dua ? 24 : 30, min: dua ? 15 : 17, lh: 1.34, gap: 14, cw: 0.55, pad: 34, minItem: ic + 34 };
+  var uk, L = H;
+  if (dua) {
+    /* Dua kolom: setiap kartu mendapat tinggi yang sama */
+    pas.pad = 0; pas.gap = 0; pas.minItem = 0;
+    uk = Math.min.apply(null, H.map(function (h) { return muat([h.text], pas); }));
+    L = H.map(function (h) { var x = potong([h], Object.assign({}, pas, { max: uk, min: uk })).points[0] || h; return { ikon: h.ikon, html: x.html }; });
+  } else uk = muat(H.map(function (h) { return h.text; }), pas);
+%>
+<!DOCTYPE html>
+<html lang="id" data-theme-aware class="t-<%= (typeof theme !== 'undefined' && theme === 'putih') ? 'putih' : 'biru' %>">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ===== SP KV - Himbauan — mode biru (bawaan) & putih. Token key visual BMKG: .claude/skills/bmkg-key-visual ===== */
+  :root {
+    --deep-navy: #182168; --royal-blue: #1A499A; --sky-blue: #4D99D3; --natural-green: #60A945; --sunshine-yellow: #FAC016;
+    --piercing-red: #DD101A; --logo-grey: #EDEDED;
+    --font-title: 'Poppins', 'Segoe UI', Arial, sans-serif; --font-body: 'Nunito', 'Segoe UI', Arial, sans-serif;
+    --judul: #fff; --aksen: #FAC016; --panel: #14205F; --panel-teks: #fff; --panel-garis: rgba(77,153,211,.55); --redup: rgba(255,255,255,.82);
+  }
+  .t-putih { --judul: #1A499A; --aksen: #1A499A; --panel: #EAF3FB; --panel-teks: #182168; --panel-garis: #BBD8EF; --redup: #3B4A6B; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { position: relative; font-family: var(--font-body); color: var(--judul); }
+  b { font-weight: 800; }
+  .logo-tab {
+    position: absolute; top: 28px; left: 0; z-index: 5; width: 140px; height: 104px; padding: 10px 20px 10px 24px;
+    background: var(--logo-grey); border-radius: 0 54px 54px 0; box-shadow: 3px 6px 14px rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-tab img { max-height: 80px; max-width: 100%; object-fit: contain; }
+  .logo-tab .logo-text { font: 800 24px var(--font-title); color: #222; }
+  .jenis {
+    position: absolute; top: 46px; right: 52px; z-index: 5; padding: 13px 30px; border-radius: 14px;
+    background: var(--sunshine-yellow); color: var(--deep-navy); font: 800 27px/1 var(--font-title); letter-spacing: 1.5px;
+  }
+  .stage { position: absolute; z-index: 2; top: 158px; left: 52px; right: 52px; bottom: 104px; display: flex; flex-direction: column; gap: 22px; }
+  .kicker { font: 700 23px/1.2 var(--font-title); letter-spacing: 1.5px; text-transform: uppercase; color: var(--aksen); }
+  .t-putih .kicker { color: var(--sky-blue); }
+  h1 { font-family: var(--font-title); font-weight: 900; line-height: 1.02; letter-spacing: -1px; text-transform: uppercase; color: var(--judul); }
+  h1::after { content: ''; display: block; width: 130px; height: 8px; border-radius: 4px; background: var(--sunshine-yellow); margin-top: 14px; }
+  .panel { background: var(--panel); color: var(--panel-teks); border: 2px solid var(--panel-garis); border-radius: 24px; }
+  .kartu { background: #fff; color: #1B2547; border-radius: 22px; box-shadow: 0 8px 20px rgba(10,20,70,.22); }
+  .t-putih .kartu { border: 2px solid #C9E0F3; box-shadow: 0 6px 18px rgba(24,33,104,.12); }
+  .catatan { font: 600 17px/1.3 var(--font-body); color: var(--redup); }
+  .footer {
+    position: absolute; left: 52px; right: 52px; bottom: 0; height: 80px; z-index: 5; display: flex; align-items: center;
+    justify-content: center; gap: 18px; font: 600 23px var(--font-title); color: #fff; white-space: nowrap;
+  }
+  .footer::before {
+    content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--sky-blue) 0%, var(--sky-blue) 28%, var(--natural-green) 30%, var(--natural-green) 100%);
+  }
+  .footer .item { display: flex; align-items: center; gap: 8px; }
+  .footer .sep { width: 2px; height: 30px; background: currentColor; opacity: .8; }
+  .footer svg { width: 26px; height: 26px; flex: none; }
+  .t-putih .footer { color: var(--royal-blue); }
+  h1 { font-size: 74px; }
+  .hb { display: grid; gap: 14px; flex: 1; align-content: space-evenly; }
+  .hb.dua { grid-template-columns: 1fr 1fr; align-content: start; }
+  .hb .kartu { display: grid; grid-template-columns: var(--ic) 1fr; gap: 20px; align-items: center; padding: 16px 24px 16px 18px; }
+  .hb .ic { width: var(--ic); height: var(--ic); border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #4D99D3, #1A499A); box-shadow: 0 4px 0 var(--sunshine-yellow); }
+  .hb .ic svg { width: 56%; height: 56%; }
+  .hb p { line-height: 1.34; font-weight: 600; overflow-wrap: anywhere; }
+  .kontak { padding: 20px 26px; }
+  .kontak h2 { font: 800 22px/1.2 var(--font-title); text-align: center; margin-bottom: 14px; }
+  .kontak div { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 12px; }
+  .kontak span { display: flex; align-items: center; gap: 9px; font: 700 19px/1.25 var(--font-body); } .kontak svg { width: 30px; height: 30px; flex: none; }
+</style>
+<!-- BACKGROUND: semua gaya latar & ornamen. Isinya di <div class="background">, yang diganti utuh oleh grup event. -->
+<style id="style-background">
+  .background {
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background: radial-gradient(ellipse 760px 420px at 78% 12%, rgba(77,153,211,.42) 0, rgba(77,153,211,0) 100%),
+      linear-gradient(180deg, #182168 0%, #1A499A 42%, #235DAE 74%, #1A499A 100%);
+  }
+  .sg { position: absolute; filter: brightness(0) invert(1); opacity: .09; }
+  .gelombang { position: absolute; left: 0; bottom: 60px; width: 1080px; opacity: .16; }
+  .gelombang path { fill: none; stroke: #fff; stroke-width: 2.500; }
+  .titik { position: absolute; width: 190px; height: 120px; background: radial-gradient(circle, rgba(255,255,255,.55) 2.500px, transparent 3px) 0 0 / 22px 22px; }
+  .t-putih .background { background: radial-gradient(ellipse 760px 420px at 78% 12%, rgba(77,153,211,.15) 0, rgba(77,153,211,0) 100%), #fff; }
+  .t-putih .sg { filter: none; opacity: .10; }
+  .t-putih .gelombang { opacity: .3; }
+  .t-putih .gelombang path { stroke: var(--sky-blue); }
+  .t-putih .titik { background-image: radial-gradient(circle, rgba(77,153,211,.5) 2.500px, transparent 3px); }
+</style>
+</head>
+<body>
+  <div class="background">
+    <% if (A.supergrafis) { %>
+      <img class="sg" src="<%= A.supergrafis %>" alt="" style="width:560px; height:560px; top:-170px; right:-180px;" />
+      <img class="sg" src="<%= A.supergrafis %>" alt="" style="width:560px; height:560px; bottom:-110px; left:-230px;" />
+    <% } %>
+    <div class="titik" style="top:150px; right:-30px;"></div>
+    <svg class="gelombang" viewBox="0 0 1080 200"><path d="M0 120 C180 40 320 180 540 110 S900 30 1080 100"/><path d="M0 145 C180 65 320 205 540 135 S900 55 1080 125"/><path d="M0 170 C180 90 320 230 540 160 S900 80 1080 150"/></svg>
+  </div>
+  <div class="logo-tab"><% if (A.bmkgLogo) { %><img src="<%= A.bmkgLogo %>" alt="Logo BMKG" /><% } else { %><span class="logo-text">BMKG</span><% } %></div>
+  <div class="jenis"><%= C.jenis || 'SIARAN PERS' %></div>
+  <div class="stage">
+    <div class="kicker"><%= C.jenis %> • <%= C.periode_label %></div>
+    <h1 style="font-size:<%= muat([C.himbauan_judul], { w: 976, h: 80, max: 74, min: 34, lh: 1.02, cw: 0.72 }) %>px"><%= C.himbauan_judul %></h1>
+    <div class="hb<%= dua ? ' dua' : '' %>" style="--ic:<%= ic %>px"><% L.forEach(function (h) { %>
+      <div class="kartu"><div class="ic"><%- ikon(h.ikon) %></div><p style="font-size:<%= uk %>px"><%- h.html %></p></div>
+    <% }) %></div>
+    <div class="kontak panel"><h2>LAYANAN INFORMASI CUACA 24 JAM / 7 HARI</h2><div>
+      <span><%- ikon('telepon', 'currentColor') %><%= K.telepon %></span><span><%- ikon('whatsapp', 'currentColor') %><%= K.whatsapp %></span>
+      <span><%- ikon('pantau', 'currentColor') %><%= K.aplikasi %></span><span><%- ikon('sosmed', 'currentColor') %><%= K.sosmed %></span>
+    </div></div>
+  </div>
+  <div class="footer">
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4.500 6.500 4.500 10S15 19 12 22M12 2C9 5 7.500 8.500 7.500 12S9 19 12 22"/></svg>www.bmkg.go.id</span>
+    <span class="sep"></span>
+    <span class="item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.9" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3v12a3.500 3.500 0 1 1-3.500-3.500M13 3c.5 2.500 2.500 4.500 5 4.800"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.500v5l4.500-2.500z" fill="currentColor"/></svg>
+      @InfoBMKGEltari
+    </span>
+    <span class="sep"></span>
+    <span class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M15 9.200a4 4 0 1 0 0 5.600"/></svg>Humas Stamet Eltari</span>
+  </div>
+</body>
+</html>
+<% } %>

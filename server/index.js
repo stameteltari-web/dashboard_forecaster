@@ -63,6 +63,7 @@ app.use(createCors(allowedOrigins));
 app.use('/api/pdf', express.json({ limit: '10mb' }));
 app.use('/api/flight-doc', express.json({ limit: '25mb' }));
 app.use('/api/lewotobi', express.json({ limit: '10mb' }));
+app.use('/api/siaran-pers', express.json({ limit: '14mb' })); // sampai 3 gambar base64
 app.use('/api/infographics', express.json({ limit: '5mb' })); // slide EJS berisi gambar base64
 // Import CSV GTS (TAF/METAR) bisa > 1 MB untuk rentang beberapa minggu
 app.use(['/api/taf-db/import-csv', '/api/metar-db/import-csv'], express.json({ limit: '5mb' }));
@@ -105,6 +106,7 @@ app.use('/api/bandara', require('./routes/bandara'));
 app.use('/api/aerodrome', require('./routes/aerodrome'));
 app.use('/api/flight-doc', require('./routes/flightDoc'));
 app.use('/api/lewotobi', require('./routes/lewotobi'));
+app.use('/api/siaran-pers', require('./routes/siaranPers'));
 app.use('/api/geo', require('./routes/geo'));
 app.use('/api/nowcasting', require('./routes/nowcasting'));
 app.use('/api/dashboard', require('./routes/dashboard'));
@@ -138,6 +140,7 @@ app.use('/api/me45', require('./routes/me45'));
 app.use('/api/metar-doc', require('./routes/metarDoc'));
 app.use('/api/wxrev', require('./routes/wxrev'));
 app.use('/api/prakicu', require('./routes/prakicu'));
+app.use('/api/climat', require('./routes/climat'));
 app.use('/api/database-webhooks-admin', require('./routes/databaseWebhooksAdmin'));
 
 // Health check

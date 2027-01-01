@@ -11,7 +11,7 @@ const IDLE_MS = 10 * 60000; // form yang ditinggal > 10 menit tidak lagi diangga
  * useEditPresence — umumkan form yang sedang diedit dan pantau orang lain di tanggal/jam yang sama.
  * Hanya memperingatkan, tidak mengunci.
  *
- * @param {string}  cfg.form    harian | mingguan | bandara | aerodrome | flight | lewotobi | taf
+ * @param {string}  cfg.form    harian | mingguan | bandara | aerodrome | flight | lewotobi | siaran-pers | taf
  * @param {string}  cfg.kunci   Penanda tanggal/jam, sama dengan formKeyOf di server/utils/realtimeEvents.js
  * @param {string}  cfg.label   Teks yang dilihat pengguna lain, mis. "28-12-2026 06.00 UTC"
  * @param {boolean} cfg.active  Form sedang diedit (tidak terkunci)

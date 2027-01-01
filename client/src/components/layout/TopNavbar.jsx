@@ -18,6 +18,12 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import { ADMIN_HOME_NAV, getActiveRouteMeta } from './navConfig';
+import { SegmentedTabs } from '@/components/form';
+import { useDashboardMode } from '@/context/DashboardModeContext';
+import { useDisplayPreferences } from '@/hooks/useDisplayPreferences';
+import { useSwapInbox } from '@/hooks/useSwapInbox';
+import { DASHBOARD_MODES, MODE_LABEL } from '@/utils/dashboardMode';
+import { nameOf, roleLabelOf } from '@/utils/userRole';
 import AlarmSoundModal from '../alarm/AlarmSoundModal';
 import SupergraphicPattern from '../shared/SupergraphicPattern';
 
@@ -32,33 +38,14 @@ export default function TopNavbar({ onOpenMobileMenu }) {
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [tickerCount, setTickerCount] = useState(0);
 
-  const [baseSize, setBaseSize] = useState(() => {
-    return parseInt(localStorage.getItem('global_font_size') || '15', 10);
-  });
-
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    return localStorage.getItem('theme') === 'dark';
-  });
+  const { fontSize: baseSize, dark: isDarkMode, changeSize, resetSize, toggleDark } = useDisplayPreferences();
+  const { mode, setMode } = useDashboardMode();
+  const swapInbox = useSwapInbox();
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty('--base-font-size', `${baseSize}px`);
-    localStorage.setItem('global_font_size', baseSize.toString());
-  }, [baseSize]);
-
-  useEffect(() => {
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  }, [isDarkMode]);
 
   useEffect(() => {
     let active = true;
@@ -72,10 +59,6 @@ export default function TopNavbar({ onOpenMobileMenu }) {
       active = false;
     };
   }, []);
-
-  const changeSize = (delta) => {
-    setBaseSize((prev) => Math.min(Math.max(prev + delta, 12), 20));
-  };
 
   const utcStr = time.toLocaleTimeString('en-GB', {
     timeZone: 'UTC',
@@ -103,12 +86,8 @@ export default function TopNavbar({ onOpenMobileMenu }) {
   const userRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [user?.role];
   const isAdminOrSuper = userRoles.includes('admin') || userRoles.includes('superadmin');
   const isDashboard = location.pathname === '/';
-  const displayName = user?.display_name || user?.name || user?.username || 'Petugas Jaga';
-  const roleLabel = user?.role === 'forecaster'
-    ? 'FORECASTER / OBSERVER'
-    : user?.role
-      ? user.role.toUpperCase()
-      : 'GUEST';
+  const displayName = nameOf(user) || 'Petugas Jaga';
+  const roleLabel = roleLabelOf(user);
 
   return (
     <header className="relative h-16 bg-white border-b border-[#E6E7E8] px-3 sm:px-4 flex items-center justify-between shrink-0 z-30 shadow-xs overflow-visible">
@@ -281,6 +260,13 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                   </p>
                 </div>
 
+                {user && (
+                  <div className="space-y-2 pb-3 mb-3 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-700">Dashboard</span>
+                    <SegmentedTabs size="sm" fullWidth value={mode} onChange={setMode} items={DASHBOARD_MODES.map((id) => ({ id, label: MODE_LABEL[id] }))} />
+                  </div>
+                )}
+
                 {/* Display preferences (Font size & Dark mode) */}
                 <div className="space-y-3 pb-3 mb-3 border-b border-slate-100">
                   <div className="flex items-center justify-between">
@@ -302,7 +288,7 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBaseSize(15)}
+                      onClick={resetSize}
                       className="flex-1 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-black uppercase flex items-center justify-center gap-1 transition-colors"
                     >
                       <RotateCcw size={11} /> Reset
@@ -328,7 +314,7 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setIsDarkMode((prev) => !prev)}
+                      onClick={toggleDark}
                       className={`w-11 h-6 rounded-full transition-colors relative ${
                         isDarkMode ? 'bg-[#1A499A]' : 'bg-slate-200'
                       }`}
@@ -356,16 +342,15 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                           Panel Admin
                         </Link>
                       )}
-                      {user.role === 'forecaster' && (
-                        <Link
-                          to="/profile"
-                          onClick={() => setIsProfileOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#182168] hover:bg-[#8DC341]/15 transition-colors"
-                        >
-                          <UserCircle size={15} className="text-[#60A945]" />
-                          Profil Saya
-                        </Link>
-                      )}
+                      <Link
+                        to={swapInbox ? '/profile?tab=tukar' : '/profile'}
+                        onClick={() => setIsProfileOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#182168] hover:bg-[#8DC341]/15 transition-colors"
+                      >
+                        <UserCircle size={15} className="text-[#60A945]" />
+                        Profil Saya
+                        {swapInbox > 0 && <span className="ml-auto rounded-full bg-[#DD101A] px-2 py-0.5 font-semibold text-white">{swapInbox} tukar dinas</span>}
+                      </Link>
                       <button
                         type="button"
                         onClick={() => {
@@ -397,7 +382,7 @@ export default function TopNavbar({ onOpenMobileMenu }) {
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#182168] hover:bg-[#8DC341]/15 transition-colors"
                     >
                       <LogIn size={15} className="text-[#1A499A]" />
-                      Login Forecaster
+                      Login Petugas
                     </Link>
                   )}
                 </div>
